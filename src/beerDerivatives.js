@@ -107,8 +107,9 @@ export function buildCombinedDerivativeList(itemRows, orderRows) {
 
 // Les volumes de verre saisis dans la gestion pour les dérivés d'un produit : { code du dérivé: cl } (colonne drinks_directory.derivative_volumes).
 // Un spiritueux pris en dérivé est un verre rempli (Vodka + Red Bull = 20 cl, pas les 4 cl de la vodka seule). On ne garde que des nombres
-// de 0 (exclu) à 100 cl ; tout le reste (vide, texte, tableau) est ignoré : le verre garde alors le volume du produit.
-export const MAX_DERIVATIVE_VOLUME_CL = 100;
+// de 0 (exclu) à 1000 (cl pour une boisson, grammes pour un snack : la quantité d'un snack est comptée en grammes dans le même champ) ; tout le reste (vide,
+// texte, tableau) est ignoré : le verre garde alors le volume du produit. La gestion garde son propre maximum (100 cl pour une boisson, 1000 g pour un snack).
+export const MAX_DERIVATIVE_VOLUME_CL = 1000;
 export function cleanDerivativeVolumes(raw) {
   const out = {};
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
