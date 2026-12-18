@@ -328,10 +328,11 @@ export function SubmitVenueWizardScreen({ initialName = "", onDone, onCancel, on
             onPostalCodeChange={setPostalCode}
             onCityChange={setCity}
             required
+            numericPostal
           />
         ) : (
           <>
-            <input type="text" value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="Code postal" style={{ ...requiredStyle(postalCode.trim().length > 0), marginBottom: "16px" }} autoFocus />
+            <input type="text" inputMode="numeric" value={postalCode} onChange={(e) => setPostalCode(e.target.value)} placeholder="Code postal" style={{ ...requiredStyle(postalCode.trim().length > 0), marginBottom: "16px" }} autoFocus />
             <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Commune" style={requiredStyle(city.trim().length > 0)} />
           </>
         )}
@@ -361,7 +362,7 @@ export function SubmitVenueWizardScreen({ initialName = "", onDone, onCancel, on
           style={{ ...requiredStyle(streetName.trim().length > 0), marginBottom: "16px" }}
           autoFocus
         />
-        <input type="text" value={streetNumber} onChange={(e) => setStreetNumber(e.target.value)} placeholder="N°" style={{ ...requiredStyle(streetNumber.trim().length > 0), marginBottom: "16px", width: "100px" }} />
+        <input type="text" inputMode="numeric" value={streetNumber} onChange={(e) => setStreetNumber(e.target.value)} placeholder="N°" style={{ ...requiredStyle(streetNumber.trim().length > 0), marginBottom: "16px", width: "100px" }} />
         <input type="text" value={village} onChange={(e) => setVillage(capitalizeFirst(e.target.value))} placeholder="Section / Village" style={inputStyle} />
         {sameAddressVenues.length > 0 && (
           <DuplicateBox title="Un autre lieu est déjà enregistré à cette adresse :" style={{ marginTop: "20px" }}>

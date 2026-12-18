@@ -20,7 +20,7 @@ const communeOf = (props) => props.municipality || props.city;
 // Les deux instances Geoapify sont créées UNE SEULE FOIS (pas à chaque changement de pays) —
 // on met à jour leur filtre pays via l'API dédiée (clearFilters/addFilterByCountry) plutôt que
 // de détruire et recréer l'objet, ce qui laissait auparavant l'ancien filtre actif en silence.
-export function AddressAutocomplete({ postalCode, city, countryIsoCode, onPostalCodeChange, onCityChange, required }) {
+export function AddressAutocomplete({ postalCode, city, countryIsoCode, onPostalCodeChange, onCityChange, required, numericPostal = false }) {
   const postalRef = useRef(null);
   const cityRef = useRef(null);
   const postalAutocompleteRef = useRef(null);
@@ -87,6 +87,15 @@ export function AddressAutocomplete({ postalCode, city, countryIsoCode, onPostal
       if (countryIsoCode) instance.addFilterByCountry?.([countryIsoCode]);
     });
   }, [countryIsoCode]);
+
+  // Clavier numérique pour le code postal (`numericPostal`) : la bibliothèque crée elle-même le champ, on règle donc son attribut `inputmode` ici.
+  // Le champ Commune garde le clavier habituel.
+  useEffect(() => {
+    const input = postalRef.current?.querySelector("input");
+    if (!input) return;
+    if (numericPostal) input.setAttribute("inputmode", "numeric");
+    else input.removeAttribute("inputmode");
+  }, [numericPostal]);
 
   // Garde les champs synchronisés si la valeur change depuis l'extérieur (ex. chargement
   // d'une fiche existante), sans perturber la saisie en cours.

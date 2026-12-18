@@ -7,11 +7,10 @@
 // ============================================================
 import React, { useState, useEffect, useRef } from "react";
 import { COLORS, DRINK_TYPES, COUNTRIES, SUBTYPE_LABELS } from "../constants.js";
-import { CONTAINER_TYPES } from "../data/beerCiderStyles.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PrimaryButton, BackFooterLink, EntityAvatar } from "./ui.jsx";
-import { createDrinkQuiet, updateDrink, deleteDrink, createDrinkVariantChecked, updateDrinkVariantChecked, deleteDrinkVariant, lookupBarcode, loadDrinksByIds, searchDrinks } from "../data/sharedDirectories.js";
-import { normalizeForDuplicateCheck, makeSearchMatcher, entityNames, drinkSummaryParts, drinkTypeLabel } from "../utils.js";
+import { createDrinkQuiet, updateDrink, deleteDrink, searchDrinks } from "../data/sharedDirectories.js";
+import { normalizeForDuplicateCheck, makeSearchMatcher, entityNames, drinkSummaryParts, drinkTypeLabel, SERVING_MODE_OPTIONS, sanitizeDecimalText } from "../utils.js";
 import { findSimilarNames } from "../similarNames.js";
 import { DuplicateBox, ExistingEntityRow, NotSameCheckbox, duplicateNoteStyle } from "./DuplicateWarning.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
@@ -62,24 +61,8 @@ function StepShell({ step, totalSteps, title, onBack, onPrevious, children, foot
 const inputStyle = { width: "100%", boxSizing: "border-box", padding: "12px 14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, color: COLORS.ink, fontSize: "14px" };
 const labelStyle = { fontSize: "12px", fontWeight: 600, color: COLORS.inkSoft, marginBottom: "8px", display: "block" };
 
-// Un code-barre ne désigne qu'UN conditionnement d'UN produit (contrainte d'unicité en base). Quand
-// l'écriture est refusée, on dit pourquoi — et, si le code est déjà pris, par quel produit.
-async function describeVariantError(error, barcode) {
-  if (error.code === "23505") {
-    let ownerName = null;
-    const found = barcode ? await lookupBarcode(barcode) : null;
-    if (found?.productId) {
-      const [owner] = await loadDrinksByIds([found.productId]);
-      ownerName = owner?.name || null;
-    }
-    const who = ownerName ? `au produit « ${ownerName} »` : "à un autre produit";
-    return `Ce code-barre est déjà associé ${who}.\nUn code-barre ne peut désigner qu'un seul produit : si c'est le même, abandonne cet ajout. Sinon, vérifie le code, ou laisse le champ code-barre vide pour continuer sans.`;
-  }
-  if (error.code === "42501") {
-    return "Le conditionnement n'a pas pu être enregistré : droits insuffisants pour cette écriture.\nTu peux laisser le champ code-barre vide pour continuer.";
-  }
-  return `Le conditionnement n'a pas pu être enregistré (${error.code || "erreur"}, ${error.message}).\nTu peux laisser le champ code-barre vide pour continuer.`;
-}
+// Nombre saisi au clavier numérique (virgule ou point) → nombre, ou NaN si vide ou illisible.
+const parseDecimal = (text) => parseFloat(String(text).replace(",", "."));
 
 export function SubmitDrinkWizardScreen({ initialName = "", breweriesDirectory, brandsDirectory, onDone, onCancel, onOpenExisting }) {
   const [step, setStep] = useState(1);
@@ -140,13 +123,14 @@ export function SubmitDrinkWizardScreen({ initialName = "", breweriesDirectory, 
   // La case « 0,0% (sans alcool) » a son propre état : avant, elle se déduisait de `abv === "0"`, donc dès qu'on tapait « 0 » (début de « 0,5 »)
   // le champ se bloquait et la case se cochait toute seule — impossible d'encoder un degré entre 0,1 et 0,9 (Mehdi, 2026-11-20).
   const [noAlcohol, setNoAlcohol] = useState(false);
-  const step2Valid = abv.trim().length > 0 && !isNaN(parseFloat(abv));
+  const step2Valid = abv.trim().length > 0 && !isNaN(parseDecimal(abv)) && parseDecimal(abv) <= 100;
 
-  // Page 3 — Code-barre + contenant + volume (facultatif, un seul conditionnement)
-  const [variant, setVariant] = useState({ container: CONTAINER_TYPES[0].code, volumeCl: "", barcode: "" });
-  // Le conditionnement déjà enregistré en base (id + empreinte de ce qui a été saisi) : repasser par
-  // cette étape après un "Précédent" ne doit pas le réinsérer une seconde fois.
-  const [savedVariant, setSavedVariant] = useState(null);
+  // Page 3 — Type de service + volume (facultatifs) : ce sont les valeurs par défaut de la fiche (`default_serving_mode` et `default_volume_cl`, les mêmes que sur la plateforme
+  // de gestion). « Non défini » (vide) au départ : la liste est la même que partout dans l'app (`SERVING_MODE_OPTIONS`).
+  const [serviceMode, setServiceMode] = useState("");
+  const [serviceVolume, setServiceVolume] = useState("");
+  // Ce qui est déjà enregistré en base pour cette étape (empreinte) : repasser par l'étape après un « Précédent » ne réécrit rien si rien n'a changé.
+  const [savedServiceKey, setSavedServiceKey] = useState(null);
 
   // Page 4 — Pays
   const [nationality, setNationality] = useState("");
@@ -248,45 +232,24 @@ export function SubmitDrinkWizardScreen({ initialName = "", breweriesDirectory, 
 
   const goToStep2 = async () => {
     setSubmitting(true);
-    await updateDrink(drinkId, { abv: parseFloat(abv) });
+    await updateDrink(drinkId, { abv: parseDecimal(abv) });
     setSubmitting(false);
     setStep(3);
   };
 
   const goToStep3 = async () => {
-    const hasInput = variant.volumeCl.trim().length > 0 || variant.barcode.trim().length > 0;
-    if (!hasInput) {
-      // Champs vidés après un premier enregistrement : le conditionnement ne doit pas survivre.
-      if (savedVariant) {
-        await deleteDrinkVariant(savedVariant.id);
-        setSavedVariant(null);
-      }
-      setStep(4);
-      return;
-    }
-    const key = JSON.stringify([variant.container, variant.volumeCl.trim(), variant.barcode.trim()]);
-    if (savedVariant && savedVariant.key === key) {
+    // Type de service et volume : valeurs par défaut de la fiche, facultatives. Seul un volume lisible et positif est gardé.
+    const volumeNum = parseDecimal(serviceVolume);
+    const volume = Number.isFinite(volumeNum) && volumeNum > 0 ? volumeNum : null;
+    const key = JSON.stringify([serviceMode, volume]);
+    // Rien de saisi et rien d'enregistré avant : rien à écrire. Même saisie qu'à l'enregistrement précédent : rien à réécrire.
+    if (key === (savedServiceKey ?? JSON.stringify(["", null]))) {
       setStep(4);
       return;
     }
     setSubmitting(true);
-    // Le code-barre à lui seul justifie d'enregistrer le conditionnement. Et surtout : un refus de
-    // la base n'est plus ignoré — avant, le produit se créait normalement et seul le code-barre
-    // disparaissait en silence ; l'utilisateur voit maintenant pourquoi, et reste sur cette étape.
-    const fields = {
-      container: variant.container,
-      volumeMl: variant.volumeCl.trim().length > 0 ? parseFloat(variant.volumeCl) * 10 : null,
-      barcode: variant.barcode.trim() || null,
-      marketCountry: null,
-    };
-    const result = savedVariant ? await updateDrinkVariantChecked(savedVariant.id, fields) : await createDrinkVariantChecked({ drinkId, ...fields });
-    if (result.error) {
-      const message = await describeVariantError(result.error, fields.barcode);
-      setSubmitting(false);
-      notify(message);
-      return;
-    }
-    setSavedVariant({ id: savedVariant ? savedVariant.id : result.variant.id, key });
+    await updateDrink(drinkId, { defaultServingMode: serviceMode || null, defaultVolumeCl: volume });
+    setSavedServiceKey(key);
     setSubmitting(false);
     setStep(4);
   };
@@ -403,13 +366,12 @@ export function SubmitDrinkWizardScreen({ initialName = "", breweriesDirectory, 
         <label style={labelStyle}>Degré d'alcool (% ABV)</label>
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <input
-            type="number"
-            step="0.1"
-            min="0"
-            max="100"
+            type="text"
+            inputMode="decimal"
             value={abv}
-            onChange={(e) => setAbv(e.target.value)}
-            placeholder="Ex : 5"
+            onChange={(e) => setAbv(sanitizeDecimalText(e.target.value, 5))}
+            aria-label="Degré d'alcool (% ABV)"
+            placeholder="0,0"
             disabled={noAlcohol}
             style={{ ...inputStyle, width: "100px", textAlign: "center" }}
             autoFocus
@@ -436,7 +398,7 @@ export function SubmitDrinkWizardScreen({ initialName = "", breweriesDirectory, 
       <StepShell
         step={3}
         totalSteps={5}
-        title="Code-barres"
+        title="Type de service"
         onBack={handleAbandon}
         onPrevious={() => setStep(2)}
         footer={
@@ -447,31 +409,25 @@ export function SubmitDrinkWizardScreen({ initialName = "", breweriesDirectory, 
       >
         <p style={{ fontSize: "12.5px", color: COLORS.inkSoft, marginTop: 0, marginBottom: "16px" }}>Facultatif.</p>
         <div style={{ background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "14px" }}>
-          <div style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
-            <select value={variant.container} onChange={(e) => setVariant((v) => ({ ...v, container: e.target.value }))} style={{ ...inputStyle, flex: 1.4, padding: "10px 8px" }}>
-              {CONTAINER_TYPES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.fr}
+          <div style={{ display: "flex", gap: "8px" }}>
+            <select value={serviceMode} onChange={(e) => setServiceMode(e.target.value)} aria-label="Type de service" style={{ ...inputStyle, flex: 1.4, padding: "10px 8px" }}>
+              <option value="">Non défini</option>
+              {SERVING_MODE_OPTIONS.map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
                 </option>
               ))}
             </select>
             <input
-              type="number"
-              step="0.5"
-              min="0"
-              value={variant.volumeCl}
-              onChange={(e) => setVariant((v) => ({ ...v, volumeCl: e.target.value }))}
+              type="text"
+              inputMode="decimal"
+              value={serviceVolume}
+              onChange={(e) => setServiceVolume(sanitizeDecimalText(e.target.value, 6))}
+              aria-label={type === "Snacks" ? "Poids (g.)" : "Volume (cl.)"}
               placeholder={type === "Snacks" ? "Poids (g.)" : "Volume (cl.)"}
               style={{ ...inputStyle, flex: 1, padding: "10px 8px", textAlign: "center" }}
             />
           </div>
-          <input
-            type="text"
-            value={variant.barcode}
-            onChange={(e) => setVariant((v) => ({ ...v, barcode: e.target.value }))}
-            placeholder="Code-barre (facultatif)"
-            style={{ ...inputStyle, padding: "10px 8px" }}
-          />
         </div>
       </StepShell>
     );

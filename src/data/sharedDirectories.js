@@ -4455,6 +4455,8 @@ function drinkToRow(d, partial = false) {
     abv: d.abv,
     kcal_per_100ml: d.kcalPer100ml,
     volume_cl: d.volumeCl,
+    default_volume_cl: d.defaultVolumeCl,
+    default_serving_mode: d.defaultServingMode,
     gluten_free: d.glutenFree,
     bio: d.bio,
     serving_mode: d.servingMode,
