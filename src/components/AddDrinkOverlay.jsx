@@ -1,7 +1,8 @@
 // ============================================================
 // « Ajouter un produit » par-dessus l'écran en cours — le même assistant que sur BibAtlas (SubmitDrinkWizardScreen), mais ouvert en surcouche
 // plein écran au lieu de changer d'écran, comme AddVenueOverlay pour les lieux. Utilisé par la recherche générale de BibAtlas (onglet Produits)
-// quand le produit cherché n'existe pas (voir AddAfterSearch). Les listes de Produits de BibAtlas, elles, passent par la route « submitDrink » d'App.
+// et par la recherche « Ajouter un Produit » de BibaSolo quand le produit cherché n'existe pas (voir AddAfterSearch). Les listes de Produits de BibAtlas,
+// elles, passent par la route « submitDrink » d'App.
 //
 // `onChosen(drinkId)` : l'identifiant du produit à ouvrir, appelé une fois la surcouche fermée :
 //   - quand le produit vient d'être créé ;
