@@ -371,6 +371,7 @@ export function SubmitDrinkWizardScreen({ initialName = "", breweriesDirectory, 
             value={abv}
             onChange={(e) => setAbv(sanitizeDecimalText(e.target.value, 5))}
             aria-label="Degré d'alcool (% ABV)"
+            placeholder="0,0"
             disabled={noAlcohol}
             style={{ ...inputStyle, width: "100px", textAlign: "center" }}
             autoFocus
