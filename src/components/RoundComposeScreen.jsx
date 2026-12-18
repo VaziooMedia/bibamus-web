@@ -13,7 +13,10 @@ import { BobBadge, DrinkBadges, getDrinkBadgeItems } from "./DrinkDisplay.jsx";
 import { capitalizeFirst, displayedAbv, drinkTypeLabel, isAlcoholicDrink, nextId, makeSearchMatcher, entityNames, flattenMenu, isMenuEntryWithoutFiche, findMenuEntryById, defaultVolumeText, defaultServingModeText, canBeShot, startsAsShot, volumeUnit, SERVING_MODE_OPTIONS, sanitizeDecimalText, sanitizeDigitsText, parsePositiveText, parsePriceText, parseTokensText, stepTokens, formatCount } from "../utils.js";
 import { SpiritKindToggle } from "./SpiritKindToggle.jsx";
 import { loadSalon } from "../data/salons.js";
-import { searchDrinks } from "../data/sharedDirectories.js";
+import { searchDrinks, loadDrinksByIds } from "../data/sharedDirectories.js";
+import { AddAfterSearch } from "./AddAfterSearch.jsx";
+import { AddDrinkOverlay } from "./AddDrinkOverlay.jsx";
+import { notify } from "./MessageToast.jsx";
 import { useBeerDerivatives } from "../hooks/useBeerDerivatives.js";
 import { baseDrinkId, drinkIdWithVariant, isShotEntry } from "../beerDerivatives.js";
 
@@ -312,7 +315,7 @@ function CategoryPill({ label, star = false, active, onClick }) {
   );
 }
 
-export function RoundComposeScreen({ event, mainScrollRef, draftFriends, setDraftFriends, draftOrders, setDraftOrders, activeFriendId, setActiveFriendId, bibros, myBibroCode, onBack, onSeeTicket, onUseBibaBobJoker, onAddBibAtlasProduct }) {
+export function RoundComposeScreen({ event, mainScrollRef, draftFriends, setDraftFriends, draftOrders, setDraftOrders, activeFriendId, setActiveFriendId, bibros, myBibroCode, onBack, onSeeTicket, onUseBibaBobJoker, onAddBibAtlasProduct, breweriesDirectory = [], brandsDirectory = [] }) {
   // Pastille choisie : "all" (Tous), "favorites" (Favoris) ou le nom d'une catégorie.
   const [activePillRaw, setActivePillRaw] = useState("all");
   const [zeroOnly, setZeroOnly] = useState(false);
@@ -339,19 +342,44 @@ export function RoundComposeScreen({ event, mainScrollRef, draftFriends, setDraf
   // Spiritueux dont la fiche a la case « Shot » : pris en shot ou non (au départ : le choix par défaut de la fiche).
   const [bibAtlasAsShot, setBibAtlasAsShot] = useState(false);
   const [bibAtlasSaving, setBibAtlasSaving] = useState(false);
+  // Le texte pour lequel la recherche BibAtlas a répondu : tant qu'il n'est pas celui du champ, la réponse n'est pas à jour, et le cadre « Ce produit n'est pas
+  // encore présent sur BibAtlas ? » ne s'affiche pas. addDrinkName : « Ajouter un produit » ouvert par-dessus le salon (le texte tapé, ou null quand fermé).
+  const [bibAtlasSearchedFor, setBibAtlasSearchedFor] = useState("");
+  const [addDrinkName, setAddDrinkName] = useState(null);
+  const bibAtlasText = bibAtlasQuery.trim();
   useEffect(() => {
     const q = bibAtlasQuery.trim();
     if (q.length < 2) {
       setBibAtlasResults([]);
-      return;
+      setBibAtlasSearchedFor("");
+      return undefined;
     }
+    let cancelled = false;
     const timer = setTimeout(() => {
       // Sans limite explicite : la limite par défaut de searchDrinks, la même que la barre de recherche BibAtlas, « Ajouter un Produit » de
       // BibaSolo et « Me servir » (@Home), pour que tous les produits trouvés s'affichent (une limite à 8 laissait croire qu'il n'y en avait que 8).
-      searchDrinks(q).then(setBibAtlasResults);
+      searchDrinks(q).then((results) => {
+        if (cancelled) return;
+        setBibAtlasResults(results);
+        setBibAtlasSearchedFor(q);
+      });
     }, 350);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [bibAtlasQuery]);
+  // Choisir un produit de BibAtlas : la fiche d'ajout à la carte s'ouvre avec ses valeurs par défaut (volume, type de service, Spiritueux ou Shot, prix à saisir).
+  const pickBibAtlasDrink = (d) => {
+    setBibAtlasPicked(d);
+    // Spiritueux ou Shot : le choix par défaut de la fiche (seul un spiritueux avec la case « Shot » peut être un shot).
+    const asShot = startsAsShot(d);
+    setBibAtlasAsShot(asShot);
+    // Volume et type de service : ceux par défaut du produit (ceux du shot s'il commence en shot). Prix : 0,00 en euros (jamais le prix par défaut), 1 jeton en jetons.
+    setBibAtlasVolume(defaultVolumeText(d, asShot));
+    setBibAtlasServing(defaultServingModeText(d, asShot));
+    setBibAtlasPrice(isJeton ? "1" : "");
+  };
   const [query, setQuery] = useState("");
   const [showBibazard, setShowBibazard] = useState(false);
   const [jokerUnlockedFor, setJokerUnlockedFor] = useState(null); // friendId currently spending their joker
@@ -937,16 +965,7 @@ export function RoundComposeScreen({ event, mainScrollRef, draftFriends, setDraf
               {bibAtlasResults.map((d) => (
                 <button
                   key={d.id}
-                  onClick={() => {
-                    setBibAtlasPicked(d);
-                    // Spiritueux ou Shot : le choix par défaut de la fiche (seul un spiritueux avec la case « Shot » peut être un shot).
-                    const asShot = startsAsShot(d);
-                    setBibAtlasAsShot(asShot);
-                    // Volume et type de service : ceux par défaut du produit (ceux du shot s'il commence en shot). Prix : 0,00 en euros (jamais le prix par défaut), 1 jeton en jetons.
-                    setBibAtlasVolume(defaultVolumeText(d, asShot));
-                    setBibAtlasServing(defaultServingModeText(d, asShot));
-                    setBibAtlasPrice(isJeton ? "1" : "");
-                  }}
+                  onClick={() => pickBibAtlasDrink(d)}
                   style={{ textAlign: "left", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", padding: "10px 12px", cursor: "pointer", display: "flex", alignItems: "center", gap: "10px" }}
                 >
                   <EntityAvatar photoUrl={d.photoUrl} photoEmoji={d.avatarEmoji} size={36} fallbackIcon="bottle" />
@@ -958,7 +977,31 @@ export function RoundComposeScreen({ event, mainScrollRef, draftFriends, setDraf
               ))}
             </div>
           )}
+          {/* Le produit n'existe pas encore sur BibAtlas : même proposition que dans la recherche générale, avec le nom tapé déjà dans l'assistant. */}
+          {bibAtlasSearchedFor === bibAtlasText && bibAtlasText.length >= 2 && !bibAtlasPicked && (
+            <div style={{ marginTop: "12px" }} data-add-drink="1">
+              <AddAfterSearch query={bibAtlasText} onAdd={setAddDrinkName} noun="produit" label="Proposer une boisson" />
+            </div>
+          )}
         </div>
+
+        {addDrinkName !== null && (
+          <AddDrinkOverlay
+            initialName={addDrinkName}
+            breweriesDirectory={breweriesDirectory}
+            brandsDirectory={brandsDirectory}
+            onClose={() => setAddDrinkName(null)}
+            onChosen={async (drinkId) => {
+              // Le produit tout juste créé (ou le produit déjà présent que la personne a touché dans l'assistant) se choisit comme un résultat de recherche : il ne reste que le prix.
+              const [d] = await loadDrinksByIds([drinkId]);
+              if (!d) {
+                notify("Le produit n'a pas pu être rechargé.\nCherche-le dans BibAtlas.");
+                return;
+              }
+              pickBibAtlasDrink(d);
+            }}
+          />
+        )}
 
         {bibAtlasPicked && (
           <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "flex-end", zIndex: 50 }} onClick={() => !bibAtlasSaving && setBibAtlasPicked(null)}>

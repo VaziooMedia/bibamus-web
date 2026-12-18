@@ -2550,6 +2550,8 @@ export default function App() {
               <SalonTabsScreen
                 event={events.find((e) => e.id === activeEventId)}
                 venue={venuesById[events.find((e) => e.id === activeEventId)?.venueId] || null}
+                breweriesDirectory={breweriesDirectory}
+                brandsDirectory={brandsDirectory}
                 onNewRound={startNewRound}
                 onServeHomeDrink={serveHomeDrink}
                 onRemoveHomeDrink={removeHomeDrink}
@@ -2641,6 +2643,8 @@ export default function App() {
                 onSeeTicket={() => setScreen("roundTicket")}
                 onUseBibaBobJoker={(code) => useBibaBobJoker(activeEventId, code)}
                 onAddBibAtlasProduct={(source, volumePrice) => addBibAtlasProduct(currentEvent?.venueId, source, volumePrice)}
+                breweriesDirectory={breweriesDirectory}
+                brandsDirectory={brandsDirectory}
               />
             )}
             {screen === "roundTicket" && currentEvent && (

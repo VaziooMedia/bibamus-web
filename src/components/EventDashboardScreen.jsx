@@ -38,7 +38,7 @@ import { EmptyMenuBadge } from "./EmptyMenuBadge.jsx";
 // du point de vue de la session dans son ensemble.
 const waterAlertSessionInitialized = new Set();
 
-export function EventDashboardScreen({ event, venue, onNewRound, onServeHomeDrink, onRemoveHomeDrink, onRecordPersonalDrink, onRemovePersonalDrink, onManageMenu, onBack, updateEvent, myName, profile, myUserId, myBibroCode, bibros, onCloseEvent, onOpenSettings, onOpenVenue, onOpenWaterAlertSettings, onDeleteRound, onEditRound, onActivateBibaBob, onDeactivateBibaBob, onGoToBibaMusic, onGoToBibaPlay, onGoToDrinkCheck, onLeaveSalon, onAddStory, onOpenStoryAuthor, onPayTabAmount, tabBar, tokButton }) {
+export function EventDashboardScreen({ event, venue, onNewRound, onServeHomeDrink, onRemoveHomeDrink, onRecordPersonalDrink, onRemovePersonalDrink, onManageMenu, onBack, updateEvent, myName, profile, myUserId, myBibroCode, bibros, onCloseEvent, onOpenSettings, onOpenVenue, onOpenWaterAlertSettings, onDeleteRound, onEditRound, onActivateBibaBob, onDeactivateBibaBob, onGoToBibaMusic, onGoToBibaPlay, onGoToDrinkCheck, onLeaveSalon, onAddStory, onOpenStoryAuthor, onPayTabAmount, breweriesDirectory = [], brandsDirectory = [], tabBar, tokButton }) {
   const drinksDirectory = useTargetedDrinks(venue?.menu);
   // Les dérivés (Mazout, Tango…) : leur énergie propre et leur nom ne sont connus qu'une fois la liste lue ; et, pour « Ajouter une boisson
   // hors tournée », ceux que chaque produit de la carte peut devenir (pastilles de PersonalDrinkRow).
@@ -1920,6 +1920,8 @@ export function EventDashboardScreen({ event, venue, onNewRound, onServeHomeDrin
           onServe={onServeHomeDrink}
           onRemove={onRemoveHomeDrink}
           onClose={() => setHomeServeOpen(false)}
+          breweriesDirectory={breweriesDirectory}
+          brandsDirectory={brandsDirectory}
         />
       )}
 
