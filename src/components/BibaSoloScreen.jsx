@@ -50,6 +50,7 @@ import { DrinkCheckScreen } from "./DrinkCheckScreen.jsx";
 import { AiIcon } from "./AiIcon.jsx";
 import { AddAfterSearch } from "./AddAfterSearch.jsx";
 import { AddVenueOverlay } from "./AddVenueOverlay.jsx";
+import { AddDrinkOverlay } from "./AddDrinkOverlay.jsx";
 import { SpiritKindToggle } from "./SpiritKindToggle.jsx";
 import { BeerDerivativePills } from "./BeerDerivativePills.jsx";
 import { useBeerDerivatives, useBeerDerivativeList } from "../hooks/useBeerDerivatives.js";
@@ -305,7 +306,7 @@ function MenuItemBlock({ item, onClick }) {
 
 // Écran d'ajout — recherche une boisson, prix obligatoire. Le lieu est fixé une fois sur la
 // page principale de BibaSolo et appliqué automatiquement ici, sans le redemander à chaque verre.
-function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActive = false, defaultCurrency = "euro", onDone, onBack, onAddDrink = null }) {
+function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActive = false, defaultCurrency = "euro", onDone, onBack, onAddDrink = null, breweriesDirectory = [], brandsDirectory = [] }) {
   const [query, setQuery] = useState("");
   const [selectedDrink, setSelectedDrink] = useState(null);
   const [volume, setVolume] = useState("");
@@ -382,18 +383,32 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
   const q = query.trim();
   const [rawDrinkResults, setRawDrinkResults] = useState([]);
   const drinkResults = bibaZeroActive ? rawDrinkResults.filter((d) => !isAlcoholicDrink(d)) : rawDrinkResults;
+  // Le texte pour lequel la recherche a répondu : tant qu'il n'est pas celui du champ, la réponse n'est pas à jour, et le bloc « Ce produit n'est pas encore
+  // présent sur BibAtlas ? » ne s'affiche pas (comme dans la recherche de lieu plus bas et dans la recherche générale de BibAtlas).
+  const [drinksSearchedFor, setDrinksSearchedFor] = useState("");
+  // « Ajouter un produit » ouvert par-dessus BibaSolo (le texte tapé, ou null quand fermé) ; le produit créé devient le verre en cours d'ajout.
+  const [addDrinkName, setAddDrinkName] = useState(null);
   useEffect(() => {
     if (q.length < 2) {
       setRawDrinkResults([]);
-      return;
+      setDrinksSearchedFor("");
+      return undefined;
     }
+    let cancelled = false;
     const timer = setTimeout(() => {
       // Sans limite explicite : la même recherche, avec la même limite par défaut, que la barre de recherche BibAtlas (SearchScreen),
       // pour que tous les produits trouvés s'affichent (une limite à 8 laissait croire qu'il n'y en avait que 8).
-      searchDrinks(query.trim()).then(setRawDrinkResults);
+      searchDrinks(q).then((results) => {
+        if (cancelled) return;
+        setRawDrinkResults(results);
+        setDrinksSearchedFor(q);
+      });
     }, 350);
-    return () => clearTimeout(timer);
-  }, [q, query]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [q]);
 
   // Produits génériques — chargés une fois, filtrés côté client sur la recherche tapée.
   const [genericDrinks, setGenericDrinks] = useState([]);
@@ -517,7 +532,8 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
               </div>
 
               {query.length >= 2 ? (
-                drinkResults.length > 0 ? (
+                <>
+                {drinkResults.length > 0 ? (
                   <div style={{ marginBottom: "18px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "0 12px" }}>
                     {drinkResults.map((d, i) => (
                       <button
@@ -552,7 +568,14 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
                   </div>
                 ) : (
                   <p style={{ fontSize: "13px", color: COLORS.inkSoft, textAlign: "center", margin: "0 0 18px" }}>Aucun résultat.</p>
-                )
+                )}
+                {/* Le produit n'existe pas encore sur BibAtlas : même proposition que dans la recherche générale, avec le nom tapé déjà dans l'assistant. */}
+                {drinksSearchedFor === q && q.length >= 2 && (
+                  <div style={{ marginBottom: "18px" }} data-add-drink="1">
+                    <AddAfterSearch query={q} onAdd={setAddDrinkName} noun="produit" label="Proposer une boisson" />
+                  </div>
+                )}
+                </>
               ) : (
                 <>
               {visibleRecentDrinks.length > 0 && (
@@ -937,6 +960,29 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
       )}
 
       <PageFooterNav onBack={onBack} />
+
+      {addDrinkName !== null && (
+        <AddDrinkOverlay
+          initialName={addDrinkName}
+          breweriesDirectory={breweriesDirectory}
+          brandsDirectory={brandsDirectory}
+          onClose={() => setAddDrinkName(null)}
+          onChosen={async (drinkId) => {
+            // Le produit tout juste créé (ou le produit déjà présent que la personne a touché dans l'assistant) devient le verre en cours d'ajout : il ne reste que le prix.
+            const [d] = await loadDrinksByIds([drinkId]);
+            if (!d) {
+              notify("Le produit n'a pas pu être rechargé.\nCherche-le dans BibAtlas.");
+              return;
+            }
+            // BibaZERO actif : un produit alcoolisé n'est pas proposé ici (même règle que les résultats de la recherche) ; il reste ajouté à BibAtlas.
+            if (bibaZeroActive && isAlcoholicDrink(d)) {
+              notify("BibaZERO est actif.\nCe produit contient de l'alcool, il n'est pas ajouté à ton verre.");
+              return;
+            }
+            selectDrink(d);
+          }}
+        />
+      )}
 
       {scannerOpen && (
         <BarcodeScannerModal
@@ -1574,7 +1620,7 @@ function SoloJetonsBlock({ balance, spent, busy, error, onAdjust, onBuy }) {
   );
 }
 
-export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDrink, onCheckDrink, onCheckConfirmed, onOpenDrink, onBack, onAddDrink, startInHistory = false, onHistoryOpenChange }) {
+export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDrink, onCheckDrink, onCheckConfirmed, onOpenDrink, onBack, onAddDrink, breweriesDirectory = [], brandsDirectory = [], startInHistory = false, onHistoryOpenChange }) {
   const [checkins, setCheckins] = useState(null); // période en cours (de 6 h à 6 h) : c'est elle que comptent les compteurs
   const [previousCheckins, setPreviousCheckins] = useState(null); // période d'avant, affichée grisée sous la liste
   const [previousPeriodStart, setPreviousPeriodStart] = useState(null); // début (6 h) de la période d'avant : sa date s'affiche dans la barre de séparation
@@ -1945,6 +1991,8 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
         bibaZeroActive={!!bibaZero}
         defaultCurrency={jetonsOn ? "jeton" : "euro"}
         onAddDrink={onAddDrink}
+        breweriesDirectory={breweriesDirectory}
+        brandsDirectory={brandsDirectory}
         onBack={() => setAdding(false)}
         onDone={() => {
           setAdding(false);

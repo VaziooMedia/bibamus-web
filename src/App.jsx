@@ -4059,6 +4059,8 @@ export default function App() {
               <BibaSoloScreen
                 myUserId={session.user.id}
                 myBibroCode={profile.myBibroCode}
+                breweriesDirectory={breweriesDirectory}
+                brandsDirectory={brandsDirectory}
                 onAddDrink={() => {
                   setSubmitInitialName("");
                   setScreen("submitDrink");
