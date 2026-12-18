@@ -21,6 +21,8 @@ import { useBeerDerivatives } from "../hooks/useBeerDerivatives.js";
 import { drinkLabel, volumeAfterVariantChange } from "../beerDerivatives.js";
 import { drinkTypeLabel, isAlcoholicDrink, findEntryForEvent, canBeShot, startsAsShot, volumeUnit, formatQuantity } from "../utils.js";
 import { searchDrinks, loadDrinksByIds } from "../data/sharedDirectories.js";
+import { AddAfterSearch } from "./AddAfterSearch.jsx";
+import { AddDrinkOverlay } from "./AddDrinkOverlay.jsx";
 
 const volumeLabel = (cl, type) => (cl != null ? ` ${formatQuantity(cl)} ${volumeUnit(type)}` : "");
 
@@ -69,7 +71,7 @@ const defaultVolumeText = (drink, asShot = false) => {
 const knownServingMode = (mode) => (SERVING_MODE_OPTIONS.some(([key]) => key === mode) ? mode : "");
 const defaultServingMode = (drink, asShot = false) => (asShot ? knownServingMode(drink?.defaultShotServingMode) : "") || knownServingMode(drink?.defaultServingMode);
 
-export function HomeServeSheet({ event, myBibroCode, myPaused, zeroMode, onServe, onRemove, onClose }) {
+export function HomeServeSheet({ event, myBibroCode, myPaused, zeroMode, onServe, onRemove, onClose, breweriesDirectory = [], brandsDirectory = [] }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [picked, setPicked] = useState(null);
@@ -84,18 +86,32 @@ export function HomeServeSheet({ event, myBibroCode, myPaused, zeroMode, onServe
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scanNotice, setScanNotice] = useState(null);
 
+  // Le texte pour lequel la recherche a répondu : tant qu'il n'est pas celui du champ, la réponse n'est pas à jour, et le cadre « Ce produit n'est pas encore
+  // présent sur BibAtlas ? » ne s'affiche pas. addDrinkName : « Ajouter un produit » ouvert par-dessus la fenêtre (le texte tapé, ou null quand fermé).
+  const [searchedFor, setSearchedFor] = useState("");
+  const [addDrinkName, setAddDrinkName] = useState(null);
+  const queryText = query.trim();
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
       setResults([]);
-      return;
+      setSearchedFor("");
+      return undefined;
     }
+    let cancelled = false;
     const timer = setTimeout(() => {
       // Sans limite explicite : la limite par défaut de searchDrinks, la même que la barre de recherche BibAtlas et « Ajouter un Produit »
       // de BibaSolo, pour que tous les produits trouvés s'affichent (une limite à 8 laissait croire qu'il n'y en avait que 8).
-      searchDrinks(q).then(setResults);
+      searchDrinks(q).then((found) => {
+        if (cancelled) return;
+        setResults(found);
+        setSearchedFor(q);
+      });
     }, 350);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [query]);
 
   // Les dérivés de la bière choisie ; un dérivé n'est actif que s'il fait partie de ceux proposés pour ce produit.
@@ -264,6 +280,13 @@ export function HomeServeSheet({ event, myBibroCode, myPaused, zeroMode, onServe
             </div>
           )}
 
+          {/* Le produit n'existe pas encore sur BibAtlas : même proposition que dans la recherche générale, avec le nom tapé déjà dans l'assistant. */}
+          {!picked && !myPaused && searchedFor === queryText && queryText.length >= 2 && (
+            <div style={{ marginTop: "12px" }} data-add-drink="1">
+              <AddAfterSearch query={queryText} onAdd={setAddDrinkName} noun="produit" label="Proposer une boisson" />
+            </div>
+          )}
+
           {picked && (
             <div style={{ marginTop: "12px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "14px" }}>
               <div style={{ fontWeight: 700, fontSize: "15px", marginBottom: "10px" }}>{picked.name}</div>
@@ -361,6 +384,11 @@ export function HomeServeSheet({ event, myBibroCode, myPaused, zeroMode, onServe
         </div>
       </div>
       {scannerOpen && <BarcodeScannerModal myBibroCode={myBibroCode} onClose={() => setScannerOpen(false)} onFoundDrink={pickScanned} />}
+      {/* Le produit tout juste créé (ou le produit déjà présent que la personne a touché dans l'assistant) se choisit comme une boisson reconnue par le scan :
+          il ne reste que le volume et le type de service. BibaZERO actif : un produit alcoolisé n'est pas proposé, et on le dit (même message que pour le scan). */}
+      {addDrinkName !== null && (
+        <AddDrinkOverlay initialName={addDrinkName} breweriesDirectory={breweriesDirectory} brandsDirectory={brandsDirectory} onClose={() => setAddDrinkName(null)} onChosen={pickScanned} />
+      )}
     </>
   );
 }
