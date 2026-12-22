@@ -143,6 +143,28 @@ export async function loadNearbyEvents(lat, lng, radiusMeters = 25000, { days = 
   return { events, error: false };
 }
 
+// Les prochains événements d'UN lieu (bloc « Prochains événements » de sa fiche), du plus proche au plus lointain. Rend { events, error }.
+// Lecture directe de la table (les comptes connectés lisent les événements publiés), sans nouvelle fonction SQL : même règle que `get_nearby_events`, un événement reste là
+// jusqu'à son heure de fin (6 heures après son début s'il n'en a pas). Chaque événement reçoit `venue` (le lieu de la fiche) : il s'ouvre comme dans la liste de BibaCal.
+export async function loadVenueUpcomingEvents(venue, { limit = 20 } = {}) {
+  if (!venue || !venue.id) return { events: [], error: false };
+  const nowIso = new Date().toISOString();
+  const sinceIso = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase
+    .from("events_directory")
+    .select("id, venue_id, title, description, categories, starts_at, ends_at, time_mode, link_url, image_url")
+    .eq("venue_id", venue.id)
+    .eq("status", "published")
+    .or(`ends_at.gte.${nowIso},and(ends_at.is.null,starts_at.gte.${sinceIso})`)
+    .order("starts_at", { ascending: true })
+    .limit(limit);
+  if (error) {
+    console.error("loadVenueUpcomingEvents:", error);
+    return { events: [], error: true };
+  }
+  return { events: (data || []).map((row) => ({ ...rowToEvent(row), venue })), error: false };
+}
+
 /* ---------------- PARTICIPATION : LE VERRE QUI SE REMPLIT (SQL 8) ----------------
    Décidé par Mehdi le 2026-12-22 : pas de « Je participe / Je ne participe pas / Peut-être » à la Facebook, mais un verre qui se remplit (un seul geste), et la liste de TOUS
    les participants avec leur nombre. Table `event_participations` fermée, tout passe par les fonctions `set_event_participation`, `get_event_participation` et

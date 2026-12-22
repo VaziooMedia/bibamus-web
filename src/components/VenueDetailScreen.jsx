@@ -16,6 +16,7 @@ import { OpeningHoursDisplay } from "./OpeningHoursDisplay.jsx";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
 import { ClaimModal } from "./ClaimModal.jsx";
 import { EntityPulseSection } from "./EntityPulseSection.jsx";
+import { VenueEventsBlock } from "./VenueEventsBlock.jsx";
 import { VenueRatingDisplay } from "./VenueRatingDisplay.jsx";
 import { VenueNotesSection } from "./VenueNotesSection.jsx";
 import { loadVenueTopDrinks, loadDrinksByIds, loadMyStatsForVenue, toggleFollowVenue, loadVenueFollowStatus, loadBreweryLinkedToVenue } from "../data/sharedDirectories.js";
@@ -642,7 +643,9 @@ export function VenueDetailScreen({ venue, myBibroCode, myUserId, onToggleLike, 
       </div>
 
 
-      {/* Plus de blocs « Prochains évènements » ni « Médias » (Mehdi, 2026-11-21) : ils n'étaient que des cases « Bientôt disponible ». Quand ils reviendront, ils ne s'afficheront que s'il y a au moins un évènement / un média. */}
+      {/* Bloc « Prochains événements » (Mehdi, 2026-12-22) : il n'apparaît que s'il y a au moins un événement à venir (voir VenueEventsBlock). Le bloc « Médias » n'est pas revenu
+          (retiré le 2026-11-21 : il n'était qu'une case « Bientôt disponible » ; quand il reviendra, il ne s'affichera que s'il y a au moins un média). */}
+      <VenueEventsBlock venue={venue} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "40px" }}>
         {claimsEnabled && (
         <button
