@@ -35,28 +35,28 @@ const capitalize = (text) => (text ? text.charAt(0).toUpperCase() + text.slice(1
 
 export const dayKey = (date) => dayKeyFormat.format(date); // « 2026-12-26 »
 export const formatTime = (date) => timeFormat.format(date); // « 21:00 »
-export const formatHourH = (date) => timeFormat.format(date).replace(":", "H"); // « 21H00 » (heure de départ d'un événement sans heures)
 export const formatDayLong = (date) => capitalize(dayLongFormat.format(date)); // « Samedi 26 décembre »
 export const formatDayShort = (date) => dayShortFormat.format(date); // « 16 févr. »
 
-// Les événements sans heures (« time_mode » : day, evening, day_evening ; voir docs/DATABASE.md) : la plateforme de gestion fixe le début et la fin
-// (jour : minuit à minuit ; soirée : 18 h → 6 h le lendemain du dernier jour ; journée + soirée : minuit → 6 h le lendemain du dernier jour).
+// Les heures d'un événement (colonne « time_mode », voir docs/DATABASE.md) : « hours » = début et fin saisis ; les autres valeurs (day_evening aujourd'hui ; day et evening
+// pour d'anciens événements) = pas d'heure de fin : la plateforme de gestion garde le début tapé et fixe la fin au lendemain du dernier jour (minuit pour « day », 6 h sinon).
 export const TIME_MODE_LABELS = { day: "Toute la journée", evening: "Toute la soirée", day_evening: "Journée + soirée" };
 export const hasHours = (event) => event.timeMode === "hours";
+// Une heure de fin saisie : la ligne d'heure est « De 21:00 à 23:30 » ; sinon « À partir de 21:00 » (un événement « hours » sans fin compte aussi comme « sans heure de fin »).
+export const hasEndHour = (event) => hasHours(event) && !!event.endsAt;
 
-// Le dernier jour d'un événement sans heures. La fin tombe le lendemain à minuit ou à 6 h : 7 heures plus tôt, on est bien le dernier jour,
-// changement d'heure compris.
-export const lastDayOf = (event) => (hasHours(event) || !event.endsAt ? null : new Date(event.endsAt.getTime() - 7 * 60 * 60 * 1000));
+// Le dernier jour d'un événement sans heure de fin. La fin tombe le lendemain à minuit ou à 6 h : 12 heures plus tôt, on est bien le dernier jour,
+// changement d'heure compris (7 heures se trompaient le 30 octobre 2027).
+export const lastDayOf = (event) => (hasHours(event) || !event.endsAt ? null : new Date(event.endsAt.getTime() - 12 * 60 * 60 * 1000));
 export const isMultiDay = (event) => {
   const last = lastDayOf(event);
   return !!last && dayKey(last) !== dayKey(event.startsAt);
 };
 
-// L'heure de départ d'un événement sans heures, au format « À partir de 00H00 » (journée et journée + soirée : minuit ; soirée : 18H00).
-// Décidé par Mehdi le 2026-12-22 à la place de « Toute la journée / Toute la soirée / Journée + soirée ».
-export const fromTimeText = (event) => `À partir de ${formatHourH(event.startsAt)}`;
+// L'heure de départ d'un événement sans heure de fin, au format « À partir de 21:00 » (décidé par Mehdi le 2026-12-22 : l'heure est tapée à l'encodage, écrite « 00:00 » partout).
+export const fromTimeText = (event) => `À partir de ${formatTime(event.startsAt)}`;
 
-// Ce qui remplace l'heure dans la liste : « À partir de 00H00 », ou « À partir de 00H00, jusqu'au 16 févr. » sur plusieurs jours.
+// Ce qui remplace l'heure dans la liste : « À partir de 21:00 », ou « À partir de 00:00, jusqu'au 16 févr. » sur plusieurs jours.
 export const timeModeText = (event) => fromTimeText(event) + (isMultiDay(event) ? `, jusqu'au ${formatDayShort(lastDayOf(event))}` : "");
 
 // Le jour qui suit une clé « AAAA-MM-JJ » (calcul sur le calendrier, sans heure : pas de souci de changement d'heure).
