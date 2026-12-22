@@ -82,10 +82,30 @@ export function groupEventsByDay(events, now = new Date()) {
   return groups;
 }
 
+// Un événement sans lieu de BibAtlas (« autre endroit » : la Ville de Malmedy pour le Carnaval, un marché de Noël…) porte lui-même son nom (facultatif), sa commune et,
+// s'il y en a une, son adresse ; l'app lui fabrique un faux lieu (`isPlace`, sans identifiant) pour que les listes et la fiche le montrent comme les autres.
+// Sans nom, le nom du lieu reste vide et seule la commune s'affiche.
+function placeToVenue(row) {
+  return {
+    id: null,
+    isPlace: true,
+    name: row.place_name || "",
+    streetName: row.place_street || "",
+    streetNumber: row.place_street_number || "",
+    postalCode: row.place_postal_code || "",
+    city: row.place_city || "",
+    village: null,
+    country: "Belgique",
+    profilePhotoUrl: null,
+    avatarEmoji: null,
+  };
+}
+
 function rowToEvent(row) {
   return {
     id: row.id,
-    venueId: row.venue_id,
+    venueId: row.venue_id || null,
+    place: row.venue_id ? null : placeToVenue(row),
     title: row.title,
     description: row.description || "",
     categories: Array.isArray(row.categories) ? row.categories.filter((c) => typeof c === "string" && c !== "") : [],
@@ -107,10 +127,12 @@ export async function loadNearbyEvents(lat, lng, radiusMeters = 25000, { days = 
     return { events: [], error: true };
   }
   const rows = (data || []).map(rowToEvent);
-  const venues = await loadVenuesByIds(rows.map((e) => e.venueId));
-  // `loadVenuesByIds` rend une liste vide à la moindre erreur : des événements sans aucun lieu relu valent une erreur, pas une liste vide.
-  if (rows.length > 0 && venues.length === 0) return { events: [], error: true };
+  const venueIds = rows.filter((e) => e.venueId).map((e) => e.venueId);
+  const venues = venueIds.length > 0 ? await loadVenuesByIds(venueIds) : [];
+  // `loadVenuesByIds` rend une liste vide à la moindre erreur : des événements de lieux sans aucun lieu relu valent une erreur, pas une liste vide.
+  if (venueIds.length > 0 && venues.length === 0) return { events: [], error: true };
   const venueById = new Map(venues.map((v) => [v.id, v]));
-  const events = rows.filter((e) => venueById.has(e.venueId)).map((e) => ({ ...e, venue: venueById.get(e.venueId) }));
+  // Un événement de lieu dont le lieu ne se laisse pas relire est écarté ; un « autre endroit » n'a pas besoin de lieu.
+  const events = rows.filter((e) => e.place || venueById.has(e.venueId)).map((e) => ({ ...e, venue: e.place || venueById.get(e.venueId) }));
   return { events, error: false };
 }

@@ -148,6 +148,8 @@ function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) 
   const categoryNames = eventCategoryNames(event, categoryList);
   const venue = event.venue;
   const address = [venueStreetLine(venue), venuePostalCityLine(venue)].filter(Boolean).join("\n");
+  // Sans nom, la commune sert de titre : on ne la répète pas dans l'adresse tant qu'il n'y a ni rue ni code postal.
+  const placeAddress = venue.isPlace ? [venueStreetLine(venue), venue.name || venue.streetName || venue.postalCode ? venuePostalCityLine(venue) : ""].filter(Boolean).join("\n") : "";
   const timeLine = !hasHours(event) ? TIME_MODE_LABELS[event.timeMode] : event.endsAt ? `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}` : `À ${formatTime(event.startsAt)}`;
   const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   const dayLine = isMultiDay(event) ? `Du ${lower(formatDayLong(event.startsAt))} au ${lower(formatDayLong(lastDayOf(event)))}` : formatDayLong(event.startsAt);
@@ -181,20 +183,32 @@ function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) 
           {infoRow("calendar", dayLine)}
           {infoRow("clock", timeLine)}
 
-          <button
-            type="button"
-            data-event-venue={venue.id}
-            onClick={() => onOpenVenue(venue.id)}
-            style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", textAlign: "left", cursor: "pointer", color: COLORS.ink }}
-          >
-            <EntityAvatar photoUrl={venue.profilePhotoUrl} photoEmoji={venue.avatarEmoji} size={44} />
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700 }}>{venue.name}</span>
-              {address && <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, whiteSpace: "pre-line" }}>{address}</span>}
-              {event.distanceMeters != null && <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px" }}>À {formatDistance(event.distanceMeters)}</span>}
-            </span>
-            <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
-          </button>
+          {/* Un lieu de BibAtlas ouvre sa fiche ; un « autre endroit » (nom, commune, adresse) n'en a pas : même cadre, sans flèche ni clic. */}
+          {venue.isPlace ? (
+            <div data-event-place style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box", color: COLORS.ink }}>
+              <EntityAvatar photoUrl={null} photoEmoji={null} size={44} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700 }}>{venue.name || venue.city}</span>
+                {placeAddress && <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, whiteSpace: "pre-line" }}>{placeAddress}</span>}
+                {event.distanceMeters != null && <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px" }}>À {formatDistance(event.distanceMeters)}</span>}
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              data-event-venue={venue.id}
+              onClick={() => onOpenVenue(venue.id)}
+              style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", textAlign: "left", cursor: "pointer", color: COLORS.ink }}
+            >
+              <EntityAvatar photoUrl={venue.profilePhotoUrl} photoEmoji={venue.avatarEmoji} size={44} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700 }}>{venue.name}</span>
+                {address && <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, whiteSpace: "pre-line" }}>{address}</span>}
+                {event.distanceMeters != null && <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px" }}>À {formatDistance(event.distanceMeters)}</span>}
+              </span>
+              <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
+            </button>
+          )}
 
           {event.description && <p style={{ margin: "0 0 18px", fontSize: "14px", lineHeight: 1.5, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{event.description}</p>}
 
