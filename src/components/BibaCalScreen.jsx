@@ -17,7 +17,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, loadNearbyEvents } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasHours, isMultiDay, lastDayOf, loadNearbyEvents, TIME_MODE_LABELS, timeModeText } from "../data/bibaCal.js";
 import { venueStreetLine, venuePostalCityLine } from "../utils.js";
 
 // Le rayon se règle au curseur, de 5 à 100 km (100 km : le plafond de la fonction `get_nearby_events`), par pas de 5 ; 25 km au départ.
@@ -113,7 +113,8 @@ function RadiusSlider({ value, onCommit }) {
   );
 }
 
-// Une ligne d'événement : le rond du lieu, le titre, « lieu · commune », puis l'heure (ou « En cours »), les catégories (« Souper + Concert + Soirée DJ ») et la distance.
+// Une ligne d'événement : le rond du lieu, le titre, « lieu · commune », puis l'heure (ou « En cours » ; « Toute la journée », « Toute la soirée », « Journée + soirée » sans heures),
+// les catégories (« Souper + Concert + Soirée DJ ») et la distance.
 // Cette dernière ligne peut passer sur deux lignes : plusieurs catégories ne cachent jamais la distance.
 function EventRow({ event, categoryList, now, last, onClick }) {
   const started = event.startsAt <= now;
@@ -131,7 +132,7 @@ function EventRow({ event, categoryList, now, last, onClick }) {
         <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{where}</span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px", overflowWrap: "anywhere" }}>
-          <span style={{ color: COLORS.amber, fontWeight: 700 }}>{started ? "En cours" : formatTime(event.startsAt)}</span>
+          <span style={{ color: COLORS.amber, fontWeight: 700 }}>{!hasHours(event) ? timeModeText(event) : started ? "En cours" : formatTime(event.startsAt)}</span>
           {categories && ` · ${categories}`}
           {event.distanceMeters != null && ` · ${formatDistance(event.distanceMeters)}`}
         </span>
@@ -147,7 +148,9 @@ function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) 
   const categoryNames = eventCategoryNames(event, categoryList);
   const venue = event.venue;
   const address = [venueStreetLine(venue), venuePostalCityLine(venue)].filter(Boolean).join("\n");
-  const timeLine = event.endsAt ? `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}` : `À ${formatTime(event.startsAt)}`;
+  const timeLine = !hasHours(event) ? TIME_MODE_LABELS[event.timeMode] : event.endsAt ? `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}` : `À ${formatTime(event.startsAt)}`;
+  const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+  const dayLine = isMultiDay(event) ? `Du ${lower(formatDayLong(event.startsAt))} au ${lower(formatDayLong(lastDayOf(event)))}` : formatDayLong(event.startsAt);
   const infoRow = (icon, children) => (
     <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: "8px", fontSize: "14px", color: COLORS.ink }}>
       <span style={{ width: "22px", display: "flex", justifyContent: "center", paddingTop: "1px", flexShrink: 0 }}>
@@ -175,7 +178,7 @@ function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) 
           </div>
           <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.15, margin: "0 0 18px", overflowWrap: "anywhere" }}>{event.title}</h1>
 
-          {infoRow("calendar", formatDayLong(event.startsAt))}
+          {infoRow("calendar", dayLine)}
           {infoRow("clock", timeLine)}
 
           <button

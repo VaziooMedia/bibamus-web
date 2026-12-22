@@ -29,12 +29,30 @@ const TIME_ZONE = "Europe/Brussels";
 const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 const timeFormat = new Intl.DateTimeFormat("fr-BE", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dayLongFormat = new Intl.DateTimeFormat("fr-BE", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long" });
+const dayShortFormat = new Intl.DateTimeFormat("fr-BE", { timeZone: TIME_ZONE, day: "numeric", month: "short" });
 
 const capitalize = (text) => (text ? text.charAt(0).toUpperCase() + text.slice(1) : text);
 
 export const dayKey = (date) => dayKeyFormat.format(date); // « 2026-12-26 »
 export const formatTime = (date) => timeFormat.format(date); // « 21:00 »
 export const formatDayLong = (date) => capitalize(dayLongFormat.format(date)); // « Samedi 26 décembre »
+export const formatDayShort = (date) => dayShortFormat.format(date); // « 16 févr. »
+
+// Les événements sans heures (« time_mode » : day, evening, day_evening ; voir docs/DATABASE.md) : la plateforme de gestion fixe le début et la fin
+// (jour : minuit à minuit ; soirée : 18 h → 6 h le lendemain du dernier jour ; journée + soirée : minuit → 6 h le lendemain du dernier jour).
+export const TIME_MODE_LABELS = { day: "Toute la journée", evening: "Toute la soirée", day_evening: "Journée + soirée" };
+export const hasHours = (event) => event.timeMode === "hours";
+
+// Le dernier jour d'un événement sans heures. La fin tombe le lendemain à minuit ou à 6 h : 7 heures plus tôt, on est bien le dernier jour,
+// changement d'heure compris.
+export const lastDayOf = (event) => (hasHours(event) || !event.endsAt ? null : new Date(event.endsAt.getTime() - 7 * 60 * 60 * 1000));
+export const isMultiDay = (event) => {
+  const last = lastDayOf(event);
+  return !!last && dayKey(last) !== dayKey(event.startsAt);
+};
+
+// Ce qui remplace l'heure dans la liste : « Toute la journée », ou « Toute la journée, jusqu'au 16 févr. » sur plusieurs jours.
+export const timeModeText = (event) => TIME_MODE_LABELS[event.timeMode] + (isMultiDay(event) ? `, jusqu'au ${formatDayShort(lastDayOf(event))}` : "");
 
 // Le jour qui suit une clé « AAAA-MM-JJ » (calcul sur le calendrier, sans heure : pas de souci de changement d'heure).
 const nextDayKey = (key) => {
@@ -73,6 +91,7 @@ function rowToEvent(row) {
     categories: Array.isArray(row.categories) ? row.categories.filter((c) => typeof c === "string" && c !== "") : [],
     startsAt: new Date(row.starts_at),
     endsAt: row.ends_at ? new Date(row.ends_at) : null,
+    timeMode: TIME_MODE_LABELS[row.time_mode] ? row.time_mode : "hours",
     linkUrl: row.link_url || "",
     distanceMeters: row.distance_meters,
   };
