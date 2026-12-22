@@ -1,13 +1,13 @@
 import { supabase } from "../supabaseClient.js";
-import { loadVenuesByIds, loadEventListsOnce } from "./sharedDirectories.js";
+import { loadVenuesByIds, loadEventListsOnce, attachUsernames } from "./sharedDirectories.js";
 import { EVENT_CATEGORIES } from "../constants.js";
 import { EVENT_CATEGORY_LIST_KEY } from "../eventLists.js";
 import { orderedList } from "../venueLists.js";
 
 /* ---------------- BIBACAL : LES ÉVÉNEMENTS PRÈS DE SOI ----------------
    Table `events_directory` et fonction `get_nearby_events` (voir docs/DATABASE.md, « BibaCal ») : un événement est toujours lié à une fiche de lieu
-   de BibAtlas (concert, soirée DJ, souper… de bar au départ), son emplacement est celui du lieu. L'app ne fait que LIRE : les événements s'encodent dans la
-   plateforme de gestion. La fonction ne rend que les événements publiés dont le lieu est visible, du plus proche dans le temps au plus lointain ;
+   de BibAtlas (concert, soirée DJ, souper… de bar au départ), son emplacement est celui du lieu. L'app ne fait que LIRE les événements (ils s'encodent dans la
+   plateforme de gestion) ; seule la participation s'y écrit (voir plus bas). La fonction ne rend que les événements publiés dont le lieu est visible, du plus proche dans le temps au plus lointain ;
    un événement reste affiché jusqu'à son heure de fin (6 heures après son début s'il n'en a pas). */
 
 // Les catégories d'un événement : la liste de départ du code, complétée par la plateforme de gestion (ajoutées, renommées, supprimées, ordre des puces).
@@ -141,4 +141,71 @@ export async function loadNearbyEvents(lat, lng, radiusMeters = 25000, { days = 
   // Un événement de lieu dont le lieu ne se laisse pas relire est écarté ; un « autre endroit » n'a pas besoin de lieu.
   const events = rows.filter((e) => e.place || venueById.has(e.venueId)).map((e) => ({ ...e, venue: e.place || venueById.get(e.venueId) }));
   return { events, error: false };
+}
+
+/* ---------------- PARTICIPATION : LE VERRE QUI SE REMPLIT (SQL 8) ----------------
+   Décidé par Mehdi le 2026-12-22 : pas de « Je participe / Je ne participe pas / Peut-être » à la Facebook, mais un verre qui se remplit (un seul geste), et la liste de TOUS
+   les participants avec leur nombre. Table `event_participations` fermée, tout passe par les fonctions `set_event_participation`, `get_event_participation` et
+   `get_event_participants` (voir docs/DATABASE.md, « BibaCal »). Niveaux : 1 = peut-être (verre au quart), 2 = je compte y aller (à moitié), 3 = j'y serai (plein) ; rien = pas de ligne.
+   Pas de « je ne participe pas » : ne rien faire suffit. « Y vont » = niveaux 2 et 3. */
+
+export const PARTICIPATION_LEVELS = [
+  { level: 1, label: "Peut-être" },
+  { level: 2, label: "Je compte y aller" },
+  { level: 3, label: "J'y serai" },
+];
+export const participationLabel = (level) => (PARTICIPATION_LEVELS.find((l) => l.level === level) || {}).label || "";
+
+// Un geste sur le verre : vide, quart, moitié, plein, puis de nouveau vide.
+export const nextParticipationLevel = (level) => (level >= 3 ? 0 : (level || 0) + 1);
+
+// Les nombres après un changement de niveau (sans repasser par le serveur) : « y vont » = niveaux 2 et 3, « peut-être » = niveau 1.
+export function withParticipationLevel(participation, level) {
+  const before = participation.myLevel || 0;
+  const count = (lvl, kind) => (kind === "going" ? (lvl >= 2 ? 1 : 0) : lvl === 1 ? 1 : 0);
+  return {
+    myLevel: level,
+    goingCount: Math.max(0, participation.goingCount - count(before, "going") + count(level, "going")),
+    maybeCount: Math.max(0, participation.maybeCount - count(before, "maybe") + count(level, "maybe")),
+  };
+}
+
+// Mon niveau et les nombres : { myLevel (0 = aucun), goingCount, maybeCount }, ou null si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé : l'écran ne montre rien).
+export async function loadEventParticipation(eventId) {
+  const { data, error } = await supabase.rpc("get_event_participation", { p_event_id: eventId });
+  if (error) {
+    console.error("loadEventParticipation:", error);
+    return null;
+  }
+  const row = (data || [])[0];
+  if (!row) return null;
+  return { myLevel: row.my_level || 0, goingCount: row.going_count || 0, maybeCount: row.maybe_count || 0 };
+}
+
+// Pose (1 à 3), change ou retire (0) mon niveau. Rend { level } ou { error } : "ended" (événement terminé), "missing" (introuvable ou masqué) ou "failed".
+export async function setEventParticipation(eventId, level) {
+  const { error } = await supabase.rpc("set_event_participation", { p_event_id: eventId, p_level: level > 0 ? level : null });
+  if (!error) return { level };
+  console.error("setEventParticipation:", error);
+  if (error.code === "P0001") return { error: "ended" };
+  if (error.code === "P0002") return { error: "missing" };
+  return { error: "failed" };
+}
+
+// Les participants : moi d'abord, puis mes Bibax confirmés, puis par niveau. Chaque ligne : { userId, level, isBibax, isMe, name, lastName, avatarUrl, username }.
+// Le nom, la photo et le @nom se lisent à part (`get_profiles_basic`, `get_usernames_by_ids`) ; un compte sans fiche lisible reste dans la liste, sans nom.
+// Rend { participants, error } (error vrai si la lecture échoue : la liste est alors vide).
+export async function loadEventParticipants(eventId, { limit = 100, offset = 0 } = {}) {
+  const { data, error } = await supabase.rpc("get_event_participants", { p_event_id: eventId, p_limit: limit, p_offset: offset });
+  if (error) {
+    console.error("loadEventParticipants:", error);
+    return { participants: [], error: true };
+  }
+  const rows = (data || []).map((r) => ({ userId: r.user_id, level: r.level, isBibax: !!r.is_bibax, isMe: !!r.is_me }));
+  if (rows.length === 0) return { participants: [], error: false };
+  const { data: profiles, error: profilesError } = await supabase.rpc("get_profiles_basic", { p_ids: rows.map((r) => r.userId) });
+  if (profilesError) console.error("loadEventParticipants (profils):", profilesError);
+  const byId = Object.fromEntries((profiles || []).map((p) => [p.id, p]));
+  const withNames = rows.map((r) => ({ ...r, name: (byId[r.userId] || {}).display_name || "", lastName: (byId[r.userId] || {}).last_name || "", avatarUrl: (byId[r.userId] || {}).avatar_url || null }));
+  return { participants: await attachUsernames(withNames), error: false };
 }
