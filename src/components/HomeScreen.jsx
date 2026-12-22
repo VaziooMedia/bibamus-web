@@ -66,6 +66,7 @@ export function HomeScreen({
   goToGames,
   goToBibaMeet,
   goToBibaClubs,
+  goToBibaCal,
   goToBibaPulse,
   onOpenPulseEntry,
   bibaPulseVisible = true,
@@ -530,12 +531,12 @@ export function HomeScreen({
       {homeAds.length === 0 && <div style={{ height: "2px", background: COLORS.pinkFluo, margin: "0 -20px 18px" }} />}
       {homeAds.length > 0 && <AdCarousel ads={homeAds} seconds={homeAdSeconds} placement="home" spaceBelow={18} onEmpty={dropHomeAds} />}
 
-      {/* Les six boutons : leur état (Actif / Grisé « Soon » / Masqué) vient de la plateforme de gestion (Système → Affichage), de même que leur ordre et leur sous-titre. Un bouton sans écran dans l'app (Cal, Care, Flash)
+      {/* Les six boutons : leur état (Actif / Grisé « Soon » / Masqué) vient de la plateforme de gestion (Système → Affichage), de même que leur ordre et leur sous-titre. Un bouton sans écran dans l'app (Care, Flash)
           reste grisé même s'il est réglé sur Actif. */}
       {(() => {
         const tiles = [
           { key: "club", name: "Club", subtitle: "Tes Clubs privés et publics", onClick: goToBibaClubs },
-          { key: "cal", name: "Cal", subtitle: "Agenda des events autour de toi" },
+          { key: "cal", name: "Cal", subtitle: "Agenda des events autour de toi", onClick: goToBibaCal },
           { key: "play", name: "Play", subtitle: "Jeux et défis autour d'un verre", onClick: goToGames },
           { key: "meet", name: "Meet", subtitle: "Découvrir et rencontrer des Bibax", onClick: goToBibaMeet },
           { key: "care", name: "Care", subtitle: "Suivi santé" },
