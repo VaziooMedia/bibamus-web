@@ -358,7 +358,7 @@ function EventImage({ url }) {
   );
 }
 
-function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) {
+export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) {
   const [participantsOpen, setParticipantsOpen] = useState(false);
   const [participationTick, setParticipationTick] = useState(0);
   const started = event.startsAt <= now;
