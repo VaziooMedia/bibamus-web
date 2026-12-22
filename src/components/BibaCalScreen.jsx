@@ -17,7 +17,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasHours, isMultiDay, lastDayOf, loadNearbyEvents, TIME_MODE_LABELS, timeModeText } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, fromTimeText, timeModeText } from "../data/bibaCal.js";
 import { venueStreetLine, venuePostalCityLine } from "../utils.js";
 
 // Le rayon se règle au curseur, de 5 à 100 km (100 km : le plafond de la fonction `get_nearby_events`), par pas de 5 ; 25 km au départ.
@@ -132,7 +132,7 @@ function EventRow({ event, categoryList, now, last, onClick }) {
         <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{where}</span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px", overflowWrap: "anywhere" }}>
-          <span style={{ color: COLORS.amber, fontWeight: 700 }}>{!hasHours(event) ? timeModeText(event) : started ? "En cours" : formatTime(event.startsAt)}</span>
+          <span style={{ color: COLORS.amber, fontWeight: 700 }}>{!hasEndHour(event) ? timeModeText(event) : started ? "En cours" : formatTime(event.startsAt)}</span>
           {categories && ` · ${categories}`}
           {event.distanceMeters != null && ` · ${formatDistance(event.distanceMeters)}`}
         </span>
@@ -150,7 +150,7 @@ function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) 
   const address = [venueStreetLine(venue), venuePostalCityLine(venue)].filter(Boolean).join("\n");
   // Sans nom, la commune sert de titre : on ne la répète pas dans l'adresse tant qu'il n'y a ni rue ni code postal.
   const placeAddress = venue.isPlace ? [venueStreetLine(venue), venue.name || venue.streetName || venue.postalCode ? venuePostalCityLine(venue) : ""].filter(Boolean).join("\n") : "";
-  const timeLine = !hasHours(event) ? TIME_MODE_LABELS[event.timeMode] : event.endsAt ? `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}` : `À ${formatTime(event.startsAt)}`;
+  const timeLine = !hasEndHour(event) ? fromTimeText(event) : `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}`;
   const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   const dayLine = isMultiDay(event) ? `Du ${lower(formatDayLong(event.startsAt))} au ${lower(formatDayLong(lastDayOf(event)))}` : formatDayLong(event.startsAt);
   const infoRow = (icon, children) => (
