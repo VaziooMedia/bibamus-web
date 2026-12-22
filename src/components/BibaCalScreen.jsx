@@ -19,6 +19,7 @@ import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile } from "../data/sharedDirectories.js";
 import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, nextParticipationLevel, withParticipationLevel, participationLabel } from "../data/bibaCal.js";
 import { ParticipationGlass } from "./ParticipationGlass.jsx";
+import { downloadEventIcs } from "../data/eventIcs.js";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
 import { ProfileNavContext } from "../contexts.js";
 import { venueStreetLine, venuePostalCityLine } from "../utils.js";
@@ -367,6 +368,13 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   const { myBibroCode } = useContext(ProfileNavContext);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
+  // « Ajouter à mon agenda » : le « + » de la ligne de date télécharge le fichier .ics ; pendant deux secondes et demie il devient un ✓ (pas de message, l'appareil propose déjà d'ouvrir le fichier).
+  const [addedToCalendar, setAddedToCalendar] = useState(false);
+  useEffect(() => {
+    if (!addedToCalendar) return undefined;
+    const timer = setTimeout(() => setAddedToCalendar(false), 2500);
+    return () => clearTimeout(timer);
+  }, [addedToCalendar]);
   const started = event.startsAt <= now;
   const categoryNames = eventCategoryNames(event, categoryList);
   const venue = event.venue;
@@ -376,13 +384,26 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   const timeLine = !hasEndHour(event) ? fromTimeText(event) : `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}`;
   const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   const dayLine = isMultiDay(event) ? `Du ${lower(formatDayLong(event.startsAt))} au ${lower(formatDayLong(lastDayOf(event)))}` : formatDayLong(event.startsAt);
-  const infoRow = (icon, children) => (
+  const infoRow = (icon, children, action = null) => (
     <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: "8px", fontSize: "14px", color: COLORS.ink }}>
       <span style={{ width: "22px", display: "flex", justifyContent: "center", paddingTop: "1px", flexShrink: 0 }}>
         <NavIcon name={icon} size={18} color={COLORS.amber} />
       </span>
-      <span style={{ minWidth: 0 }}>{children}</span>
+      <span style={{ minWidth: 0, flex: action ? 1 : undefined }}>{children}</span>
+      {action}
     </div>
+  );
+  const addToCalendarButton = (
+    <button
+      type="button"
+      data-event-add-calendar
+      title="Ajouter à mon agenda"
+      aria-label="Ajouter à mon agenda"
+      onClick={() => { if (downloadEventIcs(event)) setAddedToCalendar(true); }}
+      style={{ flexShrink: 0, width: "26px", height: "26px", margin: "-3px 0 -3px", padding: 0, borderRadius: "50%", border: `1.5px solid ${COLORS.amber}`, background: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+    >
+      <NavIcon name={addedToCalendar ? "check" : "plus"} size={13} color={COLORS.amber} />
+    </button>
   );
   return createPortal(
     <div
@@ -404,7 +425,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           </div>
           <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.15, margin: "0 0 18px", overflowWrap: "anywhere" }}>{event.title}</h1>
 
-          {infoRow("calendar", dayLine)}
+          {infoRow("calendar", dayLine, addToCalendarButton)}
           {infoRow("clock", timeLine)}
 
           {/* Un lieu de BibAtlas ouvre sa fiche ; un « autre endroit » (nom, commune, adresse) n'en a pas : même cadre, sans flèche ni clic. */}
