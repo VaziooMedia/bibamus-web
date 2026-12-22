@@ -9,7 +9,7 @@
 // ============================================================
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { COLORS, COUNTRY_ISO_CODES } from "../constants.js";
+import { COLORS, COUNTRY_ISO_CODES, EVENT_CATEGORIES } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar, BlockTitle } from "./ui.jsx";
 import { CategoryChips } from "./CheckListParts.jsx";
@@ -17,7 +17,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile } from "../data/sharedDirectories.js";
-import { BIBACAL_CATEGORIES, categoryLabel, formatTime, formatDayLong, groupEventsByDay, loadNearbyEvents } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, loadNearbyEvents } from "../data/bibaCal.js";
 import { venueStreetLine, venuePostalCityLine } from "../utils.js";
 
 // Le rayon se règle au curseur, de 5 à 100 km (100 km : le plafond de la fonction `get_nearby_events`), par pas de 5 ; 25 km au départ.
@@ -113,9 +113,11 @@ function RadiusSlider({ value, onCommit }) {
   );
 }
 
-// Une ligne d'événement : le rond du lieu, le titre, « lieu · commune », puis l'heure (ou « En cours »), la catégorie et la distance.
-function EventRow({ event, now, last, onClick }) {
+// Une ligne d'événement : le rond du lieu, le titre, « lieu · commune », puis l'heure (ou « En cours »), les catégories (« Souper + Concert + Soirée DJ ») et la distance.
+// Cette dernière ligne peut passer sur deux lignes : plusieurs catégories ne cachent jamais la distance.
+function EventRow({ event, categoryList, now, last, onClick }) {
   const started = event.startsAt <= now;
+  const categories = eventCategoryNames(event, categoryList).join(" + ");
   const where = [event.venue.name, event.venue.city].filter(Boolean).join(" · ");
   return (
     <button
@@ -128,10 +130,9 @@ function EventRow({ event, now, last, onClick }) {
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{where}</span>
-        <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px", overflowWrap: "anywhere" }}>
           <span style={{ color: COLORS.amber, fontWeight: 700 }}>{started ? "En cours" : formatTime(event.startsAt)}</span>
-          {" · "}
-          {categoryLabel(event.category)}
+          {categories && ` · ${categories}`}
           {event.distanceMeters != null && ` · ${formatDistance(event.distanceMeters)}`}
         </span>
       </span>
@@ -141,8 +142,9 @@ function EventRow({ event, now, last, onClick }) {
 }
 
 // La fiche d'un événement, en surcouche plein écran par-dessus la liste (qui reste telle quelle dessous).
-function EventDetailOverlay({ event, now, onClose, onOpenVenue }) {
+function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) {
   const started = event.startsAt <= now;
+  const categoryNames = eventCategoryNames(event, categoryList);
   const venue = event.venue;
   const address = [venueStreetLine(venue), venuePostalCityLine(venue)].filter(Boolean).join("\n");
   const timeLine = event.endsAt ? `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}` : `À ${formatTime(event.startsAt)}`;
@@ -166,7 +168,9 @@ function EventDetailOverlay({ event, now, onClose, onOpenVenue }) {
         <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
           <PageHeader onBack={onClose} />
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", margin: "4px 0 10px" }}>
-            <span style={{ background: COLORS.paperAlt, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.ink }}>{categoryLabel(event.category)}</span>
+            {categoryNames.map((name) => (
+              <span key={name} style={{ background: COLORS.paperAlt, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.ink }}>{name}</span>
+            ))}
             {started && <span style={{ background: COLORS.amber, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.paper }}>En cours</span>}
           </div>
           <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.15, margin: "0 0 18px", overflowWrap: "anywhere" }}>{event.title}</h1>
@@ -220,6 +224,7 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
   const [radiusKm, setRadiusKm] = useState(restored ? restored.radiusKm : RADIUS_DEFAULT);
   const [category, setCategory] = useState(restored ? restored.category : "all");
   const [events, setEvents] = useState(restored ? restored.events : null);
+  const [categoryList, setCategoryList] = useState(EVENT_CATEGORIES);
   const [loadFailed, setLoadFailed] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
   const [commune, setCommune] = useState(restored ? restored.commune : "");
@@ -260,6 +265,17 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
       setOrigin({ lat: geo.position.lat, lng: geo.position.lng, label: "" });
     }
   }, [geo.status, geo.position]);
+
+  // La liste des catégories (celle du code, complétée par la plateforme de gestion) : les puces de filtre et les noms affichés.
+  useEffect(() => {
+    let cancelled = false;
+    loadEventCategories().then((list) => {
+      if (!cancelled) setCategoryList(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Les événements autour du point de départ. Au retour d'une fiche, la liste gardée reste affichée pendant la relecture en silence ;
   // un changement de rayon ou de point de départ vide la liste (on ne montre jamais les événements d'un autre rayon).
@@ -305,11 +321,9 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
 
   const now = new Date();
   const all = events || [];
-  const known = BIBACAL_CATEGORIES.map((c) => c.key);
-  const extra = [...new Set(all.map((e) => e.category))].filter((c) => !known.includes(c)).map((c) => ({ key: c, label: categoryLabel(c) }));
-  const categoryChips = [{ key: "all", label: "Tout" }, ...BIBACAL_CATEGORIES, ...extra];
+  const categoryChips = [{ key: "all", label: "Tout" }, ...categoryList.map((c) => ({ key: c.code, label: c.fr }))];
   const activeCategory = categoryChips.some((c) => c.key === category) ? category : "all";
-  const shown = all.filter((e) => activeCategory === "all" || e.category === activeCategory);
+  const shown = all.filter((e) => activeCategory === "all" || e.categories.includes(activeCategory));
   const groups = groupEventsByDay(shown, now);
 
   const noteStyle = { whiteSpace: "pre-line", fontSize: "13px", color: COLORS.inkSoft, margin: "0 0 12px" };
@@ -404,7 +418,7 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
             <div key={group.key} data-cal-day={group.key} style={{ marginBottom: "8px" }}>
               <BlockTitle style={{ marginBottom: "2px" }}>{group.title}</BlockTitle>
               {group.events.map((ev, i) => (
-                <EventRow key={ev.id} event={ev} now={now} last={i === group.events.length - 1} onClick={() => setOpened(ev)} />
+                <EventRow key={ev.id} event={ev} categoryList={categoryList} now={now} last={i === group.events.length - 1} onClick={() => setOpened(ev)} />
               ))}
             </div>
           ))}
@@ -416,6 +430,7 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
       {opened && (
         <EventDetailOverlay
           event={opened}
+          categoryList={categoryList}
           now={now}
           onClose={() => setOpened(null)}
           onOpenVenue={(venueId) => {
