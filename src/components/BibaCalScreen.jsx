@@ -17,7 +17,8 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, fromTimeText, timeModeText } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, nextParticipationLevel, withParticipationLevel, participationLabel } from "../data/bibaCal.js";
+import { ParticipationGlass } from "./ParticipationGlass.jsx";
 import { venueStreetLine, venuePostalCityLine } from "../utils.js";
 
 // Le rayon se règle au curseur, de 5 à 100 km (100 km : le plafond de la fonction `get_nearby_events`), par pas de 5 ; 25 km au départ.
@@ -143,6 +144,209 @@ function EventRow({ event, categoryList, now, last, onClick }) {
 }
 
 // La fiche d'un événement, en surcouche plein écran par-dessus la liste (qui reste telle quelle dessous).
+// Les petits ronds des premiers participants (fiche) : le rond de profil, ou la silhouette Bibamus quand il n'y a pas de photo.
+const PREVIEW_SIZE = 28;
+
+// La participation d'un événement : un verre (un geste : vide, quart, moitié, plein, vide…) et, à côté, ce que dit la liste : « 12 y vont · 3 peut-être » avec les premiers participants (mes Bibax d'abord).
+// Toucher le verre change mon niveau tout de suite (la lecture serveur suit 0,5 s après le dernier geste) ; toucher le reste ouvre la liste de tous les participants.
+// Si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé), rien ne s'affiche.
+const PARTICIPATION_DELAY_MS = 500;
+const PARTICIPATION_ERRORS = {
+  ended: "Cet événement est terminé.",
+  missing: "Cet événement n'est plus disponible.",
+  failed: "Impossible pour le moment.\nRéessaie dans un instant.",
+};
+
+function EventParticipation({ event, onOpenParticipants, refreshKey }) {
+  const [part, setPart] = useState(null); // { myLevel, goingCount, maybeCount }
+  const [preview, setPreview] = useState([]);
+  const [error, setError] = useState("");
+  const confirmed = useRef(null); // le dernier état connu du serveur
+  const pending = useRef(null); // niveau à envoyer { level } (gestes pas encore envoyés)
+  const timer = useRef(null);
+  const live = useRef(true);
+
+  const load = async () => {
+    const p = await loadEventParticipation(event.id);
+    if (!live.current) return;
+    confirmed.current = p;
+    setPart(p);
+    if (p && p.goingCount + p.maybeCount > 0) {
+      const { participants } = await loadEventParticipants(event.id, { limit: 4 });
+      if (live.current) setPreview(participants);
+    } else {
+      setPreview([]);
+    }
+  };
+
+  useEffect(() => {
+    live.current = true;
+    load();
+    return () => {
+      live.current = false;
+      // La fiche se ferme avant l'envoi : le dernier geste part quand même.
+      if (timer.current) clearTimeout(timer.current);
+      if (pending.current) setEventParticipation(event.id, pending.current.level);
+    };
+  }, [event.id, refreshKey]);
+
+  if (!part) return null;
+
+  const send = async () => {
+    timer.current = null;
+    const wanted = pending.current;
+    pending.current = null;
+    if (!wanted) return;
+    const result = await setEventParticipation(event.id, wanted.level);
+    if (!live.current) return;
+    if (result.error) {
+      setError(PARTICIPATION_ERRORS[result.error]);
+      setPart(confirmed.current);
+      return;
+    }
+    await load();
+  };
+
+  const cycle = () => {
+    setError("");
+    const next = nextParticipationLevel(part.myLevel);
+    setPart(withParticipationLevel(part, next));
+    pending.current = { level: next };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(send, PARTICIPATION_DELAY_MS);
+  };
+
+  const total = part.goingCount + part.maybeCount;
+  const countsLine = total === 0 ? "" : [part.goingCount > 0 ? `${part.goingCount} ${part.goingCount === 1 ? "y va" : "y vont"}` : "", part.maybeCount > 0 ? `${part.maybeCount} peut-être` : ""].filter(Boolean).join(" · ");
+  const label = part.myLevel > 0 ? participationLabel(part.myLevel) : "Tu y vas ?";
+  const info = (
+    <>
+      <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+        <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>{label}</span>
+        {countsLine && <span data-participation-counts style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px" }}>{countsLine}</span>}
+      </span>
+      {preview.length > 0 && (
+        <span style={{ display: "flex", alignItems: "center", paddingLeft: `${Math.round(PREVIEW_SIZE / 3)}px` }}>
+          {preview.map((p) => (
+            <span key={p.userId} style={{ marginLeft: `-${Math.round(PREVIEW_SIZE / 3)}px`, display: "flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${COLORS.surfaceAlt}` }}>
+              <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={PREVIEW_SIZE} />
+            </span>
+          ))}
+        </span>
+      )}
+      {total > 0 && <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />}
+    </>
+  );
+  return (
+    <>
+      <div data-event-participation style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "0 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "8px 12px 8px 8px", boxSizing: "border-box" }}>
+        <button
+          type="button"
+          data-participation-glass={part.myLevel}
+          aria-label={part.myLevel > 0 ? `${participationLabel(part.myLevel)} : toucher pour changer` : "Participer : toucher pour remplir le verre"}
+          onClick={cycle}
+          style={{ width: "44px", height: "44px", borderRadius: "50%", border: `2px solid ${part.myLevel > 0 ? COLORS.amber : COLORS.paperAlt}`, background: COLORS.paper, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, cursor: "pointer", flexShrink: 0 }}
+        >
+          <ParticipationGlass level={part.myLevel} size={26} />
+        </button>
+        {total > 0 ? (
+          <button type="button" data-participation-open onClick={onOpenParticipants} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: "10px", background: "none", border: "none", padding: 0, cursor: "pointer", color: COLORS.ink, font: "inherit" }}>
+            {info}
+          </button>
+        ) : (
+          <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: "10px" }}>{info}</div>
+        )}
+      </div>
+      {error && <p data-participation-error style={{ margin: "-10px 0 18px", fontSize: "12.5px", color: COLORS.alert, whiteSpace: "pre-line" }}>{error}</p>}
+    </>
+  );
+}
+
+// La liste de tous les participants d'un événement : moi d'abord, puis mes Bibax, puis par niveau. Une ligne : rond de profil, prénom et nom, @nom, une pastille (Toi, Bibax) et le verre de la personne.
+const PARTICIPANTS_PAGE = 100;
+const pillStyle = { background: COLORS.paperAlt, borderRadius: "999px", padding: "0.25em 0.7em", fontSize: "10.5px", fontWeight: 700, color: COLORS.ink, flexShrink: 0 };
+
+function EventParticipantsOverlay({ event, onClose }) {
+  const [rows, setRows] = useState(null);
+  const [more, setMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadEventParticipants(event.id, { limit: PARTICIPANTS_PAGE, offset: 0 }).then(({ participants, error }) => {
+      if (cancelled) return;
+      setFailed(error);
+      setRows(participants);
+      setMore(participants.length === PARTICIPANTS_PAGE);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [event.id]);
+
+  const loadMore = async () => {
+    setLoadingMore(true);
+    const { participants, error } = await loadEventParticipants(event.id, { limit: PARTICIPANTS_PAGE, offset: rows.length });
+    setLoadingMore(false);
+    if (error) return;
+    setRows((prev) => [...prev, ...participants.filter((p) => !prev.some((q) => q.userId === p.userId))]);
+    setMore(participants.length === PARTICIPANTS_PAGE);
+  };
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-label="Participants"
+      data-event-participants
+      onClick={(e) => e.stopPropagation()}
+      style={{ position: "fixed", inset: 0, zIndex: 3100, background: COLORS.paper, color: COLORS.ink, overflowY: "auto", overscrollBehavior: "contain", display: "flex", justifyContent: "center", fontFamily: "'Work Sans', sans-serif" }}
+    >
+      <div style={{ width: "100%", maxWidth: "480px", minHeight: "100%", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)" }}>
+        <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+          <PageHeader onBack={onClose} />
+          <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.15, margin: "4px 0 4px" }}>Participants</h1>
+          <p style={{ margin: "0 0 16px", fontSize: "13px", color: COLORS.inkSoft, overflowWrap: "anywhere" }}>{event.title}</p>
+          {rows === null && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Chargement...</p>}
+          {rows !== null && failed && <p style={{ fontSize: "14px", color: COLORS.alert, whiteSpace: "pre-line" }}>{"La liste n'a pas pu être chargée.\nRéessaie dans un instant."}</p>}
+          {rows !== null && !failed && rows.length === 0 && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Personne pour l'instant.</p>}
+          {rows !== null && rows.length > 0 && (
+            <div style={{ background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", overflow: "hidden" }}>
+              {rows.map((p, i) => {
+                const fullName = [p.name, p.lastName].filter(Boolean).join(" ") || "Bibax";
+                return (
+                  <div key={p.userId} data-participant={p.userId} data-participant-level={p.level} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "10px 12px", borderTop: i === 0 ? "none" : `1px solid ${COLORS.paperAlt}` }}>
+                    <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={44} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700, overflowWrap: "anywhere" }}>{fullName}</span>
+                      {p.username && (
+                        <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, overflowWrap: "anywhere" }}>
+                          <span style={{ color: COLORS.amber }}>@</span>
+                          {p.username}
+                        </span>
+                      )}
+                    </span>
+                    {p.isMe && <span style={pillStyle}>Toi</span>}
+                    {!p.isMe && p.isBibax && <span style={pillStyle}>Bibax</span>}
+                    <ParticipationGlass level={p.level} size={24} label={participationLabel(p.level)} />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {more && (
+            <button type="button" onClick={loadMore} disabled={loadingMore} style={{ alignSelf: "center", background: "none", border: "none", color: COLORS.amber, fontWeight: 700, fontSize: "14px", padding: "14px 8px 0", cursor: "pointer" }}>
+              {loadingMore ? "Chargement..." : "Voir plus"}
+            </button>
+          )}
+          <PageFooterNav onBack={onClose} />
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 // Image de l'événement (1200 × 400, facultative) : bandeau 3:1 en haut de la fiche. La place est réservée avant le chargement ; si l'image ne se charge pas, le bandeau disparaît.
 function EventImage({ url }) {
   const [failed, setFailed] = useState(false);
@@ -155,6 +359,8 @@ function EventImage({ url }) {
 }
 
 function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) {
+  const [participantsOpen, setParticipantsOpen] = useState(false);
+  const [participationTick, setParticipationTick] = useState(0);
   const started = event.startsAt <= now;
   const categoryNames = eventCategoryNames(event, categoryList);
   const venue = event.venue;
@@ -222,6 +428,8 @@ function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) 
             </button>
           )}
 
+          <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
+
           {event.description && <p style={{ margin: "0 0 18px", fontSize: "14px", lineHeight: 1.5, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{event.description}</p>}
 
           {event.linkUrl && (
@@ -238,6 +446,7 @@ function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) 
           <PageFooterNav onBack={onClose} />
         </div>
       </div>
+      {participantsOpen && <EventParticipantsOverlay event={event} onClose={() => { setParticipantsOpen(false); setParticipationTick((t) => t + 1); }} />}
     </div>,
     document.body
   );
