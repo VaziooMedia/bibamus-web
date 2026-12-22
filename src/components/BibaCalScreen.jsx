@@ -3,7 +3,7 @@
 //
 // Le point de départ est la position de l'appareil (demandée à la main, par le bouton « Events autour de moi » ; seul le cas où le navigateur l'a déjà accordée
 // la lit tout de suite, sans aucune fenêtre de demande) ou, si elle est refusée ou absente, une commune choisie à la main (géocodée comme celle du profil).
-// La liste, de jour en jour, se règle par un rayon (10, 25 ou 50 km) et une catégorie. Un événement s'ouvre en surcouche (sa fiche), d'où l'on ouvre le lieu.
+// La liste, de jour en jour, se règle par un rayon (curseur de 5 à 100 km) et une catégorie. Un événement s'ouvre en surcouche (sa fiche), d'où l'on ouvre le lieu.
 // Retour d'une fiche de lieu : la norme des listes de l'app (`useListReturn`), la page se remet comme on l'avait laissée.
 // Les événements ne s'encodent pas ici : voir docs/DATABASE.md, « BibaCal ».
 // ============================================================
@@ -20,11 +20,11 @@ import { geocodeCityForProfile } from "../data/sharedDirectories.js";
 import { BIBACAL_CATEGORIES, categoryLabel, formatTime, formatDayLong, groupEventsByDay, loadNearbyEvents } from "../data/bibaCal.js";
 import { venueStreetLine, venuePostalCityLine } from "../utils.js";
 
-const RADIUS_CHIPS = [
-  { key: "10", label: "10 km" },
-  { key: "25", label: "25 km" },
-  { key: "50", label: "50 km" },
-];
+// Le rayon se règle au curseur, de 5 à 100 km (100 km : le plafond de la fonction `get_nearby_events`), par pas de 5 ; 25 km au départ.
+const RADIUS_MIN = 5;
+const RADIUS_MAX = 100;
+const RADIUS_STEP = 5;
+const RADIUS_DEFAULT = 25;
 
 const formatDistance = (m) => (m == null ? "" : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
 
@@ -38,6 +38,80 @@ const inputStyle = {
   color: COLORS.ink,
   fontSize: "16px",
 };
+
+// Le curseur du rayon, dans le style de la barre de notation (RatingSlider) : trait vert fluo jusqu'à la valeur, rond vert fluo. La valeur s'affiche tout de suite pendant
+// qu'on glisse ; la liste, elle, n'est relue qu'une fraction de seconde après le dernier mouvement (pas une lecture à chaque cran).
+function RadiusSlider({ value, onCommit }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+  useEffect(() => {
+    if (draft === value) return undefined;
+    const timer = setTimeout(() => onCommit(draft), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft]);
+  const percent = ((draft - RADIUS_MIN) / (RADIUS_MAX - RADIUS_MIN)) * 100;
+  return (
+    <div data-cal-radius style={{ borderTop: `1px solid ${COLORS.paperAlt}`, paddingTop: "10px", paddingBottom: "10px" }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
+        <span style={{ fontSize: "12.5px", fontWeight: 700, color: COLORS.ink }}>Rayon</span>
+        <span data-cal-radius-value style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber }}>{`${draft} km`}</span>
+      </div>
+      <input
+        type="range"
+        className="bibacal-radius"
+        aria-label="Rayon de recherche en kilomètres"
+        aria-valuetext={`${draft} km`}
+        min={RADIUS_MIN}
+        max={RADIUS_MAX}
+        step={RADIUS_STEP}
+        value={draft}
+        onChange={(e) => {
+          const v = parseInt(e.target.value, 10);
+          if (!isNaN(v)) setDraft(v);
+        }}
+        style={{
+          width: "100%",
+          height: "8px",
+          borderRadius: "999px",
+          appearance: "none",
+          WebkitAppearance: "none",
+          background: `linear-gradient(to right, ${COLORS.amber} ${percent}%, ${COLORS.paperAlt} ${percent}%)`,
+          outline: "none",
+          cursor: "pointer",
+          margin: "6px 0",
+        }}
+      />
+      <style>{`
+        input.bibacal-radius::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          width: 24px;
+          height: 24px;
+          border-radius: 50%;
+          background: ${COLORS.amber};
+          border: 3px solid ${COLORS.paper};
+          box-shadow: 0 0 0 2px ${COLORS.amber};
+          cursor: pointer;
+        }
+        input.bibacal-radius::-moz-range-thumb {
+          width: 24px;
+          height: 24px;
+          border-radius: 50%;
+          background: ${COLORS.amber};
+          border: 3px solid ${COLORS.paper};
+          box-shadow: 0 0 0 2px ${COLORS.amber};
+          cursor: pointer;
+        }
+      `}</style>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10.5px", color: COLORS.inkSoft, marginTop: "2px" }}>
+        <span>{`${RADIUS_MIN} km`}</span>
+        <span>{`${RADIUS_MAX} km`}</span>
+      </div>
+    </div>
+  );
+}
 
 // Une ligne d'événement : le rond du lieu, le titre, « lieu · commune », puis l'heure (ou « En cours »), la catégorie et la distance.
 function EventRow({ event, now, last, onClick }) {
@@ -143,7 +217,7 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
 
   // `origin` : le point de départ { lat, lng, label } (label = la commune choisie, vide pour la position de l'appareil).
   const [origin, setOrigin] = useState(restored ? restored.origin : null);
-  const [radiusKey, setRadiusKey] = useState(restored ? restored.radiusKey : "25");
+  const [radiusKm, setRadiusKm] = useState(restored ? restored.radiusKm : RADIUS_DEFAULT);
   const [category, setCategory] = useState(restored ? restored.category : "all");
   const [events, setEvents] = useState(restored ? restored.events : null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -155,8 +229,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
   const firstLoad = useRef(true);
 
   useEffect(() => {
-    save({ origin, radiusKey, category, events, commune });
-  }, [origin, radiusKey, category, events, commune]);
+    save({ origin, radiusKm, category, events, commune });
+  }, [origin, radiusKm, category, events, commune]);
 
   // La position de l'appareil n'est jamais demandée en silence : seul le cas « déjà accordée » la lit tout de suite (aucune fenêtre de demande ne s'ouvre).
   useEffect(() => {
@@ -195,7 +269,7 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
     if (!firstLoad.current) setEvents(null);
     firstLoad.current = false;
     setLoadFailed(false);
-    loadNearbyEvents(origin.lat, origin.lng, Number(radiusKey) * 1000).then((res) => {
+    loadNearbyEvents(origin.lat, origin.lng, radiusKm * 1000).then((res) => {
       if (cancelled) return;
       if (res.error) {
         setLoadFailed(true);
@@ -206,7 +280,7 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
     return () => {
       cancelled = true;
     };
-  }, [origin, radiusKey, retryTick]);
+  }, [origin, radiusKm, retryTick]);
 
   const submitCommune = async () => {
     const name = commune.trim();
@@ -308,7 +382,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
             </button>
           </div>
 
-          <CategoryChips chips={RADIUS_CHIPS} active={radiusKey} onChange={setRadiusKey} bottomLine={events === null} />
+          <RadiusSlider value={radiusKm} onCommit={setRadiusKm} />
+          {events === null && <div style={{ height: "1px", background: COLORS.paperAlt, marginBottom: "16px" }} />}
           {events !== null && <CategoryChips chips={categoryChips} active={activeCategory} onChange={setCategory} bottomLine />}
 
           {events === null && !loadFailed && <p style={{ ...noteStyle, fontStyle: "italic" }}>Recherche...</p>}
@@ -321,7 +396,7 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
             </div>
           )}
           {events !== null && all.length === 0 && (
-            <p data-cal-empty style={noteStyle}>{radiusKey === "50" ? "Aucun event près de toi pour l'instant." : "Aucun event près de toi pour l'instant.\nÉlargis le rayon pour en voir plus."}</p>
+            <p data-cal-empty style={noteStyle}>{radiusKm >= RADIUS_MAX ? "Aucun event près de toi pour l'instant." : "Aucun event près de toi pour l'instant.\nÉlargis le rayon pour en voir plus."}</p>
           )}
           {events !== null && all.length > 0 && shown.length === 0 && <p data-cal-empty style={noteStyle}>Aucun event dans cette catégorie.</p>}
 
