@@ -1,0 +1,354 @@
+// ============================================================
+// BibaCal : les événements (concerts, soirées DJ de bar…) près de soi, en Belgique pour l'instant.
+//
+// Le point de départ est la position de l'appareil (demandée à la main, par le bouton « Events autour de moi » ; seul le cas où le navigateur l'a déjà accordée
+// la lit tout de suite, sans aucune fenêtre de demande) ou, si elle est refusée ou absente, une commune choisie à la main (géocodée comme celle du profil).
+// La liste, de jour en jour, se règle par un rayon (10, 25 ou 50 km) et une catégorie. Un événement s'ouvre en surcouche (sa fiche), d'où l'on ouvre le lieu.
+// Retour d'une fiche de lieu : la norme des listes de l'app (`useListReturn`), la page se remet comme on l'avait laissée.
+// Les événements ne s'encodent pas ici : voir docs/DATABASE.md, « BibaCal ».
+// ============================================================
+import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { COLORS, COUNTRY_ISO_CODES } from "../constants.js";
+import { NavIcon } from "./icons.jsx";
+import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar, BlockTitle } from "./ui.jsx";
+import { CategoryChips } from "./CheckListParts.jsx";
+import { CityAutocomplete } from "./CityAutocomplete.jsx";
+import { useGeolocation } from "../hooks/useGeolocation.js";
+import { useListReturn } from "../hooks/useListReturn.js";
+import { geocodeCityForProfile } from "../data/sharedDirectories.js";
+import { BIBACAL_CATEGORIES, categoryLabel, formatTime, formatDayLong, groupEventsByDay, loadNearbyEvents } from "../data/bibaCal.js";
+import { venueStreetLine, venuePostalCityLine } from "../utils.js";
+
+const RADIUS_CHIPS = [
+  { key: "10", label: "10 km" },
+  { key: "25", label: "25 km" },
+  { key: "50", label: "50 km" },
+];
+
+const formatDistance = (m) => (m == null ? "" : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
+
+const inputStyle = {
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "12px 14px",
+  borderRadius: "12px",
+  border: `2px solid ${COLORS.paperAlt}`,
+  background: COLORS.surface,
+  color: COLORS.ink,
+  fontSize: "16px",
+};
+
+// Une ligne d'événement : le rond du lieu, le titre, « lieu · commune », puis l'heure (ou « En cours »), la catégorie et la distance.
+function EventRow({ event, now, last, onClick }) {
+  const started = event.startsAt <= now;
+  const where = [event.venue.name, event.venue.city].filter(Boolean).join(" · ");
+  return (
+    <button
+      type="button"
+      data-event-row={event.id}
+      onClick={onClick}
+      style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", background: "none", border: "none", borderBottom: last ? "none" : `1px solid ${COLORS.paperAlt}`, padding: "10px 0", textAlign: "left", cursor: "pointer", color: COLORS.ink }}
+    >
+      <EntityAvatar photoUrl={event.venue.profilePhotoUrl} photoEmoji={event.venue.avatarEmoji} size={44} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</span>
+        <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{where}</span>
+        <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span style={{ color: COLORS.amber, fontWeight: 700 }}>{started ? "En cours" : formatTime(event.startsAt)}</span>
+          {" · "}
+          {categoryLabel(event.category)}
+          {event.distanceMeters != null && ` · ${formatDistance(event.distanceMeters)}`}
+        </span>
+      </span>
+      <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
+    </button>
+  );
+}
+
+// La fiche d'un événement, en surcouche plein écran par-dessus la liste (qui reste telle quelle dessous).
+function EventDetailOverlay({ event, now, onClose, onOpenVenue }) {
+  const started = event.startsAt <= now;
+  const venue = event.venue;
+  const address = [venueStreetLine(venue), venuePostalCityLine(venue)].filter(Boolean).join("\n");
+  const timeLine = event.endsAt ? `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}` : `À ${formatTime(event.startsAt)}`;
+  const infoRow = (icon, children) => (
+    <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: "8px", fontSize: "14px", color: COLORS.ink }}>
+      <span style={{ width: "22px", display: "flex", justifyContent: "center", paddingTop: "1px", flexShrink: 0 }}>
+        <NavIcon name={icon} size={18} color={COLORS.amber} />
+      </span>
+      <span style={{ minWidth: 0 }}>{children}</span>
+    </div>
+  );
+  return createPortal(
+    <div
+      role="dialog"
+      aria-label={event.title}
+      data-event-detail={event.id}
+      onClick={(e) => e.stopPropagation()}
+      style={{ position: "fixed", inset: 0, zIndex: 3000, background: COLORS.paper, color: COLORS.ink, overflowY: "auto", overscrollBehavior: "contain", display: "flex", justifyContent: "center", fontFamily: "'Work Sans', sans-serif" }}
+    >
+      <div style={{ width: "100%", maxWidth: "480px", minHeight: "100%", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)" }}>
+        <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+          <PageHeader onBack={onClose} />
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", margin: "4px 0 10px" }}>
+            <span style={{ background: COLORS.paperAlt, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.ink }}>{categoryLabel(event.category)}</span>
+            {started && <span style={{ background: COLORS.amber, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.paper }}>En cours</span>}
+          </div>
+          <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.15, margin: "0 0 18px", overflowWrap: "anywhere" }}>{event.title}</h1>
+
+          {infoRow("calendar", formatDayLong(event.startsAt))}
+          {infoRow("clock", timeLine)}
+
+          <button
+            type="button"
+            data-event-venue={venue.id}
+            onClick={() => onOpenVenue(venue.id)}
+            style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", textAlign: "left", cursor: "pointer", color: COLORS.ink }}
+          >
+            <EntityAvatar photoUrl={venue.profilePhotoUrl} photoEmoji={venue.avatarEmoji} size={44} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700 }}>{venue.name}</span>
+              {address && <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, whiteSpace: "pre-line" }}>{address}</span>}
+              {event.distanceMeters != null && <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px" }}>À {formatDistance(event.distanceMeters)}</span>}
+            </span>
+            <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
+          </button>
+
+          {event.description && <p style={{ margin: "0 0 18px", fontSize: "14px", lineHeight: 1.5, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{event.description}</p>}
+
+          {event.linkUrl && (
+            <a
+              href={event.linkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", padding: "12px 16px", fontWeight: 700, fontSize: "14.5px", color: COLORS.ink, textDecoration: "none" }}
+            >
+              <NavIcon name="link" size={16} color={COLORS.amber} />
+              Plus d'infos
+            </a>
+          )}
+          <PageFooterNav onBack={onClose} />
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScrollRef }) {
+  const { restored, save, open } = useListReturn("bibaCal", mainScrollRef);
+  const onOpenVenue = open(onOpenVenueProp);
+  const geo = useGeolocation();
+
+  // `origin` : le point de départ { lat, lng, label } (label = la commune choisie, vide pour la position de l'appareil).
+  const [origin, setOrigin] = useState(restored ? restored.origin : null);
+  const [radiusKey, setRadiusKey] = useState(restored ? restored.radiusKey : "25");
+  const [category, setCategory] = useState(restored ? restored.category : "all");
+  const [events, setEvents] = useState(restored ? restored.events : null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
+  const [commune, setCommune] = useState(restored ? restored.commune : "");
+  const [communeBusy, setCommuneBusy] = useState(false);
+  const [communeError, setCommuneError] = useState(null);
+  const [opened, setOpened] = useState(null);
+  const firstLoad = useRef(true);
+
+  useEffect(() => {
+    save({ origin, radiusKey, category, events, commune });
+  }, [origin, radiusKey, category, events, commune]);
+
+  // La position de l'appareil n'est jamais demandée en silence : seul le cas « déjà accordée » la lit tout de suite (aucune fenêtre de demande ne s'ouvre).
+  useEffect(() => {
+    if (restored && restored.origin) return undefined;
+    let cancelled = false;
+    try {
+      const query = navigator.permissions?.query?.({ name: "geolocation" });
+      if (query) {
+        query
+          .then((p) => {
+            if (!cancelled && p.state === "granted") geo.requestPosition();
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // navigateur sans API de permissions : on attend le bouton
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (geo.status === "granted" && geo.position) {
+      setEvents(null);
+      setOrigin({ lat: geo.position.lat, lng: geo.position.lng, label: "" });
+    }
+  }, [geo.status, geo.position]);
+
+  // Les événements autour du point de départ. Au retour d'une fiche, la liste gardée reste affichée pendant la relecture en silence ;
+  // un changement de rayon ou de point de départ vide la liste (on ne montre jamais les événements d'un autre rayon).
+  useEffect(() => {
+    if (!origin) return undefined;
+    let cancelled = false;
+    if (!firstLoad.current) setEvents(null);
+    firstLoad.current = false;
+    setLoadFailed(false);
+    loadNearbyEvents(origin.lat, origin.lng, Number(radiusKey) * 1000).then((res) => {
+      if (cancelled) return;
+      if (res.error) {
+        setLoadFailed(true);
+        return;
+      }
+      setEvents(res.events);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [origin, radiusKey, retryTick]);
+
+  const submitCommune = async () => {
+    const name = commune.trim();
+    if (!name || communeBusy) return;
+    setCommuneBusy(true);
+    setCommuneError(null);
+    const coords = await geocodeCityForProfile(name, COUNTRY_ISO_CODES.belgique);
+    setCommuneBusy(false);
+    if (!coords) {
+      setCommuneError("Commune introuvable.\nVérifie l'orthographe.");
+      return;
+    }
+    setEvents(null);
+    setOrigin({ lat: coords.lat, lng: coords.lng, label: name });
+  };
+
+  const changeOrigin = () => {
+    setOrigin(null);
+    setEvents(null);
+    setLoadFailed(false);
+  };
+
+  const now = new Date();
+  const all = events || [];
+  const known = BIBACAL_CATEGORIES.map((c) => c.key);
+  const extra = [...new Set(all.map((e) => e.category))].filter((c) => !known.includes(c)).map((c) => ({ key: c, label: categoryLabel(c) }));
+  const categoryChips = [{ key: "all", label: "Tout" }, ...BIBACAL_CATEGORIES, ...extra];
+  const activeCategory = categoryChips.some((c) => c.key === category) ? category : "all";
+  const shown = all.filter((e) => activeCategory === "all" || e.category === activeCategory);
+  const groups = groupEventsByDay(shown, now);
+
+  const noteStyle = { whiteSpace: "pre-line", fontSize: "13px", color: COLORS.inkSoft, margin: "0 0 12px" };
+
+  return (
+    <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+      <PageHeader onBack={onBack} />
+      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 18px 0" }}>
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
+          <NavIcon name="calendar" size={22} color={COLORS.amber} />
+        </span>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>
+          <span style={{ color: COLORS.ink }}>Biba</span>
+          <span style={{ color: COLORS.amber }}>Cal</span>
+        </h1>
+      </div>
+
+      {!origin && (
+        <div data-cal-origin-chooser style={{ marginBottom: "16px" }}>
+          <button
+            type="button"
+            onClick={geo.requestPosition}
+            disabled={geo.status === "loading"}
+            style={{ background: COLORS.surfaceAlt, border: "none", borderRadius: "12px", padding: "14px 16px", cursor: "pointer", display: "flex", flexDirection: "column", width: "100%" }}
+          >
+            <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
+              <span style={{ display: "flex", alignItems: "center", gap: "10px", fontWeight: 700, fontSize: "14.5px", color: COLORS.chalkWhite }}>
+                <span style={{ width: "36px", height: "24px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <NavIcon name="map-pin" size={24} color={COLORS.amber} />
+                </span>
+                {geo.status === "loading" ? "Recherche..." : "Events autour de moi"}
+              </span>
+              {geo.status !== "loading" && (
+                <span style={{ width: "20px", height: "20px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <NavIcon name="arrow-right-circle" size={20} color={COLORS.amber} />
+                </span>
+              )}
+            </span>
+            {geo.status === "denied" && <span style={{ whiteSpace: "pre-line", display: "block", fontSize: "11px", color: COLORS.inkSoft, fontWeight: 500, marginTop: "4px", textAlign: "left" }}>{"Position refusée.\nActive-la dans les réglages de ton navigateur ou choisis une commune."}</span>}
+            {geo.status === "unavailable" && <span style={{ whiteSpace: "pre-line", display: "block", fontSize: "11px", color: COLORS.inkSoft, fontWeight: 500, marginTop: "4px", textAlign: "left" }}>{"Géolocalisation non disponible sur cet appareil.\nChoisis une commune."}</span>}
+            {geo.status === "error" && <span style={{ whiteSpace: "pre-line", display: "block", fontSize: "11px", color: COLORS.inkSoft, fontWeight: 500, marginTop: "4px", textAlign: "left" }}>{"La position n'a pas pu être lue.\nRéessaie ou choisis une commune."}</span>}
+          </button>
+
+          <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: COLORS.inkSoft, margin: "18px 0 6px" }}>Ou choisis une commune</label>
+          <CityAutocomplete
+            value={commune}
+            onChange={(v) => {
+              setCommune(v);
+              setCommuneError(null);
+            }}
+            country="Belgique"
+            style={inputStyle}
+          />
+          {communeError && <p style={{ ...noteStyle, color: COLORS.alert, margin: "8px 0 0" }}>{communeError}</p>}
+          <PrimaryButton onClick={submitCommune} disabled={!commune.trim() || communeBusy} style={{ width: "100%", marginTop: "12px" }}>
+            {communeBusy ? "Recherche..." : "Voir les events"}
+          </PrimaryButton>
+        </div>
+      )}
+
+      {origin && (
+        <>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "10px" }}>
+            <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: 700, color: COLORS.inkSoft, minWidth: 0 }}>
+              <NavIcon name="map-pin" size={15} color={COLORS.amber} />
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{origin.label ? `Autour de ${origin.label}` : "Autour de toi"}</span>
+            </span>
+            <button type="button" onClick={changeOrigin} style={{ background: "none", border: "none", color: COLORS.inkSoft, fontSize: "12px", textDecoration: "underline", cursor: "pointer", flexShrink: 0 }}>
+              Changer
+            </button>
+          </div>
+
+          <CategoryChips chips={RADIUS_CHIPS} active={radiusKey} onChange={setRadiusKey} bottomLine={events === null} />
+          {events !== null && <CategoryChips chips={categoryChips} active={activeCategory} onChange={setCategory} bottomLine />}
+
+          {events === null && !loadFailed && <p style={{ ...noteStyle, fontStyle: "italic" }}>Recherche...</p>}
+          {events === null && loadFailed && (
+            <div>
+              <p style={noteStyle}>{"Les events n'ont pas pu être chargés.\nRéessaie dans un instant."}</p>
+              <PrimaryButton onClick={() => setRetryTick((t) => t + 1)} style={{ width: "100%" }}>
+                Réessayer
+              </PrimaryButton>
+            </div>
+          )}
+          {events !== null && all.length === 0 && (
+            <p data-cal-empty style={noteStyle}>{radiusKey === "50" ? "Aucun event près de toi pour l'instant." : "Aucun event près de toi pour l'instant.\nÉlargis le rayon pour en voir plus."}</p>
+          )}
+          {events !== null && all.length > 0 && shown.length === 0 && <p data-cal-empty style={noteStyle}>Aucun event dans cette catégorie.</p>}
+
+          {groups.map((group) => (
+            <div key={group.key} data-cal-day={group.key} style={{ marginBottom: "8px" }}>
+              <BlockTitle style={{ marginBottom: "2px" }}>{group.title}</BlockTitle>
+              {group.events.map((ev, i) => (
+                <EventRow key={ev.id} event={ev} now={now} last={i === group.events.length - 1} onClick={() => setOpened(ev)} />
+              ))}
+            </div>
+          ))}
+        </>
+      )}
+
+      <PageFooterNav onBack={onBack} />
+
+      {opened && (
+        <EventDetailOverlay
+          event={opened}
+          now={now}
+          onClose={() => setOpened(null)}
+          onOpenVenue={(venueId) => {
+            setOpened(null);
+            onOpenVenue(venueId);
+          }}
+        />
+      )}
+    </div>
+  );
+}
