@@ -35,6 +35,7 @@ const capitalize = (text) => (text ? text.charAt(0).toUpperCase() + text.slice(1
 
 export const dayKey = (date) => dayKeyFormat.format(date); // « 2026-12-26 »
 export const formatTime = (date) => timeFormat.format(date); // « 21:00 »
+export const formatHourH = (date) => timeFormat.format(date).replace(":", "H"); // « 21H00 » (heure de départ d'un événement sans heures)
 export const formatDayLong = (date) => capitalize(dayLongFormat.format(date)); // « Samedi 26 décembre »
 export const formatDayShort = (date) => dayShortFormat.format(date); // « 16 févr. »
 
@@ -51,8 +52,12 @@ export const isMultiDay = (event) => {
   return !!last && dayKey(last) !== dayKey(event.startsAt);
 };
 
-// Ce qui remplace l'heure dans la liste : « Toute la journée », ou « Toute la journée, jusqu'au 16 févr. » sur plusieurs jours.
-export const timeModeText = (event) => TIME_MODE_LABELS[event.timeMode] + (isMultiDay(event) ? `, jusqu'au ${formatDayShort(lastDayOf(event))}` : "");
+// L'heure de départ d'un événement sans heures, au format « À partir de 00H00 » (journée et journée + soirée : minuit ; soirée : 18H00).
+// Décidé par Mehdi le 2026-12-22 à la place de « Toute la journée / Toute la soirée / Journée + soirée ».
+export const fromTimeText = (event) => `À partir de ${formatHourH(event.startsAt)}`;
+
+// Ce qui remplace l'heure dans la liste : « À partir de 00H00 », ou « À partir de 00H00, jusqu'au 16 févr. » sur plusieurs jours.
+export const timeModeText = (event) => fromTimeText(event) + (isMultiDay(event) ? `, jusqu'au ${formatDayShort(lastDayOf(event))}` : "");
 
 // Le jour qui suit une clé « AAAA-MM-JJ » (calcul sur le calendrier, sans heure : pas de souci de changement d'heure).
 const nextDayKey = (key) => {
