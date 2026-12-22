@@ -118,6 +118,7 @@ function rowToEvent(row) {
     endsAt: row.ends_at ? new Date(row.ends_at) : null,
     timeMode: TIME_MODE_LABELS[row.time_mode] ? row.time_mode : "hours",
     linkUrl: row.link_url || "",
+    imageUrl: row.image_url || null,
     distanceMeters: row.distance_meters,
   };
 }

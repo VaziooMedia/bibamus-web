@@ -143,6 +143,17 @@ function EventRow({ event, categoryList, now, last, onClick }) {
 }
 
 // La fiche d'un événement, en surcouche plein écran par-dessus la liste (qui reste telle quelle dessous).
+// Image de l'événement (1200 × 400, facultative) : bandeau 3:1 en haut de la fiche. La place est réservée avant le chargement ; si l'image ne se charge pas, le bandeau disparaît.
+function EventImage({ url }) {
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) return null;
+  return (
+    <div data-event-image style={{ width: "100%", aspectRatio: "3 / 1", margin: "4px 0 12px", borderRadius: "12px", overflow: "hidden", background: COLORS.surfaceAlt }}>
+      <img src={url} alt="" onError={() => setFailed(true)} style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
+    </div>
+  );
+}
+
 function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) {
   const started = event.startsAt <= now;
   const categoryNames = eventCategoryNames(event, categoryList);
@@ -172,6 +183,7 @@ function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) 
       <div style={{ width: "100%", maxWidth: "480px", minHeight: "100%", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
           <PageHeader onBack={onClose} />
+          <EventImage key={event.imageUrl || ""} url={event.imageUrl} />
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", margin: "4px 0 10px" }}>
             {categoryNames.map((name) => (
               <span key={name} style={{ background: COLORS.paperAlt, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.ink }}>{name}</span>
