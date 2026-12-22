@@ -1,24 +1,28 @@
 import { supabase } from "../supabaseClient.js";
-import { loadVenuesByIds } from "./sharedDirectories.js";
+import { loadVenuesByIds, loadEventListsOnce } from "./sharedDirectories.js";
+import { EVENT_CATEGORIES } from "../constants.js";
+import { EVENT_CATEGORY_LIST_KEY } from "../eventLists.js";
+import { orderedList } from "../venueLists.js";
 
 /* ---------------- BIBACAL : LES ÉVÉNEMENTS PRÈS DE SOI ----------------
    Table `events_directory` et fonction `get_nearby_events` (voir docs/DATABASE.md, « BibaCal ») : un événement est toujours lié à une fiche de lieu
-   de BibAtlas (concert ou soirée DJ de bar au départ), son emplacement est celui du lieu. L'app ne fait que LIRE : les événements s'encodent dans la
+   de BibAtlas (concert, soirée DJ, souper… de bar au départ), son emplacement est celui du lieu. L'app ne fait que LIRE : les événements s'encodent dans la
    plateforme de gestion. La fonction ne rend que les événements publiés dont le lieu est visible, du plus proche dans le temps au plus lointain ;
    un événement reste affiché jusqu'à son heure de fin (6 heures après son début s'il n'en a pas). */
 
-// Les catégories connues (le code est celui de la colonne `category`). Un code inconnu (ajouté plus tard côté gestion) s'affiche tel quel.
-export const BIBACAL_CATEGORIES = [
-  { key: "concert", label: "Concert" },
-  { key: "dj", label: "Soirée DJ" },
-];
+// Les catégories d'un événement : la liste de départ du code, complétée par la plateforme de gestion (ajoutées, renommées, supprimées, ordre des puces).
+// Rend [{ code, fr }]. Si la lecture échoue, la liste de départ reste utilisable.
+export async function loadEventCategories() {
+  const lists = await loadEventListsOnce();
+  const entry = lists && lists[EVENT_CATEGORY_LIST_KEY];
+  return entry ? orderedList(EVENT_CATEGORIES, entry.rows, entry.order) : EVENT_CATEGORIES;
+}
 
-export const categoryLabel = (code) => {
-  const known = BIBACAL_CATEGORIES.find((c) => c.key === code);
-  if (known) return known.label;
-  const text = String(code || "").trim();
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
-};
+// Les noms des catégories d'un événement, dans SON ordre (la première est la principale). Un code qui n'est pas (ou plus) dans la liste est laissé de côté :
+// on ne montre jamais un code technique tel quel.
+export function eventCategoryNames(event, categoryList) {
+  return (event.categories || []).map((code) => (categoryList.find((c) => c.code === code) || {}).fr).filter(Boolean);
+}
 
 // L'app est belge pour l'instant : les dates et les heures s'affichent à l'heure de Bruxelles, quel que soit le réglage de l'appareil.
 const TIME_ZONE = "Europe/Brussels";
@@ -66,7 +70,7 @@ function rowToEvent(row) {
     venueId: row.venue_id,
     title: row.title,
     description: row.description || "",
-    category: row.category,
+    categories: Array.isArray(row.categories) ? row.categories.filter((c) => typeof c === "string" && c !== "") : [],
     startsAt: new Date(row.starts_at),
     endsAt: row.ends_at ? new Date(row.ends_at) : null,
     linkUrl: row.link_url || "",

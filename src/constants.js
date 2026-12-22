@@ -557,6 +557,13 @@ export const SHOP_CATEGORIES = [
   { code: "cave_a_bieres", fr: "Cave à bières" },
 ];
 
+// Catégories d'un événement de BibaCal (liste de départ ; la plateforme de gestion l'enrichit dans la base, voir eventLists.js). Un événement en porte
+// plusieurs, dans l'ordre choisi à l'encodage (la première est la principale). Mêmes codes que EVENT_CATEGORIES de la plateforme de gestion.
+export const EVENT_CATEGORIES = [
+  { code: "concert", fr: "Concert" },
+  { code: "dj", fr: "Soirée DJ" },
+];
+
 export const PRODUCER_TYPES = [
   { code: "brasserie", fr: "Brasserie" },
   { code: "micro_brasserie", fr: "Micro-brasserie" },

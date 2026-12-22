@@ -19,6 +19,7 @@ import { VENUE_TYPE_LIST_KEY, AMENITY_LIST_KEY, cleanListRows, cleanOrder, regis
 import { PRODUCER_TYPE_LIST_KEY, PRODUCER_PROFILE_LIST_KEY } from "../producerLists.js";
 import { BRAND_TYPE_LIST_KEY, BRAND_CLASSIFICATION_LIST_KEY } from "../brandLists.js";
 import { SHOP_CATEGORY_LIST_KEY } from "../shopLists.js";
+import { EVENT_CATEGORY_LIST_KEY } from "../eventLists.js";
 import { OTHER_STYLE_LIST_KEYS } from "./otherStyleLabels.js";
 
 // supabase-js masque le vrai message renvoyé par une Edge Function derrière un texte
@@ -3233,6 +3234,9 @@ export const loadBrandListsOnce = onceLoader([BRAND_TYPE_LIST_KEY, BRAND_CLASSIF
 
 // Catégorie d'un shop : { shop_category: { rows, order } } (liste et fiche d'un shop).
 export const loadShopListsOnce = onceLoader([SHOP_CATEGORY_LIST_KEY], "loadShopLists");
+
+// Catégories d'un événement BibaCal : { event_category: { rows, order } } (filtres et fiche d'un événement).
+export const loadEventListsOnce = onceLoader([EVENT_CATEGORY_LIST_KEY], "loadEventLists");
 
 // Par le NOM du producteur (texte « brewery » du produit) : n'est plus utilisée par la fiche Producteur, voir loadDrinksByProducerId.
 export async function loadDrinksByBrewery(breweryName) {
