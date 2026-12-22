@@ -7,7 +7,7 @@
 // Retour d'une fiche de lieu : la norme des listes de l'app (`useListReturn`), la page se remet comme on l'avait laissée.
 // Les événements ne s'encodent pas ici : voir docs/DATABASE.md, « BibaCal ».
 // ============================================================
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useContext } from "react";
 import { createPortal } from "react-dom";
 import { COLORS, COUNTRY_ISO_CODES, EVENT_CATEGORIES } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
@@ -19,6 +19,8 @@ import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile } from "../data/sharedDirectories.js";
 import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, nextParticipationLevel, withParticipationLevel, participationLabel } from "../data/bibaCal.js";
 import { ParticipationGlass } from "./ParticipationGlass.jsx";
+import { ReportModal, ReportIcon } from "./ReportModal.jsx";
+import { ProfileNavContext } from "../contexts.js";
 import { venueStreetLine, venuePostalCityLine } from "../utils.js";
 
 // Le rayon se règle au curseur, de 5 à 100 km (100 km : le plafond de la fonction `get_nearby_events`), par pas de 5 ; 25 km au départ.
@@ -361,6 +363,10 @@ function EventImage({ url }) {
 export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) {
   const [participantsOpen, setParticipantsOpen] = useState(false);
   const [participationTick, setParticipationTick] = useState(0);
+  // Signaler l'événement (décidé par Mehdi le 2026-12-22) : trois points en bas de la fiche → menu du bas → fenêtre commune des signalements. Seulement pour un compte connecté (code Bibro).
+  const { myBibroCode } = useContext(ProfileNavContext);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const started = event.startsAt <= now;
   const categoryNames = eventCategoryNames(event, categoryList);
   const venue = event.venue;
@@ -443,9 +449,33 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
               Plus d'infos
             </a>
           )}
+          {myBibroCode && (
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "14px" }}>
+              <button type="button" data-event-menu title="Plus d'options" aria-label="Plus d'options" onClick={() => setMenuOpen(true)} style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", alignItems: "center" }}>
+                <NavIcon name="dots" size={26} color={COLORS.inkSoft} />
+              </button>
+            </div>
+          )}
           <PageFooterNav onBack={onClose} />
         </div>
       </div>
+      {menuOpen && (
+        <div onClick={() => setMenuOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 1000 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: COLORS.surface, borderRadius: "20px 20px 0 0", padding: "10px 16px calc(28px + env(safe-area-inset-bottom, 0px))", width: "100%", maxWidth: "480px" }}>
+            <div style={{ width: "36px", height: "4px", borderRadius: "2px", background: COLORS.paperAlt, margin: "0 auto 16px" }} />
+            <button
+              type="button"
+              data-event-report
+              onClick={() => { setMenuOpen(false); setReporting(true); }}
+              style={{ width: "100%", display: "flex", alignItems: "center", gap: "12px", background: "none", border: "none", padding: "14px 6px", fontSize: "15px", fontWeight: 600, color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}
+            >
+              <ReportIcon />
+              Signaler cet événement
+            </button>
+          </div>
+        </div>
+      )}
+      {reporting && <ReportModal entityType="event" entityId={event.id} myBibroCode={myBibroCode} onClose={() => setReporting(false)} />}
       {participantsOpen && <EventParticipantsOverlay event={event} onClose={() => { setParticipantsOpen(false); setParticipationTick((t) => t + 1); }} />}
     </div>,
     document.body

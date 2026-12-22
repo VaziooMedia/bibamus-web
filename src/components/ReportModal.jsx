@@ -29,6 +29,15 @@ function reasonsFor(entityType, canBeClosed = false) {
       { key: "other", label: "Autre raison", commentRequired: true },
     ];
   }
+  // Un événement de BibaCal (décidé par Mehdi le 2026-12-22) : surtout « annulé » ou « pas les bonnes infos » ; pas de « fiche en double » (rien à chercher), ni de suggestion (même chose que « incorrect »).
+  if (entityType === "event") {
+    return [
+      { key: "cancelled", label: "Événement annulé", commentRequired: false },
+      { key: "wrong_info", label: "Information(s) incorrecte(s)", commentRequired: true },
+      { key: "inappropriate", label: "Contenu inapproprié", commentRequired: true },
+      { key: "other", label: "Autre raison", commentRequired: true },
+    ];
+  }
   const base = [
     { key: "suggestion", label: "Suggestion de modification", commentRequired: true },
     { key: "wrong_info", label: "Information(s) incorrecte(s)", commentRequired: true },
@@ -45,7 +54,7 @@ function reasonsFor(entityType, canBeClosed = false) {
   return base;
 }
 
-// entityType: "venue" | "drink" | "brand" | "producer" | "shop". directory: liste des fiches du même
+// entityType: "venue" | "drink" | "brand" | "producer" | "shop" | "event" (un événement de BibaCal). directory: liste des fiches du même
 // type ({id, name}[]), pour identifier précisément quelle fiche est dupliquée. canBeClosed : pour un
 // shop, vrai s'il a un Magasin (propose alors « Shop fermé définitivement »).
 export function ReportModal({ entityType, entityId, myBibroCode, directory = [], onClose, initialReason = null, canBeClosed = false }) {
@@ -166,7 +175,7 @@ export function ReportModal({ entityType, entityId, myBibroCode, directory = [],
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
               <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "20px", color: COLORS.ink, margin: 0, display: "flex", alignItems: "center", gap: "10px" }}>
                 <span style={{ width: "4px", height: "20px", background: COLORS.amber, borderRadius: "2px", display: "inline-block" }} />
-                {entityType === "pulse_event" ? "Signaler cette publication" : entityType === "pulse_comment" ? "Signaler ce commentaire" : "Signaler cette fiche"}
+                {entityType === "pulse_event" ? "Signaler cette publication" : entityType === "pulse_comment" ? "Signaler ce commentaire" : entityType === "event" ? "Signaler cet événement" : "Signaler cette fiche"}
               </h2>
               <button onClick={onClose} style={{ background: "none", border: "none", color: COLORS.inkSoft, fontSize: "20px", cursor: "pointer" }}>
                 ✕
