@@ -378,6 +378,12 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M9 5l7 7-7 7" />
         </svg>
       );
+    case "arrow-up-right":
+      return (
+        <svg {...common}>
+          <path d="M7 17L17 7M8 7h9v9" />
+        </svg>
+      );
     case "plus":
       return (
         <svg {...common}>

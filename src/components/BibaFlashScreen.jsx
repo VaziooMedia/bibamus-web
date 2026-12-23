@@ -1,8 +1,11 @@
 // ============================================================
 // BibaFlash (Mehdi, 2026-12-23) : les anecdotes sur les produits, marques et producteurs, écrites dans la plateforme de gestion et envoyées en Push.
-// Une carte par anecdote (la plus récente en haut) : catégorie, date, titre, image facultative, texte en entier, et la fiche liée (rond + nom + une flèche ronde, sans texte) quand il y en a une.
-// Des pastilles filtrent par catégorie (Tous, Produits, Marques, Producteurs). Un petit point rouge marque une anecdote « nouvelle » : publiée depuis la dernière ouverture de l'écran, dans une
-// catégorie que la personne a choisie (Paramètres > Fonctionnalités > BibaFlash). Dès que la liste est lue, l'écran se déclare « vu » (`mark_flash_seen`) : le chiffre de la tuile de l'accueil retombe à zéro,
+// Une carte par anecdote (la plus récente en haut) : ses catégories (une pastille chacune : Orval est un produit ET une marque), la date, le titre, l'image facultative, le texte en entier, et ses fiches liées
+// (une ligne par fiche : rond + nom + une flèche ronde, sans texte ; trois au plus) quand il y en a.
+// Le lien facultatif (`linkUrl`, https) : avec une image, toucher l'image ouvre la page dans le navigateur, et un petit rond ↗ dans son coin haut droit le dit ; sans image (ou si elle ne charge pas),
+// le même petit rond ↗ se pose à droite du titre.
+// Des pastilles filtrent par catégorie (Tous, Produits, Marques, Producteurs) : une anecdote à deux catégories se range sous chacune. Un petit point rouge marque une anecdote « nouvelle » : publiée depuis
+// la dernière ouverture de l'écran, avec au moins une catégorie que la personne a choisie (Paramètres > Fonctionnalités > BibaFlash). Dès que la liste est lue, l'écran se déclare « vu » (`mark_flash_seen`) : le chiffre de la tuile de l'accueil retombe à zéro,
 // mais les points de CETTE visite restent jusqu'à ce qu'on quitte l'écran.
 // ============================================================
 import React, { useState, useEffect } from "react";
@@ -15,47 +18,98 @@ import { FLASH_CATEGORIES, FLASH_CATEGORY_LABEL, loadFlashFeed, markFlashSeen, i
 const CHIPS = [{ key: "all", label: "Tous" }, ...FLASH_CATEGORIES.map((c) => ({ key: c.key, label: c.plural }))];
 const pillStyle = { background: COLORS.paperAlt, borderRadius: "999px", padding: "0.25em 0.7em", fontSize: "10.5px", fontWeight: 700, color: COLORS.ink, flexShrink: 0 };
 
-function FlashImage({ url }) {
-  const [broken, setBroken] = useState(false);
-  if (broken) return null;
+const LINK_LABEL = "Ouvrir la page de l'anecdote";
+
+// Le petit rond ↗ du lien : 26 px à bord vert fluo, comme la flèche des fiches liées ; sur une image, il est posé sur un fond sombre pour rester lisible.
+function LinkBadge({ onImage }) {
   return (
+    <span
+      aria-hidden="true"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "26px",
+        height: "26px",
+        boxSizing: "border-box",
+        borderRadius: "50%",
+        border: `1.5px solid ${COLORS.amber}`,
+        background: onImage ? "rgba(13, 27, 42, 0.72)" : "none",
+        flexShrink: 0,
+      }}
+    >
+      <NavIcon name="arrow-up-right" size={14} color={COLORS.amber} />
+    </span>
+  );
+}
+
+// L'image, qui ouvre le lien quand il y en a un. `onBroken` : l'image ne charge pas, la carte l'oublie (et le rond ↗ passe à côté du titre).
+function FlashImage({ url, linkUrl, onBroken }) {
+  const img = (
     <img
       data-flash-image
       src={url}
       alt=""
       loading="lazy"
-      onError={() => setBroken(true)}
-      style={{ display: "block", width: "100%", height: "auto", maxHeight: "340px", objectFit: "contain", background: COLORS.paperAlt, borderRadius: "10px", margin: "0 0 12px" }}
+      onError={onBroken}
+      style={{ display: "block", width: "100%", height: "auto", maxHeight: "340px", objectFit: "contain", background: COLORS.paperAlt, borderRadius: "10px" }}
     />
+  );
+  if (!linkUrl) return <div style={{ margin: "0 0 12px" }}>{img}</div>;
+  return (
+    <a data-flash-link="image" href={linkUrl} target="_blank" rel="noopener noreferrer" aria-label={LINK_LABEL} style={{ display: "block", position: "relative", margin: "0 0 12px" }}>
+      {img}
+      <span style={{ position: "absolute", top: "8px", right: "8px", display: "flex" }}>
+        <LinkBadge onImage />
+      </span>
+    </a>
   );
 }
 
 function FlashCard({ item, isNew, onOpenEntity }) {
+  const [imageBroken, setImageBroken] = useState(false);
+  const showImage = !!item.imageUrl && !imageBroken;
+  const manyEntities = item.entities.length > 1;
   return (
     <article data-flash-card={item.id} style={{ background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "14px", padding: "14px", marginBottom: "12px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
-        <span style={pillStyle}>{FLASH_CATEGORY_LABEL[item.category] || item.category}</span>
+      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px 8px", marginBottom: "8px" }}>
+        {item.categories.map((c) => (
+          <span key={c} data-flash-category={c} style={pillStyle}>
+            {FLASH_CATEGORY_LABEL[c] || c}
+          </span>
+        ))}
         <span style={{ fontSize: "11.5px", color: COLORS.inkSoft }}>{formatFlashDate(item.publishAt)}</span>
         {isNew && <span data-flash-new role="img" aria-label="Nouveau" style={{ marginLeft: "auto", width: "9px", height: "9px", borderRadius: "50%", background: COLORS.redFluo, flexShrink: 0 }} />}
       </div>
-      <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", lineHeight: 1.25, color: COLORS.ink, margin: "0 0 10px", overflowWrap: "anywhere" }}>{item.title}</h2>
-      {item.imageUrl && <FlashImage url={item.imageUrl} />}
+      <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", margin: "0 0 10px" }}>
+        <h2 style={{ flex: 1, minWidth: 0, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", lineHeight: 1.25, color: COLORS.ink, margin: 0, overflowWrap: "anywhere" }}>{item.title}</h2>
+        {item.linkUrl && !showImage && (
+          <a data-flash-link="title" href={item.linkUrl} target="_blank" rel="noopener noreferrer" aria-label={LINK_LABEL} style={{ display: "flex", flexShrink: 0 }}>
+            <LinkBadge />
+          </a>
+        )}
+      </div>
+      {showImage && <FlashImage url={item.imageUrl} linkUrl={item.linkUrl} onBroken={() => setImageBroken(true)} />}
       <p style={{ whiteSpace: "pre-line", fontSize: "14px", lineHeight: 1.5, color: COLORS.ink, margin: 0, overflowWrap: "anywhere" }}>{item.body}</p>
-      {item.entity && (
+      {item.entities.map((entity, n) => (
         <button
+          key={entity.category}
           type="button"
-          data-flash-entity
-          onClick={() => onOpenEntity(item.category, item.entity.id)}
-          aria-label={`Voir la fiche : ${item.entity.name}`}
-          style={{ display: "flex", alignItems: "center", gap: "10px", width: "100%", background: "none", border: "none", borderTop: `1px solid ${COLORS.paperAlt}`, marginTop: "14px", padding: "10px 0 0", cursor: "pointer", textAlign: "left" }}
+          data-flash-entity={entity.category}
+          onClick={() => onOpenEntity(entity.category, entity.id)}
+          aria-label={manyEntities ? `Voir la fiche ${FLASH_CATEGORY_LABEL[entity.category].toLowerCase()} : ${entity.name}` : `Voir la fiche : ${entity.name}`}
+          style={{ display: "flex", alignItems: "center", gap: "10px", width: "100%", background: "none", border: "none", borderTop: `1px solid ${COLORS.paperAlt}`, marginTop: n === 0 ? "14px" : "10px", padding: "10px 0 0", cursor: "pointer", textAlign: "left" }}
         >
-          <EntityAvatar photoUrl={item.entity.photoUrl} size={30} fallbackIcon={item.category === "product" ? "glass" : "bibamus-monogram"} />
-          <span style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: "13.5px", color: COLORS.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.entity.name}</span>
+          <EntityAvatar photoUrl={entity.photoUrl} size={30} fallbackIcon={entity.category === "product" ? "glass" : "bibamus-monogram"} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontWeight: 700, fontSize: "13.5px", color: COLORS.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entity.name}</span>
+            {manyEntities && <span style={{ display: "block", fontSize: "11px", color: COLORS.inkSoft }}>{FLASH_CATEGORY_LABEL[entity.category]}</span>}
+          </span>
           <span aria-hidden="true" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "26px", height: "26px", boxSizing: "border-box", borderRadius: "50%", border: `1.5px solid ${COLORS.amber}`, flexShrink: 0 }}>
             <NavIcon name="chevron-right" size={14} color={COLORS.amber} />
           </span>
         </button>
-      )}
+      ))}
     </article>
   );
 }
@@ -88,7 +142,7 @@ export function BibaFlashScreen({ seenAt, categories, onSeen, onBack, onOpenEnti
     };
   }, [attempt]);
 
-  const shown = (items || []).filter((i) => filter === "all" || i.category === filter);
+  const shown = (items || []).filter((i) => filter === "all" || i.categories.includes(filter));
 
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
