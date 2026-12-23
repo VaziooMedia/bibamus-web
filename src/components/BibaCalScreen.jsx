@@ -149,6 +149,8 @@ function EventRow({ event, categoryList, now, last, onClick }) {
 // La fiche d'un événement, en surcouche plein écran par-dessus la liste (qui reste telle quelle dessous).
 // Les petits ronds des premiers participants (fiche) : le rond de profil, ou la silhouette Bibamus quand il n'y a pas de photo.
 const PREVIEW_SIZE = 32;
+// Le rond « +N » après les premiers ronds (N = les participants qu'on ne voit pas) : le texte rétrécit quand N compte beaucoup de chiffres, pour rester dans le rond.
+const moreFontSize = (n) => (String(n).length <= 2 ? "12px" : String(n).length === 3 ? "11px" : "9.5px");
 
 // La participation d'un événement (décidé par Mehdi le 2026-12-23) : trois pastilles « On Fire ! » (flamme), « Rappel » (cloche), « Nope ! » (main du signe de la paix) ; toucher la pastille
 // allumée retire la réponse. Dessous, s'il y a des participants : « 3 On Fire · 2 Rappel » avec les premiers participants (mes Bibax d'abord) ; le toucher ouvre la liste de tous.
@@ -270,6 +272,11 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
                     <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={PREVIEW_SIZE} />
                   </span>
                 ))}
+                {total > preview.length && (
+                  <span data-participation-more style={{ marginLeft: `-${Math.round(PREVIEW_SIZE / 4)}px`, width: `${PREVIEW_SIZE}px`, height: `${PREVIEW_SIZE}px`, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", background: COLORS.paperAlt, boxShadow: `0 0 0 2px ${COLORS.surfaceAlt}`, fontSize: moreFontSize(total - preview.length), fontWeight: 700, color: COLORS.ink }}>
+                    +{total - preview.length}
+                  </span>
+                )}
               </span>
             )}
             <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
