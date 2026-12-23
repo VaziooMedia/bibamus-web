@@ -148,7 +148,7 @@ function EventRow({ event, categoryList, now, last, onClick }) {
 
 // La fiche d'un événement, en surcouche plein écran par-dessus la liste (qui reste telle quelle dessous).
 // Les petits ronds des premiers participants (fiche) : le rond de profil, ou la silhouette Bibamus quand il n'y a pas de photo.
-const PREVIEW_SIZE = 28;
+const PREVIEW_SIZE = 32;
 
 // La participation d'un événement (décidé par Mehdi le 2026-12-23) : trois pastilles « On Fire ! » (flamme), « Rappel » (cloche), « Nope ! » (main du signe de la paix) ; toucher la pastille
 // allumée retire la réponse. Dessous, s'il y a des participants : « 3 On Fire · 2 Rappel » avec les premiers participants (mes Bibax d'abord) ; le toucher ouvre la liste de tous.
@@ -259,11 +259,14 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
             onClick={onOpenParticipants}
             style={{ width: "100%", display: "flex", alignItems: "center", gap: "10px", background: "none", border: "none", borderTop: `1px solid ${COLORS.paperAlt}`, margin: "10px 0 0", padding: "10px 2px 0", cursor: "pointer", color: COLORS.ink, font: "inherit", boxSizing: "border-box" }}
           >
-            <span data-participation-counts style={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: "12.5px", color: COLORS.inkSoft }}>{countsLine}</span>
+            <span data-participation-counts aria-label={countsLine} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: "12px", fontSize: "12.5px", color: COLORS.inkSoft }}>
+              {part.goingCount > 0 && <span style={{ display: "flex", alignItems: "center", gap: "4px", color: PARTICIPATION_COLORS.going }}><NavIcon name="flame" size={14} color={PARTICIPATION_COLORS.going} />{part.goingCount}</span>}
+              {part.maybeCount > 0 && <span style={{ display: "flex", alignItems: "center", gap: "4px", color: PARTICIPATION_COLORS.remind }}><NavIcon name="bell" size={14} color={PARTICIPATION_COLORS.remind} />{part.maybeCount}</span>}
+            </span>
             {preview.length > 0 && (
-              <span style={{ display: "flex", alignItems: "center", paddingLeft: `${Math.round(PREVIEW_SIZE / 3)}px` }}>
+              <span style={{ display: "flex", alignItems: "center", paddingLeft: `${Math.round(PREVIEW_SIZE / 4)}px` }}>
                 {preview.map((p) => (
-                  <span key={p.userId} style={{ marginLeft: `-${Math.round(PREVIEW_SIZE / 3)}px`, display: "flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${COLORS.surfaceAlt}` }}>
+                  <span key={p.userId} style={{ marginLeft: `-${Math.round(PREVIEW_SIZE / 4)}px`, display: "flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${COLORS.surfaceAlt}` }}>
                     <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={PREVIEW_SIZE} />
                   </span>
                 ))}
