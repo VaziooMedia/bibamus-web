@@ -1006,12 +1006,11 @@ M 418 169 L 410 176 L 406 186 L 406 194 L 412 211 L 415 216 L 419 229 L 422 234 
       );
     // Le signe de la paix : cercle, un trait vertical et deux traits en bas (« Sans moi » de la participation à un événement, 2026-12-23).
     case "peace":
-      // Une main qui fait le signe de la paix (index et majeur en V, les autres doigts repliés sous le pouce).
+      // Signe de la paix en cercle (provisoire : la main dessinée ne rendait pas bien en petit, décision de Mehdi du 2026-12-23).
       return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-          <path d="M8 13 6 5.6a1.6 1.6 0 0 1 3.1-.9l1.5 6.1M10.6 10.8l1.9-6.2a1.6 1.6 0 0 1 3.1.9l-1.5 6.6" stroke={color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M8 13v3c0 1.3.7 2 1.4 2.7V21M14.1 11.9c2.6.5 3.9 1.6 3.9 4.1V21" stroke={color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M9.4 16.2c1.3 1 3.2 1 4.7-.2" stroke={color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="12" cy="12" r="9" stroke={color} strokeWidth="1.7" />
+          <path d="M12 3v18M12 12l-6.4 6.4M12 12l6.4 6.4" stroke={color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case "glass-water":
