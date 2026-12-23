@@ -548,6 +548,12 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
                 {started && <span style={{ background: COLORS.amber, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.paper }}>En cours</span>}
               </div>
             )}
+            {/* L'organisateur, seulement quand ce n'est pas le lieu (le bloc du lieu est juste en dessous) : texte libre encodé dans la gestion (SQL 17). */}
+            {event.organizer && (
+              <p data-event-organizer style={{ margin: "8px 0 0", fontSize: "13px", lineHeight: 1.35, color: COLORS.inkSoft, overflowWrap: "anywhere" }}>
+                Organisé par <span style={{ color: COLORS.ink, fontWeight: 700 }}>{event.organizer}</span>
+              </p>
+            )}
           </div>
 
           <div data-event-when style={{ background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box" }}>

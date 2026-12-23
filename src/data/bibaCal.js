@@ -119,6 +119,8 @@ function rowToEvent(row) {
     timeMode: TIME_MODE_LABELS[row.time_mode] ? row.time_mode : "hours",
     linkUrl: row.link_url || "",
     imageUrl: row.image_url || null,
+    // L'organisateur (SQL 17) : texte libre ; vide = l'organisateur est le lieu (rien à afficher de plus). Avant le script, la colonne manque : vide aussi.
+    organizer: typeof row.organizer === "string" ? row.organizer.trim() : "",
     distanceMeters: row.distance_meters,
   };
 }
@@ -143,6 +145,10 @@ export async function loadNearbyEvents(lat, lng, radiusMeters = 25000, { days = 
   return { events, error: false };
 }
 
+// Les colonnes lues directement dans la table (l'organisateur, SQL 17, s'y ajoute tant que la colonne existe : voir les deux fonctions suivantes).
+const VENUE_EVENT_COLUMNS = "id, venue_id, title, description, categories, starts_at, ends_at, time_mode, link_url, image_url";
+const BY_ID_EVENT_COLUMNS = `${VENUE_EVENT_COLUMNS}, place_name, place_street, place_street_number, place_postal_code, place_city`;
+
 // Les prochains événements d'UN lieu (bloc « Prochains événements » de sa fiche), du plus proche au plus lointain. Rend { events, error }.
 // Lecture directe de la table (les comptes connectés lisent les événements publiés), sans nouvelle fonction SQL : même règle que `get_nearby_events`, un événement reste là
 // jusqu'à son heure de fin (6 heures après son début s'il n'en a pas). Chaque événement reçoit `venue` (le lieu de la fiche) : il s'ouvre comme dans la liste de BibaCal.
@@ -150,14 +156,18 @@ export async function loadVenueUpcomingEvents(venue, { limit = 20 } = {}) {
   if (!venue || !venue.id) return { events: [], error: false };
   const nowIso = new Date().toISOString();
   const sinceIso = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await supabase
-    .from("events_directory")
-    .select("id, venue_id, title, description, categories, starts_at, ends_at, time_mode, link_url, image_url")
-    .eq("venue_id", venue.id)
-    .eq("status", "published")
-    .or(`ends_at.gte.${nowIso},and(ends_at.is.null,starts_at.gte.${sinceIso})`)
-    .order("starts_at", { ascending: true })
-    .limit(limit);
+  const read = (columns) =>
+    supabase
+      .from("events_directory")
+      .select(columns)
+      .eq("venue_id", venue.id)
+      .eq("status", "published")
+      .or(`ends_at.gte.${nowIso},and(ends_at.is.null,starts_at.gte.${sinceIso})`)
+      .order("starts_at", { ascending: true })
+      .limit(limit);
+  // Avec l'organisateur (SQL 17) ; avant le script la colonne n'existe pas et la lecture échoue : on relit sans elle.
+  let { data, error } = await read(`${VENUE_EVENT_COLUMNS}, organizer`);
+  if (error) ({ data, error } = await read(VENUE_EVENT_COLUMNS));
   if (error) {
     console.error("loadVenueUpcomingEvents:", error);
     return { events: [], error: true };
@@ -169,12 +179,9 @@ export async function loadVenueUpcomingEvents(venue, { limit = 20 } = {}) {
 // Lecture directe de la table (les comptes connectés lisent les événements publiés), comme `loadVenueUpcomingEvents` ; pas de distance (on ne connaît pas le point de départ de la liste).
 export async function loadEventById(eventId) {
   if (!eventId) return null;
-  const { data, error } = await supabase
-    .from("events_directory")
-    .select("id, venue_id, title, description, categories, starts_at, ends_at, time_mode, link_url, image_url, place_name, place_street, place_street_number, place_postal_code, place_city")
-    .eq("id", eventId)
-    .eq("status", "published")
-    .maybeSingle();
+  const read = (columns) => supabase.from("events_directory").select(columns).eq("id", eventId).eq("status", "published").maybeSingle();
+  let { data, error } = await read(`${BY_ID_EVENT_COLUMNS}, organizer`);
+  if (error) ({ data, error } = await read(BY_ID_EVENT_COLUMNS));
   if (error) {
     console.error("loadEventById:", error);
     return null;
