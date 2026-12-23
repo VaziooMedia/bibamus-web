@@ -18,7 +18,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
 import { notify } from "./MessageToast.jsx";
@@ -557,8 +557,9 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           </div>
 
           <div data-event-when style={{ background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box" }}>
-            {infoRow("calendar", dayLine, addToCalendarButton)}
-            {infoRow("clock", timeLine, null, true)}
+            {infoRow("calendar", dayLine, addToCalendarButton, hasNoHours(event))}
+            {/* Sans heure : seulement la date, pas de ligne d'heure. */}
+            {!hasNoHours(event) && infoRow("clock", timeLine, null, true)}
           </div>
 
           {/* Un lieu de BibAtlas ouvre sa fiche ; un « autre endroit » (nom, commune, adresse) n'en a pas : même cadre, sans flèche ni clic. */}

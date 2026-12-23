@@ -1,6 +1,6 @@
 // « Ajouter à mon agenda » : fabrique le fichier de calendrier (.ics, RFC 5545) d'un événement de BibaCal et le fait télécharger.
 // Rien n'est lu ni écrit en base : tout vient de l'événement déjà affiché sur la fiche.
-import { dayKey, formatTime, hasEndHour, isMultiDay, lastDayOf, fromTimeText } from "./bibaCal.js";
+import { dayKey, formatTime, hasEndHour, hasNoHours, isMultiDay, lastDayOf, fromTimeText } from "./bibaCal.js";
 
 // Un événement sans heure de fin (« À partir de 21:00 ») n'a pas de durée connue : on réserve trois heures dans l'agenda.
 const UNKNOWN_END_HOURS = 3;
@@ -54,7 +54,7 @@ function locationText(venue) {
 // Le fichier .ics d'un événement (lignes séparées par CRLF). `now` ne sert qu'aux tests (DTSTAMP).
 //  - heure de fin saisie : de l'heure de début à l'heure de fin ;
 //  - sinon, un seul jour avec une heure de début : à partir de cette heure, pour trois heures (la fin est inconnue) ;
-//  - sinon (plusieurs jours, ou début à 00:00) : un événement « toute la journée », du premier au dernier jour.
+//  - sinon (sans heure, plusieurs jours, ou début à 00:00) : un événement « toute la journée », du premier au dernier jour.
 export function buildEventIcs(event, now = new Date()) {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Bibamus//BibaCal//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT"];
   lines.push(`UID:${event.id}@bibamus.app`, `DTSTAMP:${utcStamp(now)}`);
@@ -63,7 +63,7 @@ export function buildEventIcs(event, now = new Date()) {
   const startsAtMidnight = formatTime(event.startsAt) === "00:00";
   if (hasEndHour(event)) {
     lines.push(`DTSTART:${utcStamp(event.startsAt)}`, `DTEND:${utcStamp(event.endsAt)}`);
-  } else if (!isMultiDay(event) && !startsAtMidnight) {
+  } else if (!hasNoHours(event) && !isMultiDay(event) && !startsAtMidnight) {
     lines.push(`DTSTART:${utcStamp(event.startsAt)}`, `DTEND:${utcStamp(new Date(event.startsAt.getTime() + UNKNOWN_END_HOURS * 60 * 60 * 1000))}`);
   } else {
     const last = lastDayOf(event);
@@ -71,7 +71,7 @@ export function buildEventIcs(event, now = new Date()) {
     const lastKey = last ? dayKey(last) : firstKey;
     lines.push(`DTSTART;VALUE=DATE:${dateValue(firstKey)}`, `DTEND;VALUE=DATE:${dateValue(dayAfter(lastKey))}`);
     // L'agenda n'a plus l'heure de départ : on la garde dans le texte.
-    if (!startsAtMidnight) intro = fromTimeText(event);
+    if (!startsAtMidnight && !hasNoHours(event)) intro = fromTimeText(event);
   }
 
   lines.push(`SUMMARY:${escapeText(event.title)}`);

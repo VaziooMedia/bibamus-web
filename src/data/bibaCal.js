@@ -44,6 +44,9 @@ export const TIME_MODE_LABELS = { day: "Toute la journée", evening: "Toute la s
 export const hasHours = (event) => event.timeMode === "hours";
 // Une heure de fin saisie : la ligne d'heure est « De 21:00 à 23:30 » ; sinon « À partir de 21:00 » (un événement « hours » sans fin compte aussi comme « sans heure de fin »).
 export const hasEndHour = (event) => hasHours(event) && !!event.endsAt;
+// Sans heure (décidé par Mehdi le 2026-12-23 : l'heure est obligatoire par défaut, mais celui qui encode peut choisir « Sans heure » dans la gestion) : « day », de minuit du premier jour à minuit après le dernier.
+// La liste dit « Toute la journée » ; la fiche n'affiche que la date.
+export const hasNoHours = (event) => event.timeMode === "day";
 
 // Le dernier jour d'un événement sans heure de fin. La fin tombe le lendemain à minuit ou à 6 h : 12 heures plus tôt, on est bien le dernier jour,
 // changement d'heure compris (7 heures se trompaient le 30 octobre 2027).
@@ -56,8 +59,8 @@ export const isMultiDay = (event) => {
 // L'heure de départ d'un événement sans heure de fin, au format « À partir de 21:00 » (décidé par Mehdi le 2026-12-22 : l'heure est tapée à l'encodage, écrite « 00:00 » partout).
 export const fromTimeText = (event) => `À partir de ${formatTime(event.startsAt)}`;
 
-// Ce qui remplace l'heure dans la liste : « À partir de 21:00 », ou « À partir de 00:00, jusqu'au 16 févr. » sur plusieurs jours.
-export const timeModeText = (event) => fromTimeText(event) + (isMultiDay(event) ? `, jusqu'au ${formatDayShort(lastDayOf(event))}` : "");
+// Ce qui remplace l'heure dans la liste : « À partir de 21:00 » (« Toute la journée » sans heure), suivi de « , jusqu'au 16 févr. » sur plusieurs jours.
+export const timeModeText = (event) => (hasNoHours(event) ? TIME_MODE_LABELS.day : fromTimeText(event)) + (isMultiDay(event) ? `, jusqu'au ${formatDayShort(lastDayOf(event))}` : "");
 
 // Le jour qui suit une clé « AAAA-MM-JJ » (calcul sur le calendrier, sans heure : pas de souci de changement d'heure).
 const nextDayKey = (key) => {
