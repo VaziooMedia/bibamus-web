@@ -13,6 +13,7 @@ import { COLORS, COUNTRY_ISO_CODES, EVENT_CATEGORIES } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar, SalonAvatar, BlockTitle } from "./ui.jsx";
 import { CategoryChips } from "./CheckListParts.jsx";
+import { ScreenTitle } from "./MyFavoritesScreen.jsx";
 import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
@@ -288,15 +289,21 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
   );
 }
 
-// La liste de tous les participants d'un événement (les « On Fire ! » puis les « Rappel », jamais les « Nope ! ») : moi d'abord, puis mes Bibax, puis par réponse. Une ligne : rond de profil, prénom et nom, @nom, une pastille (Toi, Bibax) et la flamme ou la cloche de la personne.
+// La liste de tous les participants d'un événement : moi d'abord, puis mes Bibax, puis par réponse (les « On Fire ! », les « Rappel », puis les « Nope ! »). Une ligne : rond de profil, prénom et nom, @nom,
+// une pastille (Toi, Bibax) et la flamme, la cloche ou la main de la personne. Le titre est celui de l'événement (barre verte devant), puis quatre onglets de même largeur, icône au-dessus du texte,
+// comme les trois pastilles de « Tu en es ?! » (décidé par Mehdi le 2026-12-23) : « Tous » (l'icône Bibax, trois silhouettes), « On Fire ! », « Rappel », « Nope ! » ; l'onglet allumé prend la couleur de sa réponse
+// (« Tous » : blanc). Le filtre se fait dans la liste déjà lue ; un onglet vide alors qu'il reste des pages en lit la suite tout seul.
 const PARTICIPANTS_PAGE = 100;
 const pillStyle = { background: COLORS.paperAlt, borderRadius: "999px", padding: "0.25em 0.7em", fontSize: "10.5px", fontWeight: 700, color: COLORS.ink, flexShrink: 0 };
+const PARTICIPANT_TABS = [{ key: "all", label: "Tous", icon: "bibax", level: null }, ...PARTICIPATION_STATES.map((s) => ({ key: s.key, label: s.label, icon: s.icon, level: s.level }))];
+const PARTICIPANT_TAB_COLORS = { all: COLORS.ink, ...PARTICIPATION_COLORS };
 
 function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
   const [rows, setRows] = useState(null);
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [tab, setTab] = useState("all");
   // Toucher une ligne ouvre le profil de la personne (décidé par Mehdi le 2026-12-23). La liste ne donne que le compte et son @nom : le code Bibax, dont le profil a besoin,
   // se retrouve par la recherche exacte du @nom (`lookup_username`, aucun nouveau SQL). Une personne sans @nom (ou bloquée) n'a donc pas de ligne cliquable ; la mienne non plus.
   const [openingId, setOpeningId] = useState(null);
@@ -317,7 +324,7 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
 
   useEffect(() => {
     let cancelled = false;
-    loadEventParticipants(event.id, { limit: PARTICIPANTS_PAGE, offset: 0 }).then(({ participants, error }) => {
+    loadEventParticipants(event.id, { limit: PARTICIPANTS_PAGE, offset: 0, includeOut: true }).then(({ participants, error }) => {
       if (cancelled) return;
       setFailed(error);
       setRows(participants);
@@ -330,12 +337,19 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
 
   const loadMore = async () => {
     setLoadingMore(true);
-    const { participants, error } = await loadEventParticipants(event.id, { limit: PARTICIPANTS_PAGE, offset: rows.length });
+    const { participants, error } = await loadEventParticipants(event.id, { limit: PARTICIPANTS_PAGE, offset: rows.length, includeOut: true });
     setLoadingMore(false);
     if (error) return;
     setRows((prev) => [...prev, ...participants.filter((p) => !prev.some((q) => q.userId === p.userId))]);
     setMore(participants.length === PARTICIPANTS_PAGE);
   };
+
+  const tabLevel = (PARTICIPANT_TABS.find((t) => t.key === tab) || {}).level;
+  const shown = rows === null ? [] : tabLevel === null ? rows : rows.filter((p) => p.level === tabLevel);
+  // Un onglet vide alors que la liste a d'autres pages : on lit la suite (jusqu'à trouver quelqu'un ou à la fin de la liste).
+  useEffect(() => {
+    if (rows !== null && !failed && more && !loadingMore && tabLevel !== null && shown.length === 0) loadMore();
+  }, [tab, rows, more]);
 
   return createPortal(
     <div
@@ -348,15 +362,38 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
       <div style={{ width: "100%", maxWidth: "480px", minHeight: "100%", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
           <PageHeader onBack={onClose} />
-          <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.15, margin: "4px 0 4px" }}>Participants</h1>
-          <p style={{ margin: "0 0 16px", fontSize: "13px", color: COLORS.inkSoft, overflowWrap: "anywhere" }}>{event.title}</p>
+          <ScreenTitle>
+            <span style={{ overflowWrap: "anywhere" }}>{event.title}</span>
+          </ScreenTitle>
+          {rows !== null && !failed && rows.length > 0 && (
+            <div role="tablist" aria-label="Participants" style={{ display: "flex", gap: "6px", margin: "0 0 14px" }}>
+              {PARTICIPANT_TABS.map((t) => {
+                const on = tab === t.key;
+                const onColor = PARTICIPANT_TAB_COLORS[t.key];
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    data-participants-tab={t.key}
+                    onClick={() => setTab(t.key)}
+                    style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", padding: "8px 2px 7px", borderRadius: "10px", border: `2px solid ${on ? onColor : COLORS.paperAlt}`, background: COLORS.surfaceAlt, cursor: "pointer", fontFamily: "inherit" }}
+                  >
+                    <NavIcon name={t.icon} size={22} color={on ? onColor : COLORS.inkSoft} />
+                    <span style={{ fontSize: "12px", fontWeight: 700, color: on ? onColor : COLORS.ink, whiteSpace: "nowrap" }}>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {rows === null && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Chargement...</p>}
           {rows !== null && failed && <p style={{ fontSize: "14px", color: COLORS.alert, whiteSpace: "pre-line" }}>{"La liste n'a pas pu être chargée.\nRéessaie dans un instant."}</p>}
           {openFailed && <p data-participant-error style={{ margin: "0 0 12px", fontSize: "13px", color: COLORS.alert, whiteSpace: "pre-line" }}>{"Ce profil n'a pas pu s'ouvrir.\nRéessaie dans un instant."}</p>}
-          {rows !== null && !failed && rows.length === 0 && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Personne pour l'instant.</p>}
-          {rows !== null && rows.length > 0 && (
+          {rows !== null && !failed && (rows.length === 0 || (shown.length === 0 && !more)) && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Personne pour l'instant.</p>}
+          {rows !== null && shown.length > 0 && (
             <div style={{ background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", overflow: "hidden" }}>
-              {rows.map((p, i) => {
+              {shown.map((p, i) => {
                 const fullName = [p.name, p.lastName].filter(Boolean).join(" ") || "Bibax";
                 const tappable = !!onOpenProfile && !p.isMe && !!p.username;
                 const rowStyle = { display: "flex", alignItems: "center", gap: "12px", padding: "10px 12px", borderTop: i === 0 ? "none" : `1px solid ${COLORS.paperAlt}` };
@@ -375,7 +412,7 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
                     {p.isMe && <span style={pillStyle}>Toi</span>}
                     {!p.isMe && p.isBibax && <span style={pillStyle}>Bibax</span>}
                     <span role="img" aria-label={participationLabel(p.level)} style={{ display: "flex", flexShrink: 0 }}>
-                      <NavIcon name={p.level === 2 ? "flame" : "bell"} size={22} color={p.level === 2 ? COLORS.amber : COLORS.inkSoft} />
+                      <NavIcon name={p.level === 2 ? "flame" : p.level === 1 ? "bell" : "peace"} size={22} color={p.level === 2 ? COLORS.amber : COLORS.inkSoft} />
                     </span>
                     {/* Les verres restent alignés d'une ligne à l'autre : une ligne sans flèche garde sa place. */}
                     {tappable ? <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} /> : onOpenProfile ? <span aria-hidden style={{ width: "14px", flexShrink: 0 }} /> : null}

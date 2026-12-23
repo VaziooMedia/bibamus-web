@@ -237,13 +237,15 @@ export async function setEventParticipation(eventId, level) {
 // Les participants : moi d'abord, puis mes Bibax confirmés, puis par niveau. Chaque ligne : { userId, level, isBibax, isMe, name, lastName, avatarUrl, username }.
 // Le nom, la photo et le @nom se lisent à part (`get_profiles_basic`, `get_usernames_by_ids`) ; un compte sans fiche lisible reste dans la liste, sans nom.
 // Rend { participants, error } (error vrai si la lecture échoue : la liste est alors vide).
-export async function loadEventParticipants(eventId, { limit = 100, offset = 0 } = {}) {
+// `includeOut` (la liste complète de l'écran Participants, onglets « Tous » et « Nope ! ») garde aussi les « Nope ! » (niveau 0, que le serveur ne rend qu'après le SQL 14) ;
+// sans lui (les petits ronds de la fiche), les « Nope ! » sont écartés (le serveur les place tous en dernier, y compris le mien : les premières lignes sont donc toujours les « On Fire ! » et les « Rappel »).
+export async function loadEventParticipants(eventId, { limit = 100, offset = 0, includeOut = false } = {}) {
   const { data, error } = await supabase.rpc("get_event_participants", { p_event_id: eventId, p_limit: limit, p_offset: offset });
   if (error) {
     console.error("loadEventParticipants:", error);
     return { participants: [], error: true };
   }
-  const rows = (data || []).filter((r) => r.level >= 1).map((r) => ({ userId: r.user_id, level: readLevel(r.level), isBibax: !!r.is_bibax, isMe: !!r.is_me }));
+  const rows = (data || []).filter((r) => r.level >= (includeOut ? 0 : 1)).map((r) => ({ userId: r.user_id, level: readLevel(r.level), isBibax: !!r.is_bibax, isMe: !!r.is_me }));
   if (rows.length === 0) return { participants: [], error: false };
   const { data: profiles, error: profilesError } = await supabase.rpc("get_profiles_basic", { p_ids: rows.map((r) => r.userId) });
   if (profilesError) console.error("loadEventParticipants (profils):", profilesError);
