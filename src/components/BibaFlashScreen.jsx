@@ -4,11 +4,12 @@
 // (une ligne par fiche : rond + nom + une flèche ronde, sans texte ; trois au plus) quand il y en a.
 // Le lien facultatif (`linkUrl`, https) : avec une image, toucher l'image ouvre la page dans le navigateur, et un petit rond ↗ dans son coin haut droit le dit ; sans image (ou si elle ne charge pas),
 // le même petit rond ↗ se pose à droite du titre.
-// Des pastilles filtrent par catégorie (Tous, Produits, Marques, Producteurs) : une anecdote à deux catégories se range sous chacune. Un petit point rouge marque une anecdote « nouvelle » : publiée depuis
+// L'écran lit 20 anecdotes, puis 20 de plus à chaque « Voir plus » (petit texte vert en bas de la liste, décidé par Mehdi le 2026-12-23).
+// Des pastilles filtrent par catégorie (Tous, Produits, Marques, Producteurs), côté serveur : une anecdote à deux catégories se range sous chacune. Un petit point rouge marque une anecdote « nouvelle » : publiée depuis
 // la dernière ouverture de l'écran, avec au moins une catégorie que la personne a choisie (Paramètres > Fonctionnalités > BibaFlash). Dès que la liste est lue, l'écran se déclare « vu » (`mark_flash_seen`) : le chiffre de la tuile de l'accueil retombe à zéro,
 // mais les points de CETTE visite restent jusqu'à ce qu'on quitte l'écran.
 // ============================================================
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, EntityAvatar } from "./ui.jsx";
@@ -118,31 +119,63 @@ function FlashCard({ item, isNew, onOpenEntity }) {
 // `onOpenEntity(catégorie, id)` : ouvre la fiche liée.
 export function BibaFlashScreen({ seenAt, categories, onSeen, onBack, onOpenEntity }) {
   const [items, setItems] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [moreState, setMoreState] = useState("idle"); // « idle », « loading » ou « failed » (la suite n'a pas pu être lue)
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState("all");
   const [attempt, setAttempt] = useState(0);
   const [seenBefore] = useState(seenAt);
+  // Chaque lecture « depuis le début » (ouverture, changement de filtre, « Réessayer ») prend un numéro : la réponse d'une lecture dépassée est ignorée.
+  const reading = useRef(0);
+  const marked = useRef(false);
+  const category = filter === "all" ? null : filter;
 
   useEffect(() => {
-    let cancelled = false;
+    const mine = ++reading.current;
     setFailed(false);
-    loadFlashFeed().then(async (result) => {
-      if (cancelled) return;
+    setItems(null);
+    setHasMore(false);
+    setMoreState("idle");
+    loadFlashFeed({ category }).then(async (result) => {
+      if (mine !== reading.current) return;
       if (result.error) {
         setFailed(true);
         return;
       }
       setItems(result.items);
-      // « Vu » seulement une fois la liste lue : un échec de lecture ne doit pas effacer la pastille. Même si on quitte l'écran avant la réponse, l'accueil doit apprendre que c'est vu.
-      const marked = await markFlashSeen();
-      if (marked.ok) onSeen(new Date().toISOString());
+      setHasMore(result.hasMore);
+      // « Vu » seulement une fois une liste lue (une seule fois par visite) : un échec de lecture ne doit pas effacer la pastille.
+      if (!marked.current) {
+        const done = await markFlashSeen();
+        if (done.ok) {
+          marked.current = true;
+          onSeen(new Date().toISOString());
+        }
+      }
     });
     return () => {
-      cancelled = true;
+      reading.current += 1;
     };
-  }, [attempt]);
+  }, [attempt, filter]);
 
-  const shown = (items || []).filter((i) => filter === "all" || i.categories.includes(filter));
+  // « Voir plus » : les 20 suivantes, sans doublon (une anecdote publiée entre deux lectures décale la suite d'un cran). Un échec garde la liste et laisse réessayer.
+  const loadMore = async () => {
+    if (moreState === "loading" || !hasMore || items === null) return;
+    const mine = reading.current;
+    setMoreState("loading");
+    const result = await loadFlashFeed({ category, offset: items.length });
+    if (mine !== reading.current) return;
+    if (result.error) {
+      setMoreState("failed");
+      return;
+    }
+    setItems((prev) => {
+      const known = new Set(prev.map((i) => i.id));
+      return [...prev, ...result.items.filter((i) => !known.has(i.id))];
+    });
+    setHasMore(result.hasMore);
+    setMoreState("idle");
+  };
 
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
@@ -168,12 +201,24 @@ export function BibaFlashScreen({ seenAt, categories, onSeen, onBack, onOpenEnti
         </div>
       )}
       {!failed && items === null && <p style={{ fontSize: "13px", color: COLORS.inkSoft, fontStyle: "italic", margin: 0 }}>Chargement...</p>}
-      {!failed && items !== null && shown.length === 0 && (
-        <p data-flash-empty style={{ fontSize: "13px", color: COLORS.inkSoft, margin: 0 }}>{items.length === 0 ? "Aucune anecdote pour le moment." : "Aucune anecdote dans cette catégorie."}</p>
+      {!failed && items !== null && items.length === 0 && (
+        <p data-flash-empty style={{ fontSize: "13px", color: COLORS.inkSoft, margin: 0 }}>{filter === "all" ? "Aucune anecdote pour le moment." : "Aucune anecdote dans cette catégorie."}</p>
       )}
-      {shown.map((item) => (
+      {(items || []).map((item) => (
         <FlashCard key={item.id} item={item} isNew={isFlashNew(item, seenBefore, categories)} onOpenEntity={onOpenEntity} />
       ))}
+      {!failed && items !== null && hasMore && (
+        <div style={{ textAlign: "center", margin: "4px 0 0" }}>
+          {moreState === "failed" && <p data-flash-more-failed style={{ whiteSpace: "pre-line", fontSize: "12.5px", color: COLORS.inkSoft, margin: "0 0 4px" }}>{"Impossible de charger la suite.\nRéessaie dans un instant."}</p>}
+          {moreState === "loading" ? (
+            <span style={{ display: "inline-block", padding: "8px 12px", fontSize: "13px", color: COLORS.inkSoft, fontStyle: "italic" }}>Chargement...</span>
+          ) : (
+            <button type="button" data-flash-more onClick={loadMore} style={{ background: "none", border: "none", padding: "8px 12px", color: COLORS.amber, fontWeight: 700, fontSize: "13px", cursor: "pointer" }}>
+              Voir plus
+            </button>
+          )}
+        </div>
+      )}
 
       <PageFooterNav onBack={onBack} />
     </div>

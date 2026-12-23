@@ -16,8 +16,9 @@ export const FLASH_CATEGORIES = [
 export const FLASH_CATEGORY_KEYS = FLASH_CATEGORIES.map((c) => c.key);
 export const FLASH_CATEGORY_LABEL = Object.fromEntries(FLASH_CATEGORIES.map((c) => [c.key, c.label]));
 
-// Les anecdotes lues d'un coup (les plus récentes d'abord). Mehdi les écrit à la main : cent couvrent longtemps ; au-delà, un « Voir plus » sera à prévoir.
-const FLASH_FEED_LIMIT = 100;
+// Les anecdotes lues à chaque fois (les plus récentes d'abord) : 20 à l'ouverture de l'écran, puis 20 de plus à chaque « Voir plus » (décidé par Mehdi le 2026-12-23).
+// Ce chiffre n'a rien de technique : assez pour remplir l'écran sans alourdir l'ouverture.
+export const FLASH_PAGE_SIZE = 20;
 
 // La colonne de la fiche liée de chaque catégorie.
 const ENTITY_ID_COLUMN = { product: "product_id", brand: "brand_id", producer: "producer_id" };
@@ -40,20 +41,23 @@ const ENTITY_SOURCE = {
   producer: { table: "breweries_directory", photo: "profile_photo_url" },
 };
 
-// Les anecdotes publiées : { id, categories (dans l'ordre Produit, Marque, Producteur), title, body, imageUrl, linkUrl (https ou null), publishAt, entities } où `entities` = les fiches liées trouvées,
-// dans l'ordre des catégories : [{ category, id, name, photoUrl }] (une fiche supprimée est simplement absente) : { items } ou { error }.
+// Une page d'anecdotes publiées, à partir de la `offset`-ième (0 = les plus récentes), dans la catégorie `category` si elle est donnée (le filtre se fait côté serveur : « Marques » donne des
+// marques même si elles sont plus anciennes que la page) : { items, hasMore } (`hasMore` : il en reste après cette page) ou { error }.
+// Chaque anecdote : { id, categories (dans l'ordre Produit, Marque, Producteur), title, body, imageUrl, linkUrl (https ou null), publishAt, entities } où `entities` = les fiches liées trouvées,
+// dans l'ordre des catégories : [{ category, id, name, photoUrl }] (une fiche supprimée est simplement absente).
 // Un échec de lecture des fiches liées n'empêche pas d'afficher les anecdotes (elles s'affichent alors sans leurs fiches).
-export async function loadFlashFeed() {
-  const { data, error } = await supabase
-    .from("flash_infos")
-    .select("id, categories, product_id, brand_id, producer_id, link_url, title, body, image_url, publish_at")
-    .order("publish_at", { ascending: false })
-    .limit(FLASH_FEED_LIMIT);
+export async function loadFlashFeed({ category = null, offset = 0 } = {}) {
+  let query = supabase.from("flash_infos").select("id, categories, product_id, brand_id, producer_id, link_url, title, body, image_url, publish_at");
+  if (category && FLASH_CATEGORY_KEYS.includes(category)) query = query.contains("categories", [category]);
+  // Une anecdote de plus que la page : sa seule présence dit qu'il y a une suite (elle n'est pas gardée).
+  const { data, error } = await query.order("publish_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + FLASH_PAGE_SIZE);
   if (error) {
     console.error("loadFlashFeed:", error);
     return { error: error.message };
   }
-  const items = (data || []).map((i) => {
+  const rows = data || [];
+  const hasMore = rows.length > FLASH_PAGE_SIZE;
+  const items = rows.slice(0, FLASH_PAGE_SIZE).map((i) => {
     const categories = orderFlashCategories(i.categories);
     return {
       id: i.id,
@@ -83,7 +87,7 @@ export async function loadFlashFeed() {
   items.forEach((i) => {
     i.entities = i.categories.map((c) => (found[c] && i.entityIds[c] ? found[c][i.entityIds[c]] : null)).filter(Boolean);
   });
-  return { items };
+  return { items, hasMore };
 }
 
 // Le nombre de nouvelles anecdotes de l'accueil (la pastille de la tuile) : publiées depuis la dernière ouverture de l'écran, avec au moins une des catégories choisies. 0 si aucune catégorie
