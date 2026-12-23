@@ -290,7 +290,7 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
 }
 
 // La liste de tous les participants d'un événement : moi d'abord, puis mes Bibax, puis par réponse (les « On Fire ! », les « Rappel », puis les « Nope ! »). Une ligne : rond de profil, prénom et nom, @nom,
-// la pastille « Toi » ou, pour un Bibax, la petite icône Bibax (trois silhouettes, grise ; pas de pastille de texte qui gênerait un long nom) et la flamme, la cloche ou la main de la personne. Le titre est celui de l'événement (barre verte devant), puis quatre onglets de même largeur, icône au-dessus du texte,
+// la pastille « Toi », la flamme, la cloche ou la main de la personne ; un Bibax confirmé porte en plus la petite icône Bibax à cheval sur le coin de son rond de profil (pas de pastille de texte, qui gênerait un long nom). Le titre est celui de l'événement (barre verte devant), puis quatre onglets de même largeur, icône au-dessus du texte,
 // comme les trois pastilles de « Tu en es ?! » (décidé par Mehdi le 2026-12-23) : « Tous » (l'icône Bibax, trois silhouettes), « On Fire ! », « Rappel », « Nope ! » ; l'onglet allumé prend la couleur de sa réponse
 // (« Tous » : blanc). Le filtre se fait dans la liste déjà lue ; un onglet vide alors qu'il reste des pages en lit la suite tout seul.
 const PARTICIPANTS_PAGE = 100;
@@ -399,7 +399,14 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
                 const rowStyle = { display: "flex", alignItems: "center", gap: "12px", padding: "10px 12px", borderTop: i === 0 ? "none" : `1px solid ${COLORS.paperAlt}` };
                 const content = (
                   <>
-                    <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={44} />
+                    <span style={{ position: "relative", display: "flex", flexShrink: 0 }}>
+                      <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={44} />
+                      {!p.isMe && p.isBibax && (
+                        <span role="img" aria-label="Bibax" data-participant-bibax style={{ position: "absolute", right: "-5px", bottom: "-4px", width: "20px", height: "20px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box", background: COLORS.paper, boxShadow: `0 0 0 2px ${COLORS.surfaceAlt}` }}>
+                          <NavIcon name="bibax" size={13} color={COLORS.amber} />
+                        </span>
+                      )}
+                    </span>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700, overflowWrap: "anywhere" }}>{fullName}</span>
                       {p.username && (
@@ -410,11 +417,6 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
                       )}
                     </span>
                     {p.isMe && <span style={pillStyle}>Toi</span>}
-                    {!p.isMe && p.isBibax && (
-                      <span role="img" aria-label="Bibax" data-participant-bibax style={{ display: "flex", flexShrink: 0 }}>
-                        <NavIcon name="bibax" size={20} color={COLORS.inkSoft} />
-                      </span>
-                    )}
                     <span role="img" aria-label={participationLabel(p.level)} style={{ display: "flex", flexShrink: 0 }}>
                       <NavIcon name={p.level === 2 ? "flame" : p.level === 1 ? "bell" : "peace"} size={22} color={p.level === 2 ? PARTICIPATION_COLORS.going : p.level === 1 ? PARTICIPATION_COLORS.remind : PARTICIPATION_COLORS.out} />
                     </span>
