@@ -17,8 +17,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, nextParticipationLevel, withParticipationLevel, participationLabel } from "../data/bibaCal.js";
-import { ParticipationGlass } from "./ParticipationGlass.jsx";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
 import { ProfileNavContext } from "../contexts.js";
@@ -150,22 +149,21 @@ function EventRow({ event, categoryList, now, last, onClick }) {
 // Les petits ronds des premiers participants (fiche) : le rond de profil, ou la silhouette Bibamus quand il n'y a pas de photo.
 const PREVIEW_SIZE = 28;
 
-// La participation d'un événement : un verre (un geste : vide, quart, moitié, plein, vide…) et, à côté, ce que dit la liste : « 12 y vont · 3 peut-être » avec les premiers participants (mes Bibax d'abord).
-// Toucher le verre change mon niveau tout de suite (la lecture serveur suit 0,5 s après le dernier geste) ; toucher le reste ouvre la liste de tous les participants.
-// Si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé), rien ne s'affiche.
-const PARTICIPATION_DELAY_MS = 500;
+// La participation d'un événement (décidé par Mehdi le 2026-12-23) : trois pastilles « Chaud ! » (flamme), « Rappelle-moi » (cloche), « Sans moi » (signe de la paix) ; toucher la pastille
+// allumée retire la réponse. Dessous, s'il y a des participants : « 3 chauds · 2 rappelle-moi » avec les premiers participants (mes Bibax d'abord) ; le toucher ouvre la liste de tous.
+// Le changement s'affiche tout de suite et part 0,3 s après le dernier toucher. Si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé), rien ne s'affiche.
+const PARTICIPATION_DELAY_MS = 300;
 const PARTICIPATION_ERRORS = {
   ended: "Cet événement est terminé.",
   missing: "Cet événement n'est plus disponible.",
   failed: "Impossible pour le moment.\nRéessaie dans un instant.",
 };
-
 function EventParticipation({ event, onOpenParticipants, refreshKey }) {
-  const [part, setPart] = useState(null); // { myLevel, goingCount, maybeCount }
+  const [part, setPart] = useState(null); // { myLevel (null, 0, 1 ou 2), goingCount, maybeCount }
   const [preview, setPreview] = useState([]);
   const [error, setError] = useState("");
   const confirmed = useRef(null); // le dernier état connu du serveur
-  const pending = useRef(null); // niveau à envoyer { level } (gestes pas encore envoyés)
+  const pending = useRef(null); // réponse à envoyer { level } (touchers pas encore envoyés)
   const timer = useRef(null);
   const live = useRef(true);
 
@@ -187,7 +185,7 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
     load();
     return () => {
       live.current = false;
-      // La fiche se ferme avant l'envoi : le dernier geste part quand même.
+      // La fiche se ferme avant l'envoi : le dernier toucher part quand même.
       if (timer.current) clearTimeout(timer.current);
       if (pending.current) setEventParticipation(event.id, pending.current.level);
     };
@@ -210,9 +208,9 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
     await load();
   };
 
-  const cycle = () => {
+  const choose = (level) => {
     setError("");
-    const next = nextParticipationLevel(part.myLevel);
+    const next = part.myLevel === level ? null : level;
     setPart(withParticipationLevel(part, next));
     pending.current = { level: next };
     if (timer.current) clearTimeout(timer.current);
@@ -220,44 +218,49 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
   };
 
   const total = part.goingCount + part.maybeCount;
-  const countsLine = total === 0 ? "" : [part.goingCount > 0 ? `${part.goingCount} ${part.goingCount === 1 ? "y va" : "y vont"}` : "", part.maybeCount > 0 ? `${part.maybeCount} peut-être` : ""].filter(Boolean).join(" · ");
-  const label = part.myLevel > 0 ? participationLabel(part.myLevel) : "Tu y vas ?";
-  const info = (
-    <>
-      <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-        <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>{label}</span>
-        {countsLine && <span data-participation-counts style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px" }}>{countsLine}</span>}
-      </span>
-      {preview.length > 0 && (
-        <span style={{ display: "flex", alignItems: "center", paddingLeft: `${Math.round(PREVIEW_SIZE / 3)}px` }}>
-          {preview.map((p) => (
-            <span key={p.userId} style={{ marginLeft: `-${Math.round(PREVIEW_SIZE / 3)}px`, display: "flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${COLORS.surfaceAlt}` }}>
-              <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={PREVIEW_SIZE} />
-            </span>
-          ))}
-        </span>
-      )}
-      {total > 0 && <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />}
-    </>
-  );
+  const countsLine = [part.goingCount > 0 ? `${part.goingCount} ${part.goingCount === 1 ? "chaud" : "chauds"}` : "", part.maybeCount > 0 ? `${part.maybeCount} rappelle-moi` : ""].filter(Boolean).join(" · ");
   return (
     <>
-      <div data-event-participation style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "0 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "8px 12px 8px 8px", boxSizing: "border-box" }}>
-        <button
-          type="button"
-          data-participation-glass={part.myLevel}
-          aria-label={part.myLevel > 0 ? `${participationLabel(part.myLevel)} : toucher pour changer` : "Participer : toucher pour remplir le verre"}
-          onClick={cycle}
-          style={{ width: "44px", height: "44px", borderRadius: "50%", border: `2px solid ${part.myLevel > 0 ? COLORS.amber : COLORS.paperAlt}`, background: COLORS.paper, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, cursor: "pointer", flexShrink: 0 }}
-        >
-          <ParticipationGlass level={part.myLevel} size={26} />
-        </button>
-        {total > 0 ? (
-          <button type="button" data-participation-open onClick={onOpenParticipants} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: "10px", background: "none", border: "none", padding: 0, cursor: "pointer", color: COLORS.ink, font: "inherit" }}>
-            {info}
+      <div data-event-participation style={{ margin: "0 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px", boxSizing: "border-box" }}>
+        <div style={{ margin: "0 2px 8px", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>Tu en es ?!</div>
+        <div role="group" aria-label="Tu en es ?!" style={{ display: "flex", gap: "6px" }}>
+          {PARTICIPATION_STATES.map((state) => {
+            const on = part.myLevel === state.level;
+            return (
+              <button
+                key={state.key}
+                type="button"
+                data-participation-choice={state.key}
+                data-selected={on ? "1" : "0"}
+                aria-pressed={on}
+                onClick={() => choose(state.level)}
+                style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", padding: "8px 2px 7px", borderRadius: "10px", border: `2px solid ${on ? COLORS.amber : COLORS.paperAlt}`, background: COLORS.paper, cursor: "pointer", fontFamily: "inherit" }}
+              >
+                <NavIcon name={state.icon} size={22} color={on ? COLORS.amber : COLORS.inkSoft} />
+                <span style={{ fontSize: "12px", fontWeight: 700, color: on ? COLORS.amber : COLORS.ink, whiteSpace: "nowrap" }}>{state.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {total > 0 && (
+          <button
+            type="button"
+            data-participation-open
+            onClick={onOpenParticipants}
+            style={{ width: "100%", display: "flex", alignItems: "center", gap: "10px", background: "none", border: "none", borderTop: `1px solid ${COLORS.paperAlt}`, margin: "10px 0 0", padding: "10px 2px 0", cursor: "pointer", color: COLORS.ink, font: "inherit", boxSizing: "border-box" }}
+          >
+            <span data-participation-counts style={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: "12.5px", color: COLORS.inkSoft }}>{countsLine}</span>
+            {preview.length > 0 && (
+              <span style={{ display: "flex", alignItems: "center", paddingLeft: `${Math.round(PREVIEW_SIZE / 3)}px` }}>
+                {preview.map((p) => (
+                  <span key={p.userId} style={{ marginLeft: `-${Math.round(PREVIEW_SIZE / 3)}px`, display: "flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${COLORS.surfaceAlt}` }}>
+                    <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={PREVIEW_SIZE} />
+                  </span>
+                ))}
+              </span>
+            )}
+            <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
           </button>
-        ) : (
-          <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: "10px" }}>{info}</div>
         )}
       </div>
       {error && <p data-participation-error style={{ margin: "-10px 0 18px", fontSize: "12.5px", color: COLORS.alert, whiteSpace: "pre-line" }}>{error}</p>}
@@ -265,7 +268,7 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
   );
 }
 
-// La liste de tous les participants d'un événement : moi d'abord, puis mes Bibax, puis par niveau. Une ligne : rond de profil, prénom et nom, @nom, une pastille (Toi, Bibax) et le verre de la personne.
+// La liste de tous les participants d'un événement (les « Chaud ! » puis les « Rappelle-moi », jamais les « Sans moi ») : moi d'abord, puis mes Bibax, puis par réponse. Une ligne : rond de profil, prénom et nom, @nom, une pastille (Toi, Bibax) et la flamme ou la cloche de la personne.
 const PARTICIPANTS_PAGE = 100;
 const pillStyle = { background: COLORS.paperAlt, borderRadius: "999px", padding: "0.25em 0.7em", fontSize: "10.5px", fontWeight: 700, color: COLORS.ink, flexShrink: 0 };
 
@@ -351,7 +354,9 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
                     </span>
                     {p.isMe && <span style={pillStyle}>Toi</span>}
                     {!p.isMe && p.isBibax && <span style={pillStyle}>Bibax</span>}
-                    <ParticipationGlass level={p.level} size={24} label={participationLabel(p.level)} />
+                    <span role="img" aria-label={participationLabel(p.level)} style={{ display: "flex", flexShrink: 0 }}>
+                      <NavIcon name={p.level === 2 ? "flame" : "bell"} size={22} color={p.level === 2 ? COLORS.amber : COLORS.inkSoft} />
+                    </span>
                     {/* Les verres restent alignés d'une ligne à l'autre : une ligne sans flèche garde sa place. */}
                     {tappable ? <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} /> : onOpenProfile ? <span aria-hidden style={{ width: "14px", flexShrink: 0 }} /> : null}
                   </>

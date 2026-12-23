@@ -165,26 +165,25 @@ export async function loadVenueUpcomingEvents(venue, { limit = 20 } = {}) {
   return { events: (data || []).map((row) => ({ ...rowToEvent(row), venue })), error: false };
 }
 
-/* ---------------- PARTICIPATION : LE VERRE QUI SE REMPLIT (SQL 8) ----------------
-   Décidé par Mehdi le 2026-12-22 : pas de « Je participe / Je ne participe pas / Peut-être » à la Facebook, mais un verre qui se remplit (un seul geste), et la liste de TOUS
-   les participants avec leur nombre. Table `event_participations` fermée, tout passe par les fonctions `set_event_participation`, `get_event_participation` et
-   `get_event_participants` (voir docs/DATABASE.md, « BibaCal »). Niveaux : 1 = peut-être (verre au quart), 2 = je compte y aller (à moitié), 3 = j'y serai (plein) ; rien = pas de ligne.
-   Pas de « je ne participe pas » : ne rien faire suffit. « Y vont » = niveaux 2 et 3. */
+/* ---------------- PARTICIPATION : TROIS ÉTATS (SQL 8, puis SQL 11) ----------------
+   Décidé par Mehdi le 2026-12-23 (le verre qui se remplit, décidé le 2026-12-22, rendait mal en vrai) : trois réponses, « Chaud ! » (niveau 2), « Rappelle-moi » (niveau 1)
+   et « Sans moi » (niveau 0, enregistré pour que le bouton reste allumé, jamais listé ni compté) ; aucune ligne = pas de réponse. Table `event_participations` fermée, tout passe par
+   les fonctions `set_event_participation`, `get_event_participation` et `get_event_participants` (voir docs/DATABASE.md, « BibaCal »).
+   Avant le SQL 11 le serveur connaissait trois niveaux (1 = peut-être, 2 = je compte y aller, 3 = j'y serai) : le niveau 3 est lu comme 2, pour que l'app fonctionne dans les deux cas. */
 
-export const PARTICIPATION_LEVELS = [
-  { level: 1, label: "Peut-être" },
-  { level: 2, label: "Je compte y aller" },
-  { level: 3, label: "J'y serai" },
+// Dans l'ordre d'affichage des pastilles. `icon` : nom d'icône de NavIcon.
+export const PARTICIPATION_STATES = [
+  { level: 2, key: "going", label: "Chaud !", icon: "flame" },
+  { level: 1, key: "remind", label: "Rappelle-moi", icon: "bell" },
+  { level: 0, key: "out", label: "Sans moi", icon: "peace" },
 ];
-export const participationLabel = (level) => (PARTICIPATION_LEVELS.find((l) => l.level === level) || {}).label || "";
+export const participationLabel = (level) => (PARTICIPATION_STATES.find((l) => l.level === level) || {}).label || "";
+const readLevel = (level) => (level == null ? null : Math.min(level, 2));
 
-// Un geste sur le verre : vide, quart, moitié, plein, puis de nouveau vide.
-export const nextParticipationLevel = (level) => (level >= 3 ? 0 : (level || 0) + 1);
-
-// Les nombres après un changement de niveau (sans repasser par le serveur) : « y vont » = niveaux 2 et 3, « peut-être » = niveau 1.
+// Les nombres après un changement de réponse (sans repasser par le serveur) : « chauds » = niveau 2, « rappelle-moi » = niveau 1 ; « Sans moi » et pas de réponse ne comptent pas.
 export function withParticipationLevel(participation, level) {
-  const before = participation.myLevel || 0;
-  const count = (lvl, kind) => (kind === "going" ? (lvl >= 2 ? 1 : 0) : lvl === 1 ? 1 : 0);
+  const before = participation.myLevel;
+  const count = (lvl, kind) => (kind === "going" ? (lvl === 2 ? 1 : 0) : lvl === 1 ? 1 : 0);
   return {
     myLevel: level,
     goingCount: Math.max(0, participation.goingCount - count(before, "going") + count(level, "going")),
@@ -192,7 +191,7 @@ export function withParticipationLevel(participation, level) {
   };
 }
 
-// Mon niveau et les nombres : { myLevel (0 = aucun), goingCount, maybeCount }, ou null si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé : l'écran ne montre rien).
+// Ma réponse et les nombres : { myLevel (null = pas de réponse, 0 = Sans moi, 1 = Rappelle-moi, 2 = Chaud !), goingCount, maybeCount }, ou null si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé : l'écran ne montre rien).
 export async function loadEventParticipation(eventId) {
   const { data, error } = await supabase.rpc("get_event_participation", { p_event_id: eventId });
   if (error) {
@@ -201,12 +200,12 @@ export async function loadEventParticipation(eventId) {
   }
   const row = (data || [])[0];
   if (!row) return null;
-  return { myLevel: row.my_level || 0, goingCount: row.going_count || 0, maybeCount: row.maybe_count || 0 };
+  return { myLevel: readLevel(row.my_level), goingCount: row.going_count || 0, maybeCount: row.maybe_count || 0 };
 }
 
-// Pose (1 à 3), change ou retire (0) mon niveau. Rend { level } ou { error } : "ended" (événement terminé), "missing" (introuvable ou masqué) ou "failed".
+// Pose (0 à 2), change ou retire (null) ma réponse. Rend { level } ou { error } : "ended" (événement terminé), "missing" (introuvable ou masqué) ou "failed".
 export async function setEventParticipation(eventId, level) {
-  const { error } = await supabase.rpc("set_event_participation", { p_event_id: eventId, p_level: level > 0 ? level : null });
+  const { error } = await supabase.rpc("set_event_participation", { p_event_id: eventId, p_level: level });
   if (!error) return { level };
   console.error("setEventParticipation:", error);
   if (error.code === "P0001") return { error: "ended" };
@@ -223,7 +222,7 @@ export async function loadEventParticipants(eventId, { limit = 100, offset = 0 }
     console.error("loadEventParticipants:", error);
     return { participants: [], error: true };
   }
-  const rows = (data || []).map((r) => ({ userId: r.user_id, level: r.level, isBibax: !!r.is_bibax, isMe: !!r.is_me }));
+  const rows = (data || []).filter((r) => r.level >= 1).map((r) => ({ userId: r.user_id, level: readLevel(r.level), isBibax: !!r.is_bibax, isMe: !!r.is_me }));
   if (rows.length === 0) return { participants: [], error: false };
   const { data: profiles, error: profilesError } = await supabase.rpc("get_profiles_basic", { p_ids: rows.map((r) => r.userId) });
   if (profilesError) console.error("loadEventParticipants (profils):", profilesError);
