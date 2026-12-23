@@ -1,6 +1,6 @@
 // ============================================================
 // BibaFlash (Mehdi, 2026-12-23) : les anecdotes sur les produits, marques et producteurs, écrites dans la plateforme de gestion et envoyées en Push.
-// Une carte par anecdote (la plus récente en haut) : catégorie, date, titre, image facultative, texte en entier, et la fiche liée (rond + nom + « Voir la fiche ») quand il y en a une.
+// Une carte par anecdote (la plus récente en haut) : catégorie, date, titre, image facultative, texte en entier, et la fiche liée (rond + nom + une flèche ronde, sans texte) quand il y en a une.
 // Des pastilles filtrent par catégorie (Tous, Produits, Marques, Producteurs). Un petit point rouge marque une anecdote « nouvelle » : publiée depuis la dernière ouverture de l'écran, dans une
 // catégorie que la personne a choisie (Paramètres > Fonctionnalités > BibaFlash). Dès que la liste est lue, l'écran se déclare « vu » (`mark_flash_seen`) : le chiffre de la tuile de l'accueil retombe à zéro,
 // mais les points de CETTE visite restent jusqu'à ce qu'on quitte l'écran.
@@ -51,8 +51,7 @@ function FlashCard({ item, isNew, onOpenEntity }) {
         >
           <EntityAvatar photoUrl={item.entity.photoUrl} size={30} fallbackIcon={item.category === "product" ? "glass" : "bibamus-monogram"} />
           <span style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: "13.5px", color: COLORS.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.entity.name}</span>
-          <span style={{ display: "flex", alignItems: "center", gap: "2px", fontSize: "12.5px", color: COLORS.amber, flexShrink: 0 }}>
-            Voir la fiche
+          <span aria-hidden="true" style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "26px", height: "26px", boxSizing: "border-box", borderRadius: "50%", border: `1.5px solid ${COLORS.amber}`, flexShrink: 0 }}>
             <NavIcon name="chevron-right" size={14} color={COLORS.amber} />
           </span>
         </button>
