@@ -17,9 +17,10 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
+import { notify } from "./MessageToast.jsx";
 import { ProfileNavContext } from "../contexts.js";
 import { venueStreetLine, venuePostalCityLine } from "../utils.js";
 
@@ -549,7 +550,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   );
 }
 
-export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, mainScrollRef }) {
+export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, openEventId = null, onOpenEventHandled = null, mainScrollRef }) {
   const { restored, save, open } = useListReturn("bibaCal", mainScrollRef);
   const onOpenVenue = open(onOpenVenueProp);
   const onOpenBibaxProfile = onOpenBibaxProfileProp ? open(onOpenBibaxProfileProp) : null;
@@ -571,6 +572,21 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   const [opened, setOpened] = useState(profileReturnEvent);
   const [reopenParticipants, setReopenParticipants] = useState(!!profileReturnEvent);
   const firstLoad = useRef(true);
+  // Arrivée depuis une notification de rappel : la fiche de l'événement s'ouvre toute seule (une fois). Un événement retiré ou illisible le dit, en une ligne.
+  useEffect(() => {
+    if (!openEventId) return undefined;
+    let cancelled = false;
+    loadEventById(openEventId).then((event) => {
+      if (cancelled) return;
+      if (event) setOpened(event);
+      else notify("Cet événement n'est plus disponible.", "error");
+      if (onOpenEventHandled) onOpenEventHandled();
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openEventId]);
   useEffect(() => {
     if (restored && restored.reopenEventId) save({ reopenEventId: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps

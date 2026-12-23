@@ -63,7 +63,7 @@ import { SettingsScreen, EventSettingsScreen, WaterAlertSettingsScreen } from ".
 import { MyProductsHubScreen, MyProductsListScreen } from "./components/MyProductsScreens.jsx";
 import { MyDrinkChecksScreen } from "./components/MyDrinkChecksScreen.jsx";
 import { AccountScreen, FieldEditScreen, GenderEditScreen, EmailViewScreen, UsernameEditScreen, PhoneEditScreen, LocationEditScreen, PhotoEditScreen, DeactivateAccountScreen, SettingsComingSoonScreen, PublicProfileScreen, SocialLinkEditScreen } from "./components/AccountScreen.jsx";
-import { FeaturesScreen, FeaturesClubsScreen } from "./components/FeaturesScreens.jsx";
+import { FeaturesScreen, FeaturesClubsScreen, FeaturesBibaCalScreen } from "./components/FeaturesScreens.jsx";
 import { SecurityScreen, PasswordChangeScreen, EmailVerifyScreen, ResetSessionsScreen, DataExportScreen, BlockedUsersScreen, PermissionsScreen, MyStatsPrivacyScreen, StoryTagsPrivacyScreen } from "./components/SecurityScreen.jsx";
 import { NotificationsScreen } from "./components/NotificationsScreen.jsx";
 import { PreferencesScreen, StorySettingsScreen, ChoiceScreen, VolumeWeightScreen } from "./components/PreferencesScreen.jsx";
@@ -1427,6 +1427,8 @@ export default function App() {
   const [scanMode, setScanMode] = useState("direct"); // "direct" | "linked" — "linked" affiche produit+marque+producteur au lieu d'aller directement à la fiche
   const [linkedScanResults, setLinkedScanResults] = useState(null);
   const [searchInitialTab, setSearchInitialTab] = useState("lieux");
+  // Fiche d'un événement à ouvrir dès l'arrivée sur BibaCal (touche sur une notification de rappel) ; BibaCal le remet à vide une fois l'ouverture tentée.
+  const [calOpenEventId, setCalOpenEventId] = useState(null);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
   const [focusPulseEntry, setFocusPulseEntry] = useState(null);
   // Cartes BibaPulse d'où l'on a ouvert une fiche (produit, lieu, marque, producteur, profil), en pile : chaque élément est
@@ -2971,6 +2973,8 @@ export default function App() {
                   setScreen("venueDetail");
                 }}
                 onOpenBibaxProfile={(code) => openBibaxProfile(code, "bibaCal")}
+                openEventId={calOpenEventId}
+                onOpenEventHandled={() => setCalOpenEventId(null)}
               />
             )}
             {screen === "createClub" && (
@@ -3056,9 +3060,12 @@ export default function App() {
                 }}
               />
             )}
-            {screen === "features" && <FeaturesScreen onBack={() => setScreen("settings")} goToSubScreen={(key) => setScreen(key === "clubs" ? "featuresClubs" : "features")} />}
+            {screen === "features" && <FeaturesScreen onBack={() => setScreen("settings")} goToSubScreen={(key) => setScreen(key === "clubs" ? "featuresClubs" : key === "bibacal" ? "featuresBibaCal" : "features")} />}
             {screen === "featuresClubs" && (
               <FeaturesClubsScreen profile={profile} onSaveProfile={(patch) => setProfile((p) => ({ ...p, ...patch }))} onBack={() => setScreen("features")} />
+            )}
+            {screen === "featuresBibaCal" && (
+              <FeaturesBibaCalScreen profile={profile} onSaveProfile={(patch) => setProfile((p) => ({ ...p, ...patch }))} onBack={() => setScreen("features")} />
             )}
             {screen === "notifications" && (
               <NotificationsScreen
@@ -4123,6 +4130,10 @@ export default function App() {
                   setScreen("bibaPulse");
                 }}
                 onOpenBibaxProfile={(code) => openBibaxProfile(code)}
+                onOpenEvent={(eventId) => {
+                  setCalOpenEventId(eventId);
+                  setScreen("bibaCal");
+                }}
                 myBibroCode={profile.myBibroCode}
                 onOpenVenue={(id) => {
                   setScreenBeforeVenueDetail("notificationsFeed");

@@ -13,6 +13,7 @@ import { loadBibroCodes } from "../data/profiles.js";
 import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
 import { ProfileNavContext } from "../contexts.js";
 import { notify } from "./MessageToast.jsx";
+import { EventReminderRow } from "./EventReminderRow.jsx";
 
 const TYPE_LABELS = (myGender) => ({
   pulse_bix: "a Bixé ta publication",
@@ -43,7 +44,7 @@ function timeAgo(iso) {
   return `Il y a ${days} j`;
 }
 
-export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer }) {
+export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
   const [notifications, setNotifications] = useState(null);
   const [pendingBibax, setPendingBibax] = useState([]);
   const [respondedIds, setRespondedIds] = useState({});
@@ -230,6 +231,8 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
               sans bloc, et chaque ligne est séparée de la suivante par un trait de bord à bord. */}
           <div style={{ borderTop: `1px solid ${COLORS.paperAlt}` }}>
             {notifications.map((n, i) => {
+              // Rappel BibaCal : une ligne à part (titre de l'événement, jour et heure, trois gestes), sans personne derrière la notification.
+              if (n.type === "event_reminder") return <EventReminderRow key={n.id} n={n} timeAgo={timeAgo} onOpenEvent={onOpenEvent} />;
               const pendingRequest = n.type === "bibax_request" ? pendingBibax.find((r) => r.userId === n.actorId) : null;
               const isActionable = (n.type === "bibax_request" && pendingRequest) || n.type === "salon_invite";
               const responded = n.status === "accepted" || n.status === "declined" ? n.status : respondedIds[n.id];

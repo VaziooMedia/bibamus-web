@@ -165,6 +165,27 @@ export async function loadVenueUpcomingEvents(venue, { limit = 20 } = {}) {
   return { events: (data || []).map((row) => ({ ...rowToEvent(row), venue })), error: false };
 }
 
+// Un événement par son identifiant (ouverture de sa fiche depuis une notification de rappel), avec son lieu. Rend l'événement, ou null s'il n'existe plus, est masqué ou si la lecture échoue.
+// Lecture directe de la table (les comptes connectés lisent les événements publiés), comme `loadVenueUpcomingEvents` ; pas de distance (on ne connaît pas le point de départ de la liste).
+export async function loadEventById(eventId) {
+  if (!eventId) return null;
+  const { data, error } = await supabase
+    .from("events_directory")
+    .select("id, venue_id, title, description, categories, starts_at, ends_at, time_mode, link_url, image_url, place_name, place_street, place_street_number, place_postal_code, place_city")
+    .eq("id", eventId)
+    .eq("status", "published")
+    .maybeSingle();
+  if (error) {
+    console.error("loadEventById:", error);
+    return null;
+  }
+  if (!data) return null;
+  const event = rowToEvent(data);
+  if (event.place) return { ...event, venue: event.place };
+  const venues = await loadVenuesByIds([event.venueId]);
+  return venues.length > 0 ? { ...event, venue: venues[0] } : null;
+}
+
 /* ---------------- PARTICIPATION : TROIS ÉTATS (SQL 8, puis SQL 11) ----------------
    Décidé par Mehdi le 2026-12-23 (le verre qui se remplit, décidé le 2026-12-22, rendait mal en vrai) : trois réponses, « Chaud ! » (niveau 2), « Rappelle-moi » (niveau 1)
    et « Sans moi » (niveau 0, enregistré pour que le bouton reste allumé, jamais listé ni compté) ; aucune ligne = pas de réponse. Table `event_participations` fermée, tout passe par
@@ -229,4 +250,59 @@ export async function loadEventParticipants(eventId, { limit = 100, offset = 0 }
   const byId = Object.fromEntries((profiles || []).map((p) => [p.id, p]));
   const withNames = rows.map((r) => ({ ...r, name: (byId[r.userId] || {}).display_name || "", lastName: (byId[r.userId] || {}).last_name || "", avatarUrl: (byId[r.userId] || {}).avatar_url || null }));
   return { participants: await attachUsernames(withNames), error: false };
+}
+
+/* ---------------- RAPPEL « RAPPELLE-MOI » (SQL 12 et 13) ----------------
+   Décidé par Mehdi le 2026-12-23 : pour qu'un « Rappelle-moi » ne reste pas indéfiniment sans réponse, l'app rappelle à la personne de trancher, au délai qu'elle a choisi
+   (Paramètres > Fonctionnalités > BibaCal). Le serveur programme le rappel quand on choisit « Rappelle-moi » (`event_participations.remind_at`), une tâche planifiée l'envoie
+   (notification dans le fil de type `event_reminder` et/ou Push, selon le réglage), et la notification propose Chaud ! / Sans moi / Reporter (voir docs/DATABASE.md, « BibaCal »). */
+
+// Les délais, du plus long au plus court (heures avant le début) : « Reporter » descend d'un cran dans cette échelle.
+export const REMINDER_DELAYS = [
+  { hours: 168, label: "Une semaine avant" },
+  { hours: 72, label: "3 jours avant" },
+  { hours: 24, label: "24 heures avant" },
+];
+export const REMINDER_DEFAULT_HOURS = 72;
+// La façon d'être prévenu : dans le fil de notifications de l'app, Push seul, ou les deux.
+export const REMINDER_STYLES = [
+  { key: "app", label: "Dans l'app" },
+  { key: "push", label: "Push" },
+  { key: "app_push", label: "Dans l'app et Push" },
+];
+export const REMINDER_DEFAULT_STYLE = "app_push";
+export const reminderStyleHasPush = (style) => style === "push" || style === "app_push";
+
+// « Jeudi 24 décembre à 21:00 » (heure de Bruxelles).
+export const formatReminderWhen = (date) => `${formatDayLong(date)} à ${formatTime(date)}`;
+
+// Enregistre les deux réglages (et reprogramme les rappels pas encore envoyés, côté serveur). Rend { ok } ou { error }.
+export async function setBibaCalReminderSettings(hours, style) {
+  const { error } = await supabase.rpc("set_bibacal_reminder_settings", { p_hours: hours, p_style: style });
+  if (!error) return { ok: true };
+  console.error("setBibaCalReminderSettings:", error);
+  return { error: "failed" };
+}
+
+// La notification d'un rappel porte, en JSON dans `post_preview`, le début de l'événement (`s`) et le palier atteint en heures (`h` : 168, 72 ou 24). Rend { startsAt, hours } ou null.
+export function parseReminderInfo(postPreview) {
+  try {
+    const info = JSON.parse(postPreview);
+    const startsAt = new Date(info.s);
+    if (Number.isNaN(startsAt.getTime())) return null;
+    return { startsAt, hours: Number(info.h) || 24 };
+  } catch {
+    return null;
+  }
+}
+
+// Répond à une notification de rappel : action « going » (Chaud !), « out » (Sans moi) ou « postpone » (reporter d'un palier).
+// Rend { remindAt } (une date après un report, sinon null) ou { error } : "none" (plus de report possible), "gone" (notification introuvable) ou "failed".
+export async function respondEventReminder(notificationId, action) {
+  const { data, error } = await supabase.rpc("respond_event_reminder", { p_notification_id: notificationId, p_action: action });
+  if (!error) return { remindAt: data ? new Date(data) : null };
+  console.error("respondEventReminder:", error);
+  if (error.code === "55000") return { error: "none" };
+  if (error.code === "P0002") return { error: "gone" };
+  return { error: "failed" };
 }
