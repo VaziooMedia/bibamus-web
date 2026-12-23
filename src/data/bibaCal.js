@@ -196,7 +196,7 @@ export async function loadEventById(eventId) {
 export const PARTICIPATION_STATES = [
   { level: 2, key: "going", label: "Chaud !", icon: "flame" },
   { level: 1, key: "remind", label: "Rappelle-moi", icon: "bell" },
-  { level: 0, key: "out", label: "Sans moi", icon: "peace" },
+  { level: 0, key: "out", label: "Sans moi !", icon: "peace" },
 ];
 export const participationLabel = (level) => (PARTICIPATION_STATES.find((l) => l.level === level) || {}).label || "";
 const readLevel = (level) => (level == null ? null : Math.min(level, 2));
