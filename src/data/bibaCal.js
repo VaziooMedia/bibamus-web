@@ -237,10 +237,14 @@ export async function setEventParticipation(eventId, level) {
 // Les participants : moi d'abord, puis mes Bibax confirmés, puis par niveau. Chaque ligne : { userId, level, isBibax, isMe, name, lastName, avatarUrl, username }.
 // Le nom, la photo et le @nom se lisent à part (`get_profiles_basic`, `get_usernames_by_ids`) ; un compte sans fiche lisible reste dans la liste, sans nom.
 // Rend { participants, error } (error vrai si la lecture échoue : la liste est alors vide).
-// `includeOut` (la liste complète de l'écran Participants, onglets « Tous » et « Nope ! ») garde aussi les « Nope ! » (niveau 0, que le serveur ne rend qu'après le SQL 14) ;
-// sans lui (les petits ronds de la fiche), les « Nope ! » sont écartés (le serveur les place tous en dernier, y compris le mien : les premières lignes sont donc toujours les « On Fire ! » et les « Rappel »).
+// L'ordre vient du serveur : mes Bibax confirmés d'abord (On Fire ! puis Rappel puis Nope !), puis les autres On Fire !, puis les autres Rappel, puis les autres Nope ! ; dans chaque groupe,
+// moi d'abord puis le plus ancien (voir docs/DATABASE.md, « Les Nope ! dans la liste des participants »).
+// `includeOut` (la liste complète de l'écran Participants, onglets « Tous » et « Nope ! ») demande aussi les « Nope ! » (niveau 0) au serveur (`p_include_out`, SQL 14) ; sans lui
+// (les petits ronds de la fiche), le serveur ne rend jamais de « Nope ! ». Avant le SQL 14, la fonction n'a pas ce paramètre : la demande échoue, on relit alors sans lui (la liste n'a pas de « Nope ! », l'onglet est vide).
 export async function loadEventParticipants(eventId, { limit = 100, offset = 0, includeOut = false } = {}) {
-  const { data, error } = await supabase.rpc("get_event_participants", { p_event_id: eventId, p_limit: limit, p_offset: offset });
+  const args = { p_event_id: eventId, p_limit: limit, p_offset: offset };
+  let { data, error } = await supabase.rpc("get_event_participants", includeOut ? { ...args, p_include_out: true } : args);
+  if (error && includeOut) ({ data, error } = await supabase.rpc("get_event_participants", args));
   if (error) {
     console.error("loadEventParticipants:", error);
     return { participants: [], error: true };
