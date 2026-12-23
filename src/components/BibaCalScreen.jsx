@@ -222,8 +222,8 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
   return (
     <>
       <div data-event-participation style={{ margin: "0 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px", boxSizing: "border-box" }}>
-        <div style={{ margin: "0 2px 8px", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>Tu y vas ?</div>
-        <div role="group" aria-label="Tu y vas ?" style={{ display: "flex", gap: "6px" }}>
+        <div style={{ margin: "0 2px 8px", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>Tu en es ?!</div>
+        <div role="group" aria-label="Tu en es ?!" style={{ display: "flex", gap: "6px" }}>
           {PARTICIPATION_STATES.map((state) => {
             const on = part.myLevel === state.level;
             return (
