@@ -3,7 +3,9 @@ import { supabase } from "../supabaseClient.js";
 /* ---------------- BIBAFLASH : ANECDOTES ET INFOS EN BREF ----------------
    Table `flash_infos` (voir docs/DATABASE.md, « BibaFlash ») : une anecdote sur un produit, une marque ou un producteur, écrite dans la plateforme de gestion. Elle a une à trois catégories (`categories` :
    Orval est un produit ET une marque), une fiche liée facultative par catégorie (`product_id`, `brand_id`, `producer_id`) et un lien facultatif en https (`link_url`) vers sa page sur le web (SQL 5).
-   L'app la lit directement : la règle d'accès ne laisse passer que les anecdotes « published » dont l'heure de publication est passée (`publish_at <= now()`).
+   L'app la lit par la fonction `flash_feed` (SQL 10), jamais dans la table : seules les anecdotes « published » dont l'heure de publication est passée (`publish_at <= now()`) et, pour une anecdote réservée à une région
+   (`place_name`, `place_lat`, `place_lng`, `radius_km`, SQL 8), seulement si la commune de la personne est dans son rayon. Une personne dont la position est inconnue les voit toutes. Le même tri sert la pastille « nouveau »
+   (`flash_new_count`) et le Push (`run_flash_sends`), pour que les trois disent la même chose.
    Réglages de la personne (colonnes de `profiles`, SQL 3) : `flash_push` (le Push de BibaFlash), `flash_categories` (les catégories qui l'intéressent, pour le Push ET pour la pastille « nouveau »)
    et `flash_seen_at` (la dernière ouverture de l'écran : ce qui est publié après est « nouveau »). Ils ne s'écrivent que par `set_flash_settings` et `mark_flash_seen`,
    jamais par la sauvegarde générale du profil. */
@@ -41,16 +43,18 @@ const ENTITY_SOURCE = {
   producer: { table: "breweries_directory", photo: "profile_photo_url" },
 };
 
-// Une page d'anecdotes publiées, à partir de la `offset`-ième (0 = les plus récentes), dans la catégorie `category` si elle est donnée (le filtre se fait côté serveur : « Marques » donne des
+// Une page d'anecdotes publiées pour cette personne (sa région comprise), à partir de la `offset`-ième (0 = les plus récentes), dans la catégorie `category` si elle est donnée (le filtre se fait côté serveur : « Marques » donne des
 // marques même si elles sont plus anciennes que la page) : { items, hasMore } (`hasMore` : il en reste après cette page) ou { error }.
 // Chaque anecdote : { id, categories (dans l'ordre Produit, Marque, Producteur), title, body, imageUrl, linkUrl (https ou null), publishAt, entities } où `entities` = les fiches liées trouvées,
 // dans l'ordre des catégories : [{ category, id, name, photoUrl }] (une fiche supprimée est simplement absente).
 // Un échec de lecture des fiches liées n'empêche pas d'afficher les anecdotes (elles s'affichent alors sans leurs fiches).
 export async function loadFlashFeed({ category = null, offset = 0 } = {}) {
-  let query = supabase.from("flash_infos").select("id, categories, product_id, brand_id, producer_id, link_url, title, body, image_url, publish_at");
-  if (category && FLASH_CATEGORY_KEYS.includes(category)) query = query.contains("categories", [category]);
-  // Une anecdote de plus que la page : sa seule présence dit qu'il y a une suite (elle n'est pas gardée).
-  const { data, error } = await query.order("publish_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + FLASH_PAGE_SIZE);
+  // Une anecdote de plus que la page : sa seule présence dit qu'il y a une suite (elle n'est pas gardée). Le tri (récent d'abord, puis l'identifiant) et la région sont faits par la fonction.
+  const { data, error } = await supabase.rpc("flash_feed", {
+    p_category: category && FLASH_CATEGORY_KEYS.includes(category) ? category : null,
+    p_offset: offset,
+    p_limit: FLASH_PAGE_SIZE + 1,
+  });
   if (error) {
     console.error("loadFlashFeed:", error);
     return { error: error.message };
@@ -90,17 +94,17 @@ export async function loadFlashFeed({ category = null, offset = 0 } = {}) {
   return { items, hasMore };
 }
 
-// Le nombre de nouvelles anecdotes de l'accueil (la pastille de la tuile) : publiées depuis la dernière ouverture de l'écran, avec au moins une des catégories choisies. 0 si aucune catégorie
+// Le nombre de nouvelles anecdotes de l'accueil (la pastille de la tuile) : publiées depuis la dernière ouverture de l'écran, avec au moins une des catégories choisies, et dans la région de la personne. 0 si aucune catégorie
 // ou en cas d'échec (une pastille qui manque vaut mieux qu'une erreur sur l'accueil).
 export async function loadFlashNewCount(seenAt, categories) {
   const chosen = (categories || []).filter((c) => FLASH_CATEGORY_KEYS.includes(c));
   if (chosen.length === 0 || !seenAt) return 0;
-  const { count, error } = await supabase.from("flash_infos").select("id", { count: "exact", head: true }).gt("publish_at", seenAt).overlaps("categories", chosen);
+  const { data, error } = await supabase.rpc("flash_new_count", { p_since: seenAt, p_categories: chosen });
   if (error) {
     console.error("loadFlashNewCount:", error);
     return 0;
   }
-  return count || 0;
+  return Number(data) || 0;
 }
 
 // L'écran a été ouvert : tout ce qui est publié jusqu'ici n'est plus « nouveau ». { ok } ou { error }.

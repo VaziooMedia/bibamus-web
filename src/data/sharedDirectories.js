@@ -1190,6 +1190,8 @@ export async function loadMyProfile(userId) {
     locality: data.locality || "",
     latitude: data.latitude || null,
     longitude: data.longitude || null,
+    // Pour quelle commune (« malmedy|Belgique ») ces coordonnées ont été calculées (SQL 9) ; vide = pas encore ou effacées.
+    positionCommune: data.position_commune || null,
     bio: data.bio || "",
     gender: data.gender || "undisclosed",
     genderCustom: data.gender_custom || "",
@@ -2471,6 +2473,32 @@ export async function geocodeCityForProfile(city, countryIsoCode) {
     console.error("geocodeCityForProfile:", e);
     return null;
   }
+}
+
+// Le centre de la commune du profil, pour la POSITION enregistrée (régions de BibaFlash, suggestions Bibax). Jamais le GPS : seulement la commune déjà déclarée.
+// { lat, lng } trouvé ; { notFound: true } la commune est inconnue du service ; null pas de réponse (réseau, service en panne : on réessaiera plus tard).
+export async function geocodeMyCommune(city, countryIsoCode) {
+  if (!city || !countryIsoCode) return { notFound: true };
+  try {
+    const { data, error } = await supabase.functions.invoke("geoapify-geocode", { body: { city, countryIsoCode } });
+    if (error || data?.error) return null;
+    if (data?.notFound || !Number.isFinite(Number(data?.lat)) || !Number.isFinite(Number(data?.lng))) return { notFound: true };
+    return { lat: Number(data.lat), lng: Number(data.lng) };
+  } catch (e) {
+    console.error("geocodeMyCommune:", e);
+    return null;
+  }
+}
+
+// Enregistre la position du compte connecté : le centre de sa commune, et la clé de cette commune (voir `positionKeyOf`) pour ne la recalculer que si elle change. `lat` et `lng` vides = position effacée
+// (pas de commune, ou commune introuvable). Voir `set_my_position` (SQL 9). { ok } ou { error }.
+export async function saveMyPosition(lat, lng, key) {
+  const { error } = await supabase.rpc("set_my_position", { p_lat: lat, p_lng: lng, p_commune: key });
+  if (error) {
+    console.error("saveMyPosition:", error);
+    return { error: "failed" };
+  }
+  return { ok: true };
 }
 
 /* ---------------- HORAIRES — GOOGLE PLACES (source unique) ---------------- */

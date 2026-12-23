@@ -2,7 +2,7 @@
 // Fonctions utilitaires partagées — copiées telles quelles
 // depuis le prototype Claude.
 // ============================================================
-import { DRINK_TYPES, MENU_CATEGORIES, DRINK_TYPE_MIGRATIONS, NON_ALCOHOLIC_DRINK_TYPES, SERVING_MODE_LABELS, MONTH_NAMES_FR, DRINK_FIELD_LABELS } from "./constants.js";
+import { COUNTRY_ISO_CODES, DRINK_TYPES, MENU_CATEGORIES, DRINK_TYPE_MIGRATIONS, NON_ALCOHOLIC_DRINK_TYPES, SERVING_MODE_LABELS, MONTH_NAMES_FR, DRINK_FIELD_LABELS } from "./constants.js";
 import { variantOfDrinkId, withDerivative, drinkLabel, drinkIdWithVariant, kcalPer100mlWithVariant } from "./beerDerivatives.js";
 
 // Lettres que la décomposition NFD ne sépare pas en « lettre + accent » : œ → oe, æ → ae, ß → ss, ø → o, ł → l… Mêmes correspondances que
@@ -1082,3 +1082,19 @@ export function formatDecimal(n, decimals = 2) {
 
 // Le texte du nombre de Bibax en commun, le même partout (Mehdi, 2026-11-18 : à 0, on l'écrit au lieu de ne rien afficher).
 export const mutualLabel = (n) => `${n} Bibax en commun`;
+
+
+// Le code pays à 2 lettres (« be ») d'un pays de profil. Le profil enregistre le LIBELLÉ (« Belgique »), alors que COUNTRY_ISO_CODES est rangé par code interne (« belgique », « pays_bas ») :
+// on passe par `slugifyCountryName`, qui fabrique ce code depuis le libellé. null si le pays est vide ou inconnu.
+export function countryIsoOf(country) {
+  const label = String(country || "").trim();
+  if (!label) return null;
+  return COUNTRY_ISO_CODES[label] || COUNTRY_ISO_CODES[slugifyCountryName(label)] || null;
+}
+
+// Ce qui identifie la commune dont la position est enregistrée (« malmedy|Belgique ») : la position n'est recalculée que si cette clé change. null sans commune ou sans pays.
+export function positionKeyOf(city, country) {
+  const commune = normalizeForSearch(city);
+  const pays = String(country || "").trim();
+  return commune && pays ? `${commune}|${pays}` : null;
+}
