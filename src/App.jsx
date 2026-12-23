@@ -204,6 +204,10 @@ function resolveEntity(directory, id) {
 
 const MIN_SPLASH_MS = 2000;
 
+// Un Push de rappel BibaCal touché alors que l'app était fermée ouvre l'app sur le centre de notifications : le service worker ouvre /?ouvrir=notifications
+// (la connexion reste requise avant). Lu une seule fois au chargement du fichier, pour ne pas dépendre du nombre de fois où React initialise l'écran.
+const OPEN_NOTIFICATIONS_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "notifications";
+
 export default function App() {
   // Permet d'accéder directement à la suppression de compte via l'URL bibamus.app/delete-account
   // (exigence Google : accessible même sans ouvrir l'app normalement) — la connexion reste
@@ -215,8 +219,23 @@ export default function App() {
       window.history.replaceState(null, "", "/");
       return "deleteAccount";
     }
+    if (OPEN_NOTIFICATIONS_AT_START) return "notificationsFeed";
     return "home";
   });
+  // Après avoir lu l'adresse (une seule fois, plus haut), on la nettoie : un rechargement ne ramènera pas sur les notifications.
+  useEffect(() => {
+    if (OPEN_NOTIFICATIONS_AT_START) window.history.replaceState(null, "", "/");
+  }, []);
+
+  // Un Push de rappel BibaCal touché alors que l'app était déjà ouverte : le service worker lui envoie un message, et elle ouvre le centre de notifications.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return undefined;
+    const onSwMessage = (event) => {
+      if (event.data && event.data.type === "open-notifications-feed") setScreen("notificationsFeed");
+    };
+    navigator.serviceWorker.addEventListener("message", onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onSwMessage);
+  }, []);
 
   // Changer d'écran ne recharge jamais vraiment la page (tout reste dans le même conteneur
   // défilant) — sans ça, un écran hérite de la position de défilement laissée par le précédent,
