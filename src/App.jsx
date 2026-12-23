@@ -11,6 +11,7 @@ import { isHomeCheckScreen } from "./checkFlow.js";
 import { BottomNav } from "./components/ui.jsx";
 import { useHideOnScroll } from "./hooks/useHideOnScroll.js";
 import { useDrinkReturnMemo } from "./hooks/useDrinkReturnMemo.js";
+import { useProfilePosition } from "./hooks/useProfilePosition.js";
 import { ErrorBoundary, installGlobalCrashReporting } from "./components/ErrorBoundary.jsx";
 import { HomeScreen } from "./components/HomeScreen.jsx";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal.jsx";
@@ -119,7 +120,6 @@ import {
   loadPendingBibaxRequests,
   loadSentBibaxRequests,
   loadBibaxSuggestions,
-  geocodeCityForProfile,
   loadRoomStories,
   loadPulseStories,
   loadStoryById,
@@ -169,7 +169,7 @@ import { loadPredictGame, createPredictGame, savePredictGame, subscribeToPredict
 import { completeSpotifyAuth } from "./data/spotify.js";
 import { useUsernameDeepLink } from "./hooks/useUsernameDeepLink.js";
 import { randomCode, todayISO, normalizeEvent, myShareOfEvent, nextId, resolveMenuItem, resolveVenueMenuForEvent, genderAgree, directoryDrinkIdsConsumedBy, buildHomeServe, withHomeServe, withoutHomeDrink, buildDrinkCheck, withDrinkCheck, withVenueChange, roundOrderRows, personalDrinkRecord, personalRoundId, safeServingMode } from "./utils.js";
-import { BEER_TYPES, COUNTRY_ISO_CODES } from "./constants.js";
+import { BEER_TYPES } from "./constants.js";
 import { notify } from "./components/MessageToast.jsx";
 
 // ---------- Données personnelles (restent sur cet appareil, pas partagées) ----------
@@ -785,19 +785,8 @@ export default function App() {
     profile.avatarUrl,
   ]);
 
-  // Géocode la ville déclarée pour permettre de vraies suggestions Bibax par proximité
-  // géographique (ex. Waimes/Malmedy, deux villes voisines mais distinctes) plutôt qu'une
-  // correspondance exacte sur le nom de ville. Ne regéocode pas si des coordonnées existent
-  // déjà — seulement quand ville/pays changent réellement.
-  useEffect(() => {
-    if (!session || !profile.city || !profile.country) return;
-    const isoCode = COUNTRY_ISO_CODES[profile.country];
-    if (!isoCode) return;
-    geocodeCityForProfile(profile.city, isoCode).then((coords) => {
-      if (coords) setProfile((p) => ({ ...p, latitude: coords.lat, longitude: coords.lng }));
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, profile.city, profile.country]);
+  // La position de la commune déclarée (le centre de la commune, jamais le GPS) : voir `useProfilePosition`.
+  useProfilePosition({ ready: !!session && profileLoaded, profile, setProfile });
 
   useEffect(() => saveLocal("bibamus-events", events), [events]);
   useEffect(() => saveLocal("bibamus-bibros", bibros), [bibros]);
