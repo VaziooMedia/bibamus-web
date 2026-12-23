@@ -2970,6 +2970,7 @@ export default function App() {
                   setViewedVenueId(id);
                   setScreen("venueDetail");
                 }}
+                onOpenBibaxProfile={(code) => openBibaxProfile(code, "bibaCal")}
               />
             )}
             {screen === "createClub" && (

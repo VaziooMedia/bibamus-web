@@ -16,7 +16,7 @@ import { CategoryChips } from "./CheckListParts.jsx";
 import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
-import { geocodeCityForProfile } from "../data/sharedDirectories.js";
+import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
 import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, isMultiDay, lastDayOf, loadNearbyEvents, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, nextParticipationLevel, withParticipationLevel, participationLabel } from "../data/bibaCal.js";
 import { ParticipationGlass } from "./ParticipationGlass.jsx";
 import { downloadEventIcs } from "../data/eventIcs.js";
@@ -269,11 +269,28 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
 const PARTICIPANTS_PAGE = 100;
 const pillStyle = { background: COLORS.paperAlt, borderRadius: "999px", padding: "0.25em 0.7em", fontSize: "10.5px", fontWeight: 700, color: COLORS.ink, flexShrink: 0 };
 
-function EventParticipantsOverlay({ event, onClose }) {
+function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
   const [rows, setRows] = useState(null);
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  // Toucher une ligne ouvre le profil de la personne (décidé par Mehdi le 2026-12-23). La liste ne donne que le compte et son @nom : le code Bibax, dont le profil a besoin,
+  // se retrouve par la recherche exacte du @nom (`lookup_username`, aucun nouveau SQL). Une personne sans @nom (ou bloquée) n'a donc pas de ligne cliquable ; la mienne non plus.
+  const [openingId, setOpeningId] = useState(null);
+  const [openFailed, setOpenFailed] = useState(false);
+  const openProfile = async (p) => {
+    if (openingId) return;
+    setOpenFailed(false);
+    setOpeningId(p.userId);
+    const found = await lookupUsername(p.username);
+    setOpeningId(null);
+    // Le @nom a pu changer de main depuis le chargement de la liste : on n'ouvre que le compte attendu.
+    if (!found || found.kind !== "user" || !found.bibroCode || found.id !== p.userId) {
+      setOpenFailed(true);
+      return;
+    }
+    onOpenProfile(found.bibroCode);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -312,13 +329,16 @@ function EventParticipantsOverlay({ event, onClose }) {
           <p style={{ margin: "0 0 16px", fontSize: "13px", color: COLORS.inkSoft, overflowWrap: "anywhere" }}>{event.title}</p>
           {rows === null && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Chargement...</p>}
           {rows !== null && failed && <p style={{ fontSize: "14px", color: COLORS.alert, whiteSpace: "pre-line" }}>{"La liste n'a pas pu être chargée.\nRéessaie dans un instant."}</p>}
+          {openFailed && <p data-participant-error style={{ margin: "0 0 12px", fontSize: "13px", color: COLORS.alert, whiteSpace: "pre-line" }}>{"Ce profil n'a pas pu s'ouvrir.\nRéessaie dans un instant."}</p>}
           {rows !== null && !failed && rows.length === 0 && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Personne pour l'instant.</p>}
           {rows !== null && rows.length > 0 && (
             <div style={{ background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", overflow: "hidden" }}>
               {rows.map((p, i) => {
                 const fullName = [p.name, p.lastName].filter(Boolean).join(" ") || "Bibax";
-                return (
-                  <div key={p.userId} data-participant={p.userId} data-participant-level={p.level} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "10px 12px", borderTop: i === 0 ? "none" : `1px solid ${COLORS.paperAlt}` }}>
+                const tappable = !!onOpenProfile && !p.isMe && !!p.username;
+                const rowStyle = { display: "flex", alignItems: "center", gap: "12px", padding: "10px 12px", borderTop: i === 0 ? "none" : `1px solid ${COLORS.paperAlt}` };
+                const content = (
+                  <>
                     <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={44} />
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700, overflowWrap: "anywhere" }}>{fullName}</span>
@@ -332,6 +352,25 @@ function EventParticipantsOverlay({ event, onClose }) {
                     {p.isMe && <span style={pillStyle}>Toi</span>}
                     {!p.isMe && p.isBibax && <span style={pillStyle}>Bibax</span>}
                     <ParticipationGlass level={p.level} size={24} label={participationLabel(p.level)} />
+                    {/* Les verres restent alignés d'une ligne à l'autre : une ligne sans flèche garde sa place. */}
+                    {tappable ? <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} /> : onOpenProfile ? <span aria-hidden style={{ width: "14px", flexShrink: 0 }} /> : null}
+                  </>
+                );
+                return tappable ? (
+                  <button
+                    key={p.userId}
+                    type="button"
+                    data-participant={p.userId}
+                    data-participant-level={p.level}
+                    data-participant-open
+                    onClick={() => openProfile(p)}
+                    style={{ ...rowStyle, width: "100%", boxSizing: "border-box", background: "none", border: "none", borderTop: rowStyle.borderTop, textAlign: "left", color: "inherit", fontFamily: "inherit", cursor: "pointer", opacity: openingId === p.userId ? 0.6 : 1 }}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div key={p.userId} data-participant={p.userId} data-participant-level={p.level} style={rowStyle}>
+                    {content}
                   </div>
                 );
               })}
@@ -361,8 +400,10 @@ function EventImage({ url }) {
   );
 }
 
-export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue }) {
-  const [participantsOpen, setParticipantsOpen] = useState(false);
+// `onOpenProfile(code)` (facultatif) : ouvre le profil d'un participant ; sans lui, les lignes de la liste des participants ne sont pas cliquables.
+// `participantsOpenAtStart` : la liste des participants est déjà ouverte (retour d'un profil).
+export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue, onOpenProfile = null, participantsOpenAtStart = false }) {
+  const [participantsOpen, setParticipantsOpen] = useState(participantsOpenAtStart);
   const [participationTick, setParticipationTick] = useState(0);
   // Signaler l'événement (décidé par Mehdi le 2026-12-22) : trois points en bas de la fiche → menu du bas → fenêtre commune des signalements. Seulement pour un compte connecté (code Bibro).
   const { myBibroCode } = useContext(ProfileNavContext);
@@ -497,15 +538,16 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
         </div>
       )}
       {reporting && <ReportModal entityType="event" entityId={event.id} myBibroCode={myBibroCode} onClose={() => setReporting(false)} />}
-      {participantsOpen && <EventParticipantsOverlay event={event} onClose={() => { setParticipantsOpen(false); setParticipationTick((t) => t + 1); }} />}
+      {participantsOpen && <EventParticipantsOverlay event={event} onOpenProfile={onOpenProfile} onClose={() => { setParticipantsOpen(false); setParticipationTick((t) => t + 1); }} />}
     </div>,
     document.body
   );
 }
 
-export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScrollRef }) {
+export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, mainScrollRef }) {
   const { restored, save, open } = useListReturn("bibaCal", mainScrollRef);
   const onOpenVenue = open(onOpenVenueProp);
+  const onOpenBibaxProfile = onOpenBibaxProfileProp ? open(onOpenBibaxProfileProp) : null;
   const geo = useGeolocation();
 
   // `origin` : le point de départ { lat, lng, label } (label = la commune choisie, vide pour la position de l'appareil).
@@ -519,8 +561,15 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
   const [commune, setCommune] = useState(restored ? restored.commune : "");
   const [communeBusy, setCommuneBusy] = useState(false);
   const [communeError, setCommuneError] = useState(null);
-  const [opened, setOpened] = useState(null);
+  // Retour d'un profil ouvert depuis la liste des participants : la fiche de l'événement et sa liste de participants se rouvrent (une seule fois ; la fiche se ferme, elle, quand on part vers un lieu).
+  const profileReturnEvent = restored && restored.reopenEventId && restored.events ? restored.events.find((e) => e.id === restored.reopenEventId) || null : null;
+  const [opened, setOpened] = useState(profileReturnEvent);
+  const [reopenParticipants, setReopenParticipants] = useState(!!profileReturnEvent);
   const firstLoad = useRef(true);
+  useEffect(() => {
+    if (restored && restored.reopenEventId) save({ reopenEventId: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     save({ origin, radiusKm, category, events, commune });
@@ -721,11 +770,24 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, mainScroll
           event={opened}
           categoryList={categoryList}
           now={now}
-          onClose={() => setOpened(null)}
+          onClose={() => {
+            setOpened(null);
+            setReopenParticipants(false);
+          }}
           onOpenVenue={(venueId) => {
             setOpened(null);
+            setReopenParticipants(false);
             onOpenVenue(venueId);
           }}
+          onOpenProfile={
+            onOpenBibaxProfile
+              ? (code) => {
+                  save({ reopenEventId: opened.id });
+                  onOpenBibaxProfile(code);
+                }
+              : null
+          }
+          participantsOpenAtStart={reopenParticipants}
         />
       )}
     </div>
