@@ -412,7 +412,7 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
                     {p.isMe && <span style={pillStyle}>Toi</span>}
                     {!p.isMe && p.isBibax && <span style={pillStyle}>Bibax</span>}
                     <span role="img" aria-label={participationLabel(p.level)} style={{ display: "flex", flexShrink: 0 }}>
-                      <NavIcon name={p.level === 2 ? "flame" : p.level === 1 ? "bell" : "peace"} size={22} color={p.level === 2 ? COLORS.amber : COLORS.inkSoft} />
+                      <NavIcon name={p.level === 2 ? "flame" : p.level === 1 ? "bell" : "peace"} size={22} color={p.level === 2 ? PARTICIPATION_COLORS.going : p.level === 1 ? PARTICIPATION_COLORS.remind : PARTICIPATION_COLORS.out} />
                     </span>
                     {/* Les verres restent alignés d'une ligne à l'autre : une ligne sans flèche garde sa place. */}
                     {tappable ? <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} /> : onOpenProfile ? <span aria-hidden style={{ width: "14px", flexShrink: 0 }} /> : null}
