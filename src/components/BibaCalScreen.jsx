@@ -11,7 +11,7 @@ import React, { useState, useEffect, useRef, useContext } from "react";
 import { createPortal } from "react-dom";
 import { COLORS, COUNTRY_ISO_CODES, EVENT_CATEGORIES } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
-import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar, BlockTitle } from "./ui.jsx";
+import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar, SalonAvatar, BlockTitle } from "./ui.jsx";
 import { CategoryChips } from "./CheckListParts.jsx";
 import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
@@ -154,6 +154,11 @@ const PREVIEW_SIZE = 28;
 // allumée retire la réponse. Dessous, s'il y a des participants : « 3 chauds · 2 rappelle-moi » avec les premiers participants (mes Bibax d'abord) ; le toucher ouvre la liste de tous.
 // Le changement s'affiche tout de suite et part 0,3 s après le dernier toucher. Si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé), rien ne s'affiche.
 const PARTICIPATION_DELAY_MS = 300;
+// La couleur d'une pastille allumée (décidé par Mehdi le 2026-12-23) : « Chaud ! » vert fluo, « Rappelle-moi » bleu fluo, « Sans moi ! » rose fluo.
+const PARTICIPATION_COLORS = { going: COLORS.amber, remind: COLORS.jetonFluo, out: COLORS.pinkFluo };
+// Le fond des cadres de la fiche (date et heures, lieu, « Tu en es ?! »), un peu plus sombre que les autres cadres de l'app (décidé par Mehdi le 2026-12-23).
+const EVENT_BLOCK_BG = COLORS.surface;
+const VENUE_AVATAR_SIZE = 52;
 const PARTICIPATION_ERRORS = {
   ended: "Cet événement est terminé.",
   missing: "Cet événement n'est plus disponible.",
@@ -222,11 +227,15 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
   const countsLine = [part.goingCount > 0 ? `${part.goingCount} ${part.goingCount === 1 ? "chaud" : "chauds"}` : "", part.maybeCount > 0 ? `${part.maybeCount} rappelle-moi` : ""].filter(Boolean).join(" · ");
   return (
     <>
-      <div data-event-participation style={{ margin: "0 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px", boxSizing: "border-box" }}>
-        <div style={{ margin: "0 2px 8px", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>Tu en es ?!</div>
+      <div data-event-participation style={{ margin: "0 0 18px", background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px", boxSizing: "border-box" }}>
+        <div style={{ margin: "0 2px 8px", display: "flex", alignItems: "center", gap: "6px", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>
+          <NavIcon name="check" size={16} color={COLORS.amber} />
+          Tu en es ?!
+        </div>
         <div role="group" aria-label="Tu en es ?!" style={{ display: "flex", gap: "6px" }}>
           {PARTICIPATION_STATES.map((state) => {
             const on = part.myLevel === state.level;
+            const onColor = PARTICIPATION_COLORS[state.key];
             return (
               <button
                 key={state.key}
@@ -235,10 +244,10 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
                 data-selected={on ? "1" : "0"}
                 aria-pressed={on}
                 onClick={() => choose(state.level)}
-                style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", padding: "8px 2px 7px", borderRadius: "10px", border: `2px solid ${on ? COLORS.amber : COLORS.paperAlt}`, background: COLORS.paper, cursor: "pointer", fontFamily: "inherit" }}
+                style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", padding: "8px 2px 7px", borderRadius: "10px", border: `2px solid ${on ? onColor : COLORS.paperAlt}`, background: COLORS.paper, cursor: "pointer", fontFamily: "inherit" }}
               >
-                <NavIcon name={state.icon} size={22} color={on ? COLORS.amber : COLORS.inkSoft} />
-                <span style={{ fontSize: "12px", fontWeight: 700, color: on ? COLORS.amber : COLORS.ink, whiteSpace: "nowrap" }}>{state.label}</span>
+                <NavIcon name={state.icon} size={22} color={on ? onColor : COLORS.inkSoft} />
+                <span style={{ fontSize: "12px", fontWeight: 700, color: on ? onColor : COLORS.ink, whiteSpace: "nowrap" }}>{state.label}</span>
               </button>
             );
           })}
@@ -431,14 +440,20 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   const timeLine = !hasEndHour(event) ? fromTimeText(event) : `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}`;
   const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   const dayLine = isMultiDay(event) ? `Du ${lower(formatDayLong(event.startsAt))} au ${lower(formatDayLong(lastDayOf(event)))}` : formatDayLong(event.startsAt);
-  const infoRow = (icon, children, action = null) => (
-    <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: "8px", fontSize: "14px", color: COLORS.ink }}>
+  const infoRow = (icon, children, action = null, last = false) => (
+    <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: last ? 0 : "8px", fontSize: "14px", color: COLORS.ink }}>
       <span style={{ width: "22px", display: "flex", justifyContent: "center", paddingTop: "1px", flexShrink: 0 }}>
         <NavIcon name={icon} size={18} color={COLORS.amber} />
       </span>
       <span style={{ minWidth: 0, flex: action ? 1 : undefined }}>{children}</span>
       {action}
     </div>
+  );
+  // Le rond du lieu est plus grand que sa place (44 px) : il déborde de 4 px en haut et en bas et de 6 px à gauche, donc le cadre garde sa taille.
+  const bigVenueAvatar = (node) => (
+    <span style={{ flexShrink: 0, width: "44px", height: "44px", position: "relative" }}>
+      <span style={{ position: "absolute", top: "-4px", left: "-6px", display: "flex" }}>{node}</span>
+    </span>
   );
   const addToCalendarButton = (
     <button
@@ -464,21 +479,27 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
         <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
           <PageHeader onBack={onClose} />
           <EventImage key={event.imageUrl || ""} url={event.imageUrl} />
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", margin: "4px 0 10px" }}>
-            {categoryNames.map((name) => (
-              <span key={name} style={{ background: COLORS.paperAlt, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.ink }}>{name}</span>
-            ))}
-            {started && <span style={{ background: COLORS.amber, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.paper }}>En cours</span>}
+          <div style={{ margin: "4px 0 16px" }}>
+            <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", lineHeight: 1.15, margin: 0, overflowWrap: "anywhere" }}>{event.title}</h1>
+            {(categoryNames.length > 0 || started) && (
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px" }}>
+                {categoryNames.map((name) => (
+                  <span key={name} style={{ background: COLORS.paperAlt, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.ink }}>{name}</span>
+                ))}
+                {started && <span style={{ background: COLORS.amber, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.paper }}>En cours</span>}
+              </div>
+            )}
           </div>
-          <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.15, margin: "0 0 18px", overflowWrap: "anywhere" }}>{event.title}</h1>
 
-          {infoRow("calendar", dayLine, addToCalendarButton)}
-          {infoRow("clock", timeLine)}
+          <div data-event-when style={{ background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box" }}>
+            {infoRow("calendar", dayLine, addToCalendarButton)}
+            {infoRow("clock", timeLine, null, true)}
+          </div>
 
           {/* Un lieu de BibAtlas ouvre sa fiche ; un « autre endroit » (nom, commune, adresse) n'en a pas : même cadre, sans flèche ni clic. */}
           {venue.isPlace ? (
-            <div data-event-place style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box", color: COLORS.ink }}>
-              <EntityAvatar photoUrl={null} photoEmoji={null} size={44} />
+            <div data-event-place style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0 18px", background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box", color: COLORS.ink }}>
+              {bigVenueAvatar(<SalonAvatar event={{ venueId: "@event" }} venue={null} size={VENUE_AVATAR_SIZE} />)}
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700 }}>{venue.name || venue.city}</span>
                 {placeAddress && <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, whiteSpace: "pre-line" }}>{placeAddress}</span>}
@@ -490,9 +511,9 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
               type="button"
               data-event-venue={venue.id}
               onClick={() => onOpenVenue(venue.id)}
-              style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0 18px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", textAlign: "left", cursor: "pointer", color: COLORS.ink }}
+              style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0 18px", background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", textAlign: "left", cursor: "pointer", color: COLORS.ink }}
             >
-              <EntityAvatar photoUrl={venue.profilePhotoUrl} photoEmoji={venue.avatarEmoji} size={44} />
+              {bigVenueAvatar(<EntityAvatar photoUrl={venue.profilePhotoUrl} photoEmoji={venue.avatarEmoji} size={VENUE_AVATAR_SIZE} />)}
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700 }}>{venue.name}</span>
                 {address && <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, whiteSpace: "pre-line" }}>{address}</span>}

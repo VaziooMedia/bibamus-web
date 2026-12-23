@@ -196,7 +196,7 @@ export async function loadEventById(eventId) {
 export const PARTICIPATION_STATES = [
   { level: 2, key: "going", label: "Chaud !", icon: "flame" },
   { level: 1, key: "remind", label: "Rappelle-moi", icon: "bell" },
-  { level: 0, key: "out", label: "Sans moi", icon: "peace" },
+  { level: 0, key: "out", label: "Sans moi !", icon: "peace" },
 ];
 export const participationLabel = (level) => (PARTICIPATION_STATES.find((l) => l.level === level) || {}).label || "";
 const readLevel = (level) => (level == null ? null : Math.min(level, 2));
@@ -268,7 +268,7 @@ export const REMINDER_DEFAULT_HOURS = 72;
 export const REMINDER_STYLES = [
   { key: "app", label: "Dans l'app" },
   { key: "push", label: "Push" },
-  { key: "app_push", label: "Dans l'app et Push" },
+  { key: "app_push", label: "Dans l'app + Push" },
 ];
 export const REMINDER_DEFAULT_STYLE = "app_push";
 export const reminderStyleHasPush = (style) => style === "push" || style === "app_push";

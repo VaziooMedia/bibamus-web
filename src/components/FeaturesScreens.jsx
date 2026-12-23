@@ -72,7 +72,7 @@ export function FeaturesClubsScreen({ profile, onSaveProfile, onBack }) {
 }
 
 // « BibaCal » : le rappel des événements où j'ai répondu « Rappelle-moi » (décidé par Mehdi le 2026-12-23). Deux choix, enregistrés tout de suite par `set_bibacal_reminder_settings`
-// (le serveur reprogramme alors les rappels pas encore envoyés) : « Me rappeler » (une semaine, 3 jours ou 24 heures avant) et « Comment » (dans l'app, Push seul, ou les deux).
+// (le serveur reprogramme alors les rappels pas encore envoyés) : « Délai du rappel » (une semaine, 3 jours ou 24 heures avant) et « Notification » (dans l'app, Push seul, ou les deux).
 // Un échec remet le choix d'avant. Un Push choisi sans notifications push activées sur l'appareil le dit, en une ligne.
 export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
   const [hours, setHours] = useState(profile.bibacalReminderHours || REMINDER_DEFAULT_HOURS);
@@ -134,8 +134,8 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
       </PageTitleWithBar>
       <p style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "18px" }}>Pour les événements où tu es en « Rappelle-moi ».</p>
       <div style={{ margin: "0 -20px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
-        {group("Me rappeler", REMINDER_DELAYS.map((d) => ({ value: d.hours, label: d.label })), hours, (v) => choose(v, style), "hours")}
-        {group("Comment", REMINDER_STYLES.map((o) => ({ value: o.key, label: o.label })), style, (v) => choose(hours, v), "style")}
+        {group("Délai du rappel", REMINDER_DELAYS.map((d) => ({ value: d.hours, label: d.label })), hours, (v) => choose(v, style), "hours")}
+        {group("Notification", REMINDER_STYLES.map((o) => ({ value: o.key, label: o.label })), style, (v) => choose(hours, v), "style")}
       </div>
       {pushOff && (
         <p data-reminder-push-hint style={{ fontSize: "12px", color: COLORS.inkSoft, margin: "12px 0 0" }}>

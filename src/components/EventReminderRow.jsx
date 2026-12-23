@@ -41,14 +41,14 @@ export function EventReminderRow({ n, timeAgo, onOpenEvent }) {
 
   const gestures = [
     { kind: "going", icon: "flame", label: "Chaud !" },
-    { kind: "out", icon: "peace", label: "Sans moi" },
+    { kind: "out", icon: "peace", label: "Sans moi !" },
     ...(canPostpone ? [{ kind: "postpone", icon: "clock", label: "Reporter" }] : []),
   ];
   const answerText = answer
     ? answer.kind === "going"
       ? "Chaud !"
       : answer.kind === "out"
-      ? "Sans moi"
+      ? "Sans moi !"
       : answer.kind === "postpone"
       ? answer.remindAt
         ? `Rappel reporté au ${formatReminderWhen(answer.remindAt)}`
