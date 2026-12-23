@@ -64,9 +64,17 @@ export function EventReminderRow({ n, timeAgo, onOpenEvent }) {
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: "14px", fontWeight: 700 }}>{n.previewText || "Événement"}</span>
-          {info && <span style={{ display: "block", fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "2px" }}>{formatReminderWhen(info.startsAt)}</span>}
-          <span style={{ display: "block", fontSize: "12.5px", color: COLORS.ink, marginTop: "2px" }}>
-            Tu en es ?! <span style={{ color: COLORS.inkSoft }}>· {timeAgo(n.createdAt)}</span>
+          {info && (
+            <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "2px" }}>
+              <NavIcon name="calendar" size={14} color={COLORS.inkSoft} />
+              <span style={{ minWidth: 0 }}>{formatReminderWhen(info.startsAt)}</span>
+            </span>
+          )}
+          <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: COLORS.ink, marginTop: "2px" }}>
+            <NavIcon name="check" size={14} color={COLORS.amber} />
+            <span style={{ minWidth: 0 }}>
+              Tu en es ?! <span style={{ color: COLORS.inkSoft }}>· {timeAgo(n.createdAt)}</span>
+            </span>
           </span>
         </span>
         {!n.read && pending && <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0 }} />}
