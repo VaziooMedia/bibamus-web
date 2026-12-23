@@ -498,7 +498,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
 
           {/* Un lieu de BibAtlas ouvre sa fiche ; un « autre endroit » (nom, commune, adresse) n'en a pas : même cadre, sans flèche ni clic. */}
           {venue.isPlace ? (
-            <div data-event-place style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0 18px", background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box", color: COLORS.ink }}>
+            <div data-event-place style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0", background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box", color: COLORS.ink }}>
               {bigVenueAvatar(<SalonAvatar event={{ venueId: "@event" }} venue={null} size={VENUE_AVATAR_SIZE} />)}
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700 }}>{venue.name || venue.city}</span>
@@ -511,7 +511,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
               type="button"
               data-event-venue={venue.id}
               onClick={() => onOpenVenue(venue.id)}
-              style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0 18px", background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", textAlign: "left", cursor: "pointer", color: COLORS.ink }}
+              style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0", background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", textAlign: "left", cursor: "pointer", color: COLORS.ink }}
             >
               {bigVenueAvatar(<EntityAvatar photoUrl={venue.profilePhotoUrl} photoEmoji={venue.avatarEmoji} size={VENUE_AVATAR_SIZE} />)}
               <span style={{ flex: 1, minWidth: 0 }}>
