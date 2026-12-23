@@ -237,8 +237,11 @@ export async function setEventParticipation(eventId, level) {
 // Les participants : moi d'abord, puis mes Bibax confirmés, puis par niveau. Chaque ligne : { userId, level, isBibax, isMe, name, lastName, avatarUrl, username }.
 // Le nom, la photo et le @nom se lisent à part (`get_profiles_basic`, `get_usernames_by_ids`) ; un compte sans fiche lisible reste dans la liste, sans nom.
 // Rend { participants, error } (error vrai si la lecture échoue : la liste est alors vide).
-// L'ordre vient du serveur : mes Bibax confirmés d'abord (On Fire ! puis Rappel puis Nope !), puis les autres On Fire !, puis les autres Rappel, puis les autres Nope ! ; dans chaque groupe,
-// moi d'abord puis le plus ancien (voir docs/DATABASE.md, « Les Nope ! dans la liste des participants »).
+// L'ordre vient du serveur : moi toujours en premier, puis mes Bibax confirmés (On Fire ! puis Rappel puis Nope !), puis les autres On Fire !, puis les autres Rappel, puis les autres Nope ! ;
+// dans chaque groupe, le plus ancien d'abord (voir docs/DATABASE.md, « Les Nope ! dans la liste des participants »).
+// Le PRÉNOM vient de la liste elle-même (`first_name`, SQL 15 : le prénom du profil) et non de `get_profiles_basic.display_name`, qui vaut le surnom pour les comptes dont la règle d'affichage est
+// « surnom » (« Med Alorchi » au lieu de « Mehdi Alorchi », constaté par Mehdi le 2026-12-23) ; avant le SQL 15, la colonne manque et on retombe sur `display_name`. Le nom de famille reste celui de
+// `get_profiles_basic` (rendu seulement si la personne partage son nom).
 // `includeOut` (la liste complète de l'écran Participants, onglets « Tous » et « Nope ! ») demande aussi les « Nope ! » (niveau 0) au serveur (`p_include_out`, SQL 14) ; sans lui
 // (les petits ronds de la fiche), le serveur ne rend jamais de « Nope ! ». Avant le SQL 14, la fonction n'a pas ce paramètre : la demande échoue, on relit alors sans lui (la liste n'a pas de « Nope ! », l'onglet est vide).
 export async function loadEventParticipants(eventId, { limit = 100, offset = 0, includeOut = false } = {}) {
@@ -249,12 +252,12 @@ export async function loadEventParticipants(eventId, { limit = 100, offset = 0, 
     console.error("loadEventParticipants:", error);
     return { participants: [], error: true };
   }
-  const rows = (data || []).filter((r) => r.level >= (includeOut ? 0 : 1)).map((r) => ({ userId: r.user_id, level: readLevel(r.level), isBibax: !!r.is_bibax, isMe: !!r.is_me }));
+  const rows = (data || []).filter((r) => r.level >= (includeOut ? 0 : 1)).map((r) => ({ userId: r.user_id, level: readLevel(r.level), isBibax: !!r.is_bibax, isMe: !!r.is_me, firstName: r.first_name || "" }));
   if (rows.length === 0) return { participants: [], error: false };
   const { data: profiles, error: profilesError } = await supabase.rpc("get_profiles_basic", { p_ids: rows.map((r) => r.userId) });
   if (profilesError) console.error("loadEventParticipants (profils):", profilesError);
   const byId = Object.fromEntries((profiles || []).map((p) => [p.id, p]));
-  const withNames = rows.map((r) => ({ ...r, name: (byId[r.userId] || {}).display_name || "", lastName: (byId[r.userId] || {}).last_name || "", avatarUrl: (byId[r.userId] || {}).avatar_url || null }));
+  const withNames = rows.map((r) => ({ ...r, name: r.firstName || (byId[r.userId] || {}).display_name || "", lastName: (byId[r.userId] || {}).last_name || "", avatarUrl: (byId[r.userId] || {}).avatar_url || null }));
   return { participants: await attachUsernames(withNames), error: false };
 }
 
