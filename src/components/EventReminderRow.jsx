@@ -1,9 +1,9 @@
 // ============================================================
 // Fil de notifications : la ligne d'un rappel BibaCal (type `event_reminder`, décidé par Mehdi le 2026-12-23).
-// Le serveur l'envoie quand le moment choisi dans Paramètres > Fonctionnalités > BibaCal arrive pour un événement où la personne a répondu « Rappelle-moi ».
+// Le serveur l'envoie quand le moment choisi dans Paramètres > Fonctionnalités > BibaCal arrive pour un événement où la personne a répondu « Rappel ».
 // `previewText` = le titre de l'événement ; `postPreview` = { s : début de l'événement, h : palier atteint en heures (168, 72 ou 24) } en JSON ; `entityId` = l'événement ;
 // `status` = « pending » tant que la personne n'a pas tranché.
-// Trois gestes, tant que la notification est en attente et que l'événement n'a pas commencé : Chaud ! (flamme), Sans moi (signe de la paix), Reporter (horloge, seulement s'il reste
+// Trois gestes, tant que la notification est en attente et que l'événement n'a pas commencé : On Fire ! (flamme), Sans moi (signe de la paix), Reporter (horloge, seulement s'il reste
 // un palier plus court : le serveur descend d'un cran, une semaine > 3 jours > 24 heures). Toucher le texte ouvre la fiche de l'événement.
 // ============================================================
 import React, { useState } from "react";
@@ -40,15 +40,15 @@ export function EventReminderRow({ n, timeAgo, onOpenEvent }) {
   };
 
   const gestures = [
-    { kind: "going", icon: "flame", label: "Chaud !" },
-    { kind: "out", icon: "peace", label: "Sans moi !" },
+    { kind: "going", icon: "flame", label: "On Fire !" },
+    { kind: "out", icon: "peace", label: "Nope !" },
     ...(canPostpone ? [{ kind: "postpone", icon: "clock", label: "Reporter" }] : []),
   ];
   const answerText = answer
     ? answer.kind === "going"
-      ? "Chaud !"
+      ? "On Fire !"
       : answer.kind === "out"
-      ? "Sans moi !"
+      ? "Nope !"
       : answer.kind === "postpone"
       ? answer.remindAt
         ? `Rappel reporté au ${formatReminderWhen(answer.remindAt)}`

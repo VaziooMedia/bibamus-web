@@ -1272,7 +1272,7 @@ export async function loadMyProfile(userId) {
     shareStatsSocial: data.share_stats_social,
     shareBibaxList: data.share_bibax_list,
     shareClubs: data.share_clubs,
-    // Rappel « Rappelle-moi » de BibaCal (SQL 12) : délai en heures avant le début (168, 72, 24) et façon d'être prévenu ; enregistrés par `set_bibacal_reminder_settings`, jamais par la sauvegarde générale du profil.
+    // Rappel « Rappel » de BibaCal (SQL 12) : délai en heures avant le début (168, 72, 24) et façon d'être prévenu ; enregistrés par `set_bibacal_reminder_settings`, jamais par la sauvegarde générale du profil.
     bibacalReminderHours: data.bibacal_reminder_hours ?? 72,
     bibacalReminderStyle: data.bibacal_reminder_style ?? "app_push",
     avatarUrl: data.avatar_url || null,

@@ -1,6 +1,6 @@
 // ============================================================
 // Paramètres > Fonctionnalités (Mehdi, 2026-11-19) : une ligne par fonctionnalité de l'app qui a ses propres réglages, chacune ouvrant sa page.
-// Deux : « BibaClubs » (ce que mes Bibax voient de mes clubs) et « BibaCal » (les rappels des événements où j'ai répondu « Rappelle-moi »). Mêmes lignes que « Sécurité & confidentialité » (`SecurityRow`).
+// Deux : « BibaClubs » (ce que mes Bibax voient de mes clubs) et « BibaCal » (les rappels des événements où j'ai répondu « Rappel »). Mêmes lignes que « Sécurité & confidentialité » (`SecurityRow`).
 // ============================================================
 import React, { useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
@@ -71,7 +71,7 @@ export function FeaturesClubsScreen({ profile, onSaveProfile, onBack }) {
   );
 }
 
-// « BibaCal » : le rappel des événements où j'ai répondu « Rappelle-moi » (décidé par Mehdi le 2026-12-23). Deux choix, enregistrés tout de suite par `set_bibacal_reminder_settings`
+// « BibaCal » : le rappel des événements où j'ai répondu « Rappel » (décidé par Mehdi le 2026-12-23). Deux choix, enregistrés tout de suite par `set_bibacal_reminder_settings`
 // (le serveur reprogramme alors les rappels pas encore envoyés) : « Délai du rappel » (une semaine, 3 jours ou 24 heures avant) et « Notification » (dans l'app, Push seul, ou les deux).
 // Un échec remet le choix d'avant. Un Push choisi sans notifications push activées sur l'appareil le dit, en une ligne.
 export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
@@ -132,7 +132,7 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
         <span style={{ color: COLORS.ink }}>Biba</span>
         <span style={{ color: COLORS.amber }}>Cal</span>
       </PageTitleWithBar>
-      <p style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "18px" }}>Pour les événements où tu es en « Rappelle-moi ».</p>
+      <p style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "18px" }}>Pour les événements où tu es en « Rappel ».</p>
       <div style={{ margin: "0 -20px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
         {group("Délai du rappel", REMINDER_DELAYS.map((d) => ({ value: d.hours, label: d.label })), hours, (v) => choose(v, style), "hours")}
         {group("Notification", REMINDER_STYLES.map((o) => ({ value: o.key, label: o.label })), style, (v) => choose(hours, v), "style")}
