@@ -1004,6 +1004,14 @@ M 418 169 L 410 176 L 406 186 L 406 194 L 412 211 L 415 216 L 419 229 L 422 234 
           />
         </svg>
       );
+    // Le signe de la paix : cercle, un trait vertical et deux traits en bas (« Sans moi » de la participation à un événement, 2026-12-23).
+    case "peace":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="9" stroke={color} strokeWidth="1.7" />
+          <path d="M12 3v18M12 12l-6.4 6.4M12 12l6.4 6.4" stroke={color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     case "glass-water":
       return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
