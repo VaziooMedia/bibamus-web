@@ -56,6 +56,9 @@ export function EventReminderRow({ n, timeAgo, onOpenEvent }) {
       : null
     : null;
 
+  // L'icône du geste, devant la réponse (la même que sur le bouton) : flamme, main, horloge.
+  const answerIcon = answer ? ({ going: "flame", out: "peace", postpone: "clock" })[answer.kind] || null : null;
+
   return (
     <div data-event-reminder={n.id} style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%", boxSizing: "border-box", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "14px", color: COLORS.ink }}>
       <div onClick={() => n.entityId && onOpenEvent && onOpenEvent(n.entityId)} style={{ display: "flex", alignItems: "center", gap: "12px", cursor: n.entityId && onOpenEvent ? "pointer" : "default", opacity: n.read && !pending ? 0.85 : 1 }}>
@@ -96,8 +99,9 @@ export function EventReminderRow({ n, timeAgo, onOpenEvent }) {
         </div>
       )}
       {answerText && (
-        <div data-reminder-answer style={{ paddingLeft: "52px", fontSize: "12px", color: COLORS.amber, fontWeight: 600 }}>
-          {answerText}
+        <div data-reminder-answer style={{ paddingLeft: "52px", display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: COLORS.amber, fontWeight: 600 }}>
+          {answerIcon && <NavIcon name={answerIcon} size={14} color={COLORS.amber} />}
+          <span style={{ minWidth: 0 }}>{answerText}</span>
         </div>
       )}
       {error && (
