@@ -268,7 +268,7 @@ export const REMINDER_DEFAULT_HOURS = 72;
 export const REMINDER_STYLES = [
   { key: "app", label: "Dans l'app" },
   { key: "push", label: "Push" },
-  { key: "app_push", label: "Dans l'app et Push" },
+  { key: "app_push", label: "Dans l'app + Push" },
 ];
 export const REMINDER_DEFAULT_STYLE = "app_push";
 export const reminderStyleHasPush = (style) => style === "push" || style === "app_push";
