@@ -15,6 +15,7 @@ import { BibaxSuggestionsCarousel } from "./BibaxSuggestionsCarousel.jsx";
 import { AdCarousel } from "./AdCarousel.jsx";
 import { loadActiveAds, AD_DEFAULT_CAROUSEL_SECONDS } from "../data/ads.js";
 import { loadHomeTiles, getCachedHomeTiles, HOME_TILE_DEFAULTS } from "../data/homeTiles.js";
+import { loadFlashNewCount } from "../data/bibaFlash.js";
 import { loadSalon } from "../data/salons.js";
 import { loadPulseFeed, loadBibaxSuggestions, attachUsernames, dismissBibaxSuggestion, sendBibaxRequest, loadPulseStories, loadOfficialStories, loadDrinksByIds, loadVenuesByIds } from "../data/sharedDirectories.js";
 import { StoriesBar } from "./StoriesBar.jsx";
@@ -67,6 +68,9 @@ export function HomeScreen({
   goToBibaMeet,
   goToBibaClubs,
   goToBibaCal,
+  goToBibaFlash,
+  flashSeenAt,
+  flashCategories,
   goToBibaPulse,
   onOpenPulseEntry,
   bibaPulseVisible = true,
@@ -102,6 +106,24 @@ export function HomeScreen({
   // État des six boutons (Actif / Grisé / Masqué), réglé depuis la page « Home » de la plateforme de gestion pour tous les pays : le dernier état connu de cet appareil
   // s'affiche tout de suite, puis la lecture le met à jour ; si elle échoue, rien ne change (et sans rien d'enregistré, c'est l'état d'origine).
   const [homeTiles, setHomeTiles] = useState(() => getCachedHomeTiles() || HOME_TILE_DEFAULTS);
+  // La pastille rouge de « BibaFlash » : le nombre d'anecdotes publiées depuis la dernière ouverture de l'écran, dans les catégories choisies. Rien n'est demandé tant que le bouton n'est pas actif ;
+  // un échec de lecture ne montre simplement aucune pastille.
+  const [flashNewCount, setFlashNewCount] = useState(0);
+  const flashActive = homeTiles.status.flash === "active";
+  const flashCategoriesKey = (flashCategories || []).join(",");
+  useEffect(() => {
+    if (!flashActive || !flashSeenAt) {
+      setFlashNewCount(0);
+      return undefined;
+    }
+    let cancelled = false;
+    loadFlashNewCount(flashSeenAt, flashCategories || []).then((n) => {
+      if (!cancelled) setFlashNewCount(n);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [flashActive, flashSeenAt, flashCategoriesKey]);
   useEffect(() => {
     let cancelled = false;
     loadHomeTiles().then((tiles) => {
@@ -531,7 +553,7 @@ export function HomeScreen({
       {homeAds.length === 0 && <div style={{ height: "2px", background: COLORS.pinkFluo, margin: "0 -20px 18px" }} />}
       {homeAds.length > 0 && <AdCarousel ads={homeAds} seconds={homeAdSeconds} placement="home" spaceBelow={18} onEmpty={dropHomeAds} />}
 
-      {/* Les six boutons : leur état (Actif / Grisé « Soon » / Masqué) vient de la plateforme de gestion (Système → Affichage), de même que leur ordre et leur sous-titre. Un bouton sans écran dans l'app (Care, Flash)
+      {/* Les six boutons : leur état (Actif / Grisé « Soon » / Masqué) vient de la plateforme de gestion (Système → Affichage), de même que leur ordre et leur sous-titre. Un bouton sans écran dans l'app (Care)
           reste grisé même s'il est réglé sur Actif. */}
       {(() => {
         const tiles = [
@@ -540,7 +562,7 @@ export function HomeScreen({
           { key: "play", name: "Play", subtitle: "Jeux et défis autour d'un verre", onClick: goToGames },
           { key: "meet", name: "Meet", subtitle: "Découvrir et rencontrer des Bibax", onClick: goToBibaMeet },
           { key: "care", name: "Care", subtitle: "Suivi santé" },
-          { key: "flash", name: "Flash", subtitle: "Infos et anecdotes en bref" },
+          { key: "flash", name: "Flash", subtitle: "Infos et anecdotes en bref", onClick: goToBibaFlash },
         ]
           .filter((t) => homeTiles.status[t.key] !== "hidden")
           .sort((a, b) => homeTiles.order.indexOf(a.key) - homeTiles.order.indexOf(b.key));
@@ -556,6 +578,7 @@ export function HomeScreen({
                   subtitle={homeTiles.subtitles[t.key] || t.subtitle}
                   onClick={live ? t.onClick : undefined}
                   badge={live ? undefined : "Soon"}
+                  countBadge={live && t.key === "flash" ? flashNewCount : 0}
                   disabled={!live}
                 />
               );

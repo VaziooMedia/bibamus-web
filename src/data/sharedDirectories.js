@@ -1275,6 +1275,10 @@ export async function loadMyProfile(userId) {
     // Rappel « Rappel » de BibaCal (SQL 12) : délai en heures avant le début (168, 72, 24) et façon d'être prévenu ; enregistrés par `set_bibacal_reminder_settings`, jamais par la sauvegarde générale du profil.
     bibacalReminderHours: data.bibacal_reminder_hours ?? 72,
     bibacalReminderStyle: data.bibacal_reminder_style ?? "app_push",
+    // BibaFlash (SQL 3) : le Push (actif d'avance), les catégories choisies (toutes d'avance : produit, marque, producteur) et la dernière ouverture de l'écran ; enregistrés par `set_flash_settings` et `mark_flash_seen`, jamais par la sauvegarde générale du profil.
+    flashPush: data.flash_push !== false,
+    flashCategories: Array.isArray(data.flash_categories) ? data.flash_categories : ["product", "brand", "producer"],
+    flashSeenAt: data.flash_seen_at || null,
     avatarUrl: data.avatar_url || null,
     // isAdmin vient désormais du vrai rôle vérifié côté base de données, plus d'une passphrase
     // locale — cohérent avec les règles RLS qui vérifient ce même rôle.

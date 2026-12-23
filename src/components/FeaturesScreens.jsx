@@ -1,6 +1,6 @@
 // ============================================================
 // Paramètres > Fonctionnalités (Mehdi, 2026-11-19) : une ligne par fonctionnalité de l'app qui a ses propres réglages, chacune ouvrant sa page.
-// Deux : « BibaClubs » (ce que mes Bibax voient de mes clubs) et « BibaCal » (les rappels des événements où j'ai répondu « Rappel »). Mêmes lignes que « Sécurité & confidentialité » (`SecurityRow`).
+// Trois : « BibaClubs » (ce que mes Bibax voient de mes clubs), « BibaCal » (les rappels des événements où j'ai répondu « Rappel ») et « BibaFlash » (le Push et les catégories des anecdotes). Mêmes lignes que « Sécurité & confidentialité » (`SecurityRow`).
 // ============================================================
 import React, { useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
@@ -10,6 +10,7 @@ import { PageTitleWithBar } from "./AccountScreen.jsx";
 import { SecurityRow } from "./SecurityScreen.jsx";
 import { REMINDER_DELAYS, REMINDER_STYLES, REMINDER_DEFAULT_HOURS, REMINDER_DEFAULT_STYLE, reminderStyleHasPush, setBibaCalReminderSettings } from "../data/bibaCal.js";
 import { hasActivePushSubscription } from "../data/sharedDirectories.js";
+import { FLASH_CATEGORIES, FLASH_CATEGORY_KEYS, orderFlashCategories, setFlashSettings } from "../data/bibaFlash.js";
 
 export function FeaturesScreen({ onBack, goToSubScreen }) {
   return (
@@ -20,6 +21,7 @@ export function FeaturesScreen({ onBack, goToSubScreen }) {
         <div style={{ borderBottom: "none" }}>
           <SecurityRow icon={<NavIcon name="crown" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Clubs</span></>} subtitle="Ce que tes Bibax voient de tes clubs" onClick={() => goToSubScreen("clubs")} />
           <SecurityRow icon={<NavIcon name="calendar" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Cal</span></>} subtitle="Les rappels de tes événements" onClick={() => goToSubScreen("bibacal")} />
+          <SecurityRow icon={<NavIcon name="flash" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Flash</span></>} subtitle="Le Push et les catégories des anecdotes" onClick={() => goToSubScreen("bibaflash")} />
         </div>
       </div>
       <PageFooterNav onBack={onBack} />
@@ -144,6 +146,91 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
       )}
       {error && (
         <p data-reminder-error style={{ fontSize: "12px", color: "#FF3B3B", margin: "12px 0 0", whiteSpace: "pre-line" }}>{"Impossible pour le moment.\nRéessaie dans un instant."}</p>
+      )}
+      <PageFooterNav onBack={onBack} />
+    </div>
+  );
+}
+
+// L'interrupteur ambre des réglages (même dessin que « BibaClub publics »).
+function AmberSwitch({ on, onClick, label }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      aria-label={label}
+      style={{ width: "42px", height: "24px", borderRadius: "999px", border: "none", background: on ? COLORS.amber : COLORS.paperAlt, position: "relative", cursor: "pointer", padding: 0, flexShrink: 0 }}
+    >
+      <span style={{ position: "absolute", top: "3px", left: on ? "21px" : "3px", width: "18px", height: "18px", borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} />
+    </button>
+  );
+}
+
+// « BibaFlash » (décidé par Mehdi le 2026-12-23) : le Push des anecdotes (actif d'avance) et les trois catégories qui t'intéressent (toutes choisies d'avance) ; les catégories valent pour le Push ET
+// pour la pastille « nouveau » de l'accueil. Enregistré tout de suite par `set_flash_settings` ; un échec remet le choix d'avant. Un Push choisi sans notifications push activées sur l'appareil le dit, en une ligne.
+export function FeaturesBibaFlashScreen({ profile, onSaveProfile, onBack }) {
+  const [push, setPush] = useState(profile.flashPush !== false);
+  const [categories, setCategories] = useState(Array.isArray(profile.flashCategories) ? profile.flashCategories : FLASH_CATEGORY_KEYS);
+  const [error, setError] = useState(false);
+  const [pushRegistered, setPushRegistered] = useState(null); // null = pas encore vérifié
+  useEffect(() => {
+    hasActivePushSubscription().then(setPushRegistered);
+  }, []);
+  const save = async (nextPush, nextCategories) => {
+    const before = { push, categories };
+    const ordered = orderFlashCategories(nextCategories);
+    setError(false);
+    setPush(nextPush);
+    setCategories(ordered);
+    const result = await setFlashSettings(nextPush, ordered);
+    if (result.error) {
+      setPush(before.push);
+      setCategories(before.categories);
+      setError(true);
+      return;
+    }
+    onSaveProfile({ flashPush: nextPush, flashCategories: ordered });
+  };
+  const toggleCategory = (key) => save(push, categories.includes(key) ? categories.filter((c) => c !== key) : [...categories, key]);
+  const pushOff = push && categories.length > 0 && (pushRegistered === false || profile.notifEnabled === false);
+  const heading = (text) => (
+    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+      <span style={{ width: "4px", height: "14px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
+      <span style={{ fontWeight: 700, fontSize: "14px" }}>{text}</span>
+    </div>
+  );
+  const row = (label, on, onClick, dataKey) => (
+    <div data-flash-setting={dataKey} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "8px 0" }}>
+      <span style={{ fontSize: "14px", color: COLORS.ink }}>{label}</span>
+      <AmberSwitch on={on} onClick={onClick} label={label} />
+    </div>
+  );
+  return (
+    <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+      <PageHeader onBack={onBack} />
+      <PageTitleWithBar icon={<NavIcon name="flash" size={22} color={COLORS.amber} />}>
+        <span style={{ color: COLORS.ink }}>Biba</span>
+        <span style={{ color: COLORS.amber }}>Flash</span>
+      </PageTitleWithBar>
+      <div style={{ margin: "0 -20px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
+        <div style={{ padding: "14px", borderBottom: `1px solid ${COLORS.paperAlt}` }}>
+          {heading("Notification")}
+          <div style={{ marginLeft: "12px" }}>{row("Push à chaque nouvelle anecdote", push, () => save(!push, categories), "push")}</div>
+        </div>
+        <div style={{ padding: "14px", borderBottom: `1px solid ${COLORS.paperAlt}` }}>
+          {heading("Catégories")}
+          <div style={{ fontSize: "12px", color: COLORS.inkSoft, margin: "0 0 4px 12px" }}>Pour le Push et la pastille « nouveau ».</div>
+          <div style={{ marginLeft: "12px" }}>{FLASH_CATEGORIES.map((c) => row(c.plural, categories.includes(c.key), () => toggleCategory(c.key), c.key))}</div>
+        </div>
+      </div>
+      {pushOff && (
+        <p data-flash-push-hint style={{ fontSize: "12px", color: COLORS.inkSoft, margin: "12px 0 0" }}>
+          Active d'abord les notifications push dans Paramètres, Notifications.
+        </p>
+      )}
+      {error && (
+        <p data-flash-error style={{ fontSize: "12px", color: "#FF3B3B", margin: "12px 0 0", whiteSpace: "pre-line" }}>{"Impossible pour le moment.\nRéessaie dans un instant."}</p>
       )}
       <PageFooterNav onBack={onBack} />
     </div>

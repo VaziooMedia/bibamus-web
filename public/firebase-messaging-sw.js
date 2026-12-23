@@ -2,23 +2,30 @@
 // il gère les notifications reçues quand l'app est fermée ou en arrière-plan. Il doit rester
 // à la racine du site (public/) pour pouvoir intercepter les requêtes de toute l'app.
 
-// Le Push d'un rappel BibaCal (titre « BibaCal », décidé par Mehdi le 2026-12-23) ouvre le centre de notifications, où se trouve la
-// ligne du rappel avec ses gestes. Ce gestionnaire est déclaré AVANT l'initialisation de Firebase, exprès : celui de Firebase
-// (déclaré à l'initialisation) arrête sinon la suite des gestionnaires. Les autres notifications ne sont pas touchées : on sort sans rien faire
-// et elles gardent leur comportement habituel (ouvrir l'app sur l'accueil).
+// Deux Push ont leur propre destination, reconnus à leur titre (décidé par Mehdi le 2026-12-23) :
+//  - « BibaCal » (un rappel d'événement) ouvre le centre de notifications, où se trouve la ligne du rappel avec ses gestes ;
+//  - « BibaFlash » (une nouvelle anecdote) ouvre l'écran BibaFlash.
+// Ce gestionnaire est déclaré AVANT l'initialisation de Firebase, exprès : celui de Firebase (déclaré à l'initialisation) arrête sinon la suite
+// des gestionnaires. Les autres notifications ne sont pas touchées : on sort sans rien faire et elles gardent leur comportement habituel
+// (ouvrir l'app sur l'accueil).
+const PUSH_DESTINATIONS = {
+  BibaCal: { message: "open-notifications-feed", start: "/?ouvrir=notifications" },
+  BibaFlash: { message: "open-bibaflash", start: "/?ouvrir=flash" },
+};
 self.addEventListener("notificationclick", (event) => {
-  if (event.notification.title !== "BibaCal") return;
+  const destination = PUSH_DESTINATIONS[event.notification.title];
+  if (!destination) return;
   event.stopImmediatePropagation();
   event.notification.close();
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsArr) => {
       if (clientsArr.length > 0) {
-        // L'app est déjà ouverte : on la ramène au premier plan et on lui demande d'ouvrir les notifications.
-        clientsArr[0].postMessage({ type: "open-notifications-feed" });
+        // L'app est déjà ouverte : on la ramène au premier plan et on lui demande d'ouvrir l'écran.
+        clientsArr[0].postMessage({ type: destination.message });
         return clientsArr[0].focus().catch(() => {});
       }
-      // L'app est fermée : on l'ouvre directement sur les notifications (l'adresse est nettoyée par l'app au démarrage).
-      return self.clients.openWindow("/?ouvrir=notifications");
+      // L'app est fermée : on l'ouvre directement sur l'écran (l'adresse est nettoyée par l'app au démarrage).
+      return self.clients.openWindow(destination.start);
     })
   );
 });
