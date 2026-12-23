@@ -290,7 +290,7 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
 }
 
 // La liste de tous les participants d'un événement. Classement (décidé par Mehdi le 2026-12-23, fait par le serveur) : « Tous » = d'abord mes Bibax (On Fire !, Rappel, Nope !), puis les autres On Fire !,
-// puis les autres Rappel, puis les autres Nope !, avec une barre entre ces quatre catégories ; chaque autre onglet = d'abord mes Bibax, puis les autres. Dans un groupe, moi d'abord, puis le plus ancien. Une ligne : rond de profil, prénom et nom, @nom,
+// puis les autres Rappel, puis les autres Nope !, avec une barre entre ces quatre catégories ; chaque autre onglet = d'abord mes Bibax, puis les autres, avec une barre entre les deux. Dans un groupe, moi d'abord, puis le plus ancien. Une ligne : rond de profil, prénom et nom, @nom,
 // la pastille « Toi », la flamme, la cloche ou la main de la personne ; un Bibax confirmé porte en plus la petite icône Bibax à cheval sur le coin de son rond de profil (pas de pastille de texte, qui gênerait un long nom). Le titre est celui de l'événement (barre verte devant), puis quatre onglets de même largeur, icône au-dessus du texte,
 // comme les trois pastilles de « Tu en es ?! » (décidé par Mehdi le 2026-12-23) : « Tous » (l'icône Bibax, trois silhouettes), « On Fire ! », « Rappel », « Nope ! » ; l'onglet allumé prend la couleur de sa réponse
 // (« Tous » : blanc). Le filtre se fait dans la liste déjà lue ; un onglet vide alors qu'il reste des pages en lit la suite tout seul.
@@ -299,7 +299,7 @@ const pillStyle = { background: COLORS.paperAlt, borderRadius: "999px", padding:
 const PARTICIPANT_TABS = [{ key: "all", label: "Tous", icon: "bibax", level: null }, ...PARTICIPATION_STATES.map((s) => ({ key: s.key, label: s.label, icon: s.icon, level: s.level }))];
 const PARTICIPANT_TAB_COLORS = { all: COLORS.ink, ...PARTICIPATION_COLORS };
 // Les catégories de « Tous », dans l'ordre du serveur (décidé par Mehdi le 2026-12-23) : mes Bibax confirmés (toutes réponses), puis les autres On Fire !, les autres Rappel, les autres Nope !.
-// Une barre plus visible sépare deux catégories qui se suivent dans « Tous » ; les trois autres onglets n'en ont pas.
+// Une barre plus visible sépare deux catégories qui se suivent : dans « Tous », les quatre catégories ; dans chaque autre onglet, les Bibax et les autres (décidé par Mehdi le 2026-12-23).
 const participantCategory = (p) => (p.isBibax && !p.isMe ? 0 : p.level === 2 ? 1 : p.level === 1 ? 2 : 3);
 const CATEGORY_BAR = `2px solid ${COLORS.inkSoft}66`;
 
@@ -401,7 +401,7 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
               {shown.map((p, i) => {
                 const fullName = [p.name, p.lastName].filter(Boolean).join(" ") || "Bibax";
                 const tappable = !!onOpenProfile && !p.isMe && !!p.username;
-                const newCategory = tab === "all" && i > 0 && participantCategory(p) !== participantCategory(shown[i - 1]);
+                const newCategory = i > 0 && participantCategory(p) !== participantCategory(shown[i - 1]);
                 const rowStyle = { display: "flex", alignItems: "center", gap: "12px", padding: "10px 12px", borderTop: newCategory ? CATEGORY_BAR : "none" };
                 const content = (
                   <>
