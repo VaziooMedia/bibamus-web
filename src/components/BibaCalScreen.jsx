@@ -290,7 +290,7 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
 }
 
 // La liste de tous les participants d'un événement : moi d'abord, puis mes Bibax, puis par réponse (les « On Fire ! », les « Rappel », puis les « Nope ! »). Une ligne : rond de profil, prénom et nom, @nom,
-// une pastille (Toi, Bibax) et la flamme, la cloche ou la main de la personne. Le titre est celui de l'événement (barre verte devant), puis quatre onglets de même largeur, icône au-dessus du texte,
+// la pastille « Toi » ou, pour un Bibax, la petite icône Bibax (trois silhouettes, grise ; pas de pastille de texte qui gênerait un long nom) et la flamme, la cloche ou la main de la personne. Le titre est celui de l'événement (barre verte devant), puis quatre onglets de même largeur, icône au-dessus du texte,
 // comme les trois pastilles de « Tu en es ?! » (décidé par Mehdi le 2026-12-23) : « Tous » (l'icône Bibax, trois silhouettes), « On Fire ! », « Rappel », « Nope ! » ; l'onglet allumé prend la couleur de sa réponse
 // (« Tous » : blanc). Le filtre se fait dans la liste déjà lue ; un onglet vide alors qu'il reste des pages en lit la suite tout seul.
 const PARTICIPANTS_PAGE = 100;
@@ -410,7 +410,11 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
                       )}
                     </span>
                     {p.isMe && <span style={pillStyle}>Toi</span>}
-                    {!p.isMe && p.isBibax && <span style={pillStyle}>Bibax</span>}
+                    {!p.isMe && p.isBibax && (
+                      <span role="img" aria-label="Bibax" data-participant-bibax style={{ display: "flex", flexShrink: 0 }}>
+                        <NavIcon name="bibax" size={20} color={COLORS.inkSoft} />
+                      </span>
+                    )}
                     <span role="img" aria-label={participationLabel(p.level)} style={{ display: "flex", flexShrink: 0 }}>
                       <NavIcon name={p.level === 2 ? "flame" : p.level === 1 ? "bell" : "peace"} size={22} color={p.level === 2 ? PARTICIPATION_COLORS.going : p.level === 1 ? PARTICIPATION_COLORS.remind : PARTICIPATION_COLORS.out} />
                     </span>
