@@ -150,11 +150,11 @@ function EventRow({ event, categoryList, now, last, onClick }) {
 // Les petits ronds des premiers participants (fiche) : le rond de profil, ou la silhouette Bibamus quand il n'y a pas de photo.
 const PREVIEW_SIZE = 28;
 
-// La participation d'un événement (décidé par Mehdi le 2026-12-23) : trois pastilles « Chaud ! » (flamme), « Rappelle-moi » (cloche), « Sans moi » (signe de la paix) ; toucher la pastille
-// allumée retire la réponse. Dessous, s'il y a des participants : « 3 chauds · 2 rappelle-moi » avec les premiers participants (mes Bibax d'abord) ; le toucher ouvre la liste de tous.
+// La participation d'un événement (décidé par Mehdi le 2026-12-23) : trois pastilles « On Fire ! » (flamme), « Rappel » (cloche), « Nope ! » (main du signe de la paix) ; toucher la pastille
+// allumée retire la réponse. Dessous, s'il y a des participants : « 3 On Fire · 2 Rappel » avec les premiers participants (mes Bibax d'abord) ; le toucher ouvre la liste de tous.
 // Le changement s'affiche tout de suite et part 0,3 s après le dernier toucher. Si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé), rien ne s'affiche.
 const PARTICIPATION_DELAY_MS = 300;
-// La couleur d'une pastille allumée (décidé par Mehdi le 2026-12-23) : « Chaud ! » vert fluo, « Rappelle-moi » bleu fluo, « Sans moi ! » rose fluo.
+// La couleur d'une pastille allumée (décidé par Mehdi le 2026-12-23) : « On Fire ! » vert fluo, « Rappel » bleu fluo, « Nope ! » rose fluo.
 const PARTICIPATION_COLORS = { going: COLORS.amber, remind: COLORS.jetonFluo, out: COLORS.pinkFluo };
 // Le fond des cadres de la fiche (date et heures, lieu, « Tu en es ?! »), un peu plus sombre que les autres cadres de l'app (décidé par Mehdi le 2026-12-23).
 const EVENT_BLOCK_BG = COLORS.surface;
@@ -224,7 +224,7 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
   };
 
   const total = part.goingCount + part.maybeCount;
-  const countsLine = [part.goingCount > 0 ? `${part.goingCount} ${part.goingCount === 1 ? "chaud" : "chauds"}` : "", part.maybeCount > 0 ? `${part.maybeCount} rappelle-moi` : ""].filter(Boolean).join(" · ");
+  const countsLine = [part.goingCount > 0 ? `${part.goingCount} On Fire` : "", part.maybeCount > 0 ? `${part.maybeCount} Rappel` : ""].filter(Boolean).join(" · ");
   return (
     <>
       <div data-event-participation style={{ margin: "0 0 18px", background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px", boxSizing: "border-box" }}>
@@ -278,7 +278,7 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
   );
 }
 
-// La liste de tous les participants d'un événement (les « Chaud ! » puis les « Rappelle-moi », jamais les « Sans moi ») : moi d'abord, puis mes Bibax, puis par réponse. Une ligne : rond de profil, prénom et nom, @nom, une pastille (Toi, Bibax) et la flamme ou la cloche de la personne.
+// La liste de tous les participants d'un événement (les « On Fire ! » puis les « Rappel », jamais les « Nope ! ») : moi d'abord, puis mes Bibax, puis par réponse. Une ligne : rond de profil, prénom et nom, @nom, une pastille (Toi, Bibax) et la flamme ou la cloche de la personne.
 const PARTICIPANTS_PAGE = 100;
 const pillStyle = { background: COLORS.paperAlt, borderRadius: "999px", padding: "0.25em 0.7em", fontSize: "10.5px", fontWeight: 700, color: COLORS.ink, flexShrink: 0 };
 

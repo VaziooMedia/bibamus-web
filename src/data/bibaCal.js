@@ -187,21 +187,21 @@ export async function loadEventById(eventId) {
 }
 
 /* ---------------- PARTICIPATION : TROIS ÉTATS (SQL 8, puis SQL 11) ----------------
-   Décidé par Mehdi le 2026-12-23 (le verre qui se remplit, décidé le 2026-12-22, rendait mal en vrai) : trois réponses, « Chaud ! » (niveau 2), « Rappelle-moi » (niveau 1)
-   et « Sans moi » (niveau 0, enregistré pour que le bouton reste allumé, jamais listé ni compté) ; aucune ligne = pas de réponse. Table `event_participations` fermée, tout passe par
+   Décidé par Mehdi le 2026-12-23 (le verre qui se remplit, décidé le 2026-12-22, rendait mal en vrai) : trois réponses, « On Fire ! » (niveau 2), « Rappel » (niveau 1)
+   et « Nope ! » (niveau 0, enregistré pour que le bouton reste allumé, jamais listé ni compté) ; aucune ligne = pas de réponse. Table `event_participations` fermée, tout passe par
    les fonctions `set_event_participation`, `get_event_participation` et `get_event_participants` (voir docs/DATABASE.md, « BibaCal »).
    Avant le SQL 11 le serveur connaissait trois niveaux (1 = peut-être, 2 = je compte y aller, 3 = j'y serai) : le niveau 3 est lu comme 2, pour que l'app fonctionne dans les deux cas. */
 
 // Dans l'ordre d'affichage des pastilles. `icon` : nom d'icône de NavIcon.
 export const PARTICIPATION_STATES = [
-  { level: 2, key: "going", label: "Chaud !", icon: "flame" },
-  { level: 1, key: "remind", label: "Rappelle-moi", icon: "bell" },
-  { level: 0, key: "out", label: "Sans moi !", icon: "peace" },
+  { level: 2, key: "going", label: "On Fire !", icon: "flame" },
+  { level: 1, key: "remind", label: "Rappel", icon: "bell" },
+  { level: 0, key: "out", label: "Nope !", icon: "peace" },
 ];
 export const participationLabel = (level) => (PARTICIPATION_STATES.find((l) => l.level === level) || {}).label || "";
 const readLevel = (level) => (level == null ? null : Math.min(level, 2));
 
-// Les nombres après un changement de réponse (sans repasser par le serveur) : « chauds » = niveau 2, « rappelle-moi » = niveau 1 ; « Sans moi » et pas de réponse ne comptent pas.
+// Les nombres après un changement de réponse (sans repasser par le serveur) : « On Fire » = niveau 2, « Rappel » = niveau 1 ; « Nope ! » et pas de réponse ne comptent pas.
 export function withParticipationLevel(participation, level) {
   const before = participation.myLevel;
   const count = (lvl, kind) => (kind === "going" ? (lvl === 2 ? 1 : 0) : lvl === 1 ? 1 : 0);
@@ -212,7 +212,7 @@ export function withParticipationLevel(participation, level) {
   };
 }
 
-// Ma réponse et les nombres : { myLevel (null = pas de réponse, 0 = Sans moi, 1 = Rappelle-moi, 2 = Chaud !), goingCount, maybeCount }, ou null si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé : l'écran ne montre rien).
+// Ma réponse et les nombres : { myLevel (null = pas de réponse, 0 = Nope !, 1 = Rappel, 2 = On Fire !), goingCount, maybeCount }, ou null si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé : l'écran ne montre rien).
 export async function loadEventParticipation(eventId) {
   const { data, error } = await supabase.rpc("get_event_participation", { p_event_id: eventId });
   if (error) {
@@ -253,9 +253,9 @@ export async function loadEventParticipants(eventId, { limit = 100, offset = 0 }
 }
 
 /* ---------------- RAPPEL « RAPPELLE-MOI » (SQL 12 et 13) ----------------
-   Décidé par Mehdi le 2026-12-23 : pour qu'un « Rappelle-moi » ne reste pas indéfiniment sans réponse, l'app rappelle à la personne de trancher, au délai qu'elle a choisi
-   (Paramètres > Fonctionnalités > BibaCal). Le serveur programme le rappel quand on choisit « Rappelle-moi » (`event_participations.remind_at`), une tâche planifiée l'envoie
-   (notification dans le fil de type `event_reminder` et/ou Push, selon le réglage), et la notification propose Chaud ! / Sans moi / Reporter (voir docs/DATABASE.md, « BibaCal »). */
+   Décidé par Mehdi le 2026-12-23 : pour qu'un « Rappel » ne reste pas indéfiniment sans réponse, l'app rappelle à la personne de trancher, au délai qu'elle a choisi
+   (Paramètres > Fonctionnalités > BibaCal). Le serveur programme le rappel quand on choisit « Rappel » (`event_participations.remind_at`), une tâche planifiée l'envoie
+   (notification dans le fil de type `event_reminder` et/ou Push, selon le réglage), et la notification propose On Fire ! / Sans moi / Reporter (voir docs/DATABASE.md, « BibaCal »). */
 
 // Les délais, du plus long au plus court (heures avant le début) : « Reporter » descend d'un cran dans cette échelle.
 export const REMINDER_DELAYS = [
@@ -296,7 +296,7 @@ export function parseReminderInfo(postPreview) {
   }
 }
 
-// Répond à une notification de rappel : action « going » (Chaud !), « out » (Sans moi) ou « postpone » (reporter d'un palier).
+// Répond à une notification de rappel : action « going » (On Fire !), « out » (Sans moi) ou « postpone » (reporter d'un palier).
 // Rend { remindAt } (une date après un report, sinon null) ou { error } : "none" (plus de report possible), "gone" (notification introuvable) ou "failed".
 export async function respondEventReminder(notificationId, action) {
   const { data, error } = await supabase.rpc("respond_event_reminder", { p_notification_id: notificationId, p_action: action });
