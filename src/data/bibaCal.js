@@ -294,6 +294,8 @@ export const reminderStyleHasPush = (style) => style === "push" || style === "ap
 
 // « Jeudi 24 décembre à 21:00 » (heure de Bruxelles).
 export const formatReminderWhen = (date) => `${formatDayLong(date)} à ${formatTime(date)}`;
+// Le début de l'événement dans la ligne d'un rappel : « Jeudi 24 décembre à 21:00 » ; « Samedi 26 décembre, toute la journée » pour un événement « Sans heure » (SQL 18, 2026-12-23).
+export const formatReminderEventWhen = (info) => (info.noHours ? `${formatDayLong(info.startsAt)}, toute la journée` : formatReminderWhen(info.startsAt));
 
 // Enregistre les deux réglages (et reprogramme les rappels pas encore envoyés, côté serveur). Rend { ok } ou { error }.
 export async function setBibaCalReminderSettings(hours, style) {
@@ -303,13 +305,14 @@ export async function setBibaCalReminderSettings(hours, style) {
   return { error: "failed" };
 }
 
-// La notification d'un rappel porte, en JSON dans `post_preview`, le début de l'événement (`s`) et le palier atteint en heures (`h` : 168, 72 ou 24). Rend { startsAt, hours } ou null.
+// La notification d'un rappel porte, en JSON dans `post_preview`, le début de l'événement (`s`), le palier atteint en heures (`h` : 168, 72 ou 24) et, depuis le SQL 18, le mode d'heure (`m` : « day » = événement « Sans heure »).
+// Rend { startsAt, hours, noHours } ou null.
 export function parseReminderInfo(postPreview) {
   try {
     const info = JSON.parse(postPreview);
     const startsAt = new Date(info.s);
     if (Number.isNaN(startsAt.getTime())) return null;
-    return { startsAt, hours: Number(info.h) || 24 };
+    return { startsAt, hours: Number(info.h) || 24, noHours: info.m === "day" };
   } catch {
     return null;
   }
