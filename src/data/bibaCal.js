@@ -92,7 +92,7 @@ export function groupEventsByDay(events, now = new Date()) {
   return groups;
 }
 
-// Le filtre de période de la vue Carte (décidé par Mehdi le 2026-12-24) : « Tout » (au départ), « Aujourd'hui », « Ce weekend » (vendredi, samedi, dimanche) et « 7 prochains jours ».
+// Le filtre de période de la vue Carte (décidé par Mehdi le 2026-12-24) : « Aujourd'hui », « Ce weekend » (vendredi, samedi, dimanche) et « 7 prochains jours » ; « all » (aucune puce choisie, au départ) montre tout.
 // Il ne change que la carte ; la liste montre toujours tout. `none` : la phrase posée sur la carte quand la période n'a aucun événement.
 export const CAL_PERIODS = [
   { key: "all", label: "Tout", none: "" },
