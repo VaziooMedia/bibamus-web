@@ -19,7 +19,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, normalizeCalView, normalizeCalRadius, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { BibaCalMap } from "./BibaCalMap.jsx";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
@@ -583,6 +583,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
     if (!radiusTouched.current) setRadiusKm(normalizeCalRadius(defaultRadiusKm));
   }, [defaultRadiusKm]);
   const [category, setCategory] = useState(restored ? restored.category : "all");
+  // La période de la carte (« Tout », « Aujourd'hui », « Ce weekend », « 7 prochains jours » ; décidé par Mehdi le 2026-12-24) : elle ne filtre que la carte, jamais la liste ; gardée au retour d'une fiche.
+  const [period, setPeriod] = useState(restored && restored.period ? normalizeCalPeriod(restored.period) : CAL_PERIOD_DEFAULT);
   // La vue : la liste ou la carte (décidé par Mehdi le 2026-12-24). Au départ : le réglage du compte (Paramètres > Fonctionnalités > BibaCal > Affichage par défaut) ;
   // au retour d'un lieu ou d'un profil : la vue où l'on était. La bascule de l'écran ne change que cette visite, jamais le réglage.
   const [view, setView] = useState(restored && restored.view ? restored.view : normalizeCalView(defaultView));
@@ -624,8 +626,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   }, []);
 
   useEffect(() => {
-    save({ origin, radiusKm, category, events, commune, view });
-  }, [origin, radiusKm, category, events, commune, view]);
+    save({ origin, radiusKm, category, events, commune, view, period });
+  }, [origin, radiusKm, category, events, commune, view, period]);
 
   // La position de l'appareil n'est jamais demandée en silence : seul le cas « déjà accordée » la lit tout de suite (aucune fenêtre de demande ne s'ouvre).
   useEffect(() => {
@@ -835,7 +837,7 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
 
           {view === "map" && events !== null && shown.length > 0 && (
             groupEventsByPlace(shown).length > 0 ? (
-              <BibaCalMap events={shown} origin={origin} radiusKm={radiusKm} now={now} onOpenEvent={setOpened} />
+              <BibaCalMap events={shown.filter((e) => eventInPeriod(e, period, now))} origin={origin} radiusKm={radiusKm} now={now} period={period} onPeriodChange={setPeriod} onOpenEvent={setOpened} />
             ) : (
               <p data-cal-empty style={noteStyle}>Aucun event localisé pour l'instant.</p>
             )

@@ -92,6 +92,63 @@ export function groupEventsByDay(events, now = new Date()) {
   return groups;
 }
 
+// Le filtre de période de la vue Carte (décidé par Mehdi le 2026-12-24) : « Tout » (au départ), « Aujourd'hui », « Ce weekend » (vendredi, samedi, dimanche) et « 7 prochains jours ».
+// Il ne change que la carte ; la liste montre toujours tout. `none` : la phrase posée sur la carte quand la période n'a aucun événement.
+export const CAL_PERIODS = [
+  { key: "all", label: "Tout", none: "" },
+  { key: "today", label: "Aujourd'hui", none: "Aucun event aujourd'hui." },
+  { key: "weekend", label: "Ce weekend", none: "Aucun event ce weekend." },
+  { key: "week", label: "7 prochains jours", none: "Aucun event dans les 7 prochains jours." },
+];
+export const CAL_PERIOD_DEFAULT = "all";
+export const normalizeCalPeriod = (value) => (CAL_PERIODS.some((p) => p.key === value) ? value : CAL_PERIOD_DEFAULT);
+
+// Une clé « AAAA-MM-JJ » décalée de n jours, et le jour de la semaine d'une clé (0 = dimanche … 6 = samedi) : calculs sur le calendrier, sans heure.
+const addDaysToKey = (key, n) => {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
+const weekdayOfKey = (key) => {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+};
+
+// Les jours d'une période : { from, to } (clés incluses), ou null pour « Tout ».
+// « Ce weekend » : le vendredi, le samedi et le dimanche qui viennent ; du vendredi au dimanche, la période commence aujourd'hui (le passé ne compte plus).
+// « 7 prochains jours » : aujourd'hui et les six jours qui suivent.
+export function periodDays(period, now = new Date()) {
+  const today = dayKey(now);
+  if (period === "today") return { from: today, to: today };
+  if (period === "week") return { from: today, to: addDaysToKey(today, 6) };
+  if (period === "weekend") {
+    const weekday = weekdayOfKey(today);
+    if (weekday === 5) return { from: today, to: addDaysToKey(today, 2) };
+    if (weekday === 6) return { from: today, to: addDaysToKey(today, 1) };
+    if (weekday === 0) return { from: today, to: today };
+    const friday = addDaysToKey(today, 5 - weekday);
+    return { from: friday, to: addDaysToKey(friday, 2) };
+  }
+  return null;
+}
+
+// Les jours où un événement a lieu : du jour où il commence (aujourd'hui s'il est déjà commencé : « En cours » compte pour aujourd'hui, comme dans la liste)
+// au dernier jour pour un événement sans heure de fin (un Carnaval sur plusieurs jours) ; une soirée qui finit après minuit reste sur son jour de départ.
+export function eventDays(event, now = new Date()) {
+  const today = dayKey(now);
+  const from = event.startsAt <= now ? today : dayKey(event.startsAt);
+  const last = lastDayOf(event);
+  const to = last ? dayKey(last) : from;
+  return { from, to: to < from ? from : to };
+}
+
+// Vrai si l'événement a lieu au moins un jour de la période.
+export function eventInPeriod(event, period, now = new Date()) {
+  const days = periodDays(period, now);
+  if (!days) return true;
+  const e = eventDays(event, now);
+  return e.from <= days.to && e.to >= days.from;
+}
+
 // Un événement sans lieu de BibAtlas (« autre endroit » : la Ville de Malmedy pour le Carnaval, un marché de Noël…) porte lui-même son nom (facultatif), sa commune et,
 // s'il y en a une, son adresse ; l'app lui fabrique un faux lieu (`isPlace`, sans identifiant) pour que les listes et la fiche le montrent comme les autres.
 // Sans nom, le nom du lieu reste vide et seule la commune s'affiche.
