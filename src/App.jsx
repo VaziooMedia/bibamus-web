@@ -56,6 +56,7 @@ import { DrinkDetailScreen } from "./components/DrinkDetailScreen.jsx";
 import { ProfileHubScreen } from "./components/ProfileHubScreen.jsx";
 import { BibaClubsListScreen } from "./components/BibaClubsListScreen.jsx";
 import { BibaCalScreen } from "./components/BibaCalScreen.jsx";
+import { setBibaCalDefaultRadius, setBibaCalDefaultView } from "./data/bibaCal.js";
 import { BibaFlashScreen } from "./components/BibaFlashScreen.jsx";
 import { CreateClubScreen } from "./components/CreateClubScreen.jsx";
 import { ClubDetailScreen } from "./components/ClubDetailScreen.jsx";
@@ -2993,6 +2994,17 @@ export default function App() {
                 onOpenEventHandled={() => setCalOpenEventId(null)}
                 defaultView={profile.bibacalDefaultView}
                 defaultRadiusKm={profile.bibacalDefaultRadiusKm}
+                rememberRadius={profile.bibacalRadiusFollow}
+                rememberView={profile.bibacalViewFollow}
+                onRememberRadius={async (km) => {
+                  // « Reprendre le dernier rayon sélectionné » allumé : le choix fait dans BibaCal devient le rayon par défaut du compte.
+                  const result = await setBibaCalDefaultRadius(km);
+                  if (!result.error) setProfile((p) => ({ ...p, bibacalDefaultRadiusKm: km }));
+                }}
+                onRememberView={async (view) => {
+                  const result = await setBibaCalDefaultView(view);
+                  if (!result.error) setProfile((p) => ({ ...p, bibacalDefaultView: view }));
+                }}
               />
             )}
             {screen === "bibaFlash" && (

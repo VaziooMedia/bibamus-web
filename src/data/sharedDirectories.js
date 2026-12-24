@@ -1280,6 +1280,9 @@ export async function loadMyProfile(userId) {
     // Affichage de départ de BibaCal (SQL 20) : « list » (Liste) ou « map » (Carte) ; enregistré par `set_bibacal_default_view`, jamais par la sauvegarde générale du profil.
     bibacalDefaultView: data.bibacal_default_view === "map" ? "map" : "list",
     // Rayon par défaut de BibaCal (SQL 21) : 5 à 100 km par pas de 5, 25 si absent ; enregistré par `set_bibacal_default_radius`, jamais par la sauvegarde générale du profil.
+    // « Reprendre le dernier rayon / affichage sélectionné » (SQL 22) : non au départ ; enregistrés par `set_bibacal_radius_follow` et `set_bibacal_view_follow`, jamais par la sauvegarde générale du profil.
+    bibacalRadiusFollow: data.bibacal_radius_follow === true,
+    bibacalViewFollow: data.bibacal_view_follow === true,
     bibacalDefaultRadiusKm: Number.isInteger(data.bibacal_default_radius_km) && data.bibacal_default_radius_km >= 5 && data.bibacal_default_radius_km <= 100 && data.bibacal_default_radius_km % 5 === 0 ? data.bibacal_default_radius_km : 25,
     // BibaFlash (SQL 3) : le Push (actif d'avance), les catégories choisies (toutes d'avance : produit, marque, producteur) et la dernière ouverture de l'écran ; enregistrés par `set_flash_settings` et `mark_flash_seen`, jamais par la sauvegarde générale du profil.
     flashPush: data.flash_push !== false,
