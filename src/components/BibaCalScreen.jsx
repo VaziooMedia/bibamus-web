@@ -568,7 +568,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   );
 }
 
-export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, openEventId = null, onOpenEventHandled = null, defaultView = CAL_DEFAULT_VIEW, defaultRadiusKm = CAL_RADIUS.default, rememberRadius = false, rememberView = false, onRememberRadius = null, onRememberView = null, mainScrollRef }) {
+export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, openEventId = null, onOpenEventHandled = null, defaultView = CAL_DEFAULT_VIEW, defaultRadiusKm = CAL_RADIUS.default, rememberRadius = false, rememberView = false, onRememberRadius = null, onRememberView = null, onMapViewChange = null, mainScrollRef }) {
   const { restored, save, open } = useListReturn("bibaCal", mainScrollRef);
   const onOpenVenue = open(onOpenVenueProp);
   const onOpenBibaxProfile = onOpenBibaxProfileProp ? open(onOpenBibaxProfileProp) : null;
@@ -589,6 +589,12 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   // au retour d'un lieu ou d'un profil : la vue où l'on était. La bascule de l'écran ne change que cette visite, jamais le réglage.
   const [view, setView] = useState(restored && restored.view ? restored.view : normalizeCalView(defaultView));
   const viewTouched = useRef(!!(restored && restored.view));
+  // En vue Carte, la barre d'accès rapide du bas disparaît (décidé par Mehdi le 2026-12-24) : on le signale à l'application, et on remet « faux » en quittant l'écran.
+  useEffect(() => {
+    if (!onMapViewChange) return undefined;
+    onMapViewChange(view === "map");
+    return () => onMapViewChange(false);
+  }, [view, onMapViewChange]);
   // Le profil peut arriver après l'écran (ouverture depuis une notification) : tant que la bascule n'a pas servi, on suit le réglage.
   useEffect(() => {
     if (!viewTouched.current) setView(normalizeCalView(defaultView));
