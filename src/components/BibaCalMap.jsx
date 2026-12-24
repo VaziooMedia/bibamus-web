@@ -69,11 +69,12 @@ function FitView({ points, origin, radiusKm, signature }) {
   const map = useMap();
   useEffect(() => {
     if (points.length === 0) {
-      map.setView([origin.lat, origin.lng], zoomForRadius(radiusKm));
+      map.setView([origin.lat, origin.lng], zoomForRadius(radiusKm), { animate: false });
       return;
     }
     const all = [...points, [origin.lat, origin.lng]];
-    map.fitBounds(L.latLngBounds(all), { padding: [44, 44], maxZoom: 14 });
+    // Sans animation : un cadrage animé laisse un minuteur de Leaflet qui part après la fermeture de la carte (bascule vers la Liste tout de suite après l'arrivée).
+    map.fitBounds(L.latLngBounds(all), { padding: [44, 44], maxZoom: 14, animate: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
   return null;

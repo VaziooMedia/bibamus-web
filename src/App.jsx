@@ -2991,6 +2991,7 @@ export default function App() {
                 onOpenBibaxProfile={(code) => openBibaxProfile(code, "bibaCal")}
                 openEventId={calOpenEventId}
                 onOpenEventHandled={() => setCalOpenEventId(null)}
+                defaultView={profile.bibacalDefaultView}
               />
             )}
             {screen === "bibaFlash" && (

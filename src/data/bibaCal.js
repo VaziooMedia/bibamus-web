@@ -326,6 +326,22 @@ export async function setBibaCalReminderSettings(hours, style) {
   return { error: "failed" };
 }
 
+// L'affichage de départ de BibaCal (décidé par Mehdi le 2026-12-24) : « Liste » (par défaut) ou « Carte » ; réglage du compte (SQL 20, colonne `bibacal_default_view`).
+export const CAL_VIEWS = [
+  { key: "list", label: "Liste" },
+  { key: "map", label: "Carte" },
+];
+export const CAL_DEFAULT_VIEW = "list";
+export const normalizeCalView = (value) => (value === "map" ? "map" : CAL_DEFAULT_VIEW);
+
+// Enregistre l'affichage par défaut (`set_bibacal_default_view`). Rend { ok } ou { error }.
+export async function setBibaCalDefaultView(view) {
+  const { error } = await supabase.rpc("set_bibacal_default_view", { p_view: view });
+  if (!error) return { ok: true };
+  console.error("setBibaCalDefaultView:", error);
+  return { error: "failed" };
+}
+
 // La notification d'un rappel porte, en JSON dans `post_preview`, le début de l'événement (`s`), le palier atteint en heures (`h` : 168, 72 ou 24) et, depuis le SQL 18, le mode d'heure (`m` : « day » = événement « Sans heure »).
 // Rend { startsAt, hours, noHours } ou null.
 export function parseReminderInfo(postPreview) {

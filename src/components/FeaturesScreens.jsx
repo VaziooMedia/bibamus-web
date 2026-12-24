@@ -8,7 +8,7 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { PageTitleWithBar } from "./AccountScreen.jsx";
 import { SecurityRow } from "./SecurityScreen.jsx";
-import { REMINDER_DELAYS, REMINDER_STYLES, REMINDER_DEFAULT_HOURS, REMINDER_DEFAULT_STYLE, reminderStyleHasPush, setBibaCalReminderSettings } from "../data/bibaCal.js";
+import { REMINDER_DELAYS, REMINDER_STYLES, REMINDER_DEFAULT_HOURS, REMINDER_DEFAULT_STYLE, reminderStyleHasPush, setBibaCalReminderSettings, CAL_VIEWS, normalizeCalView, setBibaCalDefaultView } from "../data/bibaCal.js";
 import { hasActivePushSubscription } from "../data/sharedDirectories.js";
 import { FLASH_CATEGORIES, FLASH_CATEGORY_KEYS, orderFlashCategories, setFlashSettings } from "../data/bibaFlash.js";
 
@@ -20,7 +20,7 @@ export function FeaturesScreen({ onBack, goToSubScreen }) {
       <div style={{ margin: "0 -20px 22px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
         <div style={{ borderBottom: "none" }}>
           <SecurityRow icon={<NavIcon name="crown" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Clubs</span></>} subtitle="Ce que tes Bibax voient de tes clubs" onClick={() => goToSubScreen("clubs")} />
-          <SecurityRow icon={<NavIcon name="calendar" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Cal</span></>} subtitle="Les rappels de tes événements" onClick={() => goToSubScreen("bibacal")} />
+          <SecurityRow icon={<NavIcon name="calendar" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Cal</span></>} subtitle="L'affichage et les rappels" onClick={() => goToSubScreen("bibacal")} />
           <SecurityRow icon={<NavIcon name="flash" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Flash</span></>} subtitle="Le Push et les catégories des anecdotes" onClick={() => goToSubScreen("bibaflash")} />
         </div>
       </div>
@@ -76,9 +76,11 @@ export function FeaturesClubsScreen({ profile, onSaveProfile, onBack }) {
 // « BibaCal » : le rappel des événements où j'ai répondu « Rappel » (décidé par Mehdi le 2026-12-23). Deux choix, enregistrés tout de suite par `set_bibacal_reminder_settings`
 // (le serveur reprogramme alors les rappels pas encore envoyés) : « Délai du rappel » (une semaine, 3 jours ou 24 heures avant) et « Notification » (dans l'app, Push seul, ou les deux).
 // Un échec remet le choix d'avant. Un Push choisi sans notifications push activées sur l'appareil le dit, en une ligne.
+// Premier bloc (décidé par Mehdi le 2026-12-24) : « Affichage par défaut » (Liste ou Carte), réglage du compte enregistré tout de suite par `set_bibacal_default_view` (SQL 20) ; BibaCal s'ouvre alors sur cette vue.
 export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
   const [hours, setHours] = useState(profile.bibacalReminderHours || REMINDER_DEFAULT_HOURS);
   const [style, setStyle] = useState(profile.bibacalReminderStyle || REMINDER_DEFAULT_STYLE);
+  const [view, setView] = useState(normalizeCalView(profile.bibacalDefaultView));
   const [error, setError] = useState(false);
   const [pushRegistered, setPushRegistered] = useState(null); // null = pas encore vérifié
   useEffect(() => {
@@ -98,9 +100,22 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
     }
     onSaveProfile({ bibacalReminderHours: nextHours, bibacalReminderStyle: nextStyle });
   };
+  const chooseView = async (nextView) => {
+    const before = view;
+    setError(false);
+    setView(nextView);
+    const result = await setBibaCalDefaultView(nextView);
+    if (result.error) {
+      setView(before);
+      setError(true);
+      return;
+    }
+    onSaveProfile({ bibacalDefaultView: nextView });
+  };
   const pushOff = reminderStyleHasPush(style) && (pushRegistered === false || profile.notifEnabled === false);
-  const group = (title, options, current, onPick, dataKey) => (
-    <div style={{ padding: "14px", borderBottom: `1px solid ${COLORS.paperAlt}` }}>
+  // `bar` = false : pas de trait sous le bloc (« Délai du rappel » et « Notification » forment un seul groupe sous la phrase d'introduction : un trait entre les deux laissait croire qu'elle ne valait que pour le délai).
+  const group = (title, options, current, onPick, dataKey, bar = true) => (
+    <div style={{ padding: "14px", borderBottom: bar ? `1px solid ${COLORS.paperAlt}` : "none" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
         <span style={{ width: "4px", height: "14px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
         <span style={{ fontWeight: 700, fontSize: "14px" }}>{title}</span>
@@ -134,9 +149,10 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
         <span style={{ color: COLORS.ink }}>Biba</span>
         <span style={{ color: COLORS.amber }}>Cal</span>
       </PageTitleWithBar>
-      <p style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "18px" }}>Pour les événements où tu es en « Rappel ».</p>
       <div style={{ margin: "0 -20px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
-        {group("Délai du rappel", REMINDER_DELAYS.map((d) => ({ value: d.hours, label: d.label })), hours, (v) => choose(v, style), "hours")}
+        {group("Affichage par défaut", CAL_VIEWS.map((v) => ({ value: v.key, label: v.label })), view, chooseView, "view")}
+        <p data-reminder-intro style={{ fontSize: "12.5px", color: COLORS.inkSoft, margin: 0, padding: "14px 14px 0" }}>Pour les événements où tu es en « Rappel ».</p>
+        {group("Délai du rappel", REMINDER_DELAYS.map((d) => ({ value: d.hours, label: d.label })), hours, (v) => choose(v, style), "hours", false)}
         {group("Notification", REMINDER_STYLES.map((o) => ({ value: o.key, label: o.label })), style, (v) => choose(hours, v), "style")}
       </div>
       {pushOff && (

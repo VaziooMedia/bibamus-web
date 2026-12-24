@@ -18,7 +18,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, normalizeCalView, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { BibaCalMap } from "./BibaCalMap.jsx";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
@@ -638,7 +638,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   );
 }
 
-export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, openEventId = null, onOpenEventHandled = null, mainScrollRef }) {
+export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, openEventId = null, onOpenEventHandled = null, defaultView = CAL_DEFAULT_VIEW, mainScrollRef }) {
   const { restored, save, open } = useListReturn("bibaCal", mainScrollRef);
   const onOpenVenue = open(onOpenVenueProp);
   const onOpenBibaxProfile = onOpenBibaxProfileProp ? open(onOpenBibaxProfileProp) : null;
@@ -648,8 +648,14 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   const [origin, setOrigin] = useState(restored ? restored.origin : null);
   const [radiusKm, setRadiusKm] = useState(restored ? restored.radiusKm : RADIUS_DEFAULT);
   const [category, setCategory] = useState(restored ? restored.category : "all");
-  // La vue : la liste (au départ) ou la carte (décidé par Mehdi le 2026-12-24) ; elle se retrouve au retour d'un lieu.
-  const [view, setView] = useState(restored && restored.view ? restored.view : "list");
+  // La vue : la liste ou la carte (décidé par Mehdi le 2026-12-24). Au départ : le réglage du compte (Paramètres > Fonctionnalités > BibaCal > Affichage par défaut) ;
+  // au retour d'un lieu ou d'un profil : la vue où l'on était. La bascule de l'écran ne change que cette visite, jamais le réglage.
+  const [view, setView] = useState(restored && restored.view ? restored.view : normalizeCalView(defaultView));
+  const viewTouched = useRef(!!(restored && restored.view));
+  // Le profil peut arriver après l'écran (ouverture depuis une notification) : tant que la bascule n'a pas servi, on suit le réglage.
+  useEffect(() => {
+    if (!viewTouched.current) setView(normalizeCalView(defaultView));
+  }, [defaultView]);
   const [events, setEvents] = useState(restored ? restored.events : null);
   const [categoryList, setCategoryList] = useState(EVENT_CATEGORIES);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -790,16 +796,16 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
         </h1>
         {origin && (
           <div role="group" aria-label="Affichage" data-cal-view-toggle style={{ marginLeft: "auto", display: "flex", padding: "2px", borderRadius: "999px", border: `2px solid ${COLORS.paperAlt}` }}>
-            {[
-              { key: "list", label: "Liste" },
-              { key: "map", label: "Carte" },
-            ].map((v) => (
+            {CAL_VIEWS.map((v) => (
               <button
                 key={v.key}
                 type="button"
                 data-cal-view={v.key}
                 aria-pressed={view === v.key}
-                onClick={() => setView(v.key)}
+                onClick={() => {
+                  viewTouched.current = true;
+                  setView(v.key);
+                }}
                 style={{ border: "none", borderRadius: "999px", padding: "5px 12px", fontSize: "12px", fontWeight: 700, cursor: "pointer", background: view === v.key ? COLORS.amber : "transparent", color: view === v.key ? COLORS.paper : COLORS.inkSoft }}
               >
                 {v.label}
