@@ -568,7 +568,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   );
 }
 
-export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, openEventId = null, onOpenEventHandled = null, defaultView = CAL_DEFAULT_VIEW, defaultRadiusKm = CAL_RADIUS.default, mainScrollRef }) {
+export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, openEventId = null, onOpenEventHandled = null, defaultView = CAL_DEFAULT_VIEW, defaultRadiusKm = CAL_RADIUS.default, rememberRadius = false, rememberView = false, onRememberRadius = null, onRememberView = null, mainScrollRef }) {
   const { restored, save, open } = useListReturn("bibaCal", mainScrollRef);
   const onOpenVenue = open(onOpenVenueProp);
   const onOpenBibaxProfile = onOpenBibaxProfileProp ? open(onOpenBibaxProfileProp) : null;
@@ -740,6 +740,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
                 onClick={() => {
                   viewTouched.current = true;
                   setView(v.key);
+                  // « Reprendre le dernier affichage sélectionné » : ce choix devient l'affichage par défaut du compte.
+                  if (rememberView && onRememberView && v.key !== normalizeCalView(defaultView)) onRememberView(v.key);
                 }}
                 style={{ border: "none", borderRadius: "999px", padding: "5px 12px", fontSize: "12px", fontWeight: 700, cursor: "pointer", background: view === v.key ? COLORS.amber : "transparent", color: view === v.key ? COLORS.paper : COLORS.inkSoft }}
               >
@@ -810,6 +812,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
             onCommit={(km) => {
               radiusTouched.current = true;
               setRadiusKm(km);
+              // « Reprendre le dernier rayon sélectionné » : ce choix devient le rayon par défaut du compte.
+              if (rememberRadius && onRememberRadius && km !== normalizeCalRadius(defaultRadiusKm)) onRememberRadius(km);
             }}
           />
           {events === null && <div style={{ height: "1px", background: COLORS.paperAlt, marginBottom: "16px" }} />}

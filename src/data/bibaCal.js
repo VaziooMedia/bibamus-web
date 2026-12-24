@@ -358,6 +358,21 @@ export async function setBibaCalDefaultRadius(km) {
   return { error: "failed" };
 }
 
+// « Reprendre le dernier rayon / affichage sélectionné » (décidé par Mehdi le 2026-12-24 ; SQL 22, colonnes `bibacal_radius_follow` et `bibacal_view_follow`) :
+// interrupteur allumé, chaque nouveau choix fait dans BibaCal devient le rayon (ou l'affichage) par défaut du compte. Rendent { ok } ou { error }.
+export async function setBibaCalRadiusFollow(on) {
+  const { error } = await supabase.rpc("set_bibacal_radius_follow", { p_on: on });
+  if (!error) return { ok: true };
+  console.error("setBibaCalRadiusFollow:", error);
+  return { error: "failed" };
+}
+export async function setBibaCalViewFollow(on) {
+  const { error } = await supabase.rpc("set_bibacal_view_follow", { p_on: on });
+  if (!error) return { ok: true };
+  console.error("setBibaCalViewFollow:", error);
+  return { error: "failed" };
+}
+
 // La notification d'un rappel porte, en JSON dans `post_preview`, le début de l'événement (`s`), le palier atteint en heures (`h` : 168, 72 ou 24) et, depuis le SQL 18, le mode d'heure (`m` : « day » = événement « Sans heure »).
 // Rend { startsAt, hours, noHours } ou null.
 export function parseReminderInfo(postPreview) {
