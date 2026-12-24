@@ -283,6 +283,8 @@ export default function App() {
   // BibaPulse : le fil suit la règle du défilement (barre repliée en descendant, de retour dès qu'on remonte), mais la rédaction
   // d'une publication cache la barre pour laisser la place au clavier : l'écran BibaPulse nous le signale (onComposingChange).
   const [bibaPulseComposing, setBibaPulseComposing] = useState(false);
+  // BibaCal en vue Carte : la barre du bas est masquée (BibaCalScreen le signale ; elle remet « faux » en quittant l'écran).
+  const [bibaCalMapOpen, setBibaCalMapOpen] = useState(false);
 
   // BibaMusic — retour de la connexion Spotify (OAuth PKCE). Le code d'autorisation arrive en
   // paramètre d'URL sur bibamus.app/spotify-callback ; on le conserve ici jusqu'à ce que la
@@ -2983,6 +2985,7 @@ export default function App() {
             {screen === "bibaCal" && (
               <BibaCalScreen
                 mainScrollRef={mainScrollRef}
+                onMapViewChange={setBibaCalMapOpen}
                 onBack={() => setScreen("home")}
                 onOpenVenue={(id) => {
                   setScreenBeforeVenueDetail("bibaCal");
@@ -4287,7 +4290,7 @@ export default function App() {
               onGoToSessionHub={() => setScreen("sessionHub")}
               unreadNotifications={unreadNotificationsCount}
               bibaPingVisible={featureFlags.nav_bibaping_visible !== false}
-              hidden={isBottomNavHidden({ hiddenByScroll: bottomNavHidden, bibaPingChatOpen, bibaPulseComposing: screen === "bibaPulse" && bibaPulseComposing, screen })}
+              hidden={isBottomNavHidden({ hiddenByScroll: bottomNavHidden, bibaPingChatOpen, bibaPulseComposing: screen === "bibaPulse" && bibaPulseComposing, bibaCalMapOpen, screen })}
             />
           </div>
         </div>
