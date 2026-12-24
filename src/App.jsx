@@ -2992,6 +2992,7 @@ export default function App() {
                 openEventId={calOpenEventId}
                 onOpenEventHandled={() => setCalOpenEventId(null)}
                 defaultView={profile.bibacalDefaultView}
+                defaultRadiusKm={profile.bibacalDefaultRadiusKm}
               />
             )}
             {screen === "bibaFlash" && (
