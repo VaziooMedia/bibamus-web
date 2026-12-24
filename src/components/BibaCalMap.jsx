@@ -3,7 +3,9 @@
 // Une épingle par position (un lieu de BibAtlas, ou « un autre endroit »), avec un petit chiffre quand elle a plusieurs événements.
 // Toucher une épingle ouvre un cadre en bas de la carte avec les événements du lieu (jour, heure, titre) ; toucher une ligne ouvre la fiche de l'événement.
 // Même carte que BibaMap (react-leaflet, tuiles OpenStreetMap, épingles en goutte) ; les épingles sont vertes, l'accent de BibaCal.
-// Elle montre exactement ce que montre la liste : mêmes événements, même rayon, même catégorie (les filtres restent sur l'écran BibaCal).
+// Elle montre ce que montre la liste (mêmes événements, même rayon, même catégorie ; ces filtres restent sur l'écran BibaCal), en plus étroit si l'on choisit une période
+// (puces « Tout / Aujourd'hui / Ce weekend / 7 prochains jours » en haut de la carte, décidé par Mehdi le 2026-12-24 ; la liste, elle, montre toujours tout).
+// Sous « + » et « − », une petite croix ramène la carte à son cadrage d'ouverture (comme le bouton de recentrage de BibAtlas).
 // ============================================================
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, CircleMarker, useMap, useMapEvents } from "react-leaflet";
@@ -11,7 +13,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
-import { formatTime, formatDayMedium, groupEventsByPlace, hasEndHour, placeNameOf, timeModeText } from "../data/bibaCal.js";
+import { CAL_PERIODS, formatTime, formatDayMedium, groupEventsByPlace, hasEndHour, placeNameOf, timeModeText } from "../data/bibaCal.js";
 import { venueStreetLine, venuePostalCityLine } from "../utils.js";
 
 const PIN_COLOR = COLORS.amber;
@@ -20,6 +22,7 @@ const CARD_BOTTOM_PX = 22;
 const PIN_SAFE_TOP_PX = 24;
 const PIN_SAFE_SIDE_PX = 24;
 const PIN_SAFE_RIGHT_PX = 80;
+const FIT_RIGHT_PX = 72;
 
 // Le zoom de départ quand aucune épingle n'est à montrer (on se cale alors sur le rayon choisi).
 const zoomForRadius = (km) => (km <= 10 ? 12 : km <= 25 ? 11 : km <= 50 ? 10 : 9);
@@ -58,23 +61,65 @@ const floatingButtonStyle = {
   padding: 0,
 };
 
+// Les puces de période, en haut de la carte (même forme que la légende de BibAtlas ; la puce choisie est verte, comme la bascule Liste / Carte).
+function PeriodChips({ chipsRef, period, onChange }) {
+  return (
+    <div ref={chipsRef} role="group" aria-label="Période" data-cal-period-chips style={{ position: "absolute", left: 10, right: 10, top: 10, zIndex: 1000, display: "flex", flexWrap: "wrap", gap: "6px", pointerEvents: "none" }}>
+      {CAL_PERIODS.map((p) => {
+        const on = period === p.key;
+        return (
+          <button
+            key={p.key}
+            type="button"
+            data-cal-period={p.key}
+            aria-pressed={on}
+            onClick={() => onChange(p.key)}
+            style={{
+              pointerEvents: "auto",
+              padding: "6px 11px",
+              borderRadius: "999px",
+              border: `2px solid ${on ? COLORS.amber : COLORS.paperAlt}`,
+              background: on ? COLORS.amber : COLORS.surface,
+              color: on ? COLORS.paper : COLORS.inkSoft,
+              fontSize: "12px",
+              fontWeight: 700,
+              cursor: "pointer",
+              boxShadow: "0 2px 8px rgba(0,0,0,0.35)",
+              fontFamily: "inherit",
+            }}
+          >
+            {p.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // Un toucher sur la carte elle-même (pas sur une épingle) referme le cadre.
 function MapClickCloser({ onClick }) {
   useMapEvents({ click: onClick });
   return null;
 }
 
-// Cadre la carte sur les épingles et le point de départ ; sans épingle, sur le point de départ au zoom du rayon. Refait quand les épingles, le point de départ ou le rayon changent.
-function FitView({ points, origin, radiusKm, signature }) {
+// Le cadrage : sur les épingles et le point de départ ; sans épingle, sur le point de départ au zoom du rayon.
+// `topPx` : le bas des puces de période (les épingles, hautes de 26 px, restent en dessous) ; à droite, la colonne des boutons reste dégagée.
+// Sans animation : un cadrage animé laisse un minuteur de Leaflet qui part après la fermeture de la carte (bascule vers la Liste tout de suite après l'arrivée).
+function fitMap(map, points, origin, radiusKm, topPx) {
+  if (!map) return;
+  if (points.length === 0) {
+    map.setView([origin.lat, origin.lng], zoomForRadius(radiusKm), { animate: false });
+    return;
+  }
+  const all = [...points, [origin.lat, origin.lng]];
+  map.fitBounds(L.latLngBounds(all), { paddingTopLeft: [44, Math.max(44, topPx + 34)], paddingBottomRight: [FIT_RIGHT_PX, 44], maxZoom: 14, animate: false });
+}
+
+// Cadre la carte au départ. Refait quand les épingles, le point de départ, le rayon ou la période changent.
+function FitView({ points, origin, radiusKm, signature, topPx }) {
   const map = useMap();
   useEffect(() => {
-    if (points.length === 0) {
-      map.setView([origin.lat, origin.lng], zoomForRadius(radiusKm), { animate: false });
-      return;
-    }
-    const all = [...points, [origin.lat, origin.lng]];
-    // Sans animation : un cadrage animé laisse un minuteur de Leaflet qui part après la fermeture de la carte (bascule vers la Liste tout de suite après l'arrivée).
-    map.fitBounds(L.latLngBounds(all), { padding: [44, 44], maxZoom: 14, animate: false });
+    fitMap(map, points, origin, radiusKm, topPx());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
   return null;
@@ -144,33 +189,38 @@ function PlaceCard({ cardRef, group, now, onOpenEvent }) {
   );
 }
 
-// `events` : les événements montrés par la liste (déjà filtrés) ; `origin` : { lat, lng } ; `onOpenEvent(event)` : ouvre la fiche (même fiche que depuis la liste).
-export function BibaCalMap({ events, origin, radiusKm, now, onOpenEvent }) {
+// `events` : les événements à poser sur la carte (ceux de la liste, déjà filtrés par la catégorie et la période) ; `origin` : { lat, lng } ;
+// `period` / `onPeriodChange(key)` : la période choisie ; `onOpenEvent(event)` : ouvre la fiche (même fiche que depuis la liste).
+export function BibaCalMap({ events, origin, radiusKm, now, period = "all", onPeriodChange = () => {}, onOpenEvent }) {
   const groups = useMemo(() => groupEventsByPlace(events), [events]);
   const [selectedKey, setSelectedKey] = useState(null);
   const mapRef = useRef(null);
   const cardRef = useRef(null);
+  const chipsRef = useRef(null);
+  const chipsBottom = () => (chipsRef.current ? chipsRef.current.offsetTop + chipsRef.current.offsetHeight : 0);
   const selected = groups.find((g) => g.key === selectedKey) || null;
 
   const points = useMemo(() => groups.map((g) => [g.lat, g.lng]), [groups]);
-  const signature = `${origin.lat},${origin.lng}|${radiusKm}|${groups.map((g) => g.key).join(",")}`;
+  const signature = `${origin.lat},${origin.lng}|${radiusKm}|${period}|${groups.map((g) => g.key).join(",")}`;
 
   // Un filtre qui retire le lieu choisi referme son cadre.
   useEffect(() => {
     if (selectedKey && !selected) setSelectedKey(null);
   }, [selectedKey, selected]);
 
-  // Décale la carte pour que l'épingle choisie reste visible au-dessus du cadre (refait si le cadre change de hauteur).
-  useEffect(() => {
+  // Décale la carte pour que l'épingle choisie reste visible au-dessous des puces et au-dessus du cadre (refait si le cadre change de hauteur, et après le recentrage).
+  const keepPinVisible = () => {
     const map = mapRef.current;
     const el = cardRef.current;
-    if (!map || !el || !selected) return undefined;
-    const keepPinVisible = () => {
-      map.panInside([selected.lat, selected.lng], {
-        paddingTopLeft: [PIN_SAFE_SIDE_PX, PIN_SAFE_TOP_PX + 26],
-        paddingBottomRight: [PIN_SAFE_RIGHT_PX, el.offsetHeight + CARD_BOTTOM_PX + CARD_GAP_PX],
-      });
-    };
+    if (!map || !el || !selected) return;
+    map.panInside([selected.lat, selected.lng], {
+      paddingTopLeft: [PIN_SAFE_SIDE_PX, Math.max(PIN_SAFE_TOP_PX, chipsBottom()) + 26],
+      paddingBottomRight: [PIN_SAFE_RIGHT_PX, el.offsetHeight + CARD_BOTTOM_PX + CARD_GAP_PX],
+    });
+  };
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!mapRef.current || !el || !selected) return undefined;
     keepPinVisible();
     if (typeof ResizeObserver === "undefined") return undefined;
     let firstReport = true;
@@ -185,11 +235,19 @@ export function BibaCalMap({ events, origin, radiusKm, now, onOpenEvent }) {
     return () => observer.disconnect();
   }, [selectedKey]);
 
+  // La croix : retour au cadrage d'ouverture (le point de départ et tous les repères de la période) ; un cadre ouvert reste, son épingle reste visible.
+  const recenter = () => {
+    fitMap(mapRef.current, points, origin, radiusKm, chipsBottom());
+    keepPinVisible();
+  };
+
+  const emptyMessage = groups.length === 0 ? (CAL_PERIODS.find((p) => p.key === period) || {}).none || "" : "";
+
   return (
     <div data-cal-map style={{ position: "relative", height: "clamp(380px, 62vh, 640px)", borderRadius: "16px", overflow: "hidden", border: `2px solid ${COLORS.paperAlt}`, marginBottom: "12px" }}>
       <MapContainer ref={mapRef} center={[origin.lat, origin.lng]} zoom={zoomForRadius(radiusKm)} zoomControl={false} style={{ width: "100%", height: "100%" }}>
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        <FitView points={points} origin={origin} radiusKm={radiusKm} signature={signature} />
+        <FitView points={points} origin={origin} radiusKm={radiusKm} signature={signature} topPx={chipsBottom} />
         <MapClickCloser onClick={() => setSelectedKey(null)} />
         <CircleMarker center={[origin.lat, origin.lng]} radius={7} interactive={false} pathOptions={{ color: COLORS.paper, weight: 3, fillColor: COLORS.jetonFluo, fillOpacity: 1 }} />
         {groups.map((g) => (
@@ -201,6 +259,14 @@ export function BibaCalMap({ events, origin, radiusKm, now, onOpenEvent }) {
           />
         ))}
       </MapContainer>
+      <PeriodChips chipsRef={chipsRef} period={period} onChange={onPeriodChange} />
+      {emptyMessage && (
+        <div style={{ position: "absolute", left: 0, right: 0, top: "46%", display: "flex", justifyContent: "center", zIndex: 1000, pointerEvents: "none", padding: "0 24px" }}>
+          <p data-cal-map-empty style={{ margin: 0, padding: "10px 14px", borderRadius: "12px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, color: COLORS.inkSoft, fontSize: "13px", fontStyle: "italic", textAlign: "center" }}>
+            {emptyMessage}
+          </p>
+        </div>
+      )}
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, display: "flex", flexDirection: "column", zIndex: 1000, pointerEvents: "none" }}>
         <div
           style={{ alignSelf: "flex-end", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", margin: `0 16px ${selected ? CARD_GAP_PX : 16}px 0`, pointerEvents: "auto" }}
@@ -210,6 +276,9 @@ export function BibaCalMap({ events, origin, radiusKm, now, onOpenEvent }) {
           </button>
           <button onClick={() => mapRef.current?.zoomOut()} title="Dézoomer" aria-label="Dézoomer" style={floatingButtonStyle}>
             <NavIcon name="minus" size={20} color={COLORS.amber} />
+          </button>
+          <button onClick={recenter} data-cal-recenter title="Recentrer la carte" aria-label="Recentrer la carte" style={{ ...floatingButtonStyle, width: "52px", height: "52px" }}>
+            <NavIcon name="crosshair" size={24} color={COLORS.amber} />
           </button>
         </div>
         {selected && (
