@@ -8,8 +8,9 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { PageTitleWithBar } from "./AccountScreen.jsx";
 import { SecurityRow } from "./SecurityScreen.jsx";
-import { REMINDER_DELAYS, REMINDER_STYLES, REMINDER_DEFAULT_HOURS, REMINDER_DEFAULT_STYLE, reminderStyleHasPush, setBibaCalReminderSettings, CAL_VIEWS, normalizeCalView, setBibaCalDefaultView } from "../data/bibaCal.js";
+import { REMINDER_DELAYS, REMINDER_STYLES, REMINDER_DEFAULT_HOURS, REMINDER_DEFAULT_STYLE, reminderStyleHasPush, setBibaCalReminderSettings, CAL_VIEWS, normalizeCalView, setBibaCalDefaultView, normalizeCalRadius, setBibaCalDefaultRadius } from "../data/bibaCal.js";
 import { hasActivePushSubscription } from "../data/sharedDirectories.js";
+import { RadiusRange } from "./RadiusRange.jsx";
 import { FLASH_CATEGORIES, FLASH_CATEGORY_KEYS, orderFlashCategories, setFlashSettings } from "../data/bibaFlash.js";
 
 export function FeaturesScreen({ onBack, goToSubScreen }) {
@@ -77,10 +78,12 @@ export function FeaturesClubsScreen({ profile, onSaveProfile, onBack }) {
 // (le serveur reprogramme alors les rappels pas encore envoyés) : « Délai du rappel » (une semaine, 3 jours ou 24 heures avant) et « Notification » (dans l'app, Push seul, ou les deux).
 // Un échec remet le choix d'avant. Un Push choisi sans notifications push activées sur l'appareil le dit, en une ligne.
 // Premier bloc (décidé par Mehdi le 2026-12-24) : « Affichage par défaut » (Liste ou Carte), réglage du compte enregistré tout de suite par `set_bibacal_default_view` (SQL 20) ; BibaCal s'ouvre alors sur cette vue.
+// Deuxième bloc (décidé par Mehdi le 2026-12-24) : « Rayon par défaut », le même curseur que dans BibaCal (5 à 100 km, par pas de 5), enregistré une fraction de seconde après le dernier mouvement par `set_bibacal_default_radius` (SQL 21) ; BibaCal s'ouvre alors avec ce rayon.
 export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
   const [hours, setHours] = useState(profile.bibacalReminderHours || REMINDER_DEFAULT_HOURS);
   const [style, setStyle] = useState(profile.bibacalReminderStyle || REMINDER_DEFAULT_STYLE);
   const [view, setView] = useState(normalizeCalView(profile.bibacalDefaultView));
+  const [radius, setRadius] = useState(normalizeCalRadius(profile.bibacalDefaultRadiusKm));
   const [error, setError] = useState(false);
   const [pushRegistered, setPushRegistered] = useState(null); // null = pas encore vérifié
   useEffect(() => {
@@ -111,6 +114,18 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
       return;
     }
     onSaveProfile({ bibacalDefaultView: nextView });
+  };
+  const chooseRadius = async (nextRadius) => {
+    const before = radius;
+    setError(false);
+    setRadius(nextRadius);
+    const result = await setBibaCalDefaultRadius(nextRadius);
+    if (result.error) {
+      setRadius(before);
+      setError(true);
+      return;
+    }
+    onSaveProfile({ bibacalDefaultRadiusKm: nextRadius });
   };
   const pushOff = reminderStyleHasPush(style) && (pushRegistered === false || profile.notifEnabled === false);
   // `bar` = false : pas de trait sous le bloc (« Délai du rappel » et « Notification » forment un seul groupe sous la phrase d'introduction : un trait entre les deux laissait croire qu'elle ne valait que pour le délai).
@@ -151,6 +166,18 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
       </PageTitleWithBar>
       <div style={{ margin: "0 -20px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
         {group("Affichage par défaut", CAL_VIEWS.map((v) => ({ value: v.key, label: v.label })), view, chooseView, "view")}
+        <div data-default-radius style={{ padding: "14px", borderBottom: `1px solid ${COLORS.paperAlt}` }}>
+          <RadiusRange
+            value={radius}
+            onCommit={chooseRadius}
+            title={
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <span style={{ width: "4px", height: "14px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
+                <span style={{ fontWeight: 700, fontSize: "14px" }}>Rayon par défaut</span>
+              </div>
+            }
+          />
+        </div>
         <p data-reminder-intro style={{ fontSize: "12.5px", color: COLORS.inkSoft, margin: 0, padding: "14px 14px 0" }}>Pour les événements où tu es en « Rappel ».</p>
         {group("Délai du rappel", REMINDER_DELAYS.map((d) => ({ value: d.hours, label: d.label })), hours, (v) => choose(v, style), "hours", false)}
         {group("Notification", REMINDER_STYLES.map((o) => ({ value: o.key, label: o.label })), style, (v) => choose(hours, v), "style")}

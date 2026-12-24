@@ -342,6 +342,22 @@ export async function setBibaCalDefaultView(view) {
   return { error: "failed" };
 }
 
+// Le rayon de recherche de BibaCal : de 5 à 100 km (100 km : le plafond de `get_nearby_events`), par pas de 5 ; 25 km tant qu'on n'a rien choisi.
+// Le rayon par défaut est un réglage du compte (décidé par Mehdi le 2026-12-24 ; SQL 21, colonne `bibacal_default_radius_km`).
+export const CAL_RADIUS = { min: 5, max: 100, step: 5, default: 25 };
+export const normalizeCalRadius = (value) => {
+  const km = Number(value);
+  return Number.isInteger(km) && km >= CAL_RADIUS.min && km <= CAL_RADIUS.max && km % CAL_RADIUS.step === 0 ? km : CAL_RADIUS.default;
+};
+
+// Enregistre le rayon par défaut (`set_bibacal_default_radius`). Rend { ok } ou { error }.
+export async function setBibaCalDefaultRadius(km) {
+  const { error } = await supabase.rpc("set_bibacal_default_radius", { p_km: km });
+  if (!error) return { ok: true };
+  console.error("setBibaCalDefaultRadius:", error);
+  return { error: "failed" };
+}
+
 // La notification d'un rappel porte, en JSON dans `post_preview`, le début de l'événement (`s`), le palier atteint en heures (`h` : 168, 72 ou 24) et, depuis le SQL 18, le mode d'heure (`m` : « day » = événement « Sans heure »).
 // Rend { startsAt, hours, noHours } ou null.
 export function parseReminderInfo(postPreview) {
