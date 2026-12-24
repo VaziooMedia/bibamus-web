@@ -898,7 +898,10 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
 
           {view === "list" && groups.map((group) => (
             <div key={group.key} data-cal-day={group.key} style={{ marginBottom: "8px" }}>
-              <BlockTitle style={{ marginBottom: "2px" }}>{group.title}</BlockTitle>
+              {/* Le jour est surligné en vert très léger sur toute la ligne, sans trait dessous (décidé par Mehdi le 2026-12-24 : « mettre les jours en avant »). */}
+              <BlockTitle style={{ marginBottom: "4px", fontSize: "14px", alignItems: "center", padding: "7px 10px", borderBottom: "none", borderRadius: "6px", background: `${COLORS.amber}24` }}>
+                {group.title}
+              </BlockTitle>
               {group.events.map((ev, i) => (
                 <EventRow key={ev.id} event={ev} categoryList={categoryList} now={now} last={i === group.events.length - 1} onClick={() => setOpened(ev)} />
               ))}
