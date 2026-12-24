@@ -18,8 +18,9 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
+import { BibaCalMap } from "./BibaCalMap.jsx";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
 import { notify } from "./MessageToast.jsx";
 import { ProfileNavContext } from "../contexts.js";
@@ -647,6 +648,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   const [origin, setOrigin] = useState(restored ? restored.origin : null);
   const [radiusKm, setRadiusKm] = useState(restored ? restored.radiusKm : RADIUS_DEFAULT);
   const [category, setCategory] = useState(restored ? restored.category : "all");
+  // La vue : la liste (au départ) ou la carte (décidé par Mehdi le 2026-12-24) ; elle se retrouve au retour d'un lieu.
+  const [view, setView] = useState(restored && restored.view ? restored.view : "list");
   const [events, setEvents] = useState(restored ? restored.events : null);
   const [categoryList, setCategoryList] = useState(EVENT_CATEGORIES);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -680,8 +683,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   }, []);
 
   useEffect(() => {
-    save({ origin, radiusKm, category, events, commune });
-  }, [origin, radiusKm, category, events, commune]);
+    save({ origin, radiusKm, category, events, commune, view });
+  }, [origin, radiusKm, category, events, commune, view]);
 
   // La position de l'appareil n'est jamais demandée en silence : seul le cas « déjà accordée » la lit tout de suite (aucune fenêtre de demande ne s'ouvre).
   useEffect(() => {
@@ -785,6 +788,25 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
           <span style={{ color: COLORS.ink }}>Biba</span>
           <span style={{ color: COLORS.amber }}>Cal</span>
         </h1>
+        {origin && (
+          <div role="group" aria-label="Affichage" data-cal-view-toggle style={{ marginLeft: "auto", display: "flex", padding: "2px", borderRadius: "999px", border: `2px solid ${COLORS.paperAlt}` }}>
+            {[
+              { key: "list", label: "Liste" },
+              { key: "map", label: "Carte" },
+            ].map((v) => (
+              <button
+                key={v.key}
+                type="button"
+                data-cal-view={v.key}
+                aria-pressed={view === v.key}
+                onClick={() => setView(v.key)}
+                style={{ border: "none", borderRadius: "999px", padding: "5px 12px", fontSize: "12px", fontWeight: 700, cursor: "pointer", background: view === v.key ? COLORS.amber : "transparent", color: view === v.key ? COLORS.paper : COLORS.inkSoft }}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {!origin && (
@@ -860,7 +882,15 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
           )}
           {events !== null && all.length > 0 && shown.length === 0 && <p data-cal-empty style={noteStyle}>Aucun event dans cette catégorie.</p>}
 
-          {groups.map((group) => (
+          {view === "map" && events !== null && shown.length > 0 && (
+            groupEventsByPlace(shown).length > 0 ? (
+              <BibaCalMap events={shown} origin={origin} radiusKm={radiusKm} now={now} onOpenEvent={setOpened} />
+            ) : (
+              <p data-cal-empty style={noteStyle}>Aucun event localisé pour l'instant.</p>
+            )
+          )}
+
+          {view === "list" && groups.map((group) => (
             <div key={group.key} data-cal-day={group.key} style={{ marginBottom: "8px" }}>
               <BlockTitle style={{ marginBottom: "2px" }}>{group.title}</BlockTitle>
               {group.events.map((ev, i) => (

@@ -1,0 +1,222 @@
+// ============================================================
+// Vue carte de BibaCal (décidé par Mehdi le 2026-12-24) : les événements de la liste, posés sur une carte.
+// Une épingle par position (un lieu de BibAtlas, ou « un autre endroit »), avec un petit chiffre quand elle a plusieurs événements.
+// Toucher une épingle ouvre un cadre en bas de la carte avec les événements du lieu (jour, heure, titre) ; toucher une ligne ouvre la fiche de l'événement.
+// Même carte que BibaMap (react-leaflet, tuiles OpenStreetMap, épingles en goutte) ; les épingles sont vertes, l'accent de BibaCal.
+// Elle montre exactement ce que montre la liste : mêmes événements, même rayon, même catégorie (les filtres restent sur l'écran BibaCal).
+// ============================================================
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { MapContainer, TileLayer, Marker, CircleMarker, useMap, useMapEvents } from "react-leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { COLORS } from "../constants.js";
+import { NavIcon } from "./icons.jsx";
+import { formatTime, formatDayMedium, groupEventsByPlace, hasEndHour, placeNameOf, timeModeText } from "../data/bibaCal.js";
+import { venueStreetLine, venuePostalCityLine } from "../utils.js";
+
+const PIN_COLOR = COLORS.amber;
+const CARD_GAP_PX = 12;
+const CARD_BOTTOM_PX = 22;
+const PIN_SAFE_TOP_PX = 24;
+const PIN_SAFE_SIDE_PX = 24;
+const PIN_SAFE_RIGHT_PX = 80;
+
+// Le zoom de départ quand aucune épingle n'est à montrer (on se cale alors sur le rayon choisi).
+const zoomForRadius = (km) => (km <= 10 ? 12 : km <= 25 ? 11 : km <= 50 ? 10 : 9);
+
+// Repère en SVG inline (même goutte que BibaMap) ; le chiffre, quand le lieu a plusieurs événements, est remis droit (la goutte est tournée de 45°).
+const pinIcons = new Map();
+const pinIcon = (count, selected) => {
+  const key = `${count}:${selected ? 1 : 0}`;
+  if (!pinIcons.has(key)) {
+    const border = selected ? COLORS.ink : COLORS.paper;
+    const label = count > 1 ? `<span style="display:block;transform:rotate(45deg);font:800 ${count > 9 ? 9 : 11}px 'Work Sans',sans-serif;color:${COLORS.paper};line-height:22px;text-align:center;width:22px;">${count}</span>` : "";
+    pinIcons.set(
+      key,
+      L.divIcon({
+        className: "",
+        html: `<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:${PIN_COLOR};transform:rotate(-45deg);border:2px solid ${border};box-shadow:0 2px 6px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;">${label}</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 26],
+      })
+    );
+  }
+  return pinIcons.get(key);
+};
+
+const floatingButtonStyle = {
+  width: "44px",
+  height: "44px",
+  borderRadius: "50%",
+  background: COLORS.surfaceAlt,
+  border: `2px solid ${COLORS.paperAlt}`,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  cursor: "pointer",
+  boxShadow: "0 2px 8px rgba(0,0,0,0.35)",
+  padding: 0,
+};
+
+// Un toucher sur la carte elle-même (pas sur une épingle) referme le cadre.
+function MapClickCloser({ onClick }) {
+  useMapEvents({ click: onClick });
+  return null;
+}
+
+// Cadre la carte sur les épingles et le point de départ ; sans épingle, sur le point de départ au zoom du rayon. Refait quand les épingles, le point de départ ou le rayon changent.
+function FitView({ points, origin, radiusKm, signature }) {
+  const map = useMap();
+  useEffect(() => {
+    if (points.length === 0) {
+      map.setView([origin.lat, origin.lng], zoomForRadius(radiusKm));
+      return;
+    }
+    const all = [...points, [origin.lat, origin.lng]];
+    map.fitBounds(L.latLngBounds(all), { padding: [44, 44], maxZoom: 14 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature]);
+  return null;
+}
+
+// Ce que la liste écrit comme heure : « 21:00 », « En cours », ou « À partir de 21:00 » / « Toute la journée » sans heure de fin.
+const eventTimeText = (event, now) => (!hasEndHour(event) ? timeModeText(event) : event.startsAt <= now ? "En cours" : formatTime(event.startsAt));
+
+function PlaceCard({ cardRef, group, now, onOpenEvent }) {
+  const venue = group.venue || {};
+  const address = [venueStreetLine(venue), venuePostalCityLine(venue)].filter(Boolean).join(" - ");
+  return (
+    <div
+      ref={cardRef}
+      data-testid="cal-map-card"
+      style={{
+        pointerEvents: "auto",
+        width: "100%",
+        boxSizing: "border-box",
+        background: COLORS.surface,
+        border: `2px solid ${COLORS.paperAlt}`,
+        borderRadius: "14px",
+        padding: "12px 14px 4px",
+        boxShadow: "0 -2px 14px rgba(0,0,0,0.35)",
+        color: COLORS.chalkWhite,
+        maxHeight: "230px",
+        overflowY: "auto",
+      }}
+    >
+      <div style={{ fontSize: "14.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{group.name}</div>
+      {address && <div style={{ fontSize: "11.5px", color: COLORS.inkSoft, marginTop: "1px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{address}</div>}
+      <div style={{ marginTop: "6px" }}>
+        {group.events.map((event, i) => (
+          <button
+            key={event.id}
+            type="button"
+            data-cal-map-event={event.id}
+            onClick={() => onOpenEvent(event)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              width: "100%",
+              background: "none",
+              border: "none",
+              borderTop: `1px solid ${COLORS.paperAlt}`,
+              padding: "8px 0",
+              textAlign: "left",
+              cursor: "pointer",
+              color: "inherit",
+              font: "inherit",
+            }}
+          >
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</span>
+              <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px" }}>
+                <span style={{ color: COLORS.amber, fontWeight: 700 }}>{formatDayMedium(event.startsAt)}</span>
+                {` · ${eventTimeText(event, now)}`}
+                {placeNameOf(event) !== group.name && ` · ${placeNameOf(event)}`}
+              </span>
+            </span>
+            <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// `events` : les événements montrés par la liste (déjà filtrés) ; `origin` : { lat, lng } ; `onOpenEvent(event)` : ouvre la fiche (même fiche que depuis la liste).
+export function BibaCalMap({ events, origin, radiusKm, now, onOpenEvent }) {
+  const groups = useMemo(() => groupEventsByPlace(events), [events]);
+  const [selectedKey, setSelectedKey] = useState(null);
+  const mapRef = useRef(null);
+  const cardRef = useRef(null);
+  const selected = groups.find((g) => g.key === selectedKey) || null;
+
+  const points = useMemo(() => groups.map((g) => [g.lat, g.lng]), [groups]);
+  const signature = `${origin.lat},${origin.lng}|${radiusKm}|${groups.map((g) => g.key).join(",")}`;
+
+  // Un filtre qui retire le lieu choisi referme son cadre.
+  useEffect(() => {
+    if (selectedKey && !selected) setSelectedKey(null);
+  }, [selectedKey, selected]);
+
+  // Décale la carte pour que l'épingle choisie reste visible au-dessus du cadre (refait si le cadre change de hauteur).
+  useEffect(() => {
+    const map = mapRef.current;
+    const el = cardRef.current;
+    if (!map || !el || !selected) return undefined;
+    const keepPinVisible = () => {
+      map.panInside([selected.lat, selected.lng], {
+        paddingTopLeft: [PIN_SAFE_SIDE_PX, PIN_SAFE_TOP_PX + 26],
+        paddingBottomRight: [PIN_SAFE_RIGHT_PX, el.offsetHeight + CARD_BOTTOM_PX + CARD_GAP_PX],
+      });
+    };
+    keepPinVisible();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    let firstReport = true;
+    const observer = new ResizeObserver(() => {
+      if (firstReport) {
+        firstReport = false;
+        return;
+      }
+      keepPinVisible();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [selectedKey]);
+
+  return (
+    <div data-cal-map style={{ position: "relative", height: "clamp(380px, 62vh, 640px)", borderRadius: "16px", overflow: "hidden", border: `2px solid ${COLORS.paperAlt}`, marginBottom: "12px" }}>
+      <MapContainer ref={mapRef} center={[origin.lat, origin.lng]} zoom={zoomForRadius(radiusKm)} zoomControl={false} style={{ width: "100%", height: "100%" }}>
+        <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <FitView points={points} origin={origin} radiusKm={radiusKm} signature={signature} />
+        <MapClickCloser onClick={() => setSelectedKey(null)} />
+        <CircleMarker center={[origin.lat, origin.lng]} radius={7} interactive={false} pathOptions={{ color: COLORS.paper, weight: 3, fillColor: COLORS.jetonFluo, fillOpacity: 1 }} />
+        {groups.map((g) => (
+          <Marker
+            key={g.key}
+            position={[g.lat, g.lng]}
+            icon={pinIcon(g.events.length, g.key === selectedKey)}
+            eventHandlers={{ click: () => setSelectedKey(g.key) }}
+          />
+        ))}
+      </MapContainer>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, display: "flex", flexDirection: "column", zIndex: 1000, pointerEvents: "none" }}>
+        <div
+          style={{ alignSelf: "flex-end", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", margin: `0 16px ${selected ? CARD_GAP_PX : 16}px 0`, pointerEvents: "auto" }}
+        >
+          <button onClick={() => mapRef.current?.zoomIn()} title="Zoomer" aria-label="Zoomer" style={floatingButtonStyle}>
+            <NavIcon name="plus" size={20} color={COLORS.amber} />
+          </button>
+          <button onClick={() => mapRef.current?.zoomOut()} title="Dézoomer" aria-label="Dézoomer" style={floatingButtonStyle}>
+            <NavIcon name="minus" size={20} color={COLORS.amber} />
+          </button>
+        </div>
+        {selected && (
+          <div style={{ margin: `0 ${CARD_GAP_PX}px ${CARD_BOTTOM_PX}px` }}>
+            <PlaceCard cardRef={cardRef} group={selected} now={now} onOpenEvent={onOpenEvent} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
