@@ -37,6 +37,8 @@ export const dayKey = (date) => dayKeyFormat.format(date); // « 2026-12-26 »
 export const formatTime = (date) => timeFormat.format(date); // « 21:00 »
 export const formatDayLong = (date) => capitalize(dayLongFormat.format(date)); // « Samedi 26 décembre »
 export const formatDayShort = (date) => dayShortFormat.format(date); // « 16 févr. »
+const dayMediumFormat = new Intl.DateTimeFormat("fr-BE", { timeZone: TIME_ZONE, weekday: "short", day: "numeric", month: "short" });
+export const formatDayMedium = (date) => capitalize(dayMediumFormat.format(date)); // « Sam. 26 déc. »
 
 // Les heures d'un événement (colonne « time_mode », voir docs/DATABASE.md) : « hours » = début et fin saisis ; les autres valeurs (day_evening aujourd'hui ; day et evening
 // pour d'anciens événements) = pas d'heure de fin : la plateforme de gestion garde le début tapé et fixe la fin au lendemain du dernier jour (minuit pour « day », 6 h sinon).
@@ -125,6 +127,9 @@ function rowToEvent(row) {
     // L'organisateur (SQL 17) : texte libre ; vide = l'organisateur est le lieu (rien à afficher de plus). Avant le script, la colonne manque : vide aussi.
     organizer: typeof row.organizer === "string" ? row.organizer.trim() : "",
     distanceMeters: row.distance_meters,
+    // La position de l'événement (SQL 19 : le lieu de BibAtlas, ou l'autre endroit) pour la vue carte ; vides tant que le script n'est pas lancé.
+    lat: typeof row.lat === "number" ? row.lat : null,
+    lng: typeof row.lng === "number" ? row.lng : null,
   };
 }
 
@@ -146,6 +151,22 @@ export async function loadNearbyEvents(lat, lng, radiusMeters = 25000, { days = 
   // Un événement de lieu dont le lieu ne se laisse pas relire est écarté ; un « autre endroit » n'a pas besoin de lieu.
   const events = rows.filter((e) => e.place || venueById.has(e.venueId)).map((e) => ({ ...e, venue: e.place || venueById.get(e.venueId) }));
   return { events, error: false };
+}
+
+// Les événements d'une liste regroupés par endroit pour la carte : une épingle par position (décidé par Mehdi le 2026-12-24 : une épingle par lieu). Un lieu de BibAtlas et un « autre endroit »
+// à la même position ne feraient qu'une seule épingle (deux épingles l'une sur l'autre, dont une intouchable) : ils sont regroupés.
+// Chaque groupe : { key, lat, lng, name, venue, events } avec les événements dans l'ordre reçu (par début) ; `name` et `venue` sont ceux du premier événement.
+// Un événement sans position n'a pas d'épingle (il reste dans la liste).
+export const placeNameOf = (event) => (event.venue && (event.venue.name || event.venue.city)) || "";
+export function groupEventsByPlace(events) {
+  const groups = new Map();
+  for (const e of events) {
+    if (e.lat == null || e.lng == null) continue;
+    const key = `${e.lat.toFixed(5)},${e.lng.toFixed(5)}`;
+    if (!groups.has(key)) groups.set(key, { key, lat: e.lat, lng: e.lng, name: placeNameOf(e), venue: e.venue, events: [] });
+    groups.get(key).events.push(e);
+  }
+  return [...groups.values()];
 }
 
 // Les colonnes lues directement dans la table (l'organisateur, SQL 17, s'y ajoute tant que la colonne existe : voir les deux fonctions suivantes).
