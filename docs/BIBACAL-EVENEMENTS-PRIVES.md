@@ -1,7 +1,7 @@
 # BibaCal : événements privés créés par les utilisateurs (CADRAGE)
 
 > **Statut : cadrage, rien n'est construit, aucun SQL n'est écrit.** À valider par Mehdi avant de toucher à la base.
-> Dernière mise à jour : 2026-12-24 (**deuxième tour de décisions de Mehdi** : le lieu est visible de tous les invités, 300 invités au plus, le créateur voit les « Nope ! », image de 1200 × 400 comme les événements publics avec un repli quand il n'y en a pas) ; 2026-12-24 (cadrage rédigé après les trois « ok » de Mehdi : invités = ses Bibax ou un de ses BibaClub, affichage dans la même liste avec un petit cadenas, jamais sur la carte des autres).
+> Dernière mise à jour : 2026-12-24 (**troisième tour : lecture de « système d'invitation » confirmée, le créateur voit aussi les invités sans réponse, les événements privés terminés sont supprimés 30 jours après leur fin avec leurs images**) ; 2026-12-24 (**deuxième tour de décisions de Mehdi** : le lieu est visible de tous les invités, 300 invités au plus, le créateur voit les « Nope ! », image de 1200 × 400 comme les événements publics avec un repli quand il n'y en a pas) ; 2026-12-24 (cadrage rédigé après les trois « ok » de Mehdi : invités = ses Bibax ou un de ses BibaClub, affichage dans la même liste avec un petit cadenas, jamais sur la carte des autres).
 
 ## Ce que Mehdi a décidé (2026-12-24)
 
@@ -17,6 +17,11 @@ Deuxième tour (réponses aux cinq questions) :
 3. **Un événement privé n'a pas de catégorie** : il apparaît sous « Tout » seulement et disparaît quand une catégorie est choisie (pas de puce « Privé »).
 4. **Le créateur voit qui a répondu « Nope ! »** (« Il doit savoir »). Les invités, eux, voient comme partout : On Fire ! puis Rappel, jamais les « Nope ! ».
 5. **Une image est possible, comme pour les événements publics** (1200 × 400, sur la fiche seulement). **Et il faut une astuce quand il n'y en a pas** : voir « Repli sans image ».
+
+Troisième tour (Mehdi, 2026-12-24) :
+- **« Oui »** à la lecture retenue : tous les invités voient le lieu dès l'invitation.
+- **« Oui »** : le créateur voit aussi **les invités sans réponse**, en plus des « Nope ! ».
+- **« Oui, on les supprime »** : **un événement privé terminé est supprimé 30 jours après sa fin, avec son image** (tâche planifiée, comme `event-reminders`).
 
 ## Principe : une table à part, jamais dans `events_directory`
 
@@ -41,7 +46,7 @@ Deuxième tour (réponses aux cinq questions) :
 | `set_private_event_participation(p_id, p_level)` | comme `set_event_participation` (null / 0 / 1 / 2) ; refus si événement annulé ou terminé (le retrait reste permis) |
 | `get_private_event_participants(p_id)` | **invité** : niveaux 1 et 2 seulement, On Fire ! avant Rappel ; **créateur** : tous les niveaux (On Fire !, Rappel, **Nope !**) et **les invités sans réponse** |
 
-Autres règles proposées : **20 événements à venir créés au plus par personne** ; modifier un événement terminé refusé ; un invité ne peut pas inviter d'autres personnes (pas de « +1 » en V1) ; les événements privés terminés depuis plus de 30 jours peuvent être supprimés par une tâche planifiée (à décider).
+Autres règles proposées : **20 événements à venir créés au plus par personne** ; modifier un événement terminé refusé ; un invité ne peut pas inviter d'autres personnes (pas de « +1 » en V1) ; **les événements privés terminés depuis plus de 30 jours sont supprimés, avec leur image, par une tâche planifiée** (décidé le 2026-12-24 ; la suppression des lignes emporte les invitations, `on delete cascade`).
 
 ## Règles de confidentialité (à inscrire dans `SECURITY.md` quand ce sera construit)
 
@@ -73,7 +78,5 @@ Autres règles proposées : **20 événements à venir créés au plus par perso
 
 ## Questions encore ouvertes
 
-1. **Confirmer le sens de « système d'invitation »** : tous les invités voient le lieu dès l'invitation (lecture retenue ici).
-2. **Les « sans réponse » visibles du créateur** en plus des « Nope ! » (ajouté ici : « il doit savoir »).
-3. **Le repli sans image** (bande de couleur avec cadenas, ou photo de couverture du Lieu) : à valider sur capture.
-4. **Nettoyage** : supprimer les événements privés terminés depuis plus de 30 jours (et leurs images) ?
+1. **Le repli sans image** (couverture du Lieu, sinon bande de couleur avec cadenas) : à valider sur capture, à l'étape 1.
+2. **Lancer l'écriture du SQL 23** (les deux tables, création et lecture de ses propres événements) : en attente de la réponse de Mehdi.
