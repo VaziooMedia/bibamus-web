@@ -4,7 +4,7 @@
 // Toucher une épingle ouvre un cadre en bas de la carte avec les événements du lieu (jour, heure, titre) ; toucher une ligne ouvre la fiche de l'événement.
 // Même carte que BibaMap (react-leaflet, tuiles OpenStreetMap, épingles en goutte) ; les épingles sont vertes, l'accent de BibaCal.
 // Elle montre ce que montre la liste (mêmes événements, même rayon, même catégorie ; ces filtres restent sur l'écran BibaCal), en plus étroit si l'on choisit une période
-// (puces « Tout / Aujourd'hui / Ce weekend / 7 prochains jours » en haut de la carte, décidé par Mehdi le 2026-12-24 ; la liste, elle, montre toujours tout).
+// (puces « Aujourd'hui / Ce weekend / 7 prochains jours » en haut de la carte, décidé par Mehdi le 2026-12-24 ; la liste, elle, montre toujours tout).
 // Sous « + » et « − », une petite croix ramène la carte à son cadrage d'ouverture (comme le bouton de recentrage de BibAtlas).
 // ============================================================
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -62,10 +62,11 @@ const floatingButtonStyle = {
 };
 
 // Les puces de période, en haut de la carte (même forme que la légende de BibAtlas ; la puce choisie est verte, comme la bascule Liste / Carte).
+// Trois puces, sur une seule ligne dès 360 px ; pas de puce « Tout » (décidé par Mehdi le 2026-12-24) : aucune puce choisie = tout voir, et retoucher la puce choisie l'efface.
 function PeriodChips({ chipsRef, period, onChange }) {
   return (
-    <div ref={chipsRef} role="group" aria-label="Période" data-cal-period-chips style={{ position: "absolute", left: 10, right: 10, top: 10, zIndex: 1000, display: "flex", flexWrap: "wrap", gap: "6px", pointerEvents: "none" }}>
-      {CAL_PERIODS.map((p) => {
+    <div ref={chipsRef} role="group" aria-label="Période" data-cal-period-chips style={{ position: "absolute", left: 10, right: 10, top: 10, zIndex: 1000, display: "flex", flexWrap: "wrap", gap: "4px", pointerEvents: "none" }}>
+      {CAL_PERIODS.filter((p) => p.key !== "all").map((p) => {
         const on = period === p.key;
         return (
           <button
@@ -73,15 +74,15 @@ function PeriodChips({ chipsRef, period, onChange }) {
             type="button"
             data-cal-period={p.key}
             aria-pressed={on}
-            onClick={() => onChange(p.key)}
+            onClick={() => onChange(on ? "all" : p.key)}
             style={{
               pointerEvents: "auto",
-              padding: "6px 11px",
+              padding: "6px 8px",
               borderRadius: "999px",
-              border: `2px solid ${on ? COLORS.amber : COLORS.paperAlt}`,
+              border: `1.5px solid ${on ? COLORS.amber : COLORS.paperAlt}`,
               background: on ? COLORS.amber : COLORS.surface,
               color: on ? COLORS.paper : COLORS.inkSoft,
-              fontSize: "12px",
+              fontSize: "11px",
               fontWeight: 700,
               cursor: "pointer",
               boxShadow: "0 2px 8px rgba(0,0,0,0.35)",
