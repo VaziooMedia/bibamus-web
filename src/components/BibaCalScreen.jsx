@@ -638,9 +638,12 @@ function EventImage({ url }) {
   );
 }
 
+// Le crayon et la croix de l'organisateur, posés en haut à droite de la bande de la fiche (décidé par Mehdi le 2026-12-25 : sur la ligne du titre, ils le coupaient trop vite) : deux petits ronds sombres et translucides, lisibles sur n'importe quelle image.
+const MANAGE_BUTTON_STYLE = { width: "34px", height: "34px", borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.42)", cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" };
+
 // La bande 3:1 d'un événement privé (décidé par Mehdi le 2026-12-24 : un événement public sans image n'affiche rien, mais une fiche privée aurait l'air nue) : toujours là, composée dans l'ordre
 // (1) de l'image de l'événement, sinon (2) de la photo de couverture du Lieu choisi, sinon (3) d'un dégradé sobre pris dans une petite palette (toujours le même pour un même événement) avec un cadenas en filigrane.
-function PrivateEventBand({ event }) {
+function PrivateEventBand({ event, actions = null }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [coverFailed, setCoverFailed] = useState(false);
   const cover = event.venue && event.venue.coverPhotoUrl;
@@ -655,6 +658,7 @@ function PrivateEventBand({ event }) {
           <NavIcon name="lock" size={64} color={COLORS.chalkWhite} />
         </span>
       )}
+      {actions}
     </div>
   );
 }
@@ -664,7 +668,7 @@ function PrivateEventBand({ event }) {
 // `onEventChange()` (facultatif) : l'organisateur vient de modifier ou d'annuler son événement privé ; l'écran qui a ouvert la fiche relit l'événement (et sa liste).
 export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue, onOpenProfile = null, participantsOpenAtStart = false, onEventChange = null }) {
   const [participantsOpen, setParticipantsOpen] = useState(participantsOpenAtStart);
-  // L'organisateur d'un événement privé encore actif : un petit crayon (modifier) et une petite croix (annuler, avec la fenêtre de confirmation) à droite du titre (décidé par Mehdi le 2026-12-25, SQL 26).
+  // L'organisateur d'un événement privé encore actif : un petit crayon (modifier) et une petite croix (annuler, avec la fenêtre de confirmation) en haut à droite de la bande de la fiche (décidé par Mehdi le 2026-12-25, SQL 26 ; déplacés de la ligne du titre le 2026-12-25).
   const [editing, setEditing] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -758,7 +762,22 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
       <div style={{ width: "100%", maxWidth: "480px", minHeight: "100%", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
           <PageHeader onBack={onClose} />
-          {event.isPrivate ? <PrivateEventBand key={`${event.id}|${event.imageUrl || ""}`} event={event} /> : <EventImage key={event.imageUrl || ""} url={event.imageUrl} />}
+          {event.isPrivate ? (
+            <PrivateEventBand
+              key={`${event.id}|${event.imageUrl || ""}`}
+              event={event}
+              actions={canManage ? (
+                <span data-event-manage style={{ position: "absolute", top: "8px", right: "8px", display: "flex", gap: "8px" }}>
+                  <button type="button" data-event-edit title="Modifier l'événement" aria-label="Modifier l'événement" onClick={() => setEditing(true)} style={MANAGE_BUTTON_STYLE}>
+                    <NavIcon name="pencil" size={16} color={COLORS.chalkWhite} />
+                  </button>
+                  <button type="button" data-event-cancel title="Annuler l'événement" aria-label="Annuler l'événement" disabled={cancelBusy} onClick={cancelEvent} style={{ ...MANAGE_BUTTON_STYLE, opacity: cancelBusy ? 0.5 : 1 }}>
+                    <NavIcon name="x" size={16} color={COLORS.chalkWhite} />
+                  </button>
+                </span>
+              ) : null}
+            />
+          ) : <EventImage key={event.imageUrl || ""} url={event.imageUrl} />}
           <div style={{ margin: "4px 0 16px" }}>
             <div style={{ display: "flex", alignItems: "flex-start", gap: "4px" }}>
               <h1 style={{ flex: 1, minWidth: 0, display: event.isPrivate ? "flex" : "block", alignItems: "flex-start", gap: "8px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", lineHeight: 1.15, margin: 0, overflowWrap: "anywhere" }}>
@@ -769,16 +788,6 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
                 )}
                 <span style={{ minWidth: 0 }}>{event.title}</span>
               </h1>
-              {canManage && (
-                <span data-event-manage style={{ display: "flex", alignItems: "center", flexShrink: 0, margin: "-7px -9px 0 0" }}>
-                  <button type="button" data-event-edit title="Modifier l'événement" aria-label="Modifier l'événement" onClick={() => setEditing(true)} style={{ background: "none", border: "none", cursor: "pointer", padding: "8px", display: "flex" }}>
-                    <NavIcon name="pencil" size={18} color={COLORS.inkSoft} />
-                  </button>
-                  <button type="button" data-event-cancel title="Annuler l'événement" aria-label="Annuler l'événement" disabled={cancelBusy} onClick={cancelEvent} style={{ background: "none", border: "none", cursor: "pointer", padding: "8px", display: "flex", opacity: cancelBusy ? 0.5 : 1 }}>
-                    <NavIcon name="x" size={18} color={COLORS.inkSoft} />
-                  </button>
-                </span>
-              )}
             </div>
             {actionError && <p data-event-action-error style={{ margin: "8px 0 0", fontSize: "12.5px", color: COLORS.alert, whiteSpace: "pre-line" }}>{actionError}</p>}
             {(categoryNames.length > 0 || started || cancelled) && (
