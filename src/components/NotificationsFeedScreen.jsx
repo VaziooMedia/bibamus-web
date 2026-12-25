@@ -27,6 +27,9 @@ const TYPE_LABELS = (myGender) => ({
   club_invitation: "t'invite à rejoindre un BibaClub",
   // Invitation à un événement privé de BibaCal (SQL 24, décidé par Mehdi le 2026-12-25) : le titre est dans `previewText`, le début dans `postPreview` (JSON { s }).
   private_event_invitation: "t'invite à un événement privé",
+  // L'organisateur a changé le début, la fin ou le lieu (SQL 26) : la nouvelle date est dans `postPreview`. Ou il a annulé l'événement : la date prévue y est.
+  private_event_update: "a modifié un événement privé",
+  private_event_cancelled: "a annulé un événement privé",
   // La vraie conjugaison suit le vrai genre du destinataire (celui qui reçoit et lit la
   // notification), pas celui de l'auteur du tag.
   story_tag: `t'a ${myGender === "female" ? "taguée" : "tagué"} dans une Story`,
@@ -35,6 +38,9 @@ const TYPE_LABELS = (myGender) => ({
 // Notifications qui parlent d'une personne plutôt que d'une publication : y toucher ouvre sa
 // fiche.
 const PROFILE_TYPES = ["bibax_request", "bibax_accepted"];
+
+// Les notifications d'un événement privé (invitation, modification, annulation) : même ligne (titre, jour et heure) ; y toucher ouvre la fiche.
+const PRIVATE_EVENT_TYPES = ["private_event_invitation", "private_event_update", "private_event_cancelled"];
 
 // Le début de l'événement d'une invitation privée : `postPreview` est un JSON { s } ; rend un Date, ou null s'il est illisible.
 const inviteStart = (n) => {
@@ -121,8 +127,8 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
     // Une invitation dans un BibaClub ouvre la page de ce club (on peut aussi y répondre directement
     // depuis le fil, avec les boutons Accepter / Refuser).
     else if (n.type === "club_invitation" && n.entityId && onOpenClub) onOpenClub(n.entityId);
-    // Une invitation à un événement privé ouvre sa fiche (où l'on répond : On Fire !, Rappel ou Nope !).
-    else if (n.type === "private_event_invitation" && n.entityId && onOpenEvent) onOpenEvent(n.entityId);
+    // Une invitation à un événement privé ouvre sa fiche (où l'on répond : On Fire !, Rappel ou Nope !) ; une modification ou une annulation aussi.
+    else if (PRIVATE_EVENT_TYPES.includes(n.type) && n.entityId && onOpenEvent) onOpenEvent(n.entityId);
   };
 
   const respondBibax = async (n, accept) => {
@@ -280,7 +286,7 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
                       <strong>{[n.actorName, n.actorLastName].filter(Boolean).join(" ") || "Quelqu'un"}</strong> {TYPE_LABELS(myGender)[n.type] || n.type}
                     </span>
                     <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{timeAgo(n.createdAt)}</div>
-                    {n.postPreview && n.type !== "private_event_invitation" && (
+                    {n.postPreview && !PRIVATE_EVENT_TYPES.includes(n.type) && (
                       <div style={{ fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         "{n.postPreview}"
                       </div>
@@ -290,7 +296,7 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
                         « {n.previewText} »
                       </div>
                     )}
-                    {n.type === "private_event_invitation" && inviteStart(n) && (
+                    {PRIVATE_EVENT_TYPES.includes(n.type) && inviteStart(n) && (
                       <div data-invitation-when style={{ fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{formatReminderWhen(inviteStart(n))}</div>
                     )}
                     {clubInfo && (

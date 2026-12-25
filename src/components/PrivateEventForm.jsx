@@ -1,10 +1,12 @@
 // ============================================================
-// BibaCal : créer un événement privé (décidé par Mehdi le 2026-12-24 ; cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md, SQL 23).
+// BibaCal : créer ou modifier un événement privé (décidé par Mehdi le 2026-12-24 ; cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md, SQL 23).
 // Une surcouche plein écran par-dessus BibaCal, comme la fiche d'un événement. Champs : Titre, Date, Début, Fin (facultative), Lieu (un Lieu de BibAtlas
 // ou un texte libre, facultatif), Invités (facultatif : ses Bibax confirmés, SQL 24), Description (facultative). Pas d'image pour l'instant (SQL 26).
 // Les heures se lisent à l'heure de Bruxelles. Début = une date et une heure ; Fin (facultative) = une date et une heure, donc un événement peut finir un autre jour (décidé par Mehdi le 2026-12-25).
 // Quand on tape seulement l'heure de fin, la date de fin se remplit toute seule (le même jour, ou le lendemain si l'heure est avant ou égale à l'heure de début : une soirée qui finit après minuit) ;
 // on peut la changer. Une petite croix retire la fin (date et heure) : un champ de date ou d'heure ne peut pas se vider autrement sur un téléphone.
+// Modifier (décidé par Mehdi le 2026-12-25, SQL 26) : le crayon de la fiche rouvre ce même formulaire avec les valeurs de l'événement (`event`), bouton « Enregistrer », sans la ligne des invités
+// (on invite depuis la fiche). Inviter un BibaClub à la création : choisi dans le sélecteur, invité juste après la création (un appel par club).
 // ============================================================
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -12,7 +14,7 @@ import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PrimaryButton, EntityAvatar } from "./ui.jsx";
 import { searchVenues } from "../data/sharedDirectories.js";
-import { PRIVATE_EVENT_LIMITS, brusselsDateTime, todayInputDate, createPrivateEvent, inviteToPrivateEvent } from "../data/bibaCal.js";
+import { PRIVATE_EVENT_LIMITS, brusselsDateTime, todayInputDate, dayKey, formatTime, createPrivateEvent, updatePrivateEvent, inviteToPrivateEvent, inviteClubToPrivateEvent } from "../data/bibaCal.js";
 import { PrivateEventInvitePicker } from "./PrivateEventInvitePicker.jsx";
 
 const fieldStyle = {
@@ -37,6 +39,14 @@ const ERRORS = {
   login: "Connecte-toi pour créer un événement.",
   failed: "Impossible pour le moment.\nRéessaie dans un instant.",
 };
+// Les refus de la modification (SQL 26) qui ne sont pas ceux de la création.
+const EDIT_ERRORS = {
+  ...ERRORS,
+  login: "Connecte-toi pour modifier cet événement.",
+  missing: "Cet événement n'est plus disponible.",
+  cancelled: "Cet événement est annulé.",
+  oldEnded: "Cet événement est terminé.",
+};
 
 // Le lendemain d'une date « AAAA-MM-JJ » (calcul sur le calendrier, sans heure).
 const nextDay = (dateText) => {
@@ -44,24 +54,52 @@ const nextDay = (dateText) => {
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
 };
 
+// Les valeurs de départ du formulaire quand on modifie un événement (heures lues à Bruxelles). La date de fin n'est « choisie à la main » que si elle diffère de celle que le formulaire aurait mise tout seul.
+function editStart(event) {
+  const date = dayKey(event.startsAt);
+  const start = formatTime(event.startsAt);
+  const end = event.endsAt ? formatTime(event.endsAt) : "";
+  const auto = end && end <= start ? nextDay(date) : date;
+  const endDay = event.endsAt ? dayKey(event.endsAt) : "";
+  // Un Lieu de BibAtlas qu'on n'a pas pu relire garde quand même son identifiant (sinon l'enregistrement l'effacerait sans le dire).
+  const hasVenue = !!event.venueId;
+  const venue = hasVenue ? (event.venue && event.venue.name ? event.venue : { id: event.venueId, name: "Lieu", city: "", profilePhotoUrl: null, avatarEmoji: null }) : null;
+  return {
+    title: event.title || "",
+    date,
+    start,
+    end,
+    endDate: endDay && endDay !== auto ? endDay : "",
+    description: event.description || "",
+    placeText: hasVenue ? "" : event.placeText || "",
+    venue,
+  };
+}
+
+// `event` (facultatif) : un événement privé à modifier. Sans lui, c'est une création.
 // `onCreated(id, { inviteFailed })` : l'événement est créé (l'écran se ferme tout seul après l'appel) ; `inviteFailed` vaut vrai si les invitations choisies n'ont pas pu partir
-// (l'événement existe quand même : on peut inviter depuis sa fiche). Création et invitations sont deux appels au serveur (SQL 24).
-export function PrivateEventForm({ onClose, onCreated }) {
-  const [title, setTitle] = useState("");
-  const [date, setDate] = useState(todayInputDate());
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+// (l'événement existe quand même : on peut inviter depuis sa fiche). Création et invitations sont des appels séparés au serveur (SQL 24 et 26).
+// `onSaved()` : la modification est enregistrée (l'écran se ferme tout seul après l'appel).
+export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) {
+  const editing = !!event;
+  const [initial] = useState(() => (event ? editStart(event) : null));
+  const [title, setTitle] = useState(initial ? initial.title : "");
+  const [date, setDate] = useState(initial ? initial.date : todayInputDate());
+  const [start, setStart] = useState(initial ? initial.start : "");
+  const [end, setEnd] = useState(initial ? initial.end : "");
   // La date de fin choisie à la main ; vide = automatique (voir plus bas).
-  const [endDate, setEndDate] = useState("");
-  const [description, setDescription] = useState("");
+  const [endDate, setEndDate] = useState(initial ? initial.endDate : "");
+  const [description, setDescription] = useState(initial ? initial.description : "");
   // Le lieu : le texte tapé, et (une fois choisi dans la liste) le Lieu de BibAtlas, qui remplace le texte.
-  const [placeText, setPlaceText] = useState("");
-  const [venue, setVenue] = useState(null);
+  const [placeText, setPlaceText] = useState(initial ? initial.placeText : "");
+  const [venue, setVenue] = useState(initial ? initial.venue : null);
   const [suggestions, setSuggestions] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   // Les Bibax invités (facultatif) : { userId, name, lastName, avatarUrl }, choisis dans l'écran de sélection.
   const [invitees, setInvitees] = useState([]);
+  // Les BibaClubs invités (facultatif) : { id, name, photoUrl }.
+  const [clubs, setClubs] = useState([]);
   const [picking, setPicking] = useState(false);
 
   // La recherche dans BibAtlas, 0,3 s après la dernière frappe (rien tant qu'un Lieu est choisi ou que le champ est vide).
@@ -100,6 +138,23 @@ export function PrivateEventForm({ onClose, onCreated }) {
     }
     setBusy(true);
     setError(null);
+    if (editing) {
+      const saved = await updatePrivateEvent(event.id, {
+        title: title.trim(),
+        description: description.trim(),
+        startsAt,
+        endsAt,
+        venueId: venue ? venue.id : null,
+        placeText: venue ? "" : placeText.trim(),
+      });
+      setBusy(false);
+      if (saved.error) {
+        setError(EDIT_ERRORS[saved.error === "ended" ? "oldEnded" : saved.error === "newEnded" ? "ended" : saved.error] || EDIT_ERRORS.failed);
+        return;
+      }
+      onSaved();
+      return;
+    }
     const result = await createPrivateEvent({
       title: title.trim(),
       description: description.trim(),
@@ -118,13 +173,17 @@ export function PrivateEventForm({ onClose, onCreated }) {
       const invited = await inviteToPrivateEvent(result.id, invitees.map((p) => p.userId));
       inviteFailed = !!invited.error;
     }
+    for (const club of clubs) {
+      const invited = await inviteClubToPrivateEvent(result.id, club.id);
+      if (invited.error) inviteFailed = true;
+    }
     onCreated(result.id, { inviteFailed });
   };
 
   return createPortal(
     <div
       role="dialog"
-      aria-label="Nouvel événement privé"
+      aria-label={editing ? "Modifier l'événement privé" : "Nouvel événement privé"}
       data-private-event-form
       onClick={(e) => e.stopPropagation()}
       style={{ position: "fixed", inset: 0, zIndex: 3000, background: COLORS.paper, color: COLORS.ink, overflowY: "auto", overscrollBehavior: "contain", display: "flex", justifyContent: "center", fontFamily: "'Work Sans', sans-serif" }}
@@ -202,14 +261,15 @@ export function PrivateEventForm({ onClose, onCreated }) {
             </div>
           )}
 
-          <span style={labelStyle}>Invités (facultatif)</span>
+          {!editing && <span style={labelStyle}>Invités (facultatif)</span>}
+          {!editing && (
           <button
             type="button"
             data-pev="invitees"
             onClick={() => setPicking(true)}
             style={{ ...fieldStyle, display: "flex", alignItems: "center", gap: "10px", textAlign: "left", cursor: "pointer", marginBottom: "16px" }}
           >
-            {invitees.length === 0 ? (
+            {invitees.length === 0 && clubs.length === 0 ? (
               <>
                 <NavIcon name="plus" size={16} color={COLORS.amber} />
                 <span style={{ flex: 1, fontSize: "15px", fontWeight: 600 }}>Ajouter des Bibax</span>
@@ -222,29 +282,39 @@ export function PrivateEventForm({ onClose, onCreated }) {
                       <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={28} />
                     </span>
                   ))}
+                  {clubs.slice(0, Math.max(0, 5 - invitees.length)).map((c) => (
+                    <span key={c.id} style={{ marginLeft: "-7px", display: "flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${COLORS.surface}` }}>
+                      <EntityAvatar photoUrl={c.photoUrl} size={28} fallbackIcon="crown" />
+                    </span>
+                  ))}
                 </span>
-                <span data-pev="invitees-count" style={{ flex: 1, minWidth: 0, fontSize: "15px", fontWeight: 600 }}>{invitees.length === 1 ? "1 Bibax" : `${invitees.length} Bibax`}</span>
+                <span data-pev="invitees-count" style={{ flex: 1, minWidth: 0, fontSize: "15px", fontWeight: 600 }}>
+                  {[invitees.length > 0 ? (invitees.length === 1 ? "1 Bibax" : `${invitees.length} Bibax`) : "", clubs.length > 0 ? (clubs.length === 1 ? "1 BibaClub" : `${clubs.length} BibaClubs`) : ""].filter(Boolean).join(" · ")}
+                </span>
               </>
             )}
             <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
           </button>
+          )}
 
           <label style={labelStyle} htmlFor="pev-description">Description (facultatif)</label>
           <textarea id="pev-description" data-pev="description" rows={4} value={description} maxLength={PRIVATE_EVENT_LIMITS.description} onChange={(e) => setDescription(e.target.value)} style={{ ...fieldStyle, resize: "none", lineHeight: 1.4, marginBottom: "20px" }} />
 
           {error && <p data-pev="error" style={{ whiteSpace: "pre-line", fontSize: "13px", color: COLORS.alert, margin: "0 0 10px" }}>{error}</p>}
           <PrimaryButton onClick={submit} disabled={!ready} style={{ width: "100%" }}>
-            {busy ? "Création..." : "Créer"}
+            {busy ? (editing ? "Enregistrement..." : "Création...") : editing ? "Enregistrer" : "Créer"}
           </PrimaryButton>
         </div>
       </div>
-      {picking && (
+      {picking && !editing && (
         <PrivateEventInvitePicker
           confirmLabel="Valider"
           initialSelected={invitees}
+          initialClubs={clubs}
           onClose={() => setPicking(false)}
-          onConfirm={(people) => {
+          onConfirm={(people, chosenClubs) => {
             setInvitees(people);
+            setClubs(chosenClubs || []);
             setPicking(false);
           }}
         />

@@ -706,3 +706,91 @@ export async function inviteToPrivateEvent(eventId, userIds) {
   if (error.code === "22023") return { error: "limit" };
   return { error: "failed" };
 }
+
+/* ---------------- ÉVÉNEMENTS PRIVÉS : BIBACLUB, MODIFIER, ANNULER, RETIRER UN INVITÉ (SQL 26) ----------------
+   Décidé par Mehdi le 2026-12-25 (cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md, « Ce que le SQL 26 change au cadrage »). Le script 26 est LANCÉ (6 contrôles conformes).
+   Inviter un BibaClub = inviter d'un coup tous ses membres actifs (le serveur ignore le créateur, les comptes bloqués et les déjà invités). Modifier remplace le début, la fin, le lieu et son texte.
+   Annuler garde la fiche lisible (« Annulé »). Retirer un invité ne le prévient pas. */
+
+// Mes BibaClub (où je suis membre actif), pour les inviter à un événement : [{ id, name, photoUrl }] triés par nom, ou [] (pas connecté, aucun club, lecture impossible).
+export async function loadMyClubsToInvite() {
+  const { data: auth } = await supabase.auth.getSession();
+  const userId = auth && auth.session && auth.session.user ? auth.session.user.id : null;
+  if (!userId) return [];
+  const { data, error } = await supabase.from("biba_club_members").select("biba_clubs(id, name, photo_url)").eq("user_id", userId).eq("status", "active");
+  if (error) {
+    console.error("loadMyClubsToInvite:", error);
+    return [];
+  }
+  const seen = new Set();
+  return (data || [])
+    .map((r) => r.biba_clubs)
+    .filter((c) => c && c.id && !seen.has(c.id) && seen.add(c.id))
+    .map((c) => ({ id: c.id, name: c.name || "BibaClub", photoUrl: c.photo_url || null }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
+}
+
+// Les erreurs communes aux quatre fonctions du script 26 : "login", "missing" (introuvable, ou ce n'est pas mon événement), "cancelled", "ended" ou "failed".
+function privateEventError(error) {
+  if (error.code === "28000") return "login";
+  if (error.code === "P0002") return "missing";
+  if (error.code === "P0001") return /annul/i.test(error.message || "") ? "cancelled" : "ended";
+  return "failed";
+}
+
+// Invite tous les membres actifs d'un BibaClub (créateur de l'événement et membre actif du club seulement). Rend { invited } (le nombre de personnes réellement invitées, 0 si tous l'étaient déjà)
+// ou { error } : "login", "missing" (événement ou club introuvable, ou je ne suis pas membre du club), "cancelled", "ended", "limit" (plus de 300 invités) ou "failed".
+export async function inviteClubToPrivateEvent(eventId, clubId) {
+  const { data, error } = await supabase.rpc("invite_club_to_private_event", { p_id: eventId, p_club_id: clubId });
+  if (!error) return { invited: Number(data) || 0 };
+  console.error("inviteClubToPrivateEvent:", error);
+  if (error.code === "P0001" && !/annul|termin/i.test(error.message || "")) return { error: "limit" };
+  if (error.code === "22023") return { error: "failed" };
+  return { error: privateEventError(error) };
+}
+
+// Modifie un événement privé (créateur seulement). `input` comme à la création : { title, description, startsAt, endsAt (ou null), venueId (ou null), placeText (ou "") } ; tout est remplacé par ces valeurs.
+// Rend { ok: true } ou { error } : "title", "text", "dates", "login", "missing" (événement introuvable), "venue" (lieu introuvable), "cancelled", "ended" (l'événement est terminé), "newEnded" (les nouvelles dates sont déjà passées) ou "failed".
+export async function updatePrivateEvent(eventId, input) {
+  const { error } = await supabase.rpc("update_private_event", {
+    p_id: eventId,
+    p_title: input.title,
+    p_description: input.description || null,
+    p_starts_at: input.startsAt ? input.startsAt.toISOString() : null,
+    p_ends_at: input.endsAt ? input.endsAt.toISOString() : null,
+    p_venue_id: input.venueId || null,
+    p_place_text: input.placeText || null,
+  });
+  if (!error) return { ok: true };
+  console.error("updatePrivateEvent:", error);
+  const message = error.message || "";
+  if (error.code === "28000") return { error: "login" };
+  if (error.code === "P0002") return { error: /lieu/i.test(message) ? "venue" : "missing" };
+  if (error.code === "P0001") {
+    if (/annul/i.test(message)) return { error: "cancelled" };
+    return { error: /d[ée]j[àa]/i.test(message) ? "newEnded" : "ended" };
+  }
+  if (error.code === "22023") {
+    if (/Titre/.test(message)) return { error: "title" };
+    if (/Description|lieu/.test(message)) return { error: "text" };
+    return { error: "dates" };
+  }
+  return { error: "failed" };
+}
+
+// Annule un événement privé (créateur seulement ; annuler deux fois ne change rien). La fiche reste lisible, « Annulé ». Rend { ok: true } ou { error } : "login", "missing", "ended" ou "failed".
+export async function cancelPrivateEvent(eventId) {
+  const { error } = await supabase.rpc("cancel_private_event", { p_id: eventId });
+  if (!error) return { ok: true };
+  console.error("cancelPrivateEvent:", error);
+  return { error: privateEventError(error) };
+}
+
+// Retire un invité d'un événement privé (créateur seulement ; la personne n'est pas prévenue). Rend { removed } (1, ou 0 si elle n'était plus invitée) ou { error } : "login", "missing", "cancelled", "ended", "self" ou "failed".
+export async function removePrivateEventInvitee(eventId, userId) {
+  const { data, error } = await supabase.rpc("remove_private_event_invitee", { p_id: eventId, p_user_id: userId });
+  if (!error) return { removed: Number(data) || 0 };
+  console.error("removePrivateEventInvitee:", error);
+  if (error.code === "22023") return { error: "self" };
+  return { error: privateEventError(error) };
+}
