@@ -1558,17 +1558,17 @@ export async function uploadClubPhoto(userId, blob) {
 
 /* ---------------- IMAGE D'UN ÉVÉNEMENT PRIVÉ (BibaCal, SQL 28) ---------------- */
 
-// Image d'un événement privé (facultative, 1200 × 400, affichée sur la fiche seulement) : recadrée au centre, écrite en JPEG et réduite (qualité) jusqu'à tenir dans les 150 Ko du dossier,
+// Image d'un événement privé (facultative, 1200 × 400, affichée sur la fiche seulement) : recadrée là où la personne l'a placée (`focus` : { fx, fy } de 0 à 1 sur chaque axe, 0,5 = le centre ; écran de cadrage ImageCropper), écrite en JPEG et réduite (qualité) jusqu'à tenir dans les 150 Ko du dossier,
 // puis envoyée par la fonction de vérification de contenu (Google Vision ; 20 photos par 24 h et par compte, comme les autres photos). Le fichier est rangé sous
 // <ton identifiant>/<identifiant aléatoire>.jpg dans le dossier « private-event-images » : seule la personne dont l'identifiant ouvre le chemin peut y écrire, et personne ne peut deviner l'adresse.
 // Rend { url } ou { error } (message en français, lignes séparées par « \n » ; `limit: true` quand le plafond de 24 h est atteint). Rien n'est rattaché à un événement ici : voir setPrivateEventImage (bibaCal.js).
 const PRIVATE_EVENT_IMAGE_MAX_BYTES = 153600;
 const PRIVATE_EVENT_IMAGE_QUALITIES = [0.85, 0.75, 0.65, 0.55, 0.45, 0.35];
-export async function uploadPrivateEventImage(file) {
+export async function uploadPrivateEventImage(file, focus) {
   let blob = null;
   try {
     for (const quality of PRIVATE_EVENT_IMAGE_QUALITIES) {
-      blob = await resizeImageSquare(file, 1200, 400, quality);
+      blob = await resizeImageSquare(file, 1200, 400, quality, focus);
       if (blob && blob.size <= PRIVATE_EVENT_IMAGE_MAX_BYTES) break;
     }
   } catch {
@@ -4575,19 +4575,23 @@ function drinkToRow(d, partial = false) {
 // Compresse et redimensionne l'image côté appareil avant l'envoi — un smartphone produit
 // souvent des photos de plusieurs Mo, largement plus grandes que nécessaire pour un affichage
 // mobile, et ça évite de saturer inutilement le stockage et de ralentir le chargement des fiches.
-// Recadrage carré centré — pour une photo de profil, contrairement à resizeImage() qui garde
+// Recadrage au format voulu, centré par défaut — pour une photo de profil, contrairement à resizeImage() qui garde
 // le ratio d'origine (adapté aux photos de produits/lieux, pas à un avatar rond).
-async function resizeImageSquare(file, targetW, targetH, quality = 0.85) {
+// `focus` (facultatif) : { fx, fy } de 0 à 1 sur chaque axe, la partie gardée quand l'image dépasse le format (0 = bord gauche ou haut, 1 = bord droit ou bas, 0,5 = centre).
+async function resizeImageSquare(file, targetW, targetH, quality = 0.85, focus) {
   const bitmap = await createImageBitmap(file);
   const srcRatio = bitmap.width / bitmap.height;
   const targetRatio = targetW / targetH;
+  const clamp01 = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5);
+  const fx = clamp01(focus && focus.fx);
+  const fy = clamp01(focus && focus.fy);
   let sx = 0, sy = 0, sw = bitmap.width, sh = bitmap.height;
   if (srcRatio > targetRatio) {
     sw = bitmap.height * targetRatio;
-    sx = (bitmap.width - sw) / 2;
+    sx = (bitmap.width - sw) * fx;
   } else {
     sh = bitmap.width / targetRatio;
-    sy = (bitmap.height - sh) / 2;
+    sy = (bitmap.height - sh) * fy;
   }
   const canvas = document.createElement("canvas");
   canvas.width = targetW;

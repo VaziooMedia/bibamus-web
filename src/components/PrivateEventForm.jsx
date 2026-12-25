@@ -8,8 +8,10 @@
 // Modifier (décidé par Mehdi le 2026-12-25, SQL 26) : le crayon de la fiche rouvre ce même formulaire avec les valeurs de l'événement (`event`), bouton « Enregistrer », sans la ligne des invités
 // (on invite depuis la fiche). Inviter un BibaClub à la création : choisi dans le sélecteur, invité juste après la création (un appel par club).
 // Image (décidé par Mehdi le 2026-12-25, SQL 28) : un cadre 3:1 en dernier champ ; « + » dans le cadre vide, petite croix sur la ligne du libellé pour la retirer (rien n'est perdu avant « Enregistrer »,
-// donc pas de confirmation). Le fichier choisi est recadré au centre en 1200 × 400, réduit sous 150 Ko et envoyé tout de suite à la vérification de contenu (uploadPrivateEventImage) ; il n'est rattaché à
-// l'événement qu'à « Créer » / « Enregistrer » (setPrivateEventImage), sans prévenir personne. Une image envoyée mais jamais enregistrée est effacée plus tard par le nettoyage (SQL 29).
+// donc pas de confirmation). Le fichier choisi s'ouvre d'abord dans l'écran de cadrage (ImageCropper, décidé par Mehdi le 2026-12-25) : on fait glisser l'image pour choisir la partie visible, ✓ valide, ✕ annule
+// sans rien envoyer ; une image qui a déjà le format 3:1 est prise telle quelle. Après ✓, l'image est recadrée là où on l'a placée en 1200 × 400, réduite sous 150 Ko et envoyée tout de suite à la vérification de
+// contenu (uploadPrivateEventImage) ; elle n'est rattachée à l'événement qu'à « Créer » / « Enregistrer » (setPrivateEventImage), sans prévenir personne. Une image déjà enregistrée ne se recadre pas : on la
+// remplace (✕ puis « + »). Une image envoyée mais jamais enregistrée est effacée plus tard par le nettoyage (SQL 29).
 // ============================================================
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -19,6 +21,7 @@ import { PageHeader, PrimaryButton, EntityAvatar } from "./ui.jsx";
 import { searchVenues, uploadPrivateEventImage } from "../data/sharedDirectories.js";
 import { PRIVATE_EVENT_LIMITS, brusselsDateTime, todayInputDate, dayKey, formatTime, createPrivateEvent, updatePrivateEvent, setPrivateEventImage, inviteToPrivateEvent, inviteClubToPrivateEvent } from "../data/bibaCal.js";
 import { PrivateEventInvitePicker } from "./PrivateEventInvitePicker.jsx";
+import { ImageCropper } from "./ImageCropper.jsx";
 
 const fieldStyle = {
   width: "100%",
@@ -110,6 +113,7 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState(null);
   const [imageBroken, setImageBroken] = useState(false);
+  const [cropFile, setCropFile] = useState(null); // le fichier choisi, le temps du cadrage
   const fileRef = useRef(null);
 
   // La recherche dans BibAtlas, 0,3 s après la dernière frappe (rien tant qu'un Lieu est choisi ou que le champ est vide).
@@ -140,14 +144,19 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
   const endBeforeStart = !!(startsAt && endsAt && endsAt <= startsAt);
   const ready = title.trim().length > 0 && !!startsAt && !endIncomplete && !endBeforeStart && !busy && !imageBusy;
 
-  // Le fichier choisi part tout de suite à la vérification ; l'adresse rendue est gardée jusqu'à « Créer » / « Enregistrer ».
-  const pickImage = async (e) => {
+  // Le fichier choisi s'ouvre d'abord dans l'écran de cadrage ; après ✓, il part tout de suite à la vérification et l'adresse rendue est gardée jusqu'à « Créer » / « Enregistrer ».
+  const pickImage = (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = "";
     if (!file) return;
+    setImageError(null);
+    setCropFile(file);
+  };
+  const sendImage = async (file, focus) => {
+    setCropFile(null);
     setImageBusy(true);
     setImageError(null);
-    const result = await uploadPrivateEventImage(file);
+    const result = await uploadPrivateEventImage(file, focus);
     setImageBusy(false);
     if (result.error) {
       setImageError(result.error);
@@ -367,6 +376,15 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
           </PrimaryButton>
         </div>
       </div>
+      {cropFile && (
+        <ImageCropper
+          file={cropFile}
+          ratio={3}
+          onCancel={() => setCropFile(null)}
+          onError={() => { setCropFile(null); setImageError("Ce fichier ne se lit pas comme une image."); }}
+          onConfirm={(focus) => sendImage(cropFile, focus)}
+        />
+      )}
       {picking && !editing && (
         <PrivateEventInvitePicker
           confirmLabel="Valider"
