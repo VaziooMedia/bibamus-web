@@ -25,10 +25,11 @@
 //     get_club_invitation_push_target, que l'app de la personne qui invite interroge
 //     avant d'envoyer l'alerte. L'invitation reste toujours dans le centre de
 //     notifications (avec Accepter / Refuser) et sur les pastilles.
-//   - "Invitations d'événements" (bloc "Alertes à recevoir", SQL 25) : respecté côté serveur par
-//     invite_to_private_event, qui envoie l'alerte au moment de l'invitation. Enregistré par
-//     set_notif_event_invitations (jamais par la sauvegarde générale du profil, qui ne connaît pas
-//     cette colonne). La notification du fil (Accepter / Refuser) arrive toujours.
+//   - "Événements privés" (bloc "Alertes à recevoir", SQL 25 et 30 ; s'appelait "Invitations d'événements") :
+//     respecté côté serveur par invite_to_private_event (alerte au moment de l'invitation) et par
+//     update_private_event / cancel_private_event (alerte quand l'événement est modifié ou annulé).
+//     Enregistré par set_notif_event_invitations (jamais par la sauvegarde générale du profil, qui ne
+//     connaît pas cette colonne). Les notifications du fil (Accepter / Refuser, modifié, annulé) arrivent toujours.
 // Les alertes par sujet sont grisées tant que le push est coupé.
 // ============================================================
 import React, { useState, useEffect } from "react";
@@ -122,7 +123,7 @@ export function NotificationsScreen({ profile, onSaveProfile, onBack, goToEmailS
   // est alors réellement coupé, et l'écran doit l'afficher tel quel.
   const pushOn = pushRegistered === true && p.notifEnabled !== false;
 
-  // « Invitations d'événements » : enregistré tout de suite par sa fonction dédiée ; en cas d'échec,
+  // « Événements privés » : enregistré tout de suite par sa fonction dédiée ; en cas d'échec,
   // l'interrupteur revient à sa place et un message le dit.
   const chooseEventInvitations = async (v) => {
     setP((prev) => ({ ...prev, notifEventInvitations: v }));
@@ -176,7 +177,7 @@ export function NotificationsScreen({ profile, onSaveProfile, onBack, goToEmailS
           <div style={{ fontSize: "12px", color: COLORS.inkSoft, padding: "12px 14px 0" }}>Active d'abord « Notifications push » pour choisir tes alertes.</div>
         )}
         {/* Seuls réglages de cette liste, avec les notifications push, à piloter réellement
-            quelque chose : Messages, Invitations BibaClub et Invitations d'événements (le serveur
+            quelque chose : Messages, Invitations BibaClub et Événements privés (le serveur
             écarte des destinataires ceux qui les ont désactivés). */}
         <NotifRow
           icon={<NavIcon name="mail" size={17} color={COLORS.amber} />}
@@ -196,8 +197,8 @@ export function NotificationsScreen({ profile, onSaveProfile, onBack, goToEmailS
         />
         <NotifRow
           icon={<NavIcon name="calendar" size={17} color={COLORS.amber} />}
-          title="Invitations d'événements"
-          subtitle="Quand un Bibax t'invite à un événement privé"
+          title="Événements privés"
+          subtitle="Invitation, modification ou annulation"
           checked={pushOn && p.notifEventInvitations !== false}
           disabled={!pushOn}
           onChange={chooseEventInvitations}
