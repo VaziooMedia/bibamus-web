@@ -3,6 +3,8 @@
 // Une épingle par position (un lieu de BibAtlas, ou « un autre endroit »), avec un petit chiffre quand elle a plusieurs événements.
 // Toucher une épingle ouvre un cadre en bas de la carte avec les événements du lieu (jour, heure, titre) ; toucher une ligne ouvre la fiche de l'événement.
 // Même carte que BibaMap (react-leaflet, tuiles OpenStreetMap, épingles en goutte) ; les épingles sont vertes, l'accent de BibaCal.
+// Les événements privés (ceux que je crée ou que je reçois) y sont aussi, sous « Tout » seulement, avec une épingle ROSE (décidé par Mehdi le 2026-12-25 : « change de couleur pour le privé ») ;
+// un lieu qui a des événements publics ET privés porte une goutte mi-verte, mi-rose. Un événement privé loin (hors du rayon) agrandit le cadrage pour qu'on le voie (décidé par Mehdi le 2026-12-25).
 // Elle montre ce que montre la liste (mêmes événements, même rayon, même catégorie ; ces filtres restent sur l'écran BibaCal), en plus étroit si l'on choisit une période
 // (puces « Aujourd'hui / Ce weekend / 7 prochains jours » en haut de la carte, décidé par Mehdi le 2026-12-24 ; la liste, elle, montre toujours tout).
 // Sous « + » et « − », une petite croix ramène la carte à son cadrage d'ouverture (comme le bouton de recentrage de BibAtlas).
@@ -17,6 +19,7 @@ import { CAL_PERIODS, formatTime, formatDayMedium, groupEventsByPlace, hasEndHou
 import { venueStreetLine, venuePostalCityLine } from "../utils.js";
 
 const PIN_COLOR = COLORS.amber;
+const PRIVATE_PIN_COLOR = COLORS.pinkFluo;
 const CARD_GAP_PX = 12;
 const CARD_BOTTOM_PX = 22;
 const PIN_SAFE_TOP_PX = 24;
@@ -29,22 +32,31 @@ const zoomForRadius = (km) => (km <= 10 ? 12 : km <= 25 ? 11 : km <= 50 ? 10 : 9
 
 // Repère en SVG inline (même goutte que BibaMap) ; le chiffre, quand le lieu a plusieurs événements, est remis droit (la goutte est tournée de 45°).
 const pinIcons = new Map();
-const pinIcon = (count, selected) => {
-  const key = `${count}:${selected ? 1 : 0}`;
+// `kind` : "public" (verte), "private" (rose) ou "mixed" (mi-verte, mi-rose : le lieu a des événements publics et privés).
+const pinIcon = (count, selected, kind = "public") => {
+  const key = `${count}:${selected ? 1 : 0}:${kind}`;
   if (!pinIcons.has(key)) {
     const border = selected ? COLORS.ink : COLORS.paper;
-    const label = count > 1 ? `<span style="display:block;transform:rotate(45deg);font:800 ${count > 9 ? 9 : 11}px 'Work Sans',sans-serif;color:${COLORS.paper};line-height:22px;text-align:center;width:22px;">${count}</span>` : "";
+    const background = kind === "private" ? PRIVATE_PIN_COLOR : kind === "mixed" ? `linear-gradient(135deg, ${PIN_COLOR} 50%, ${PRIVATE_PIN_COLOR} 50%)` : PIN_COLOR;
+    const numberColor = kind === "private" ? "#fff" : COLORS.paper;
+    const label = count > 1 ? `<span style="display:block;transform:rotate(45deg);font:800 ${count > 9 ? 9 : 11}px 'Work Sans',sans-serif;color:${numberColor};line-height:22px;text-align:center;width:22px;">${count}</span>` : "";
     pinIcons.set(
       key,
       L.divIcon({
         className: "",
-        html: `<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:${PIN_COLOR};transform:rotate(-45deg);border:2px solid ${border};box-shadow:0 2px 6px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;">${label}</div>`,
+        html: `<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:${background};transform:rotate(-45deg);border:2px solid ${border};box-shadow:0 2px 6px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;">${label}</div>`,
         iconSize: [26, 26],
         iconAnchor: [13, 26],
       })
     );
   }
   return pinIcons.get(key);
+};
+
+// Le genre d'une épingle selon les événements du lieu.
+const groupKind = (events) => {
+  const privateCount = events.filter((e) => e.isPrivate).length;
+  return privateCount === 0 ? "public" : privateCount === events.length ? "private" : "mixed";
 };
 
 const floatingButtonStyle = {
@@ -175,7 +187,10 @@ function PlaceCard({ cardRef, group, now, onOpenEvent }) {
             }}
           >
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13.5px", fontWeight: 700, minWidth: 0 }}>
+                {event.isPrivate && <span data-cal-map-event-lock style={{ display: "flex", flexShrink: 0 }}><NavIcon name="lock" size={12} color={COLORS.inkSoft} /></span>}
+                <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</span>
+              </span>
               <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px" }}>
                 <span style={{ color: COLORS.amber, fontWeight: 700 }}>{formatDayMedium(event.startsAt)}</span>
                 {` · ${eventTimeText(event, now)}`}
@@ -255,7 +270,7 @@ export function BibaCalMap({ events, origin, radiusKm, now, period = "all", onPe
           <Marker
             key={g.key}
             position={[g.lat, g.lng]}
-            icon={pinIcon(g.events.length, g.key === selectedKey)}
+            icon={pinIcon(g.events.length, g.key === selectedKey, groupKind(g.events))}
             eventHandlers={{ click: () => setSelectedKey(g.key) }}
           />
         ))}
