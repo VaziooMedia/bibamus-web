@@ -373,7 +373,9 @@ async function withParticipantProfiles(rows) {
 /* ---------------- RAPPEL « RAPPELLE-MOI » (SQL 12 et 13) ----------------
    Décidé par Mehdi le 2026-12-23 : pour qu'un « Rappel » ne reste pas indéfiniment sans réponse, l'app rappelle à la personne de trancher, au délai qu'elle a choisi
    (Paramètres > Fonctionnalités > BibaCal). Le serveur programme le rappel quand on choisit « Rappel » (`event_participations.remind_at`), une tâche planifiée l'envoie
-   (notification dans le fil de type `event_reminder` et/ou Push, selon le réglage), et la notification propose On Fire ! / Sans moi / Reporter (voir docs/DATABASE.md, « BibaCal »). */
+   (notification dans le fil de type `event_reminder` et/ou Push, selon le réglage), et la notification propose On Fire ! / Sans moi / Reporter (voir docs/DATABASE.md, « BibaCal »).
+   Depuis le SQL 27 (2026-12-25) le même rappel existe pour un événement PRIVÉ : la notification a le même type et la même forme, son `entityId` commence par « pevent- » ;
+   `respond_event_reminder` répond aux deux sortes d'événement et le fil ajoute un petit cadenas (voir docs/BIBACAL-EVENEMENTS-PRIVES.md). */
 
 // Les délais, du plus long au plus court (heures avant le début) : « Reporter » descend d'un cran dans cette échelle.
 export const REMINDER_DELAYS = [

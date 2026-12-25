@@ -3,6 +3,8 @@
 // Le serveur l'envoie quand le moment choisi dans Paramètres > Fonctionnalités > BibaCal arrive pour un événement où la personne a répondu « Rappel ».
 // `previewText` = le titre de l'événement ; `postPreview` = { s : début de l'événement, h : palier atteint en heures (168, 72 ou 24), m : mode d'heure (« day » = « Sans heure », SQL 18) } en JSON ; `entityId` = l'événement ;
 // `status` = « pending » tant que la personne n'a pas tranché.
+// Un événement PRIVÉ (SQL 27, décidé par Mehdi le 2026-12-25) envoie la même ligne : `entityId` commence par « pevent- », la ligne porte alors le petit cadenas gris de la liste BibaCal devant le titre ;
+// les trois gestes et l'ouverture de la fiche sont les mêmes (`respond_event_reminder` répond aux deux sortes d'événement).
 // Trois gestes, tant que la notification est en attente et que l'événement n'a pas commencé : On Fire ! (flamme), Sans moi (signe de la paix), Reporter (horloge, seulement s'il reste
 // un palier plus court : le serveur descend d'un cran, une semaine > 3 jours > 24 heures). Toucher le texte ouvre la fiche de l'événement.
 // ============================================================
@@ -24,6 +26,7 @@ export function EventReminderRow({ n, timeAgo, onOpenEvent }) {
   const [error, setError] = useState(null);
   const pending = n.status === "pending" && !answer && info && info.startsAt.getTime() > Date.now();
   const canPostpone = info ? info.hours > 24 : false;
+  const isPrivate = typeof n.entityId === "string" && n.entityId.startsWith("pevent-");
 
   const respond = async (kind) => {
     if (busy) return;
@@ -66,7 +69,10 @@ export function EventReminderRow({ n, timeAgo, onOpenEvent }) {
           <NavIcon name="calendar" size={20} color={COLORS.amber} />
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: "block", fontSize: "14px", fontWeight: 700 }}>{n.previewText || "Événement"}</span>
+          <span style={{ display: "flex", alignItems: "flex-start", gap: isPrivate ? "5px" : 0, fontSize: "14px", fontWeight: 700 }}>
+            {isPrivate && <span data-reminder-lock style={{ display: "flex", flexShrink: 0, marginTop: "2px" }}><NavIcon name="lock" size={13} color={COLORS.inkSoft} /></span>}
+            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{n.previewText || "Événement"}</span>
+          </span>
           {info && (
             <span style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "2px" }}>
               <NavIcon name="calendar" size={14} color={COLORS.inkSoft} />
