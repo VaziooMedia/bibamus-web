@@ -1,12 +1,12 @@
 // ============================================================
 // Fil de notifications : la ligne d'un rappel BibaCal (type `event_reminder`, décidé par Mehdi le 2026-12-23).
 // Le serveur l'envoie quand le moment choisi dans Paramètres > Fonctionnalités > BibaCal arrive pour un événement où la personne a répondu « Rappel ».
-// `previewText` = le titre de l'événement ; `postPreview` = { s : début de l'événement, h : palier atteint en heures (168, 72 ou 24), m : mode d'heure (« day » = « Sans heure », SQL 18) } en JSON ; `entityId` = l'événement ;
+// `previewText` = le titre de l'événement ; `postPreview` = { s : début de l'événement, h : palier atteint en heures (168, 72, 24, ou 3 pour le rappel de sécurité du SQL 31), m : mode d'heure (« day » = « Sans heure », SQL 18) } en JSON ; `entityId` = l'événement ;
 // `status` = « pending » tant que la personne n'a pas tranché.
 // Un événement PRIVÉ (SQL 27, décidé par Mehdi le 2026-12-25) envoie la même ligne : `entityId` commence par « pevent- », la ligne porte alors le petit cadenas gris de la liste BibaCal devant le titre ;
 // les trois gestes et l'ouverture de la fiche sont les mêmes (`respond_event_reminder` répond aux deux sortes d'événement).
 // Trois gestes, tant que la notification est en attente et que l'événement n'a pas commencé : On Fire ! (flamme), Sans moi (signe de la paix), Reporter (horloge, seulement s'il reste
-// un palier plus court : le serveur descend d'un cran, une semaine > 3 jours > 24 heures). Toucher le texte ouvre la fiche de l'événement.
+// un palier plus court : le serveur descend d'un cran, une semaine > 3 jours > 24 heures ; le rappel de 3 heures du SQL 31 et celui de 24 heures n'ont pas de report). Toucher le texte ouvre la fiche de l'événement.
 // ============================================================
 import React, { useState } from "react";
 import { COLORS } from "../constants.js";
