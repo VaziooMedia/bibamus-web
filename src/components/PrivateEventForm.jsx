@@ -2,7 +2,9 @@
 // BibaCal : créer un événement privé (décidé par Mehdi le 2026-12-24 ; cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md, SQL 23).
 // Une surcouche plein écran par-dessus BibaCal, comme la fiche d'un événement. Champs : Titre, Date, Début, Fin (facultative), Lieu (un Lieu de BibAtlas
 // ou un texte libre, facultatif), Invités (facultatif : ses Bibax confirmés, SQL 24), Description (facultative). Pas d'image pour l'instant (SQL 26).
-// Les heures se lisent à l'heure de Bruxelles. Une fin avant ou égale au début veut dire « le lendemain » (une soirée qui finit après minuit).
+// Les heures se lisent à l'heure de Bruxelles. Début = une date et une heure ; Fin (facultative) = une date et une heure, donc un événement peut finir un autre jour (décidé par Mehdi le 2026-12-25).
+// Quand on tape seulement l'heure de fin, la date de fin se remplit toute seule (le même jour, ou le lendemain si l'heure est avant ou égale à l'heure de début : une soirée qui finit après minuit) ;
+// on peut la changer. Une petite croix retire la fin (date et heure) : un champ de date ou d'heure ne peut pas se vider autrement sur un téléphone.
 // ============================================================
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -24,6 +26,8 @@ const fieldStyle = {
   fontSize: "16px",
   fontFamily: "inherit",
 };
+// Un champ de date ou d'heure : de la largeur de son contenu, deux par ligne (la ligne tient à 340 px).
+const dateTimeStyle = { ...fieldStyle, width: "auto", minWidth: 0, flex: "0 1 auto", padding: "12px 10px", fontSize: "16px", colorScheme: "dark" };
 const labelStyle = { display: "block", fontSize: "13px", fontWeight: 600, color: COLORS.inkSoft, margin: "0 0 6px" };
 
 const ERRORS = {
@@ -47,6 +51,8 @@ export function PrivateEventForm({ onClose, onCreated }) {
   const [date, setDate] = useState(todayInputDate());
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  // La date de fin choisie à la main ; vide = automatique (voir plus bas).
+  const [endDate, setEndDate] = useState("");
   const [description, setDescription] = useState("");
   // Le lieu : le texte tapé, et (une fois choisi dans la liste) le Lieu de BibAtlas, qui remplace le texte.
   const [placeText, setPlaceText] = useState("");
@@ -78,12 +84,13 @@ export function PrivateEventForm({ onClose, onCreated }) {
   }, [placeText, venue]);
 
   const startsAt = brusselsDateTime(date, start);
-  let endsAt = null;
-  if (startsAt && end) {
-    endsAt = brusselsDateTime(date, end);
-    if (endsAt && endsAt <= startsAt) endsAt = brusselsDateTime(nextDay(date), end);
-  }
-  const ready = title.trim().length > 0 && !!startsAt && !busy;
+  // Date de fin : celle qu'on a choisie ; sinon, dès qu'une heure de fin est tapée, le jour du début (ou le lendemain si l'heure de fin est avant ou égale à l'heure de début).
+  const autoEndDate = end && start && end <= start ? nextDay(date) : date;
+  const endDateValue = endDate || (end ? autoEndDate : "");
+  const endsAt = startsAt && end && endDateValue ? brusselsDateTime(endDateValue, end) : null;
+  const endIncomplete = !!endDateValue && !end; // une date de fin sans heure
+  const endBeforeStart = !!(startsAt && endsAt && endsAt <= startsAt);
+  const ready = title.trim().length > 0 && !!startsAt && !endIncomplete && !endBeforeStart && !busy;
 
   const submit = async () => {
     if (!ready) return;
@@ -133,19 +140,30 @@ export function PrivateEventForm({ onClose, onCreated }) {
           <label style={labelStyle} htmlFor="pev-title">Titre</label>
           <input id="pev-title" data-pev="title" value={title} maxLength={PRIVATE_EVENT_LIMITS.title} onChange={(e) => setTitle(e.target.value)} style={{ ...fieldStyle, marginBottom: "16px" }} />
 
-          <label style={labelStyle} htmlFor="pev-date">Date</label>
-          <input id="pev-date" data-pev="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ ...fieldStyle, width: "auto", minWidth: "170px", maxWidth: "100%", alignSelf: "flex-start", colorScheme: "dark", marginBottom: "16px" }} />
-
-          <div style={{ display: "flex", gap: "12px", marginBottom: "16px" }}>
-            <div>
-              <label style={labelStyle} htmlFor="pev-start">Début</label>
-              <input id="pev-start" data-pev="start" type="time" value={start} onChange={(e) => setStart(e.target.value)} style={{ ...fieldStyle, width: "auto", minWidth: "120px", colorScheme: "dark" }} />
-            </div>
-            <div>
-              <label style={labelStyle} htmlFor="pev-end">Fin (facultatif)</label>
-              <input id="pev-end" data-pev="end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} style={{ ...fieldStyle, width: "auto", minWidth: "120px", colorScheme: "dark" }} />
-            </div>
+          <label style={labelStyle} htmlFor="pev-date">Début</label>
+          <div style={{ display: "flex", gap: "10px", marginBottom: "16px" }}>
+            <input id="pev-date" data-pev="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={dateTimeStyle} />
+            <input id="pev-start" data-pev="start" type="time" aria-label="Heure de début" value={start} onChange={(e) => setStart(e.target.value)} style={dateTimeStyle} />
           </div>
+
+          {/* La croix qui retire la fin est sur la ligne du libellé, à droite : elle ne rétrécit pas les champs (à 340 px, « 03:00 AM » serait coupé). */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "0 0 6px", minHeight: "16px" }}>
+            <label style={{ ...labelStyle, margin: 0 }} htmlFor="pev-end-date">Fin (facultatif)</label>
+            {(endDate || end) && (
+              <button type="button" data-pev="end-clear" title="Retirer la fin" aria-label="Retirer la fin" onClick={() => { setEndDate(""); setEnd(""); }} style={{ background: "none", border: "none", cursor: "pointer", padding: "8px", margin: "-8px -8px -8px 0", display: "flex", flexShrink: 0 }}>
+                <NavIcon name="x" size={16} color={COLORS.inkSoft} />
+              </button>
+            )}
+          </div>
+          <div style={{ display: "flex", gap: "10px", marginBottom: endIncomplete || endBeforeStart ? "6px" : "16px" }}>
+            <input id="pev-end-date" data-pev="end-date" type="date" aria-label="Date de fin" value={endDateValue} onChange={(e) => setEndDate(e.target.value)} style={dateTimeStyle} />
+            <input id="pev-end" data-pev="end" type="time" aria-label="Heure de fin" value={end} onChange={(e) => setEnd(e.target.value)} style={dateTimeStyle} />
+          </div>
+          {(endIncomplete || endBeforeStart) && (
+            <p data-pev="end-error" style={{ margin: "0 0 16px", fontSize: "12.5px", color: COLORS.alert, whiteSpace: "pre-line" }}>
+              {endIncomplete ? "Ajoute l'heure de fin,\nou retire la fin." : "La fin doit être après le début."}
+            </p>
+          )}
 
           <label style={labelStyle} htmlFor="pev-place">Lieu (facultatif)</label>
           {venue ? (

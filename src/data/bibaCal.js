@@ -58,6 +58,18 @@ export const isMultiDay = (event) => {
   return !!last && dayKey(last) !== dayKey(event.startsAt);
 };
 
+// Un événement avec heures qui finit un autre jour que son début, pour que la fiche d'un événement privé écrive les deux dates (décidé par Mehdi le 2026-12-25 : « commence le 01/01 à 20 h, termine le 02/01 à 3 h »).
+// Une soirée qui finit le lendemain matin jusqu'à 6 h reste « une seule soirée » (comme les événements « soir » de la gestion, 18 h → 6 h) : la fiche garde alors le jour du début et « De 20:00 à 03:00 ».
+export const endsOnAnotherDay = (event) => {
+  if (!hasEndHour(event)) return false;
+  const startKey = dayKey(event.startsAt);
+  const endKey = dayKey(event.endsAt);
+  if (endKey === startKey) return false;
+  const next = new Date(`${startKey}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return !(endKey === next.toISOString().slice(0, 10) && formatTime(event.endsAt) <= "06:00");
+};
+
 // L'heure de départ d'un événement sans heure de fin, au format « À partir de 21:00 » (décidé par Mehdi le 2026-12-22 : l'heure est tapée à l'encodage, écrite « 00:00 » partout).
 export const fromTimeText = (event) => `À partir de ${formatTime(event.startsAt)}`;
 
