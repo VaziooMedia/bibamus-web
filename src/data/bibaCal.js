@@ -406,7 +406,7 @@ export async function setBibaCalReminderSettings(hours, style) {
   return { error: "failed" };
 }
 
-// Réglage « Invitations d'événements » (Paramètres > Notifications ; SQL 25, colonne `notif_event_invitations`, vrai par défaut) : la personne reçoit-elle une alerte sur son téléphone quand un Bibax l'invite à un événement privé ?
+// Réglage « Événements privés » (Paramètres > Notifications ; SQL 25 et 30, colonne `notif_event_invitations`, vrai par défaut ; s'appelait « Invitations d'événements ») : la personne reçoit-elle une alerte sur son téléphone quand un Bibax l'invite à un événement privé, le modifie ou l'annule ?
 // Enregistré par `set_notif_event_invitations`, jamais par la sauvegarde générale du profil. Rend { ok } ou { error }.
 export async function setNotifEventInvitations(on) {
   const { error } = await supabase.rpc("set_notif_event_invitations", { p_on: on === true });
