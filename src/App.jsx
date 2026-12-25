@@ -56,7 +56,7 @@ import { DrinkDetailScreen } from "./components/DrinkDetailScreen.jsx";
 import { ProfileHubScreen } from "./components/ProfileHubScreen.jsx";
 import { BibaClubsListScreen } from "./components/BibaClubsListScreen.jsx";
 import { BibaCalScreen } from "./components/BibaCalScreen.jsx";
-import { setBibaCalDefaultRadius, setBibaCalDefaultView } from "./data/bibaCal.js";
+import { setBibaCalDefaultRadius, setBibaCalDefaultView, loadPrivateEventGuests, setPrivateEventRoom } from "./data/bibaCal.js";
 import { BibaFlashScreen } from "./components/BibaFlashScreen.jsx";
 import { CreateClubScreen } from "./components/CreateClubScreen.jsx";
 import { ClubDetailScreen } from "./components/ClubDetailScreen.jsx";
@@ -169,7 +169,7 @@ import { loadSalon, createSalon, saveSalon, subscribeToSalon, loadMyActiveSalons
 import { loadPredictGame, createPredictGame, savePredictGame, subscribeToPredictGame, generatePredictGameCode } from "./data/predictGames.js";
 import { completeSpotifyAuth } from "./data/spotify.js";
 import { useUsernameDeepLink } from "./hooks/useUsernameDeepLink.js";
-import { randomCode, todayISO, normalizeEvent, myShareOfEvent, nextId, resolveMenuItem, resolveVenueMenuForEvent, genderAgree, directoryDrinkIdsConsumedBy, buildHomeServe, withHomeServe, withoutHomeDrink, buildDrinkCheck, withDrinkCheck, withVenueChange, roundOrderRows, personalDrinkRecord, personalRoundId, safeServingMode } from "./utils.js";
+import { randomCode, capitalizeFirst, todayISO, normalizeEvent, myShareOfEvent, nextId, resolveMenuItem, resolveVenueMenuForEvent, genderAgree, directoryDrinkIdsConsumedBy, buildHomeServe, withHomeServe, withoutHomeDrink, buildDrinkCheck, withDrinkCheck, withVenueChange, roundOrderRows, personalDrinkRecord, personalRoundId, safeServingMode } from "./utils.js";
 import { BEER_TYPES } from "./constants.js";
 import { notify } from "./components/MessageToast.jsx";
 
@@ -1003,7 +1003,7 @@ export default function App() {
   // cet identifiant) n'est jamais touché.
   const removePersonalDrinkRecord = (orderId) => deleteRoundOrders(personalRoundId(orderId));
 
-  const createEvent = async (name, currency, date, jetonUnitValue, venueId, mode, participants, clubId, invitedBibros = [], publishToPulse = false) => {
+  const createEvent = async (name, currency, date, jetonUnitValue, venueId, mode, participants, clubId, invitedBibros = [], publishToPulse = false, linkPrivateEventId = null) => {
     const isSalon = screen === "newSalonEvent";
     const isHome = venueId === "@home";
     const isEventPlace = venueId === "@event";
@@ -1056,6 +1056,11 @@ export default function App() {
         newEvent.knownFriends = Array.from(new Set([...(newEvent.knownFriends || []), ...memberNames]));
       }
       await createSalon(code, newEvent);
+      // BibaRoom créé depuis la fiche d'un événement privé : le lien est enregistré dès que le salon existe (le serveur vérifie que j'en suis participant). Un échec ne gêne pas le salon.
+      if (linkPrivateEventId) {
+        const linked = await setPrivateEventRoom(linkPrivateEventId, code);
+        if (linked.error) notify("Le BibaRoom est créé mais il n'a pas pu être lié à l'événement.", "error");
+      }
       // Les Bibax choisis à la création sont invités comme depuis le tableau de bord de l'event : une
       // invitation dans leur fil de notifications et un push. Le salon doit déjà exister (le serveur
       // vérifie que je suis l'un de ses participants), d'où l'envoi après sa création. Celui dont
@@ -1082,7 +1087,23 @@ export default function App() {
 
     setEvents((prev) => [...prev, normalizeEvent(newEvent)]);
     setActiveEventId(newEvent.id);
+    setRoomForEvent(null);
     setScreen("eventDashboard");
+  };
+
+  // « Créer un BibaRoom » sur la fiche d'un événement privé : l'écran de création s'ouvre pré-rempli (titre et jour de l'événement, son Lieu s'il est dans le répertoire, et les Bibax qui ont répondu
+  // « On Fire ! » ou « Rappel », invités comme d'habitude) ; tout se modifie. Si la liste des invités ne peut pas se lire, l'écran s'ouvre sans invités.
+  const startRoomForPrivateEvent = async (event) => {
+    const guests = await loadPrivateEventGuests(event.id);
+    const yes = new Set((guests || []).filter((g) => g.level === 1 || g.level === 2).map((g) => g.userId));
+    const invited = bibros.filter((b) => b.userId && yes.has(b.userId)).map((b) => ({ userId: b.userId, code: b.code, name: capitalizeFirst(b.alias || b.name) }));
+    const day = event.startsAt;
+    const dayISO = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    setRoomForEvent({
+      eventId: event.id,
+      prefill: { name: event.title, date: dayISO, venueId: event.venueId || null, venueName: event.venue ? event.venue.name : "", invited },
+    });
+    setScreen("newSalonEvent");
   };
 
   // `publishToPulse` : carte « Arrivée dans un BibaRoom » dans BibaPulse (visible par les relations de la personne seulement). Vrai par défaut : c'est le cas
@@ -1445,6 +1466,8 @@ export default function App() {
   const [searchInitialTab, setSearchInitialTab] = useState("lieux");
   // Fiche d'un événement à ouvrir dès l'arrivée sur BibaCal (touche sur une notification de rappel) ; BibaCal le remet à vide une fois l'ouverture tentée.
   const [calOpenEventId, setCalOpenEventId] = useState(null);
+  // BibaRoom créé depuis la fiche d'un événement privé (SQL 32, décidé par Mehdi le 2026-12-25) : { eventId, prefill } tant que l'écran de création pré-rempli est ouvert, sinon null.
+  const [roomForEvent, setRoomForEvent] = useState(null);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
   const [focusPulseEntry, setFocusPulseEntry] = useState(null);
   // Cartes BibaPulse d'où l'on a ouvert une fiche (produit, lieu, marque, producteur, profil), en pile : chaque élément est
@@ -2456,7 +2479,10 @@ export default function App() {
             {screen === "sessionHub" && (
               <SessionHubScreen
                 onBack={() => setScreen("home")}
-                goToNewSalon={() => setScreen("newSalonEvent")}
+                goToNewSalon={() => {
+                  setRoomForEvent(null);
+                  setScreen("newSalonEvent");
+                }}
                 goToJoinSalon={() => setScreen("joinSalon")}
                 goToBibArena={() => {}}
                 goToBibaSolo={() => {
@@ -2500,9 +2526,20 @@ export default function App() {
             )}
             {screen === "newSalonEvent" && (
               <NewEventScreen
+                key={roomForEvent ? roomForEvent.eventId : "new"}
                 mode={screen === "newSalonEvent" ? "salon" : "solo"}
-                onCreate={createEvent}
-                onCancel={() => setScreen("sessionHub")}
+                onCreate={(name, currency, date, jeton, venueId, mode, participants, clubId, invited, publish) => createEvent(name, currency, date, jeton, venueId, mode, participants, clubId, invited, publish, roomForEvent ? roomForEvent.eventId : null)}
+                prefill={roomForEvent ? roomForEvent.prefill : null}
+                onCancel={() => {
+                  // Créé depuis la fiche d'un événement privé : on y revient ; sinon, comme d'habitude, au hub des sessions.
+                  if (roomForEvent) {
+                    setCalOpenEventId(roomForEvent.eventId);
+                    setRoomForEvent(null);
+                    setScreen("bibaCal");
+                  } else {
+                    setScreen("sessionHub");
+                  }
+                }}
                 venues={myFavoriteVenues}
                 onResolvePublicVenue={(publicVenueOrDraft) => publicVenueOrDraft}
                 bibros={bibros}
@@ -2995,6 +3032,10 @@ export default function App() {
                 onOpenBibaxProfile={(code) => openBibaxProfile(code, "bibaCal")}
                 openEventId={calOpenEventId}
                 onOpenEventHandled={() => setCalOpenEventId(null)}
+                myRoomCodes={events.filter((e) => e.salonCode).map((e) => e.salonCode)}
+                onCreateRoom={startRoomForPrivateEvent}
+                // Ouvrir ou rejoindre : comme avec le code ; sans carte « Arrivée dans un BibaRoom » (elle montrerait le titre d'un événement privé aux relations de la personne).
+                onOpenRoom={(code) => joinSalon(code, { publishToPulse: false })}
                 defaultView={profile.bibacalDefaultView}
                 defaultRadiusKm={profile.bibacalDefaultRadiusKm}
                 rememberRadius={profile.bibacalRadiusFollow}

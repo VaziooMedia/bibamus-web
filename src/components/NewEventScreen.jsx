@@ -12,25 +12,28 @@ import { capitalizeFirst, todayISO } from "../utils.js";
 import { loadMyClubs } from "../data/sharedDirectories.js";
 import { venuePillStyle, VENUE_PILL_AVATAR } from "./PillTabs.jsx";
 
-export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, venues = [], onResolvePublicVenue, bibros = [], myUserId }) {
-  const [name, setName] = useState("");
+// `prefill` (facultatif, BibaRoom créé depuis la fiche d'un événement privé, décidé par Mehdi le 2026-12-25) : { name (le titre de l'événement), date (son jour, AAAA-MM-JJ), venueId et venueName (son Lieu, seulement
+// si c'est un Lieu du répertoire), invited ([{ userId, code, name }] : les Bibax « On Fire ! » ou « Rappel », qui reçoivent l'invitation habituelle et peuvent être retirés avant de créer) }.
+// Tout se modifie comme d'habitude ; la case « Publier dans BibaPulse » démarre décochée (une carte de lancement montrerait le titre d'un événement privé aux relations de l'organisateur).
+export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, venues = [], onResolvePublicVenue, bibros = [], myUserId, prefill = null }) {
+  const [name, setName] = useState(prefill ? prefill.name || "" : "");
   const [currency, setCurrency] = useState("euro");
-  const [date, setDate] = useState(todayISO());
+  const [date, setDate] = useState(prefill && prefill.date ? prefill.date : todayISO());
   const [jetonUnitValue, setJetonUnitValue] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [selectedVenueId, setSelectedVenueId] = useState(null);
+  const [selectedVenueId, setSelectedVenueId] = useState(prefill && prefill.venueId ? prefill.venueId : null);
   const [eventMode, setEventMode] = useState("tournees");
   const [participants, setParticipants] = useState([]);
   // Bibax choisis dans « Participants » d'un BibaRoom : ils reçoivent une vraie invitation (et un push)
   // une fois le salon créé, comme depuis le tableau de bord de l'event. Un événement solo, lui, n'a pas
   // de salon : le nom choisi y reste un simple nom.
-  const [invitedBibros, setInvitedBibros] = useState([]);
+  const [invitedBibros, setInvitedBibros] = useState(prefill && Array.isArray(prefill.invited) ? prefill.invited : []);
   const [myClubs, setMyClubs] = useState(null);
   const [selectedClubId, setSelectedClubId] = useState(null);
   const [directoryOpenCount, setDirectoryOpenCount] = useState(0);
   // Carte « Lancement d'un BibaRoom » dans BibaPulse (visible par les relations de l'organisateur seulement) : cochée par défaut, BibaRoom seulement.
-  const [publishToPulse, setPublishToPulse] = useState(true);
+  const [publishToPulse, setPublishToPulse] = useState(!prefill);
 
   const isSalon = screenKind === "salon";
   const canCreate = name.trim().length > 0;
@@ -43,7 +46,7 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
   // Le titre de la session est librement modifiable — sans ce repère, personnaliser le titre
   // faisait perdre toute trace visible du lieu réellement lié.
   const linkedVenueLabel =
-    selectedVenueId === "@home" ? "@Home" : selectedVenueId === "@event" ? "@Event" : selectedVenueId ? venues.find((v) => v.id === selectedVenueId)?.name : null;
+    selectedVenueId === "@home" ? "@Home" : selectedVenueId === "@event" ? "@Event" : selectedVenueId ? venues.find((v) => v.id === selectedVenueId)?.name || (prefill && prefill.venueId === selectedVenueId ? prefill.venueName : null) : null;
 
   const pickVenue = (venue) => {
     if (selectedVenueId === venue.id) {
@@ -167,6 +170,7 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
           placeholder="Titre de la session"
           style={{
             flex: 1,
+            minWidth: 0,
             padding: "13px 14px",
             borderRadius: "10px",
             border: `2px solid ${COLORS.paperAlt}`,
