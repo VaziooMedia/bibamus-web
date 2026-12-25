@@ -19,9 +19,10 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { BibaCalMap } from "./BibaCalMap.jsx";
+import { PrivateEventForm } from "./PrivateEventForm.jsx";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
 import { notify } from "./MessageToast.jsx";
 import { ProfileNavContext } from "../contexts.js";
@@ -65,7 +66,11 @@ function EventRow({ event, categoryList, now, last, onClick }) {
     >
       <EntityAvatar photoUrl={event.venue.profilePhotoUrl} photoEmoji={event.venue.avatarEmoji} size={44} />
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: "14.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</span>
+        {/* Un événement privé porte un petit cadenas gris devant son titre (décidé par Mehdi le 2026-12-24). */}
+        <span style={{ display: "flex", alignItems: "center", gap: event.isPrivate ? "5px" : 0, fontSize: "14.5px", fontWeight: 700 }}>
+          {event.isPrivate && <span data-event-row-lock style={{ display: "flex", flexShrink: 0 }}><NavIcon name="lock" size={13} color={COLORS.inkSoft} /></span>}
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</span>
+        </span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{where}</span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px", overflowWrap: "anywhere" }}>
           <span style={{ color: COLORS.amber, fontWeight: 700 }}>{!hasEndHour(event) ? timeModeText(event) : started ? "En cours" : formatTime(event.startsAt)}</span>
@@ -405,6 +410,27 @@ function EventImage({ url }) {
   );
 }
 
+// La bande 3:1 d'un événement privé (décidé par Mehdi le 2026-12-24 : un événement public sans image n'affiche rien, mais une fiche privée aurait l'air nue) : toujours là, composée dans l'ordre
+// (1) de l'image de l'événement, sinon (2) de la photo de couverture du Lieu choisi, sinon (3) d'un dégradé sobre pris dans une petite palette (toujours le même pour un même événement) avec un cadenas en filigrane.
+function PrivateEventBand({ event }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const [coverFailed, setCoverFailed] = useState(false);
+  const cover = event.venue && event.venue.coverPhotoUrl;
+  const photo = event.imageUrl && !imageFailed ? event.imageUrl : cover && !coverFailed ? cover : null;
+  const band = privateEventBand(event.id);
+  return (
+    <div data-private-band={photo ? "photo" : "color"} style={{ position: "relative", width: "100%", aspectRatio: "3 / 1", margin: "4px 0 12px", borderRadius: "12px", overflow: "hidden", background: `linear-gradient(135deg, ${band.from}, ${band.to})` }}>
+      {photo ? (
+        <img src={photo} alt="" onError={() => (event.imageUrl && !imageFailed ? setImageFailed(true) : setCoverFailed(true))} style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
+      ) : (
+        <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.16 }}>
+          <NavIcon name="lock" size={64} color={COLORS.chalkWhite} />
+        </span>
+      )}
+    </div>
+  );
+}
+
 // `onOpenProfile(code)` (facultatif) : ouvre le profil d'un participant ; sans lui, les lignes de la liste des participants ne sont pas cliquables.
 // `participantsOpenAtStart` : la liste des participants est déjà ouverte (retour d'un profil).
 export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue, onOpenProfile = null, participantsOpenAtStart = false }) {
@@ -468,9 +494,16 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
       <div style={{ width: "100%", maxWidth: "480px", minHeight: "100%", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
           <PageHeader onBack={onClose} />
-          <EventImage key={event.imageUrl || ""} url={event.imageUrl} />
+          {event.isPrivate ? <PrivateEventBand key={event.id} event={event} /> : <EventImage key={event.imageUrl || ""} url={event.imageUrl} />}
           <div style={{ margin: "4px 0 16px" }}>
-            <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", lineHeight: 1.15, margin: 0, overflowWrap: "anywhere" }}>{event.title}</h1>
+            <h1 style={{ display: event.isPrivate ? "flex" : "block", alignItems: "flex-start", gap: "8px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", lineHeight: 1.15, margin: 0, overflowWrap: "anywhere" }}>
+              {event.isPrivate && (
+                <span data-event-lock style={{ display: "flex", paddingTop: "2px", flexShrink: 0 }}>
+                  <NavIcon name="lock" size={19} color={COLORS.inkSoft} />
+                </span>
+              )}
+              <span style={{ minWidth: 0 }}>{event.title}</span>
+            </h1>
             {(categoryNames.length > 0 || started) && (
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px" }}>
                 {categoryNames.map((name) => (
@@ -494,7 +527,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           </div>
 
           {/* Un lieu de BibAtlas ouvre sa fiche ; un « autre endroit » (nom, commune, adresse) n'en a pas : même cadre, sans flèche ni clic. */}
-          {venue.isPlace ? (
+          {venue.isPlace && !(venue.name || venue.city || placeAddress) ? null : venue.isPlace ? (
             <div data-event-place style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", margin: "10px 0", background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box", color: COLORS.ink }}>
               {bigVenueAvatar(<SalonAvatar event={{ venueId: "@event" }} venue={null} size={VENUE_AVATAR_SIZE} />)}
               <span style={{ flex: 1, minWidth: 0 }}>
@@ -520,7 +553,8 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
             </button>
           )}
 
-          <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
+          {/* La participation des événements privés vient avec les invitations (SQL 24). */}
+          {!event.isPrivate && <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />}
 
           {event.description && <p style={{ margin: "0 0 18px", fontSize: "14px", lineHeight: 1.5, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{event.description}</p>}
 
@@ -535,7 +569,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
               Plus d'infos
             </a>
           )}
-          {myBibroCode && (
+          {myBibroCode && !event.isPrivate && (
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "14px" }}>
               <button type="button" data-event-menu title="Plus d'options" aria-label="Plus d'options" onClick={() => setMenuOpen(true)} style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", alignItems: "center" }}>
                 <NavIcon name="dots" size={26} color={COLORS.inkSoft} />
@@ -611,11 +645,27 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   const [opened, setOpened] = useState(profileReturnEvent);
   const [reopenParticipants, setReopenParticipants] = useState(!!profileReturnEvent);
   const firstLoad = useRef(true);
+  // Mes événements privés (créés par moi ; invitations au SQL 24) : lus sans rayon, indépendamment du point de départ (décidé par Mehdi le 2026-12-24 ; cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md).
+  // Ils s'affichent dans la liste sous « Tout » seulement, jamais sur la carte. Tant que le SQL 23 n'est pas lancé la lecture échoue : la liste n'en parle pas.
+  const [privateEvents, setPrivateEvents] = useState(restored && restored.privateEvents ? restored.privateEvents : []);
+  const [privateTick, setPrivateTick] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const { myBibroCode } = useContext(ProfileNavContext);
+  useEffect(() => {
+    if (!myBibroCode) return undefined;
+    let cancelled = false;
+    loadMyPrivateEvents().then((res) => {
+      if (!cancelled && !res.error) setPrivateEvents(res.events);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [myBibroCode, privateTick]);
   // Arrivée depuis une notification de rappel : la fiche de l'événement s'ouvre toute seule (une fois). Un événement retiré ou illisible le dit, en une ligne.
   useEffect(() => {
     if (!openEventId) return undefined;
     let cancelled = false;
-    loadEventById(openEventId).then((event) => {
+    (openEventId.startsWith("pevent-") ? loadPrivateEventById(openEventId) : loadEventById(openEventId)).then((event) => {
       if (cancelled) return;
       if (event) setOpened(event);
       else notify("Cet événement n'est plus disponible.", "error");
@@ -632,8 +682,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   }, []);
 
   useEffect(() => {
-    save({ origin, radiusKm, category, events, commune, view, period });
-  }, [origin, radiusKm, category, events, commune, view, period]);
+    save({ origin, radiusKm, category, events, commune, view, period, privateEvents });
+  }, [origin, radiusKm, category, events, commune, view, period, privateEvents]);
 
   // La position de l'appareil n'est jamais demandée en silence : seul le cas « déjà accordée » la lit tout de suite (aucune fenêtre de demande ne s'ouvre).
   useEffect(() => {
@@ -722,14 +772,30 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   const categoryChips = [{ key: "all", label: "Tout" }, ...categoryList.map((c) => ({ key: c.code, label: c.fr }))];
   const activeCategory = categoryChips.some((c) => c.key === category) ? category : "all";
   const shown = all.filter((e) => activeCategory === "all" || e.categories.includes(activeCategory));
-  const groups = groupEventsByDay(shown, now);
+  // Les événements privés se rangent dans la même liste, par jour et par heure, sous « Tout » seulement ; la carte, elle, n'en montre jamais.
+  const privateShown = activeCategory === "all" ? privateEvents : [];
+  const groups = groupEventsByDay(privateShown.length > 0 ? [...shown, ...privateShown].sort((a, b) => a.startsAt - b.startsAt) : shown, now);
+  const renderGroups = (list) =>
+    list.map((group) => (
+      <div key={group.key} data-cal-day={group.key} style={{ marginBottom: "8px" }}>
+        {/* Le jour est surligné en vert très léger sur toute la ligne, sans trait dessous (décidé par Mehdi le 2026-12-24 : « mettre les jours en avant »). */}
+        <BlockTitle style={{ marginBottom: "4px", fontSize: "14px", alignItems: "center", padding: "7px 10px", borderBottom: "none", borderRadius: "6px", background: `${COLORS.amber}24` }}>
+          {group.title}
+        </BlockTitle>
+        {group.events.map((ev, i) => (
+          <EventRow key={ev.id} event={ev} categoryList={categoryList} now={now} last={i === group.events.length - 1} onClick={() => setOpened(ev)} />
+        ))}
+      </div>
+    ));
 
   const noteStyle = { whiteSpace: "pre-line", fontSize: "13px", color: COLORS.inkSoft, margin: "0 0 12px" };
 
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 18px 0" }}>
+      {/* Créer un événement privé (décidé par Mehdi le 2026-12-25) : un « + » rond plein (vert fluo, signe foncé, comme le « + » d'ajout de Mes Bibros) au bout de la ligne du titre, pour les comptes connectés.
+          La bascule Liste | Carte passe sur sa propre ligne, sous le titre : à 340 px la ligne du titre n'a pas la place pour les deux. */}
+      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: origin ? "4px 0 12px 0" : "4px 0 18px 0" }}>
         <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
           <NavIcon name="calendar" size={22} color={COLORS.amber} />
         </span>
@@ -737,28 +803,40 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
           <span style={{ color: COLORS.ink }}>Biba</span>
           <span style={{ color: COLORS.amber }}>Cal</span>
         </h1>
-        {origin && (
-          <div role="group" aria-label="Affichage" data-cal-view-toggle style={{ marginLeft: "auto", display: "flex", padding: "2px", borderRadius: "999px", border: `2px solid ${COLORS.paperAlt}` }}>
-            {CAL_VIEWS.map((v) => (
-              <button
-                key={v.key}
-                type="button"
-                data-cal-view={v.key}
-                aria-pressed={view === v.key}
-                onClick={() => {
-                  viewTouched.current = true;
-                  setView(v.key);
-                  // « Reprendre le dernier affichage sélectionné » : ce choix devient l'affichage par défaut du compte.
-                  if (rememberView && onRememberView && v.key !== normalizeCalView(defaultView)) onRememberView(v.key);
-                }}
-                style={{ border: "none", borderRadius: "999px", padding: "5px 12px", fontSize: "12px", fontWeight: 700, cursor: "pointer", background: view === v.key ? COLORS.amber : "transparent", color: view === v.key ? COLORS.paper : COLORS.inkSoft }}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
+        {myBibroCode && (
+          <button
+            type="button"
+            data-cal-create-private
+            title="Créer un événement privé"
+            aria-label="Créer un événement privé"
+            onClick={() => setCreating(true)}
+            style={{ marginLeft: "auto", flexShrink: 0, width: "34px", height: "34px", padding: 0, borderRadius: "50%", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+          >
+            <NavIcon name="plus" size={18} color={COLORS.paper} />
+          </button>
         )}
       </div>
+      {origin && (
+        <div role="group" aria-label="Affichage" data-cal-view-toggle style={{ alignSelf: "flex-start", display: "flex", padding: "2px", borderRadius: "999px", border: `2px solid ${COLORS.paperAlt}`, marginBottom: "14px" }}>
+          {CAL_VIEWS.map((v) => (
+            <button
+              key={v.key}
+              type="button"
+              data-cal-view={v.key}
+              aria-pressed={view === v.key}
+              onClick={() => {
+                viewTouched.current = true;
+                setView(v.key);
+                // « Reprendre le dernier affichage sélectionné » : ce choix devient l'affichage par défaut du compte.
+                if (rememberView && onRememberView && v.key !== normalizeCalView(defaultView)) onRememberView(v.key);
+              }}
+              style={{ border: "none", borderRadius: "999px", padding: "5px 12px", fontSize: "12px", fontWeight: 700, cursor: "pointer", background: view === v.key ? COLORS.amber : "transparent", color: view === v.key ? COLORS.paper : COLORS.inkSoft }}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {!origin && (
         <div data-cal-origin-chooser style={{ marginBottom: "16px" }}>
@@ -803,6 +881,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
         </div>
       )}
 
+      {!origin && privateEvents.length > 0 && <div data-cal-private-only>{renderGroups(groupEventsByDay(privateEvents, now))}</div>}
+
       {origin && (
         <>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "10px" }}>
@@ -836,7 +916,7 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
               </PrimaryButton>
             </div>
           )}
-          {events !== null && all.length === 0 && (
+          {events !== null && all.length === 0 && privateShown.length === 0 && (
             <p data-cal-empty style={noteStyle}>{radiusKm >= CAL_RADIUS.max ? "Aucun event près de toi pour l'instant." : "Aucun event près de toi pour l'instant.\nÉlargis le rayon pour en voir plus."}</p>
           )}
           {events !== null && all.length > 0 && shown.length === 0 && <p data-cal-empty style={noteStyle}>Aucun event dans cette catégorie.</p>}
@@ -849,21 +929,23 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
             )
           )}
 
-          {view === "list" && groups.map((group) => (
-            <div key={group.key} data-cal-day={group.key} style={{ marginBottom: "8px" }}>
-              {/* Le jour est surligné en vert très léger sur toute la ligne, sans trait dessous (décidé par Mehdi le 2026-12-24 : « mettre les jours en avant »). */}
-              <BlockTitle style={{ marginBottom: "4px", fontSize: "14px", alignItems: "center", padding: "7px 10px", borderBottom: "none", borderRadius: "6px", background: `${COLORS.amber}24` }}>
-                {group.title}
-              </BlockTitle>
-              {group.events.map((ev, i) => (
-                <EventRow key={ev.id} event={ev} categoryList={categoryList} now={now} last={i === group.events.length - 1} onClick={() => setOpened(ev)} />
-              ))}
-            </div>
-          ))}
+          {view === "list" && renderGroups(groups)}
         </>
       )}
 
       <PageFooterNav onBack={onBack} />
+
+      {creating && (
+        <PrivateEventForm
+          onClose={() => setCreating(false)}
+          onCreated={async (id) => {
+            setCreating(false);
+            setPrivateTick((t) => t + 1);
+            const created = await loadPrivateEventById(id);
+            if (created) setOpened(created);
+          }}
+        />
+      )}
 
       {opened && (
         <EventDetailOverlay

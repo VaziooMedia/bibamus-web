@@ -453,3 +453,137 @@ export async function respondEventReminder(notificationId, action) {
   if (error.code === "P0002") return { error: "gone" };
   return { error: "failed" };
 }
+
+/* ---------------- ÉVÉNEMENTS PRIVÉS (SQL 23 : tables fermées `private_events` et `private_event_invitees`) ----------------
+   Décidé par Mehdi le 2026-12-24 (cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md) : un compte crée un événement privé (anniversaire, soirée entre amis…) ; seuls son créateur et ses invités le voient.
+   Il n'entre JAMAIS dans `events_directory` ni dans `get_nearby_events` : tout passe par `create_private_event`, `get_my_private_events` et `get_private_event` (aucune lecture directe).
+   Étape 1 (SQL 23) : le créateur seul ; les invitations viennent au SQL 24. Un événement privé a la même forme qu'un événement public (la liste et la fiche le lisent pareil),
+   avec `isPrivate: true`, `isMine`, `status` (« active » ou « cancelled »), `createdBy` et `myLevel`. Il n'a pas de catégorie, pas de lien, pas de distance. */
+
+export const PRIVATE_EVENT_LIMITS = { title: 80, description: 1000, place: 200 };
+
+// L'heure de Bruxelles d'une date « AAAA-MM-JJ » et d'une heure « HH:MM » saisies dans les champs de l'écran : rend le Date (instant) correspondant, ou null si la saisie est incomplète.
+// Le décalage de Bruxelles (heure d'hiver ou d'été) se lit sur l'instant calculé, deux passes suffisent autour des changements d'heure ; une heure qui n'existe pas (le saut du printemps) est avancée d'une heure.
+const zoneTimeParts = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const zoneOffsetMs = (instant) => {
+  const parts = Object.fromEntries(zoneTimeParts.formatToParts(instant).map((p) => [p.type, p.value]));
+  const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute));
+  return asUtc - Math.floor(instant.getTime() / 60000) * 60000;
+};
+export function brusselsDateTime(dateText, timeText) {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText || "");
+  const t = /^(\d{2}):(\d{2})$/.exec(timeText || "");
+  if (!d || !t) return null;
+  const wall = Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(t[1]), Number(t[2]));
+  let instant = new Date(wall - zoneOffsetMs(new Date(wall)));
+  instant = new Date(wall - zoneOffsetMs(instant));
+  return Number.isNaN(instant.getTime()) ? null : instant;
+}
+
+// La date du jour à Bruxelles, au format des champs « date » (« AAAA-MM-JJ »).
+export const todayInputDate = (now = new Date()) => dayKey(now);
+
+// La bande d'un événement privé sans image ni couverture de lieu (la fiche montre toujours une bande 3:1 ; décidé par Mehdi le 2026-12-24) : un dégradé sobre pris dans une petite palette,
+// toujours le même pour un même événement (choisi d'après son identifiant). Rien n'est envoyé ni stocké : l'app le dessine. Rend { from, to } (deux couleurs).
+const PRIVATE_BAND_PALETTE = [
+  { from: "#123A2A", to: "#0B1B2E" },
+  { from: "#0F3A4A", to: "#0B1B2E" },
+  { from: "#3A1840", to: "#0B1B2E" },
+  { from: "#3A2A12", to: "#0B1B2E" },
+  { from: "#1C2F5A", to: "#0B1B2E" },
+  { from: "#3A1226", to: "#0B1B2E" },
+];
+export function privateEventBand(eventId) {
+  let hash = 0;
+  for (const ch of String(eventId || "")) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return PRIVATE_BAND_PALETTE[hash % PRIVATE_BAND_PALETTE.length];
+}
+
+// Un événement privé (ligne de `get_my_private_events` / `get_private_event`) sans son lieu. Un lieu écrit à la main devient un faux lieu (`place`), comme un « autre endroit » public ;
+// sans lieu du tout, le faux lieu est vide (la fiche n'affiche alors pas de cadre du lieu).
+function rowToPrivateEvent(row) {
+  const placeText = typeof row.place_text === "string" ? row.place_text.trim() : "";
+  return {
+    id: row.id,
+    venueId: row.venue_id || null,
+    place: row.venue_id ? null : { id: null, isPlace: true, name: placeText, streetName: "", streetNumber: "", postalCode: "", city: "", village: null, country: "Belgique", profilePhotoUrl: null, avatarEmoji: null },
+    placeText,
+    title: row.title,
+    description: row.description || "",
+    categories: [],
+    startsAt: new Date(row.starts_at),
+    endsAt: row.ends_at ? new Date(row.ends_at) : null,
+    timeMode: "hours",
+    linkUrl: "",
+    imageUrl: row.image_url || null,
+    organizer: "",
+    distanceMeters: null,
+    lat: typeof row.lat === "number" ? row.lat : null,
+    lng: typeof row.lng === "number" ? row.lng : null,
+    isPrivate: true,
+    isMine: !!row.is_mine,
+    createdBy: row.created_by,
+    status: row.status === "cancelled" ? "cancelled" : "active",
+    myLevel: readLevel(row.my_level),
+  };
+}
+
+// Donne leur lieu à des événements privés (le lieu de BibAtlas relu par `loadVenuesByIds`) ; un événement dont le lieu ne se laisse pas relire garde son texte (ou rien) : il n'est jamais écarté.
+async function withPrivateVenues(events) {
+  const venueIds = events.filter((e) => e.venueId).map((e) => e.venueId);
+  const venues = venueIds.length > 0 ? await loadVenuesByIds(venueIds) : [];
+  const venueById = new Map(venues.map((v) => [v.id, v]));
+  return events.map((e) => {
+    const emptyPlace = { id: null, isPlace: true, name: e.placeText || "", streetName: "", streetNumber: "", postalCode: "", city: "", village: null, country: "Belgique", profilePhotoUrl: null, avatarEmoji: null };
+    return { ...e, venue: e.place || venueById.get(e.venueId) || emptyPlace };
+  });
+}
+
+// Mes événements privés à venir (créés ou reçus), du plus proche au plus lointain, sans rayon. Rend { events, error }. Tant que le SQL 23 n'est pas lancé, la lecture échoue : { events: [], error: true } (la liste n'en parle pas).
+export async function loadMyPrivateEvents({ limit = 100 } = {}) {
+  const { data, error } = await supabase.rpc("get_my_private_events", { p_limit: limit });
+  if (error) {
+    console.error("loadMyPrivateEvents:", error);
+    return { events: [], error: true };
+  }
+  return { events: await withPrivateVenues((data || []).map(rowToPrivateEvent)), error: false };
+}
+
+// La fiche d'un événement privé par son identifiant : l'événement, ou null s'il n'existe pas, si je n'y suis pas invité ou si la lecture échoue.
+export async function loadPrivateEventById(eventId) {
+  if (!eventId) return null;
+  const { data, error } = await supabase.rpc("get_private_event", { p_id: eventId });
+  if (error) {
+    console.error("loadPrivateEventById:", error);
+    return null;
+  }
+  const row = (data || [])[0];
+  if (!row) return null;
+  return (await withPrivateVenues([rowToPrivateEvent(row)]))[0];
+}
+
+// Crée un événement privé. `input` : { title, description, startsAt (Date), endsAt (Date ou null), venueId (ou null), placeText (ou "") }.
+// Rend { id } ou { error } : "title" (titre vide ou trop long), "text" (description ou lieu trop longs), "dates" (début manquant ou fin avant le début), "ended" (déjà terminé), "limit" (déjà 20 à venir),
+// "venue" (lieu introuvable), "login" (pas connecté) ou "failed".
+export async function createPrivateEvent(input) {
+  const { data, error } = await supabase.rpc("create_private_event", {
+    p_title: input.title,
+    p_description: input.description || null,
+    p_starts_at: input.startsAt ? input.startsAt.toISOString() : null,
+    p_ends_at: input.endsAt ? input.endsAt.toISOString() : null,
+    p_venue_id: input.venueId || null,
+    p_place_text: input.placeText || null,
+  });
+  if (!error) return { id: data };
+  console.error("createPrivateEvent:", error);
+  if (error.code === "28000") return { error: "login" };
+  if (error.code === "P0002") return { error: "venue" };
+  if (error.code === "P0001") return { error: /20/.test(error.message || "") ? "limit" : "ended" };
+  if (error.code === "22023") {
+    const message = error.message || "";
+    if (/Titre/.test(message)) return { error: "title" };
+    if (/Description|lieu/.test(message)) return { error: "text" };
+    return { error: "dates" };
+  }
+  return { error: "failed" };
+}
