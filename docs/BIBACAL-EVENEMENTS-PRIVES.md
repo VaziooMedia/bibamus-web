@@ -1,7 +1,7 @@
 # BibaCal : événements privés créés par les utilisateurs (CADRAGE)
 
-> **Statut : cadrage, rien n'est construit, aucun SQL n'est écrit.** À valider par Mehdi avant de toucher à la base.
-> Dernière mise à jour : 2026-12-24 (**troisième tour : lecture de « système d'invitation » confirmée, le créateur voit aussi les invités sans réponse, les événements privés terminés sont supprimés 30 jours après leur fin avec leurs images**) ; 2026-12-24 (**deuxième tour de décisions de Mehdi** : le lieu est visible de tous les invités, 300 invités au plus, le créateur voit les « Nope ! », image de 1200 × 400 comme les événements publics avec un repli quand il n'y en a pas) ; 2026-12-24 (cadrage rédigé après les trois « ok » de Mehdi : invités = ses Bibax ou un de ses BibaClub, affichage dans la même liste avec un petit cadenas, jamais sur la carte des autres).
+> **Statut : cadrage ; le SQL 23 (étape 1) est écrit, testé en local et LANCÉ par Mehdi le 2026-12-25 (8 contrôles conformes) ; rien n'est construit côté app.** Les écarts avec les propositions ci-dessous sont listés à « Ce que le SQL 23 change au cadrage ».
+> Dernière mise à jour : 2026-12-25 (**SQL 23 écrit, testé en local et LANCÉ par Mehdi, 8 contrôles conformes** ; voir `DATABASE.md` et « Ce que le SQL 23 change au cadrage ») ; 2026-12-24 (**troisième tour : lecture de « système d'invitation » confirmée, le créateur voit aussi les invités sans réponse, les événements privés terminés sont supprimés 30 jours après leur fin avec leurs images**) ; 2026-12-24 (**deuxième tour de décisions de Mehdi** : le lieu est visible de tous les invités, 300 invités au plus, le créateur voit les « Nope ! », image de 1200 × 400 comme les événements publics avec un repli quand il n'y en a pas) ; 2026-12-24 (cadrage rédigé après les trois « ok » de Mehdi : invités = ses Bibax ou un de ses BibaClub, affichage dans la même liste avec un petit cadenas, jamais sur la carte des autres).
 
 ## Ce que Mehdi a décidé (2026-12-24)
 
@@ -22,6 +22,14 @@ Troisième tour (Mehdi, 2026-12-24) :
 - **« Oui »** à la lecture retenue : tous les invités voient le lieu dès l'invitation.
 - **« Oui »** : le créateur voit aussi **les invités sans réponse**, en plus des « Nope ! ».
 - **« Oui, on les supprime »** : **un événement privé terminé est supprimé 30 jours après sa fin, avec son image** (tâche planifiée, comme `event-reminders`).
+
+## Ce que le SQL 23 change au cadrage (2026-12-25)
+
+- **`via_club_id` n'est pas dans le SQL 23** : elle sera ajoutée au script 25 avec sa clé vers les BibaClub (le type de leur identifiant se vérifiera à ce moment-là).
+- **La création n'accepte aucune image** : `image_url` existe mais reste vide jusqu'au script 26. Sinon un créateur aurait pu faire charger à ses invités une image venue d'un site de son choix (leur adresse serait vue par ce site) ; la table n'accepte donc qu'une adresse du dossier `private-event-images`.
+- **Choix ajoutés** (à corriger si tu veux autre chose) : texte du lieu limité à 200 caractères ; le plafond de 20 événements à venir ne compte que les événements actifs et pas encore terminés (annulé ou terminé = libère une place) ; un événement sans heure de fin dure 6 heures (comme les événements publics) pour savoir s'il est terminé ; création refusée si l'événement est déjà terminé.
+- **Lecture** : `get_my_private_events` et `get_private_event` lisent déjà à travers la table des invités (créateur ou invité) : le script 24 n'aura pas à les refaire. Un événement d'un compte bloqué (dans un sens ou dans l'autre) n'est ni listé ni lisible ; un « Nope ! » disparaît de la liste mais la fiche reste lisible ; un événement annulé reste listé jusqu'à sa fin.
+- **Suppression 30 jours après la fin** : pas dans le SQL 23, elle viendra avec les images (script 26), pour supprimer lignes et fichiers ensemble.
 
 ## Principe : une table à part, jamais dans `events_directory`
 
@@ -79,4 +87,4 @@ Autres règles proposées : **20 événements à venir créés au plus par perso
 ## Questions encore ouvertes
 
 1. **Le repli sans image** (couverture du Lieu, sinon bande de couleur avec cadenas) : à valider sur capture, à l'étape 1.
-2. **Lancer l'écriture du SQL 23** (les deux tables, création et lecture de ses propres événements) : en attente de la réponse de Mehdi.
+2. **SQL 23** dans Supabase (les deux tables, création et lecture de ses propres événements) : LANCÉ par Mehdi le 2026-12-25, 8 contrôles conformes. Prochaine étape : l'app (créer et voir ses événements, avec le repli de la bande de couleur).
