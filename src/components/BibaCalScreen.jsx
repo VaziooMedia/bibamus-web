@@ -758,7 +758,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
       <div style={{ width: "100%", maxWidth: "480px", minHeight: "100%", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
           <PageHeader onBack={onClose} />
-          {event.isPrivate ? <PrivateEventBand key={event.id} event={event} /> : <EventImage key={event.imageUrl || ""} url={event.imageUrl} />}
+          {event.isPrivate ? <PrivateEventBand key={`${event.id}|${event.imageUrl || ""}`} event={event} /> : <EventImage key={event.imageUrl || ""} url={event.imageUrl} />}
           <div style={{ margin: "4px 0 16px" }}>
             <div style={{ display: "flex", alignItems: "flex-start", gap: "4px" }}>
               <h1 style={{ flex: 1, minWidth: 0, display: event.isPrivate ? "flex" : "block", alignItems: "flex-start", gap: "8px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", lineHeight: 1.15, margin: 0, overflowWrap: "anywhere" }}>
@@ -885,9 +885,11 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
         <PrivateEventForm
           event={event}
           onClose={() => setEditing(false)}
-          onSaved={() => {
+          onSaved={({ imageFailed = false } = {}) => {
             setEditing(false);
             if (onEventChange) onEventChange();
+            // Les modifications sont enregistrées, seul le changement d'image a échoué : on le dit, et on peut réessayer avec le crayon.
+            if (imageFailed) notify("Les modifications sont enregistrées mais l'image n'a pas pu l'être.\nTu peux réessayer avec le crayon.");
           }}
         />
       )}
@@ -1232,13 +1234,15 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
       {creating && (
         <PrivateEventForm
           onClose={() => setCreating(false)}
-          onCreated={async (id, { inviteFailed = false } = {}) => {
+          onCreated={async (id, { inviteFailed = false, imageFailed = false } = {}) => {
             setCreating(false);
             setPrivateTick((t) => t + 1);
             const created = await loadPrivateEventById(id);
             if (created) setOpened(created);
-            // L'événement existe, seules les invitations ont échoué : on le dit, et on peut inviter depuis la fiche.
-            if (inviteFailed) notify("L'événement est créé mais les invitations n'ont pas pu partir.\nTu peux inviter depuis la fiche.");
+            // L'événement existe, seules l'image ou les invitations ont échoué : on le dit ; on peut inviter depuis la fiche et remettre l'image avec le crayon.
+            if (imageFailed && inviteFailed) notify("L'événement est créé mais l'image et les invitations n'ont pas pu partir.\nTu peux les ajouter depuis la fiche.");
+            else if (imageFailed) notify("L'événement est créé mais l'image n'a pas pu être ajoutée.\nTu peux la remettre avec le crayon.");
+            else if (inviteFailed) notify("L'événement est créé mais les invitations n'ont pas pu partir.\nTu peux inviter depuis la fiche.");
           }}
         />
       )}

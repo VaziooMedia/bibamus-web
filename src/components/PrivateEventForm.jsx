@@ -1,20 +1,23 @@
 // ============================================================
 // BibaCal : créer ou modifier un événement privé (décidé par Mehdi le 2026-12-24 ; cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md, SQL 23).
 // Une surcouche plein écran par-dessus BibaCal, comme la fiche d'un événement. Champs : Titre, Date, Début, Fin (facultative), Lieu (un Lieu de BibAtlas
-// ou un texte libre, facultatif), Invités (facultatif : ses Bibax confirmés, SQL 24), Description (facultative). Pas d'image pour l'instant (SQL 26).
+// ou un texte libre, facultatif), Invités (facultatif : ses Bibax confirmés, SQL 24), Description (facultative), Image (facultative, SQL 28).
 // Les heures se lisent à l'heure de Bruxelles. Début = une date et une heure ; Fin (facultative) = une date et une heure, donc un événement peut finir un autre jour (décidé par Mehdi le 2026-12-25).
 // Quand on tape seulement l'heure de fin, la date de fin se remplit toute seule (le même jour, ou le lendemain si l'heure est avant ou égale à l'heure de début : une soirée qui finit après minuit) ;
 // on peut la changer. Une petite croix retire la fin (date et heure) : un champ de date ou d'heure ne peut pas se vider autrement sur un téléphone.
 // Modifier (décidé par Mehdi le 2026-12-25, SQL 26) : le crayon de la fiche rouvre ce même formulaire avec les valeurs de l'événement (`event`), bouton « Enregistrer », sans la ligne des invités
 // (on invite depuis la fiche). Inviter un BibaClub à la création : choisi dans le sélecteur, invité juste après la création (un appel par club).
+// Image (décidé par Mehdi le 2026-12-25, SQL 28) : un cadre 3:1 en dernier champ ; « + » dans le cadre vide, petite croix sur la ligne du libellé pour la retirer (rien n'est perdu avant « Enregistrer »,
+// donc pas de confirmation). Le fichier choisi est recadré au centre en 1200 × 400, réduit sous 150 Ko et envoyé tout de suite à la vérification de contenu (uploadPrivateEventImage) ; il n'est rattaché à
+// l'événement qu'à « Créer » / « Enregistrer » (setPrivateEventImage), sans prévenir personne. Une image envoyée mais jamais enregistrée est effacée plus tard par le nettoyage (SQL 29).
 // ============================================================
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PrimaryButton, EntityAvatar } from "./ui.jsx";
-import { searchVenues } from "../data/sharedDirectories.js";
-import { PRIVATE_EVENT_LIMITS, brusselsDateTime, todayInputDate, dayKey, formatTime, createPrivateEvent, updatePrivateEvent, inviteToPrivateEvent, inviteClubToPrivateEvent } from "../data/bibaCal.js";
+import { searchVenues, uploadPrivateEventImage } from "../data/sharedDirectories.js";
+import { PRIVATE_EVENT_LIMITS, brusselsDateTime, todayInputDate, dayKey, formatTime, createPrivateEvent, updatePrivateEvent, setPrivateEventImage, inviteToPrivateEvent, inviteClubToPrivateEvent } from "../data/bibaCal.js";
 import { PrivateEventInvitePicker } from "./PrivateEventInvitePicker.jsx";
 
 const fieldStyle = {
@@ -73,13 +76,14 @@ function editStart(event) {
     description: event.description || "",
     placeText: hasVenue ? "" : event.placeText || "",
     venue,
+    imageUrl: event.imageUrl || null,
   };
 }
 
 // `event` (facultatif) : un événement privé à modifier. Sans lui, c'est une création.
-// `onCreated(id, { inviteFailed })` : l'événement est créé (l'écran se ferme tout seul après l'appel) ; `inviteFailed` vaut vrai si les invitations choisies n'ont pas pu partir
-// (l'événement existe quand même : on peut inviter depuis sa fiche). Création et invitations sont des appels séparés au serveur (SQL 24 et 26).
-// `onSaved()` : la modification est enregistrée (l'écran se ferme tout seul après l'appel).
+// `onCreated(id, { inviteFailed, imageFailed })` : l'événement est créé (l'écran se ferme tout seul après l'appel) ; `inviteFailed` vaut vrai si les invitations choisies n'ont pas pu partir
+// (l'événement existe quand même : on peut inviter depuis sa fiche), `imageFailed` si l'image n'a pas pu être rattachée (on peut la remettre avec le crayon). Création, image et invitations sont des appels séparés au serveur (SQL 24, 26 et 28).
+// `onSaved({ imageFailed })` : la modification est enregistrée (l'écran se ferme tout seul après l'appel) ; `imageFailed` vaut vrai si seul le changement d'image n'a pas pu être enregistré.
 export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) {
   const editing = !!event;
   const [initial] = useState(() => (event ? editStart(event) : null));
@@ -101,6 +105,12 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
   // Les BibaClubs invités (facultatif) : { id, name, photoUrl }.
   const [clubs, setClubs] = useState([]);
   const [picking, setPicking] = useState(false);
+  // L'image (facultative) : son adresse une fois envoyée, l'envoi en cours, le refus éventuel, et « n'a pas pu se charger » (le cadre se présente alors comme vide).
+  const [imageUrl, setImageUrl] = useState(initial ? initial.imageUrl : null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState(null);
+  const [imageBroken, setImageBroken] = useState(false);
+  const fileRef = useRef(null);
 
   // La recherche dans BibAtlas, 0,3 s après la dernière frappe (rien tant qu'un Lieu est choisi ou que le champ est vide).
   useEffect(() => {
@@ -128,7 +138,25 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
   const endsAt = startsAt && end && endDateValue ? brusselsDateTime(endDateValue, end) : null;
   const endIncomplete = !!endDateValue && !end; // une date de fin sans heure
   const endBeforeStart = !!(startsAt && endsAt && endsAt <= startsAt);
-  const ready = title.trim().length > 0 && !!startsAt && !endIncomplete && !endBeforeStart && !busy;
+  const ready = title.trim().length > 0 && !!startsAt && !endIncomplete && !endBeforeStart && !busy && !imageBusy;
+
+  // Le fichier choisi part tout de suite à la vérification ; l'adresse rendue est gardée jusqu'à « Créer » / « Enregistrer ».
+  const pickImage = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    setImageBusy(true);
+    setImageError(null);
+    const result = await uploadPrivateEventImage(file);
+    setImageBusy(false);
+    if (result.error) {
+      setImageError(result.error);
+      return;
+    }
+    setImageUrl(result.url);
+    setImageBroken(false);
+  };
+  const shownImage = imageUrl && !imageBroken ? imageUrl : null;
 
   const submit = async () => {
     if (!ready) return;
@@ -147,12 +175,19 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
         venueId: venue ? venue.id : null,
         placeText: venue ? "" : placeText.trim(),
       });
-      setBusy(false);
       if (saved.error) {
+        setBusy(false);
         setError(EDIT_ERRORS[saved.error === "ended" ? "oldEnded" : saved.error === "newEnded" ? "ended" : saved.error] || EDIT_ERRORS.failed);
         return;
       }
-      onSaved();
+      // L'image n'est touchée que si elle a changé (envoyée, remplacée ou retirée).
+      let imageFailed = false;
+      if ((imageUrl || null) !== (initial.imageUrl || null)) {
+        const attached = await setPrivateEventImage(event.id, imageUrl);
+        imageFailed = !!attached.error;
+      }
+      setBusy(false);
+      onSaved({ imageFailed });
       return;
     }
     const result = await createPrivateEvent({
@@ -168,6 +203,11 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
       setError(ERRORS[result.error] || ERRORS.failed);
       return;
     }
+    let imageFailed = false;
+    if (imageUrl) {
+      const attached = await setPrivateEventImage(result.id, imageUrl);
+      imageFailed = !!attached.error;
+    }
     let inviteFailed = false;
     if (invitees.length > 0) {
       const invited = await inviteToPrivateEvent(result.id, invitees.map((p) => p.userId));
@@ -177,7 +217,7 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
       const invited = await inviteClubToPrivateEvent(result.id, club.id);
       if (invited.error) inviteFailed = true;
     }
-    onCreated(result.id, { inviteFailed });
+    onCreated(result.id, { inviteFailed, imageFailed });
   };
 
   return createPortal(
@@ -298,7 +338,28 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
           )}
 
           <label style={labelStyle} htmlFor="pev-description">Description (facultatif)</label>
-          <textarea id="pev-description" data-pev="description" rows={4} value={description} maxLength={PRIVATE_EVENT_LIMITS.description} onChange={(e) => setDescription(e.target.value)} style={{ ...fieldStyle, resize: "none", lineHeight: 1.4, marginBottom: "20px" }} />
+          <textarea id="pev-description" data-pev="description" rows={4} value={description} maxLength={PRIVATE_EVENT_LIMITS.description} onChange={(e) => setDescription(e.target.value)} style={{ ...fieldStyle, resize: "none", lineHeight: 1.4, marginBottom: "16px" }} />
+
+          {/* L'image : la croix qui la retire est sur la ligne du libellé, comme celle de la fin ; le « + » est dans le cadre vide. */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "0 0 6px", minHeight: "16px" }}>
+            <span style={{ ...labelStyle, margin: 0 }}>Image (facultatif)</span>
+            {shownImage && !imageBusy && (
+              <button type="button" data-pev="image-clear" title="Retirer l'image" aria-label="Retirer l'image" onClick={() => { setImageUrl(null); setImageError(null); setImageBroken(false); }} style={{ background: "none", border: "none", cursor: "pointer", padding: "8px", margin: "-8px -8px -8px 0", display: "flex", flexShrink: 0 }}>
+                <NavIcon name="x" size={16} color={COLORS.inkSoft} />
+              </button>
+            )}
+          </div>
+          <input ref={fileRef} type="file" accept="image/*" data-pev="image-file" onChange={pickImage} style={{ display: "none" }} />
+          <div data-pev="image-frame" style={{ position: "relative", width: "100%", aspectRatio: "3 / 1", boxSizing: "border-box", borderRadius: "12px", overflow: "hidden", background: COLORS.surface, border: shownImage ? "none" : `2px dashed ${COLORS.paperAlt}`, marginBottom: imageError ? "6px" : "20px" }}>
+            {shownImage ? (
+              <img data-pev="image-preview" src={shownImage} alt="" onError={() => setImageBroken(true)} style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
+            ) : (
+              <button type="button" data-pev="image-add" aria-label="Ajouter une image" disabled={imageBusy} onClick={() => fileRef.current && fileRef.current.click()} style={{ position: "absolute", inset: 0, width: "100%", border: "none", background: "none", cursor: imageBusy ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: COLORS.inkSoft, fontFamily: "inherit", fontSize: "13px" }}>
+                {imageBusy ? "Envoi de l'image..." : <NavIcon name="plus" size={22} color={COLORS.inkSoft} />}
+              </button>
+            )}
+          </div>
+          {imageError && <p data-pev="image-error" style={{ margin: "0 0 20px", fontSize: "12.5px", color: COLORS.alert, whiteSpace: "pre-line" }}>{imageError}</p>}
 
           {error && <p data-pev="error" style={{ whiteSpace: "pre-line", fontSize: "13px", color: COLORS.alert, margin: "0 0 10px" }}>{error}</p>}
           <PrimaryButton onClick={submit} disabled={!ready} style={{ width: "100%" }}>

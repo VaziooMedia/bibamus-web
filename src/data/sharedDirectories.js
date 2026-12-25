@@ -1556,6 +1556,43 @@ export async function uploadClubPhoto(userId, blob) {
   return { url: data.url };
 }
 
+/* ---------------- IMAGE D'UN ÉVÉNEMENT PRIVÉ (BibaCal, SQL 28) ---------------- */
+
+// Image d'un événement privé (facultative, 1200 × 400, affichée sur la fiche seulement) : recadrée au centre, écrite en JPEG et réduite (qualité) jusqu'à tenir dans les 150 Ko du dossier,
+// puis envoyée par la fonction de vérification de contenu (Google Vision ; 20 photos par 24 h et par compte, comme les autres photos). Le fichier est rangé sous
+// <ton identifiant>/<identifiant aléatoire>.jpg dans le dossier « private-event-images » : seule la personne dont l'identifiant ouvre le chemin peut y écrire, et personne ne peut deviner l'adresse.
+// Rend { url } ou { error } (message en français, lignes séparées par « \n » ; `limit: true` quand le plafond de 24 h est atteint). Rien n'est rattaché à un événement ici : voir setPrivateEventImage (bibaCal.js).
+const PRIVATE_EVENT_IMAGE_MAX_BYTES = 153600;
+const PRIVATE_EVENT_IMAGE_QUALITIES = [0.85, 0.75, 0.65, 0.55, 0.45, 0.35];
+export async function uploadPrivateEventImage(file) {
+  let blob = null;
+  try {
+    for (const quality of PRIVATE_EVENT_IMAGE_QUALITIES) {
+      blob = await resizeImageSquare(file, 1200, 400, quality);
+      if (blob && blob.size <= PRIVATE_EVENT_IMAGE_MAX_BYTES) break;
+    }
+  } catch {
+    return { error: "Ce fichier ne se lit pas comme une image." };
+  }
+  if (!blob) return { error: "Ce fichier ne se lit pas comme une image." };
+  if (blob.size > PRIVATE_EVENT_IMAGE_MAX_BYTES) return { error: "L'image est trop lourde, même réduite.\nChoisis-en une plus simple." };
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData?.session?.user?.id;
+  if (!userId) return { error: "Connecte-toi pour ajouter une image." };
+  const imageBase64 = await blobToBase64(blob);
+  const path = `${userId}/${crypto.randomUUID()}.jpg`;
+  const { data, error } = await supabase.functions.invoke("moderate-and-upload-photo", {
+    body: { bucket: "private-event-images", path, imageBase64, contentType: "image/jpeg", entityType: "private-event", entityId: userId, kind: "private-event-image" },
+  });
+  if (error) {
+    const failure = await photoUploadFailure(error);
+    // Sans réponse lisible de la fonction (réseau, service coupé), le message d'origine est en anglais : on le remplace.
+    return failure.limit || failure.error !== error?.message ? failure : { error: "L'envoi de l'image a échoué.\nRéessaie." };
+  }
+  if (data?.error) return { error: data.error };
+  return { url: data.url };
+}
+
 // Création d'un club. « visibility » : "private" (invisible, on y entre sur invitation d'un membre) ou
 // "public" (visible dans la recherche). « joinMode » : "open" (les arrivées sont directes) ou "request"
 // (un administrateur ou un modérateur valide les arrivées).

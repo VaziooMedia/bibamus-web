@@ -780,6 +780,15 @@ export async function updatePrivateEvent(eventId, input) {
   return { error: "failed" };
 }
 
+// Attache, remplace ou retire (`url` vide) l'image d'un événement privé (créateur seulement, événement ni annulé ni terminé ; SQL 28). `url` : l'adresse rendue par uploadPrivateEventImage (sharedDirectories.js).
+// Personne n'est prévenu d'un changement d'image. Rend { ok: true } ou { error } : "login", "missing" (événement introuvable, ou pas à moi), "cancelled", "ended" ou "failed".
+export async function setPrivateEventImage(eventId, url) {
+  const { error } = await supabase.rpc("set_private_event_image", { p_id: eventId, p_image_url: url || null });
+  if (!error) return { ok: true };
+  console.error("setPrivateEventImage:", error);
+  return { error: privateEventError(error) };
+}
+
 // Annule un événement privé (créateur seulement ; annuler deux fois ne change rien). La fiche reste lisible, « Annulé ». Rend { ok: true } ou { error } : "login", "missing", "ended" ou "failed".
 export async function cancelPrivateEvent(eventId) {
   const { error } = await supabase.rpc("cancel_private_event", { p_id: eventId });
