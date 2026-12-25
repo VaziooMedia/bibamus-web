@@ -19,11 +19,12 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent, inviteClubToPrivateEvent, cancelPrivateEvent, removePrivateEventInvitee } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { BibaCalMap } from "./BibaCalMap.jsx";
 import { PrivateEventForm } from "./PrivateEventForm.jsx";
 import { PrivateEventInvitePicker } from "./PrivateEventInvitePicker.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
 import { notify } from "./MessageToast.jsx";
 import { ProfileNavContext } from "../contexts.js";
@@ -55,6 +56,8 @@ function RadiusSlider({ value, onCommit }) {
 // les catégories (« Souper + Concert + Soirée DJ ») et la distance.
 // Cette dernière ligne peut passer sur deux lignes : plusieurs catégories ne cachent jamais la distance.
 function EventRow({ event, categoryList, now, last, onClick }) {
+  // Un événement privé annulé reste dans la liste, titre barré et « Annulé » à la place de l'heure (décidé par Mehdi le 2026-12-24 ; SQL 26).
+  const cancelled = event.isPrivate && event.status === "cancelled";
   const started = event.startsAt <= now;
   const categories = eventCategoryNames(event, categoryList).join(" + ");
   const where = [event.venue.name, event.venue.city].filter(Boolean).join(" · ");
@@ -70,11 +73,15 @@ function EventRow({ event, categoryList, now, last, onClick }) {
         {/* Un événement privé porte un petit cadenas gris devant son titre (décidé par Mehdi le 2026-12-24). */}
         <span style={{ display: "flex", alignItems: "center", gap: event.isPrivate ? "5px" : 0, fontSize: "14.5px", fontWeight: 700 }}>
           {event.isPrivate && <span data-event-row-lock style={{ display: "flex", flexShrink: 0 }}><NavIcon name="lock" size={13} color={COLORS.inkSoft} /></span>}
-          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</span>
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(cancelled ? { textDecoration: "line-through", color: COLORS.inkSoft } : {}) }}>{event.title}</span>
         </span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{where}</span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px", overflowWrap: "anywhere" }}>
-          <span style={{ color: COLORS.amber, fontWeight: 700 }}>{!hasEndHour(event) ? timeModeText(event) : started ? "En cours" : formatTime(event.startsAt)}</span>
+          {cancelled ? (
+            <span data-event-row-cancelled style={{ color: COLORS.pinkFluo, fontWeight: 700 }}>Annulé</span>
+          ) : (
+            <span style={{ color: COLORS.amber, fontWeight: 700 }}>{!hasEndHour(event) ? timeModeText(event) : started ? "En cours" : formatTime(event.startsAt)}</span>
+          )}
           {categories && ` · ${categories}`}
           {event.distanceMeters != null && ` · ${formatDistance(event.distanceMeters)}`}
         </span>
@@ -242,8 +249,12 @@ const PARTICIPANT_TAB_COLORS = { all: COLORS.ink, ...PARTICIPATION_COLORS };
 const participantCategory = (p) => (p.isMe ? -1 : p.isBibax ? 0 : p.level === 2 ? 1 : p.level === 1 ? 2 : p.level === 0 ? 3 : 4);
 const CATEGORY_BAR = `2px solid ${COLORS.inkSoft}66`;
 
-function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
+// `canRemove` : l'organisateur d'un événement privé encore actif voit une petite croix sur la ligne de chaque invité (décidé par Mehdi le 2026-12-25, SQL 26) ; fenêtre de confirmation,
+// la personne n'est pas prévenue et peut être réinvitée plus tard.
+function EventParticipantsOverlay({ event, onClose, onOpenProfile = null, canRemove = false }) {
   const [rows, setRows] = useState(null);
+  const [removeError, setRemoveError] = useState("");
+  const [removingId, setRemovingId] = useState(null);
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -278,6 +289,33 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
       cancelled = true;
     };
   }, [event.id]);
+
+  const removeInvitee = async (p) => {
+    if (removingId) return;
+    setRemoveError("");
+    const firstName = p.name || "cette personne";
+    const ok = await askConfirm({
+      title: `Retirer ${firstName} de l'événement ?`,
+      message: (
+        <>
+          Cette personne ne sera pas prévenue.
+          <br />
+          L'événement disparaît de sa liste.
+        </>
+      ),
+      confirmLabel: "Retirer",
+      danger: true,
+    });
+    if (!ok) return;
+    setRemovingId(p.userId);
+    const result = await removePrivateEventInvitee(event.id, p.userId);
+    setRemovingId(null);
+    if (result.error) {
+      setRemoveError(HOST_ERRORS[result.error === "self" ? "failed" : result.error] || HOST_ERRORS.failed);
+      return;
+    }
+    setRows((prev) => (prev ? prev.filter((q) => q.userId !== p.userId) : prev));
+  };
 
   const loadMore = async () => {
     setLoadingMore(true);
@@ -335,6 +373,7 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
           )}
           {rows === null && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Chargement...</p>}
           {rows !== null && failed && <p style={{ fontSize: "14px", color: COLORS.alert, whiteSpace: "pre-line" }}>{"La liste n'a pas pu être chargée.\nRéessaie dans un instant."}</p>}
+          {removeError && <p data-participant-remove-error style={{ margin: "0 0 12px", fontSize: "13px", color: COLORS.alert, whiteSpace: "pre-line" }}>{removeError}</p>}
           {openFailed && <p data-participant-error style={{ margin: "0 0 12px", fontSize: "13px", color: COLORS.alert, whiteSpace: "pre-line" }}>{"Ce profil n'a pas pu s'ouvrir.\nRéessaie dans un instant."}</p>}
           {rows !== null && !failed && (rows.length === 0 || (shown.length === 0 && !more)) && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Personne pour l'instant.</p>}
           {rows !== null && shown.length > 0 && (
@@ -377,7 +416,10 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
                     {tappable ? <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} /> : onOpenProfile ? <span aria-hidden style={{ width: "14px", flexShrink: 0 }} /> : null}
                   </>
                 );
-                return tappable ? (
+                // La croix de retrait est à côté de la ligne (jamais dedans : un bouton ne se met pas dans un bouton) ; la catégorie garde sa barre au-dessus de la ligne entière.
+                const removable = canRemove && !p.isMe;
+                const innerStyle = removable ? { ...rowStyle, borderTop: "none", flex: 1, minWidth: 0, paddingRight: "4px" } : rowStyle;
+                const row = tappable ? (
                   <button
                     key={p.userId}
                     type="button"
@@ -385,14 +427,32 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
                     data-participant-level={p.level}
                     data-participant-open
                     onClick={() => openProfile(p)}
-                    style={{ border: "none", ...rowStyle, width: "100%", boxSizing: "border-box", background: "none", textAlign: "left", color: "inherit", fontFamily: "inherit", cursor: "pointer", opacity: openingId === p.userId ? 0.6 : 1 }}
+                    style={{ border: "none", ...innerStyle, ...(removable ? {} : { width: "100%" }), boxSizing: "border-box", background: "none", textAlign: "left", color: "inherit", fontFamily: "inherit", cursor: "pointer", opacity: openingId === p.userId ? 0.6 : 1 }}
                   >
                     {content}
                   </button>
                 ) : (
-                  <div key={p.userId} data-participant={p.userId} data-participant-level={p.level} style={rowStyle}>
+                  <div key={p.userId} data-participant={p.userId} data-participant-level={p.level} style={innerStyle}>
                     {content}
                   </div>
+                );
+                return removable ? (
+                  <div key={p.userId} data-participant-row={p.userId} style={{ display: "flex", alignItems: "center", borderTop: newCategory ? CATEGORY_BAR : "none" }}>
+                    {row}
+                    <button
+                      type="button"
+                      data-participant-remove={p.userId}
+                      title="Retirer de l'événement"
+                      aria-label={`Retirer ${p.name || "cette personne"} de l'événement`}
+                      disabled={removingId === p.userId}
+                      onClick={() => removeInvitee(p)}
+                      style={{ flexShrink: 0, background: "none", border: "none", cursor: "pointer", padding: "12px 12px 12px 8px", display: "flex", alignItems: "center", opacity: removingId === p.userId ? 0.5 : 1 }}
+                    >
+                      <NavIcon name="x" size={16} color={COLORS.inkSoft} />
+                    </button>
+                  </div>
+                ) : (
+                  row
                 );
               })}
             </div>
@@ -461,14 +521,26 @@ function PrivateEventHost({ event, closed, refreshKey, onOpenParticipants }) {
     setPicker({ exclude: ids, max: Math.max(0, PRIVATE_EVENT_MAX_INVITEES + 1 - ids.size) });
   };
 
-  const invite = async (people) => {
+  // Les Bibax d'abord (un appel), puis chaque BibaClub choisi (un appel par club : le serveur ignore ceux qui sont déjà invités). À la première erreur on s'arrête et on la dit ;
+  // ce qui est déjà parti reste invité (réessayer n'invite personne deux fois).
+  const invite = async (people, chosenClubs = []) => {
     setBusy(true);
     setPickerError("");
-    const result = await inviteToPrivateEvent(event.id, people.map((p) => p.userId));
+    let failure = null;
+    if (people.length > 0) {
+      const result = await inviteToPrivateEvent(event.id, people.map((p) => p.userId));
+      if (result.error) failure = result.error;
+    }
+    for (const club of chosenClubs) {
+      if (failure) break;
+      const result = await inviteClubToPrivateEvent(event.id, club.id);
+      if (result.error) failure = result.error;
+    }
     if (!live.current) return;
     setBusy(false);
-    if (result.error) {
-      setPickerError(HOST_ERRORS[result.error] || HOST_ERRORS.failed);
+    if (failure) {
+      setPickerError(HOST_ERRORS[failure] || HOST_ERRORS.failed);
+      setTick((t) => t + 1);
       return;
     }
     setPicker(null);
@@ -589,8 +661,13 @@ function PrivateEventBand({ event }) {
 
 // `onOpenProfile(code)` (facultatif) : ouvre le profil d'un participant ; sans lui, les lignes de la liste des participants ne sont pas cliquables.
 // `participantsOpenAtStart` : la liste des participants est déjà ouverte (retour d'un profil).
-export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue, onOpenProfile = null, participantsOpenAtStart = false }) {
+// `onEventChange()` (facultatif) : l'organisateur vient de modifier ou d'annuler son événement privé ; l'écran qui a ouvert la fiche relit l'événement (et sa liste).
+export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue, onOpenProfile = null, participantsOpenAtStart = false, onEventChange = null }) {
   const [participantsOpen, setParticipantsOpen] = useState(participantsOpenAtStart);
+  // L'organisateur d'un événement privé encore actif : un petit crayon (modifier) et une petite croix (annuler, avec la fenêtre de confirmation) à droite du titre (décidé par Mehdi le 2026-12-25, SQL 26).
+  const [editing, setEditing] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
   const [participationTick, setParticipationTick] = useState(0);
   // Signaler l'événement (décidé par Mehdi le 2026-12-22) : trois points en bas de la fiche → menu du bas → fenêtre commune des signalements. Seulement pour un compte connecté (code Bibro).
   const { myBibroCode } = useContext(ProfileNavContext);
@@ -603,8 +680,36 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
     const timer = setTimeout(() => setAddedToCalendar(false), 2500);
     return () => clearTimeout(timer);
   }, [addedToCalendar]);
-  const started = event.startsAt <= now;
+  const cancelled = event.isPrivate && event.status === "cancelled";
+  const started = event.startsAt <= now && !cancelled;
   const eventEnded = (event.endsAt || new Date(event.startsAt.getTime() + 6 * 60 * 60 * 1000)) <= now;
+  const canManage = event.isPrivate && event.isMine && !cancelled && !eventEnded;
+  const cancelEvent = async () => {
+    if (cancelBusy) return;
+    setActionError("");
+    const ok = await askConfirm({
+      title: "Annuler cet événement ?",
+      message: (
+        <>
+          Les invités seront prévenus dans leurs notifications.
+          <br />
+          L'événement reste visible, marqué « Annulé ».
+        </>
+      ),
+      confirmLabel: "Annuler l'événement",
+      cancelLabel: "Garder l'événement",
+      danger: true,
+    });
+    if (!ok) return;
+    setCancelBusy(true);
+    const result = await cancelPrivateEvent(event.id);
+    setCancelBusy(false);
+    if (result.error) {
+      setActionError(HOST_ERRORS[result.error] || HOST_ERRORS.failed);
+      return;
+    }
+    if (onEventChange) onEventChange();
+  };
   const categoryNames = eventCategoryNames(event, categoryList);
   const venue = event.venue;
   const address = [venueStreetLine(venue), venuePostalCityLine(venue)].filter(Boolean).join("\n");
@@ -655,20 +760,34 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           <PageHeader onBack={onClose} />
           {event.isPrivate ? <PrivateEventBand key={event.id} event={event} /> : <EventImage key={event.imageUrl || ""} url={event.imageUrl} />}
           <div style={{ margin: "4px 0 16px" }}>
-            <h1 style={{ display: event.isPrivate ? "flex" : "block", alignItems: "flex-start", gap: "8px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", lineHeight: 1.15, margin: 0, overflowWrap: "anywhere" }}>
-              {event.isPrivate && (
-                <span data-event-lock style={{ display: "flex", paddingTop: "2px", flexShrink: 0 }}>
-                  <NavIcon name="lock" size={19} color={COLORS.inkSoft} />
+            <div style={{ display: "flex", alignItems: "flex-start", gap: "4px" }}>
+              <h1 style={{ flex: 1, minWidth: 0, display: event.isPrivate ? "flex" : "block", alignItems: "flex-start", gap: "8px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", lineHeight: 1.15, margin: 0, overflowWrap: "anywhere" }}>
+                {event.isPrivate && (
+                  <span data-event-lock style={{ display: "flex", paddingTop: "2px", flexShrink: 0 }}>
+                    <NavIcon name="lock" size={19} color={COLORS.inkSoft} />
+                  </span>
+                )}
+                <span style={{ minWidth: 0 }}>{event.title}</span>
+              </h1>
+              {canManage && (
+                <span data-event-manage style={{ display: "flex", alignItems: "center", flexShrink: 0, margin: "-7px -9px 0 0" }}>
+                  <button type="button" data-event-edit title="Modifier l'événement" aria-label="Modifier l'événement" onClick={() => setEditing(true)} style={{ background: "none", border: "none", cursor: "pointer", padding: "8px", display: "flex" }}>
+                    <NavIcon name="pencil" size={18} color={COLORS.inkSoft} />
+                  </button>
+                  <button type="button" data-event-cancel title="Annuler l'événement" aria-label="Annuler l'événement" disabled={cancelBusy} onClick={cancelEvent} style={{ background: "none", border: "none", cursor: "pointer", padding: "8px", display: "flex", opacity: cancelBusy ? 0.5 : 1 }}>
+                    <NavIcon name="x" size={18} color={COLORS.inkSoft} />
+                  </button>
                 </span>
               )}
-              <span style={{ minWidth: 0 }}>{event.title}</span>
-            </h1>
-            {(categoryNames.length > 0 || started) && (
+            </div>
+            {actionError && <p data-event-action-error style={{ margin: "8px 0 0", fontSize: "12.5px", color: COLORS.alert, whiteSpace: "pre-line" }}>{actionError}</p>}
+            {(categoryNames.length > 0 || started || cancelled) && (
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px" }}>
                 {categoryNames.map((name) => (
                   <span key={name} style={{ background: COLORS.paperAlt, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.ink }}>{name}</span>
                 ))}
                 {started && <span style={{ background: COLORS.amber, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.paper }}>En cours</span>}
+                {cancelled && <span data-event-cancelled style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Annulé</span>}
               </div>
             )}
             {/* L'organisateur, seulement quand ce n'est pas le lieu (le bloc du lieu est juste en dessous) : texte libre encodé dans la gestion (SQL 17). */}
@@ -681,7 +800,8 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
 
           {/* Sans bloc « lieu » juste dessous (un événement privé sans lieu), on garde le même écart avec ce qui suit. */}
           <div data-event-when style={{ background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box", marginBottom: venue.isPlace && !(venue.name || venue.city || placeAddress) ? "10px" : 0 }}>
-            {infoRow("calendar", dayLine, addToCalendarButton, hasNoHours(event))}
+            {/* Un événement annulé ne s'ajoute plus à l'agenda. */}
+            {infoRow("calendar", dayLine, cancelled ? null : addToCalendarButton, hasNoHours(event))}
             {/* Sans heure : seulement la date, pas de ligne d'heure. */}
             {!hasNoHours(event) && infoRow("clock", timeLine, null, true)}
           </div>
@@ -716,7 +836,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           {/* Événement privé : l'organisateur invite et suit les réponses (bloc « Invités ») ; un invité répond comme sur un événement public (SQL 24). */}
           {event.isPrivate && event.isMine ? (
             <PrivateEventHost event={event} closed={event.status === "cancelled" || eventEnded} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
-          ) : (
+          ) : cancelled ? null : (
             <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
           )}
 
@@ -760,7 +880,17 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
         </div>
       )}
       {reporting && <ReportModal entityType="event" entityId={event.id} myBibroCode={myBibroCode} onClose={() => setReporting(false)} />}
-      {participantsOpen && <EventParticipantsOverlay event={event} onOpenProfile={onOpenProfile} onClose={() => { setParticipantsOpen(false); setParticipationTick((t) => t + 1); }} />}
+      {participantsOpen && <EventParticipantsOverlay event={event} onOpenProfile={onOpenProfile} canRemove={canManage} onClose={() => { setParticipantsOpen(false); setParticipationTick((t) => t + 1); }} />}
+      {editing && (
+        <PrivateEventForm
+          event={event}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            if (onEventChange) onEventChange();
+          }}
+        />
+      )}
     </div>,
     document.body
   );
@@ -1136,6 +1266,12 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
               : null
           }
           participantsOpenAtStart={reopenParticipants}
+          onEventChange={async () => {
+            // Modifié ou annulé par son organisateur : on relit l'événement pour la fiche, et la liste se relit.
+            const fresh = await loadPrivateEventById(opened.id);
+            if (fresh) setOpened(fresh);
+            setPrivateTick((t) => t + 1);
+          }}
         />
       )}
     </div>
