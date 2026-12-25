@@ -19,10 +19,11 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { BibaCalMap } from "./BibaCalMap.jsx";
 import { PrivateEventForm } from "./PrivateEventForm.jsx";
+import { PrivateEventInvitePicker } from "./PrivateEventInvitePicker.jsx";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
 import { notify } from "./MessageToast.jsx";
 import { ProfileNavContext } from "../contexts.js";
@@ -100,6 +101,7 @@ const EVENT_BLOCK_BG = COLORS.surface;
 const VENUE_AVATAR_SIZE = 52;
 const PARTICIPATION_ERRORS = {
   ended: "Cet événement est terminé.",
+  cancelled: "Cet événement est annulé.",
   missing: "Cet événement n'est plus disponible.",
   failed: "Impossible pour le moment.\nRéessaie dans un instant.",
 };
@@ -236,7 +238,8 @@ const PARTICIPANT_TABS = [{ key: "all", label: "Tous", icon: "bibax", level: nul
 const PARTICIPANT_TAB_COLORS = { all: COLORS.ink, ...PARTICIPATION_COLORS };
 // Les catégories, dans l'ordre du serveur (décidé par Mehdi le 2026-12-23) : moi, toujours seul en premier, puis mes Bibax confirmés (toutes réponses), les autres On Fire !, les autres Rappel, les autres Nope !.
 // Une barre plus visible sépare deux catégories qui se suivent : dans « Tous », les quatre catégories ; dans chaque autre onglet, les Bibax et les autres (décidé par Mehdi le 2026-12-23).
-const participantCategory = (p) => (p.isMe ? -1 : p.isBibax ? 0 : p.level === 2 ? 1 : p.level === 1 ? 2 : 3);
+// Événement privé, vu par son créateur : les invités sans réponse (niveau null) forment une dernière catégorie, après les Nope !, et ne se voient que dans « Tous ».
+const participantCategory = (p) => (p.isMe ? -1 : p.isBibax ? 0 : p.level === 2 ? 1 : p.level === 1 ? 2 : p.level === 0 ? 3 : 4);
 const CATEGORY_BAR = `2px solid ${COLORS.inkSoft}66`;
 
 function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
@@ -285,7 +288,9 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
     setMore(participants.length === PARTICIPANTS_PAGE);
   };
 
-  const tabLevel = (PARTICIPANT_TABS.find((t) => t.key === tab) || {}).level;
+  // Un invité d'un événement privé ne voit jamais les Nope ! des autres (le serveur ne les lui donne pas) : pas d'onglet « Nope ! » pour lui. Le créateur garde les quatre onglets.
+  const tabs = event.isPrivate && !event.isMine ? PARTICIPANT_TABS.filter((t) => t.key !== "out") : PARTICIPANT_TABS;
+  const tabLevel = (tabs.find((t) => t.key === tab) || {}).level;
   const shown = rows === null ? [] : tabLevel === null ? rows : rows.filter((p) => p.level === tabLevel);
   // Un onglet vide alors que la liste a d'autres pages : on lit la suite (jusqu'à trouver quelqu'un ou à la fin de la liste).
   useEffect(() => {
@@ -308,7 +313,7 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
           </ScreenTitle>
           {rows !== null && !failed && rows.length > 0 && (
             <div role="tablist" aria-label="Participants" style={{ display: "flex", gap: "6px", margin: "0 0 14px" }}>
-              {PARTICIPANT_TABS.map((t) => {
+              {tabs.map((t) => {
                 const on = tab === t.key;
                 const onColor = PARTICIPANT_TAB_COLORS[t.key];
                 return (
@@ -359,9 +364,15 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
                       )}
                     </span>
                     {p.isMe && <span style={pillStyle}>Toi</span>}
-                    <span role="img" aria-label={participationLabel(p.level)} style={{ display: "flex", flexShrink: 0 }}>
-                      <NavIcon name={p.level === 2 ? "flame" : p.level === 1 ? "bell" : "peace"} size={22} color={p.level === 2 ? PARTICIPATION_COLORS.going : p.level === 1 ? PARTICIPATION_COLORS.remind : PARTICIPATION_COLORS.out} />
-                    </span>
+                    {p.level === null ? (
+                      <span role="img" aria-label="Sans réponse" data-participant-pending style={{ display: "flex", flexShrink: 0 }}>
+                        <NavIcon name="clock" size={22} color={`${COLORS.inkSoft}99`} />
+                      </span>
+                    ) : (
+                      <span role="img" aria-label={participationLabel(p.level)} style={{ display: "flex", flexShrink: 0 }}>
+                        <NavIcon name={p.level === 2 ? "flame" : p.level === 1 ? "bell" : "peace"} size={22} color={p.level === 2 ? PARTICIPATION_COLORS.going : p.level === 1 ? PARTICIPATION_COLORS.remind : PARTICIPATION_COLORS.out} />
+                      </span>
+                    )}
                     {/* Les verres restent alignés d'une ligne à l'autre : une ligne sans flèche garde sa place. */}
                     {tappable ? <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} /> : onOpenProfile ? <span aria-hidden style={{ width: "14px", flexShrink: 0 }} /> : null}
                   </>
@@ -396,6 +407,151 @@ function EventParticipantsOverlay({ event, onClose, onOpenProfile = null }) {
       </div>
     </div>,
     document.body
+  );
+}
+
+// Le bloc « Invités » de la fiche d'un événement privé, pour son créateur (décidé par Mehdi le 2026-12-25) : le créateur ne répond pas (il est présent d'office), il invite et suit les réponses.
+// Un « + » plein ambre à droite du titre ouvre le choix des Bibax ; dessous, les nombres (On Fire !, Rappel, Nope !, sans réponse) et quelques ronds, qui ouvrent la liste des participants.
+// Le « + » disparaît quand l'événement est terminé ou annulé. Nombre de personnes invitées = tout sauf l'organisateur, qui compte lui-même dans « On Fire ! ».
+const HOST_ERRORS = {
+  login: "Connecte-toi pour inviter.",
+  missing: "Cet événement n'est plus disponible.",
+  ended: "Cet événement est terminé.",
+  cancelled: "Cet événement est annulé.",
+  limit: `Tu ne peux pas inviter plus de ${PRIVATE_EVENT_MAX_INVITEES} personnes.`,
+  failed: "Impossible pour le moment.\nRéessaie dans un instant.",
+};
+function PrivateEventHost({ event, closed, refreshKey, onOpenParticipants }) {
+  const [part, setPart] = useState(null);
+  const [preview, setPreview] = useState([]);
+  const [picker, setPicker] = useState(null); // null (fermé) ou { exclude: Set, max }
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [pickerError, setPickerError] = useState("");
+  const [tick, setTick] = useState(0);
+  const live = useRef(true);
+
+  useEffect(() => {
+    live.current = true;
+    (async () => {
+      const p = await loadEventParticipation(event.id);
+      if (!live.current) return;
+      setPart(p);
+      const { participants } = await loadEventParticipants(event.id, { limit: 8 });
+      if (live.current) setPreview(participants.filter((x) => x.level >= 1).slice(0, 4));
+    })();
+    return () => {
+      live.current = false;
+    };
+  }, [event.id, refreshKey, tick]);
+
+  const openPicker = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setPickerError("");
+    const ids = await loadPrivateEventInviteeIds(event.id);
+    if (!live.current) return;
+    setBusy(false);
+    if (!ids) {
+      setError(HOST_ERRORS.failed);
+      return;
+    }
+    // Le créateur est lui-même dans la liste : on ne le compte pas parmi les invités.
+    setPicker({ exclude: ids, max: Math.max(0, PRIVATE_EVENT_MAX_INVITEES + 1 - ids.size) });
+  };
+
+  const invite = async (people) => {
+    setBusy(true);
+    setPickerError("");
+    const result = await inviteToPrivateEvent(event.id, people.map((p) => p.userId));
+    if (!live.current) return;
+    setBusy(false);
+    if (result.error) {
+      setPickerError(HOST_ERRORS[result.error] || HOST_ERRORS.failed);
+      return;
+    }
+    setPicker(null);
+    setTick((t) => t + 1);
+  };
+
+  if (!part) return null;
+  const invited = Math.max(0, part.goingCount - 1) + part.maybeCount + (part.outCount || 0) + (part.pendingCount || 0);
+  const counts = [
+    { key: "going", icon: "flame", color: PARTICIPATION_COLORS.going, label: "On Fire", n: part.goingCount },
+    { key: "remind", icon: "bell", color: PARTICIPATION_COLORS.remind, label: "Rappel", n: part.maybeCount },
+    { key: "out", icon: "peace", color: PARTICIPATION_COLORS.out, label: "Nope", n: part.outCount || 0 },
+    { key: "pending", icon: "clock", color: COLORS.inkSoft, label: "Sans réponse", n: part.pendingCount || 0 },
+  ].filter((c) => c.n > 0);
+  const total = part.goingCount + part.maybeCount;
+  return (
+    <>
+      <div data-event-host style={{ margin: "0 0 18px", background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px", boxSizing: "border-box" }}>
+        <div style={{ margin: "0 2px", display: "flex", alignItems: "center", gap: "6px", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink, minHeight: "30px" }}>
+          <NavIcon name="bibax" size={16} color={COLORS.amber} />
+          <span style={{ flex: 1 }}>Invités</span>
+          {!closed && (
+            <button
+              type="button"
+              data-host-invite
+              title="Inviter des Bibax"
+              aria-label="Inviter des Bibax"
+              disabled={busy}
+              onClick={openPicker}
+              style={{ width: "30px", height: "30px", padding: 0, borderRadius: "50%", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, opacity: busy ? 0.6 : 1 }}
+            >
+              <NavIcon name="plus" size={16} color={COLORS.paper} />
+            </button>
+          )}
+        </div>
+        {invited === 0 ? (
+          <p data-host-empty style={{ margin: "8px 2px 0", fontSize: "12.5px", color: COLORS.inkSoft }}>Personne n'est encore invité.</p>
+        ) : (
+          <button
+            type="button"
+            data-host-open
+            onClick={onOpenParticipants}
+            style={{ width: "100%", display: "flex", alignItems: "center", gap: "10px", background: "none", border: "none", borderTop: `1px solid ${COLORS.paperAlt}`, margin: "10px 0 0", padding: "10px 2px 0", cursor: "pointer", color: COLORS.ink, fontFamily: "inherit", textAlign: "left" }}
+          >
+            <span data-host-counts aria-label={counts.map((c) => `${c.n} ${c.label}`).join(", ")} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px 12px", fontSize: "12.5px", color: COLORS.inkSoft }}>
+              {counts.map((c) => (
+                <span key={c.key} data-host-count={c.key} style={{ display: "flex", alignItems: "center", gap: "4px", color: c.color }}>
+                  <NavIcon name={c.icon} size={14} color={c.color} />
+                  {c.n}
+                </span>
+              ))}
+            </span>
+            {preview.length > 0 && (
+              <span style={{ display: "flex", alignItems: "center", paddingLeft: `${Math.round(PREVIEW_SIZE / 4)}px` }}>
+                {preview.map((p) => (
+                  <span key={p.userId} style={{ marginLeft: `-${Math.round(PREVIEW_SIZE / 4)}px`, display: "flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${COLORS.surfaceAlt}` }}>
+                    <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={PREVIEW_SIZE} />
+                  </span>
+                ))}
+                {total > preview.length && (
+                  <span style={{ marginLeft: `-${Math.round(PREVIEW_SIZE / 4)}px`, width: `${PREVIEW_SIZE}px`, height: `${PREVIEW_SIZE}px`, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: COLORS.paperAlt, boxShadow: `0 0 0 2px ${COLORS.surfaceAlt}`, fontSize: "11px", fontWeight: 700, color: COLORS.ink }}>
+                    +{total - preview.length}
+                  </span>
+                )}
+              </span>
+            )}
+            <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
+          </button>
+        )}
+      </div>
+      {error && <p data-host-error style={{ margin: "-10px 0 18px", fontSize: "12.5px", color: COLORS.alert, whiteSpace: "pre-line" }}>{error}</p>}
+      {picker && (
+        <PrivateEventInvitePicker
+          confirmLabel="Inviter"
+          excludeIds={picker.exclude}
+          maxCount={picker.max}
+          busy={busy}
+          error={pickerError}
+          onClose={() => setPicker(null)}
+          onConfirm={invite}
+        />
+      )}
+    </>
   );
 }
 
@@ -448,6 +604,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
     return () => clearTimeout(timer);
   }, [addedToCalendar]);
   const started = event.startsAt <= now;
+  const eventEnded = (event.endsAt || new Date(event.startsAt.getTime() + 6 * 60 * 60 * 1000)) <= now;
   const categoryNames = eventCategoryNames(event, categoryList);
   const venue = event.venue;
   const address = [venueStreetLine(venue), venuePostalCityLine(venue)].filter(Boolean).join("\n");
@@ -553,8 +710,12 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
             </button>
           )}
 
-          {/* La participation des événements privés vient avec les invitations (SQL 24). */}
-          {!event.isPrivate && <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />}
+          {/* Événement privé : l'organisateur invite et suit les réponses (bloc « Invités ») ; un invité répond comme sur un événement public (SQL 24). */}
+          {event.isPrivate && event.isMine ? (
+            <PrivateEventHost event={event} closed={event.status === "cancelled" || eventEnded} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
+          ) : (
+            <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
+          )}
 
           {event.description && <p style={{ margin: "0 0 18px", fontSize: "14px", lineHeight: 1.5, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{event.description}</p>}
 
@@ -938,11 +1099,13 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
       {creating && (
         <PrivateEventForm
           onClose={() => setCreating(false)}
-          onCreated={async (id) => {
+          onCreated={async (id, { inviteFailed = false } = {}) => {
             setCreating(false);
             setPrivateTick((t) => t + 1);
             const created = await loadPrivateEventById(id);
             if (created) setOpened(created);
+            // L'événement existe, seules les invitations ont échoué : on le dit, et on peut inviter depuis la fiche.
+            if (inviteFailed) notify("L'événement est créé mais les invitations n'ont pas pu partir.\nTu peux inviter depuis la fiche.");
           }}
         />
       )}

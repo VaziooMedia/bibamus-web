@@ -294,6 +294,7 @@ export function withParticipationLevel(participation, level) {
   const before = participation.myLevel;
   const count = (lvl, kind) => (kind === "going" ? (lvl === 2 ? 1 : 0) : lvl === 1 ? 1 : 0);
   return {
+    ...participation,
     myLevel: level,
     goingCount: Math.max(0, participation.goingCount - count(before, "going") + count(level, "going")),
     maybeCount: Math.max(0, participation.maybeCount - count(before, "maybe") + count(level, "maybe")),
@@ -302,6 +303,7 @@ export function withParticipationLevel(participation, level) {
 
 // Ma réponse et les nombres : { myLevel (null = pas de réponse, 0 = Nope !, 1 = Rappel, 2 = On Fire !), goingCount, maybeCount }, ou null si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé : l'écran ne montre rien).
 export async function loadEventParticipation(eventId) {
+  if (isPrivateEventId(eventId)) return loadPrivateEventParticipation(eventId);
   const { data, error } = await supabase.rpc("get_event_participation", { p_event_id: eventId });
   if (error) {
     console.error("loadEventParticipation:", error);
@@ -314,6 +316,7 @@ export async function loadEventParticipation(eventId) {
 
 // Pose (0 à 2), change ou retire (null) ma réponse. Rend { level } ou { error } : "ended" (événement terminé), "missing" (introuvable ou masqué) ou "failed".
 export async function setEventParticipation(eventId, level) {
+  if (isPrivateEventId(eventId)) return setPrivateEventParticipation(eventId, level);
   const { error } = await supabase.rpc("set_event_participation", { p_event_id: eventId, p_level: level });
   if (!error) return { level };
   console.error("setEventParticipation:", error);
@@ -333,6 +336,7 @@ export async function setEventParticipation(eventId, level) {
 // `includeOut` (la liste complète de l'écran Participants, onglets « Tous » et « Nope ! ») demande aussi les « Nope ! » (niveau 0) au serveur (`p_include_out`, SQL 14) ; sans lui
 // (les petits ronds de la fiche), le serveur ne rend jamais de « Nope ! ». Avant le SQL 14, la fonction n'a pas ce paramètre : la demande échoue, on relit alors sans lui (la liste n'a pas de « Nope ! », l'onglet est vide).
 export async function loadEventParticipants(eventId, { limit = 100, offset = 0, includeOut = false } = {}) {
+  if (isPrivateEventId(eventId)) return loadPrivateEventParticipants(eventId, { limit, offset, includeOut });
   const args = { p_event_id: eventId, p_limit: limit, p_offset: offset };
   let { data, error } = await supabase.rpc("get_event_participants", includeOut ? { ...args, p_include_out: true } : args);
   if (error && includeOut) ({ data, error } = await supabase.rpc("get_event_participants", args));
@@ -341,6 +345,11 @@ export async function loadEventParticipants(eventId, { limit = 100, offset = 0, 
     return { participants: [], error: true };
   }
   const rows = (data || []).filter((r) => r.level >= (includeOut ? 0 : 1)).map((r) => ({ userId: r.user_id, level: readLevel(r.level), isBibax: !!r.is_bibax, isMe: !!r.is_me, firstName: r.first_name || "" }));
+  return withParticipantProfiles(rows);
+}
+
+// Donne à des lignes de participants leur nom, leur photo et leur @nom (lecture à part, voir plus haut). Rend { participants, error: false }.
+async function withParticipantProfiles(rows) {
   if (rows.length === 0) return { participants: [], error: false };
   const { data: profiles, error: profilesError } = await supabase.rpc("get_profiles_basic", { p_ids: rows.map((r) => r.userId) });
   if (profilesError) console.error("loadEventParticipants (profils):", profilesError);
@@ -585,5 +594,94 @@ export async function createPrivateEvent(input) {
     if (/Description|lieu/.test(message)) return { error: "text" };
     return { error: "dates" };
   }
+  return { error: "failed" };
+}
+
+/* ---------------- ÉVÉNEMENTS PRIVÉS : INVITATIONS ET RÉPONSES (SQL 24) ----------------
+   Décidé par Mehdi le 2026-12-25 (cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md, « Ce que le SQL 24 change au cadrage »).
+   Le créateur invite ses Bibax confirmés (300 invités au plus, sans compter le créateur) ; un invité répond comme sur un événement public (On Fire !, Rappel, Nope !) et peut retirer sa réponse.
+   Le créateur ne répond pas (il est présent d'office). Les trois fonctions de lecture et de réponse de l'événement public (`loadEventParticipation`, `setEventParticipation`, `loadEventParticipants`)
+   renvoient ici : l'écran ne fait pas la différence. Un identifiant d'événement privé commence par « pevent- ». */
+
+export const PRIVATE_EVENT_ID_PREFIX = "pevent-";
+export const isPrivateEventId = (id) => typeof id === "string" && id.startsWith(PRIVATE_EVENT_ID_PREFIX);
+export const PRIVATE_EVENT_MAX_INVITEES = 300;
+
+// Rend { myLevel, goingCount, maybeCount, outCount, pendingCount, isMine } ou null (lecture impossible, ou je ne suis ni créateur ni invité).
+// `outCount` (Nope !) et `pendingCount` (sans réponse) ne sont donnés qu'au créateur : null pour un invité, qui ne voit jamais qui a dit non ni qui n'a pas répondu.
+async function loadPrivateEventParticipation(eventId) {
+  const { data, error } = await supabase.rpc("get_private_event_participation", { p_id: eventId });
+  if (error) {
+    console.error("loadPrivateEventParticipation:", error);
+    return null;
+  }
+  const row = (data || [])[0];
+  if (!row) return null;
+  return {
+    myLevel: readLevel(row.my_level),
+    goingCount: row.going_count || 0,
+    maybeCount: row.maybe_count || 0,
+    outCount: row.out_count == null ? null : row.out_count,
+    pendingCount: row.pending_count == null ? null : row.pending_count,
+    isMine: !!row.is_mine,
+  };
+}
+
+// Pose (0 à 2), change ou retire (null) la réponse d'un invité. Rend { level } ou { error } : "ended" (événement terminé), "cancelled" (événement annulé), "missing" (introuvable ou pas invité),
+// "organizer" (le créateur ne répond pas) ou "failed".
+async function setPrivateEventParticipation(eventId, level) {
+  const { error } = await supabase.rpc("set_private_event_participation", { p_id: eventId, p_level: level });
+  if (!error) return { level };
+  console.error("setPrivateEventParticipation:", error);
+  if (error.code === "P0001") return { error: /annul/i.test(error.message || "") ? "cancelled" : "ended" };
+  if (error.code === "P0002") return { error: "missing" };
+  if (error.code === "22023") return { error: /organisateur/i.test(error.message || "") ? "organizer" : "failed" };
+  return { error: "failed" };
+}
+
+// Les participants d'un événement privé : l'invité ne voit que ceux qui ont répondu On Fire ! ou Rappel (jamais un Nope !, jamais un « sans réponse ») ; le créateur voit tout le monde,
+// y compris les Nope ! (niveau 0) et ceux qui n'ont pas répondu (niveau null). L'ordre vient du serveur : moi d'abord, puis mes Bibax, puis par niveau. `includeOut` ne change rien ici : le serveur décide.
+async function loadPrivateEventParticipants(eventId, { limit = 100, offset = 0 } = {}) {
+  const { data, error } = await supabase.rpc("get_private_event_participants", { p_id: eventId, p_limit: limit, p_offset: offset });
+  if (error) {
+    console.error("loadPrivateEventParticipants:", error);
+    return { participants: [], error: true };
+  }
+  const rows = (data || []).map((r) => ({ userId: r.user_id, level: readLevel(r.level), isBibax: !!r.is_bibax, isMe: !!r.is_me, firstName: r.first_name || "" }));
+  return withParticipantProfiles(rows);
+}
+
+// Les identifiants de tous ceux qui sont déjà invités (créateur seulement : lit toutes les pages du serveur, 200 par page). Rend un Set d'identifiants, ou null si la lecture échoue.
+export async function loadPrivateEventInviteeIds(eventId) {
+  const ids = new Set();
+  for (let offset = 0; offset < 1000; offset += 200) {
+    const { data, error } = await supabase.rpc("get_private_event_participants", { p_id: eventId, p_limit: 200, p_offset: offset });
+    if (error) {
+      console.error("loadPrivateEventInviteeIds:", error);
+      return null;
+    }
+    (data || []).forEach((r) => ids.add(r.user_id));
+    if ((data || []).length < 200) break;
+  }
+  return ids;
+}
+
+// Invite des Bibax à un événement privé (créateur seulement). Le serveur ignore sans erreur ceux qui ne sont pas des Bibax confirmés, les doublons, les déjà invités et les comptes bloqués.
+// Rend { invited } (le nombre de personnes réellement invitées) ou { error } : "login", "missing" (introuvable ou ce n'est pas mon événement), "cancelled", "ended", "limit" (plus de 300 invités) ou "failed".
+export async function inviteToPrivateEvent(eventId, userIds) {
+  const ids = Array.from(new Set((userIds || []).filter(Boolean)));
+  if (ids.length === 0) return { invited: 0 };
+  const { data, error } = await supabase.rpc("invite_to_private_event", { p_id: eventId, p_user_ids: ids });
+  if (!error) return { invited: Number(data) || 0 };
+  console.error("inviteToPrivateEvent:", error);
+  if (error.code === "28000") return { error: "login" };
+  if (error.code === "P0002") return { error: "missing" };
+  if (error.code === "P0001") {
+    const message = error.message || "";
+    if (/annul/i.test(message)) return { error: "cancelled" };
+    if (/termin/i.test(message)) return { error: "ended" };
+    return { error: "limit" };
+  }
+  if (error.code === "22023") return { error: "limit" };
   return { error: "failed" };
 }
