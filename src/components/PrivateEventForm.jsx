@@ -1,7 +1,7 @@
 // ============================================================
 // BibaCal : créer un événement privé (décidé par Mehdi le 2026-12-24 ; cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md, SQL 23).
 // Une surcouche plein écran par-dessus BibaCal, comme la fiche d'un événement. Champs : Titre, Date, Début, Fin (facultative), Lieu (un Lieu de BibAtlas
-// ou un texte libre, facultatif), Description (facultative). Étape 1 : pas d'invités (ils viennent avec le SQL 24) ni d'image (SQL 26).
+// ou un texte libre, facultatif), Invités (facultatif : ses Bibax confirmés, SQL 24), Description (facultative). Pas d'image pour l'instant (SQL 26).
 // Les heures se lisent à l'heure de Bruxelles. Une fin avant ou égale au début veut dire « le lendemain » (une soirée qui finit après minuit).
 // ============================================================
 import React, { useState, useEffect } from "react";
@@ -10,7 +10,8 @@ import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PrimaryButton, EntityAvatar } from "./ui.jsx";
 import { searchVenues } from "../data/sharedDirectories.js";
-import { PRIVATE_EVENT_LIMITS, brusselsDateTime, todayInputDate, createPrivateEvent } from "../data/bibaCal.js";
+import { PRIVATE_EVENT_LIMITS, brusselsDateTime, todayInputDate, createPrivateEvent, inviteToPrivateEvent } from "../data/bibaCal.js";
+import { PrivateEventInvitePicker } from "./PrivateEventInvitePicker.jsx";
 
 const fieldStyle = {
   width: "100%",
@@ -39,7 +40,8 @@ const nextDay = (dateText) => {
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
 };
 
-// `onCreated(id)` : l'événement est créé (l'écran se ferme tout seul après l'appel).
+// `onCreated(id, { inviteFailed })` : l'événement est créé (l'écran se ferme tout seul après l'appel) ; `inviteFailed` vaut vrai si les invitations choisies n'ont pas pu partir
+// (l'événement existe quand même : on peut inviter depuis sa fiche). Création et invitations sont deux appels au serveur (SQL 24).
 export function PrivateEventForm({ onClose, onCreated }) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(todayInputDate());
@@ -52,6 +54,9 @@ export function PrivateEventForm({ onClose, onCreated }) {
   const [suggestions, setSuggestions] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  // Les Bibax invités (facultatif) : { userId, name, lastName, avatarUrl }, choisis dans l'écran de sélection.
+  const [invitees, setInvitees] = useState([]);
+  const [picking, setPicking] = useState(false);
 
   // La recherche dans BibAtlas, 0,3 s après la dernière frappe (rien tant qu'un Lieu est choisi ou que le champ est vide).
   useEffect(() => {
@@ -101,7 +106,12 @@ export function PrivateEventForm({ onClose, onCreated }) {
       setError(ERRORS[result.error] || ERRORS.failed);
       return;
     }
-    onCreated(result.id);
+    let inviteFailed = false;
+    if (invitees.length > 0) {
+      const invited = await inviteToPrivateEvent(result.id, invitees.map((p) => p.userId));
+      inviteFailed = !!invited.error;
+    }
+    onCreated(result.id, { inviteFailed });
   };
 
   return createPortal(
@@ -174,6 +184,33 @@ export function PrivateEventForm({ onClose, onCreated }) {
             </div>
           )}
 
+          <span style={labelStyle}>Invités (facultatif)</span>
+          <button
+            type="button"
+            data-pev="invitees"
+            onClick={() => setPicking(true)}
+            style={{ ...fieldStyle, display: "flex", alignItems: "center", gap: "10px", textAlign: "left", cursor: "pointer", marginBottom: "16px" }}
+          >
+            {invitees.length === 0 ? (
+              <>
+                <NavIcon name="plus" size={16} color={COLORS.amber} />
+                <span style={{ flex: 1, fontSize: "15px", fontWeight: 600 }}>Ajouter des Bibax</span>
+              </>
+            ) : (
+              <>
+                <span style={{ display: "flex", alignItems: "center", paddingLeft: "7px" }}>
+                  {invitees.slice(0, 5).map((p) => (
+                    <span key={p.userId} style={{ marginLeft: "-7px", display: "flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${COLORS.surface}` }}>
+                      <EntityAvatar photoUrl={p.avatarUrl} photoEmoji={null} size={28} />
+                    </span>
+                  ))}
+                </span>
+                <span data-pev="invitees-count" style={{ flex: 1, minWidth: 0, fontSize: "15px", fontWeight: 600 }}>{invitees.length === 1 ? "1 Bibax" : `${invitees.length} Bibax`}</span>
+              </>
+            )}
+            <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
+          </button>
+
           <label style={labelStyle} htmlFor="pev-description">Description (facultatif)</label>
           <textarea id="pev-description" data-pev="description" rows={4} value={description} maxLength={PRIVATE_EVENT_LIMITS.description} onChange={(e) => setDescription(e.target.value)} style={{ ...fieldStyle, resize: "none", lineHeight: 1.4, marginBottom: "20px" }} />
 
@@ -183,6 +220,17 @@ export function PrivateEventForm({ onClose, onCreated }) {
           </PrimaryButton>
         </div>
       </div>
+      {picking && (
+        <PrivateEventInvitePicker
+          confirmLabel="Valider"
+          initialSelected={invitees}
+          onClose={() => setPicking(false)}
+          onConfirm={(people) => {
+            setInvitees(people);
+            setPicking(false);
+          }}
+        />
+      )}
     </div>,
     document.body
   );

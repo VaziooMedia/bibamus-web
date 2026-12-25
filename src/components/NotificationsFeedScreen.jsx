@@ -14,6 +14,7 @@ import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
 import { ProfileNavContext } from "../contexts.js";
 import { notify } from "./MessageToast.jsx";
 import { EventReminderRow } from "./EventReminderRow.jsx";
+import { parseReminderInfo, formatReminderWhen } from "../data/bibaCal.js";
 
 const TYPE_LABELS = (myGender) => ({
   pulse_bix: "a Bixé ta publication",
@@ -24,6 +25,8 @@ const TYPE_LABELS = (myGender) => ({
   salon_invite: "t'invite à rejoindre un BibaRoom",
   salon_invite_accepted: "a rejoint ton BibaRoom",
   club_invitation: "t'invite à rejoindre un BibaClub",
+  // Invitation à un événement privé de BibaCal (SQL 24, décidé par Mehdi le 2026-12-25) : le titre est dans `previewText`, le début dans `postPreview` (JSON { s }).
+  private_event_invitation: "t'invite à un événement privé",
   // La vraie conjugaison suit le vrai genre du destinataire (celui qui reçoit et lit la
   // notification), pas celui de l'auteur du tag.
   story_tag: `t'a ${myGender === "female" ? "taguée" : "tagué"} dans une Story`,
@@ -32,6 +35,12 @@ const TYPE_LABELS = (myGender) => ({
 // Notifications qui parlent d'une personne plutôt que d'une publication : y toucher ouvre sa
 // fiche.
 const PROFILE_TYPES = ["bibax_request", "bibax_accepted"];
+
+// Le début de l'événement d'une invitation privée : `postPreview` est un JSON { s } ; rend un Date, ou null s'il est illisible.
+const inviteStart = (n) => {
+  const info = parseReminderInfo(n.postPreview);
+  return info ? info.startsAt : null;
+};
 
 function timeAgo(iso) {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -112,6 +121,8 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
     // Une invitation dans un BibaClub ouvre la page de ce club (on peut aussi y répondre directement
     // depuis le fil, avec les boutons Accepter / Refuser).
     else if (n.type === "club_invitation" && n.entityId && onOpenClub) onOpenClub(n.entityId);
+    // Une invitation à un événement privé ouvre sa fiche (où l'on répond : On Fire !, Rappel ou Nope !).
+    else if (n.type === "private_event_invitation" && n.entityId && onOpenEvent) onOpenEvent(n.entityId);
   };
 
   const respondBibax = async (n, accept) => {
@@ -269,7 +280,7 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
                       <strong>{[n.actorName, n.actorLastName].filter(Boolean).join(" ") || "Quelqu'un"}</strong> {TYPE_LABELS(myGender)[n.type] || n.type}
                     </span>
                     <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{timeAgo(n.createdAt)}</div>
-                    {n.postPreview && (
+                    {n.postPreview && n.type !== "private_event_invitation" && (
                       <div style={{ fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         "{n.postPreview}"
                       </div>
@@ -278,6 +289,9 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
                       <div style={{ fontSize: "12.5px", color: COLORS.ink, marginTop: "4px", fontStyle: "italic", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         « {n.previewText} »
                       </div>
+                    )}
+                    {n.type === "private_event_invitation" && inviteStart(n) && (
+                      <div data-invitation-when style={{ fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{formatReminderWhen(inviteStart(n))}</div>
                     )}
                     {clubInfo && (
                       <div style={{ fontSize: "12px", color: clubInfo.strong ? COLORS.amber : COLORS.inkSoft, marginTop: "6px", fontWeight: 600 }}>{clubInfo.text}</div>
