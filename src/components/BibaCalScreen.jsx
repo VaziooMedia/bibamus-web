@@ -19,7 +19,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { BibaCalMap } from "./BibaCalMap.jsx";
 import { PrivateEventForm } from "./PrivateEventForm.jsx";
@@ -610,9 +610,11 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   const address = [venueStreetLine(venue), venuePostalCityLine(venue)].filter(Boolean).join("\n");
   // Sans nom, la commune sert de titre : on ne la répète pas dans l'adresse tant qu'il n'y a ni rue ni code postal.
   const placeAddress = venue.isPlace ? [venueStreetLine(venue), venue.name || venue.streetName || venue.postalCode ? venuePostalCityLine(venue) : ""].filter(Boolean).join("\n") : "";
-  const timeLine = !hasEndHour(event) ? fromTimeText(event) : `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}`;
   const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
-  const dayLine = isMultiDay(event) ? `Du ${lower(formatDayLong(event.startsAt))} au ${lower(formatDayLong(lastDayOf(event)))}` : formatDayLong(event.startsAt);
+  // Événement privé qui finit un autre jour (décidé par Mehdi le 2026-12-25) : deux lignes, « Du vendredi 1 janvier à 20:00 » puis « Au samedi 2 janvier à 15:00 ».
+  const twoDates = event.isPrivate && endsOnAnotherDay(event);
+  const timeLine = twoDates ? `Au ${lower(formatDayLong(event.endsAt))} à ${formatTime(event.endsAt)}` : !hasEndHour(event) ? fromTimeText(event) : `De ${formatTime(event.startsAt)} à ${formatTime(event.endsAt)}`;
+  const dayLine = twoDates ? `Du ${lower(formatDayLong(event.startsAt))} à ${formatTime(event.startsAt)}` : isMultiDay(event) ? `Du ${lower(formatDayLong(event.startsAt))} au ${lower(formatDayLong(lastDayOf(event)))}` : formatDayLong(event.startsAt);
   const infoRow = (icon, children, action = null, last = false) => (
     <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: last ? 0 : "8px", fontSize: "14px", color: COLORS.ink }}>
       <span style={{ width: "22px", display: "flex", justifyContent: "center", paddingTop: "1px", flexShrink: 0 }}>
@@ -677,7 +679,8 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
             )}
           </div>
 
-          <div data-event-when style={{ background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box" }}>
+          {/* Sans bloc « lieu » juste dessous (un événement privé sans lieu), on garde le même écart avec ce qui suit. */}
+          <div data-event-when style={{ background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box", marginBottom: venue.isPlace && !(venue.name || venue.city || placeAddress) ? "10px" : 0 }}>
             {infoRow("calendar", dayLine, addToCalendarButton, hasNoHours(event))}
             {/* Sans heure : seulement la date, pas de ligne d'heure. */}
             {!hasNoHours(event) && infoRow("clock", timeLine, null, true)}
