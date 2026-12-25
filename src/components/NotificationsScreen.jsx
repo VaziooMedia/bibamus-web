@@ -11,7 +11,7 @@
 //     ne dépendent d'aucun réglage : ils sont toujours actifs.
 //   - Les réglages ne concernent que l'alerte "push" envoyée sur le téléphone.
 //
-// Aujourd'hui, trois réglages seulement sont branchés :
+// Aujourd'hui, quatre réglages seulement sont branchés :
 //   - "Notifications push" (bloc "Sur cet appareil") : demande la permission et
 //     enregistre le jeton FCM de l'appareil (voir firebaseClient.js). Sur iPhone,
 //     ne fonctionne que si l'app a été ajoutée à l'écran d'accueil (iOS 16.4+).
@@ -25,6 +25,10 @@
 //     get_club_invitation_push_target, que l'app de la personne qui invite interroge
 //     avant d'envoyer l'alerte. L'invitation reste toujours dans le centre de
 //     notifications (avec Accepter / Refuser) et sur les pastilles.
+//   - "Invitations d'événements" (bloc "Alertes à recevoir", SQL 25) : respecté côté serveur par
+//     invite_to_private_event, qui envoie l'alerte au moment de l'invitation. Enregistré par
+//     set_notif_event_invitations (jamais par la sauvegarde générale du profil, qui ne connaît pas
+//     cette colonne). La notification du fil (Accepter / Refuser) arrive toujours.
 // Les alertes par sujet sont grisées tant que le push est coupé.
 // ============================================================
 import React, { useState, useEffect } from "react";
@@ -35,6 +39,7 @@ import { PageTitleWithBar } from "./AccountScreen.jsx";
 import { requestNotificationPermissionAndGetToken } from "../firebaseClient.js";
 import { upsertPushSubscription, hasActivePushSubscription, deleteMyPushSubscriptions } from "../data/sharedDirectories.js";
 import { notify } from "./MessageToast.jsx";
+import { setNotifEventInvitations } from "../data/bibaCal.js";
 
 function NotifRow({ icon, title, subtitle, checked, onChange, disabled, badge }) {
   return (
@@ -117,6 +122,19 @@ export function NotificationsScreen({ profile, onSaveProfile, onBack, goToEmailS
   // est alors réellement coupé, et l'écran doit l'afficher tel quel.
   const pushOn = pushRegistered === true && p.notifEnabled !== false;
 
+  // « Invitations d'événements » : enregistré tout de suite par sa fonction dédiée ; en cas d'échec,
+  // l'interrupteur revient à sa place et un message le dit.
+  const chooseEventInvitations = async (v) => {
+    setP((prev) => ({ ...prev, notifEventInvitations: v }));
+    const result = await setNotifEventInvitations(v);
+    if (result.error) {
+      setP((prev) => ({ ...prev, notifEventInvitations: !v }));
+      notify("Impossible pour le moment.\nRéessaie dans un instant.", "error");
+      return;
+    }
+    onSaveProfile({ notifEventInvitations: v });
+  };
+
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
@@ -158,8 +176,8 @@ export function NotificationsScreen({ profile, onSaveProfile, onBack, goToEmailS
           <div style={{ fontSize: "12px", color: COLORS.inkSoft, padding: "12px 14px 0" }}>Active d'abord « Notifications push » pour choisir tes alertes.</div>
         )}
         {/* Seuls réglages de cette liste, avec les notifications push, à piloter réellement
-            quelque chose : Messages et Invitations BibaClub (le serveur écarte des destinataires
-            ceux qui les ont désactivés). */}
+            quelque chose : Messages, Invitations BibaClub et Invitations d'événements (le serveur
+            écarte des destinataires ceux qui les ont désactivés). */}
         <NotifRow
           icon={<NavIcon name="mail" size={17} color={COLORS.amber} />}
           title="Messages"
@@ -175,6 +193,14 @@ export function NotificationsScreen({ profile, onSaveProfile, onBack, goToEmailS
           checked={pushOn && p.notifClubInvitations !== false}
           disabled={!pushOn}
           onChange={(v) => update({ notifClubInvitations: v })}
+        />
+        <NotifRow
+          icon={<NavIcon name="calendar" size={17} color={COLORS.amber} />}
+          title="Invitations d'événements"
+          subtitle="Quand un Bibax t'invite à un événement privé"
+          checked={pushOn && p.notifEventInvitations !== false}
+          disabled={!pushOn}
+          onChange={chooseEventInvitations}
         />
         <NotifRow
           icon={<NavIcon name="tag" size={17} color={COLORS.amber} />}

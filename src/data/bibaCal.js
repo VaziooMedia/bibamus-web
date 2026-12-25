@@ -404,6 +404,15 @@ export async function setBibaCalReminderSettings(hours, style) {
   return { error: "failed" };
 }
 
+// Réglage « Invitations d'événements » (Paramètres > Notifications ; SQL 25, colonne `notif_event_invitations`, vrai par défaut) : la personne reçoit-elle une alerte sur son téléphone quand un Bibax l'invite à un événement privé ?
+// Enregistré par `set_notif_event_invitations`, jamais par la sauvegarde générale du profil. Rend { ok } ou { error }.
+export async function setNotifEventInvitations(on) {
+  const { error } = await supabase.rpc("set_notif_event_invitations", { p_on: on === true });
+  if (!error) return { ok: true };
+  console.error("setNotifEventInvitations:", error);
+  return { error: "failed" };
+}
+
 // L'affichage de départ de BibaCal (décidé par Mehdi le 2026-12-24) : « Liste » (par défaut) ou « Carte » ; réglage du compte (SQL 20, colonne `bibacal_default_view`).
 export const CAL_VIEWS = [
   { key: "list", label: "Liste" },
