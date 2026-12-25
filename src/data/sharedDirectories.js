@@ -1277,6 +1277,8 @@ export async function loadMyProfile(userId) {
     // Rappel « Rappel » de BibaCal (SQL 12) : délai en heures avant le début (168, 72, 24) et façon d'être prévenu ; enregistrés par `set_bibacal_reminder_settings`, jamais par la sauvegarde générale du profil.
     bibacalReminderHours: data.bibacal_reminder_hours ?? 72,
     bibacalReminderStyle: data.bibacal_reminder_style ?? "app_push",
+    // Alerte sur le téléphone des invitations d'événements privés (SQL 25) : vrai tant que la personne n'a rien coupé (et avant le lancement du script) ; enregistré par `set_notif_event_invitations`, jamais par la sauvegarde générale du profil.
+    notifEventInvitations: data.notif_event_invitations ?? true,
     // Affichage de départ de BibaCal (SQL 20) : « list » (Liste) ou « map » (Carte) ; enregistré par `set_bibacal_default_view`, jamais par la sauvegarde générale du profil.
     bibacalDefaultView: data.bibacal_default_view === "map" ? "map" : "list",
     // Rayon par défaut de BibaCal (SQL 21) : 5 à 100 km par pas de 5, 25 si absent ; enregistré par `set_bibacal_default_radius`, jamais par la sauvegarde générale du profil.
