@@ -789,6 +789,47 @@ export async function setPrivateEventImage(eventId, url) {
   return { error: privateEventError(error) };
 }
 
+// Le BibaRoom lié à un événement privé (SQL 32). Rend { code, failed } : `code` = les 6 caractères du BibaRoom, ou null (pas de BibaRoom, ou pas le droit de le voir : le serveur ne le rend qu'à l'organisateur
+// et aux invités qui ont répondu « On Fire ! » ou « Rappel », tant que l'événement n'est ni annulé ni terminé) ; `failed` = vrai si la lecture échoue (par exemple tant que le script SQL 32 n'est pas
+// lancé) : la fiche n'affiche alors aucune ligne BibaRoom, pas même « Créer », pour ne jamais créer un BibaRoom qui ne pourrait pas être lié.
+export async function loadPrivateEventRoomCode(eventId) {
+  if (!eventId) return { code: null, failed: false };
+  const { data, error } = await supabase.rpc("get_private_event_room", { p_id: eventId });
+  if (error) {
+    console.error("loadPrivateEventRoomCode:", error);
+    return { code: null, failed: true };
+  }
+  return { code: typeof data === "string" && data ? data : null, failed: false };
+}
+
+// Lie un BibaRoom (le salon doit déjà exister et l'organisateur en être participant) à son événement privé, une fois pour toutes (un seul BibaRoom par événement, un BibaRoom pour un seul événement).
+// Relier deux fois le même ne change rien. Rend { ok: true } ou { error } : "login", "missing" (événement ou BibaRoom introuvable, ou ce n'est pas mon événement), "cancelled", "ended", "taken" (l'événement
+// a déjà un autre BibaRoom, ou ce BibaRoom est déjà lié à un autre événement) ou "failed".
+export async function setPrivateEventRoom(eventId, code) {
+  const { error } = await supabase.rpc("set_private_event_room", { p_id: eventId, p_code: code });
+  if (!error) return { ok: true };
+  console.error("setPrivateEventRoom:", error);
+  if (error.code === "P0001" && /d[ée]j[àa]/i.test(error.message || "")) return { error: "taken" };
+  if (error.code === "22023") return { error: "failed" };
+  return { error: privateEventError(error) };
+}
+
+// Les invités d'un événement privé avec leur réponse, pour pré-remplir un BibaRoom (organisateur seulement : lit toutes les pages du serveur, 200 par page).
+// Rend [{ userId, level }] (level : null sans réponse, 0 Nope, 1 Rappel, 2 On Fire), ou null si la lecture échoue.
+export async function loadPrivateEventGuests(eventId) {
+  const guests = [];
+  for (let offset = 0; offset < 1000; offset += 200) {
+    const { data, error } = await supabase.rpc("get_private_event_participants", { p_id: eventId, p_limit: 200, p_offset: offset });
+    if (error) {
+      console.error("loadPrivateEventGuests:", error);
+      return null;
+    }
+    (data || []).forEach((r) => guests.push({ userId: r.user_id, level: readLevel(r.level) }));
+    if ((data || []).length < 200) break;
+  }
+  return guests;
+}
+
 // Annule un événement privé (créateur seulement ; annuler deux fois ne change rien). La fiche reste lisible, « Annulé ». Rend { ok: true } ou { error } : "login", "missing", "ended" ou "failed".
 export async function cancelPrivateEvent(eventId) {
   const { error } = await supabase.rpc("cancel_private_event", { p_id: eventId });

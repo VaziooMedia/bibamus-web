@@ -19,7 +19,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent, inviteClubToPrivateEvent, cancelPrivateEvent, removePrivateEventInvitee } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, loadPrivateEventRoomCode, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent, inviteClubToPrivateEvent, cancelPrivateEvent, removePrivateEventInvitee } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { BibaCalMap } from "./BibaCalMap.jsx";
 import { PrivateEventForm } from "./PrivateEventForm.jsx";
@@ -112,7 +112,7 @@ const PARTICIPATION_ERRORS = {
   missing: "Cet événement n'est plus disponible.",
   failed: "Impossible pour le moment.\nRéessaie dans un instant.",
 };
-function EventParticipation({ event, onOpenParticipants, refreshKey }) {
+function EventParticipation({ event, onOpenParticipants, refreshKey, onAnswered = null }) {
   const [part, setPart] = useState(null); // { myLevel (null, 0, 1 ou 2), goingCount, maybeCount }
   const [preview, setPreview] = useState([]);
   const [error, setError] = useState("");
@@ -160,6 +160,8 @@ function EventParticipation({ event, onOpenParticipants, refreshKey }) {
       return;
     }
     await load();
+    // La réponse est partie : la fiche peut en tirer les conséquences (la ligne BibaRoom d'un événement privé apparaît pour « On Fire ! » et « Rappel », disparaît pour « Nope ! »).
+    if (live.current && onAnswered) onAnswered();
   };
 
   const choose = (level) => {
@@ -627,6 +629,61 @@ function PrivateEventHost({ event, closed, refreshKey, onOpenParticipants }) {
   );
 }
 
+// La ligne BibaRoom d'un événement privé (décidé par Mehdi le 2026-12-25, SQL 32) : sous le bloc « Invités » (organisateur) ou « Tu en es ?! » (invité), au-dessus de la description.
+// Un bouton pleine largeur : « Créer un BibaRoom » (organisateur, pas encore de BibaRoom, « + » vert), « Ouvrir le BibaRoom » (organisateur, ou invité déjà dans le BibaRoom) ou « Rejoindre le BibaRoom »
+// (invité « On Fire ! » ou « Rappel » qui n'y est pas encore), chevron gris pour les deux derniers. Un seul BibaRoom par événement, créé par l'organisateur seulement ; le code n'est rendu par le serveur
+// qu'à l'organisateur et aux invités « On Fire ! » ou « Rappel ». Disparaît quand l'événement est annulé ou terminé (le BibaRoom lui-même reste). `onCreateRoom(event)` et `onOpenRoom(code)` viennent d'App.jsx
+// (sans eux, ou si le code ne peut pas se lire, rien ne s'affiche) ; `myRoomCodes` : les codes des BibaRooms où je suis déjà.
+const ROOM_ERRORS = { failed: "Impossible pour le moment.\nRéessaie dans un instant." };
+function PrivateEventRoomRow({ event, closed, refreshKey, myRoomCodes = null, onCreateRoom = null, onOpenRoom = null }) {
+  const [code, setCode] = useState(undefined); // undefined : lecture en cours ou impossible (aucune ligne) ; null : pas de BibaRoom (ou pas le droit de le voir)
+  const [busy, setBusy] = useState(false);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    if (closed) {
+      setCode(null);
+    } else {
+      loadPrivateEventRoomCode(event.id).then(({ code: c, failed }) => {
+        if (live.current) setCode(failed ? undefined : c);
+      });
+    }
+    return () => {
+      live.current = false;
+    };
+  }, [event.id, closed, refreshKey]);
+  if (closed || code === undefined) return null;
+  const creating = !code;
+  if (creating ? !event.isMine || !onCreateRoom : !onOpenRoom) return null;
+  const inRoom = !creating && (myRoomCodes || []).includes(code);
+  const verb = creating ? "Créer un" : event.isMine || inRoom ? "Ouvrir le" : "Rejoindre le";
+  const go = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (creating) await onCreateRoom(event);
+      else await onOpenRoom(code);
+    } catch (e) {
+      if (live.current) notify(e && e.message ? e.message : ROOM_ERRORS.failed, "error");
+    }
+    if (live.current) setBusy(false);
+  };
+  return (
+    <button
+      type="button"
+      data-event-room={creating ? "create" : inRoom || event.isMine ? "open" : "join"}
+      disabled={busy}
+      onClick={go}
+      style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "10px", margin: "0 0 18px", padding: "12px 14px", background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", cursor: "pointer", color: COLORS.ink, fontFamily: "inherit", fontWeight: 700, fontSize: "14px", textAlign: "left", opacity: busy ? 0.6 : 1 }}
+    >
+      <span style={{ flex: 1, minWidth: 0 }}>
+        {verb} Biba<span style={{ color: COLORS.amber }}>Room</span>
+      </span>
+      <NavIcon name={creating ? "plus" : "chevron-right"} size={creating ? 18 : 14} color={creating ? COLORS.amber : COLORS.inkSoft} />
+    </button>
+  );
+}
+
 // Image de l'événement (1200 × 400, facultative) : bandeau 3:1 en haut de la fiche. La place est réservée avant le chargement ; si l'image ne se charge pas, le bandeau disparaît.
 function EventImage({ url }) {
   const [failed, setFailed] = useState(false);
@@ -666,8 +723,10 @@ function PrivateEventBand({ event, actions = null }) {
 // `onOpenProfile(code)` (facultatif) : ouvre le profil d'un participant ; sans lui, les lignes de la liste des participants ne sont pas cliquables.
 // `participantsOpenAtStart` : la liste des participants est déjà ouverte (retour d'un profil).
 // `onEventChange()` (facultatif) : l'organisateur vient de modifier ou d'annuler son événement privé ; l'écran qui a ouvert la fiche relit l'événement (et sa liste).
-export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue, onOpenProfile = null, participantsOpenAtStart = false, onEventChange = null }) {
+// `myRoomCodes`, `onCreateRoom(event)`, `onOpenRoom(code)` (facultatifs) : la ligne BibaRoom d'un événement privé (voir PrivateEventRoomRow) ; sans eux, pas de ligne.
+export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue, onOpenProfile = null, participantsOpenAtStart = false, onEventChange = null, myRoomCodes = null, onCreateRoom = null, onOpenRoom = null }) {
   const [participantsOpen, setParticipantsOpen] = useState(participantsOpenAtStart);
+  const [answerTick, setAnswerTick] = useState(0);
   // L'organisateur d'un événement privé encore actif : un petit crayon (modifier) et une petite croix (annuler, avec la fenêtre de confirmation) en haut à droite de la bande de la fiche (décidé par Mehdi le 2026-12-25, SQL 26 ; déplacés de la ligne du titre le 2026-12-25).
   const [editing, setEditing] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -846,7 +905,11 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           {event.isPrivate && event.isMine ? (
             <PrivateEventHost event={event} closed={event.status === "cancelled" || eventEnded} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
           ) : cancelled ? null : (
-            <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
+            <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} onAnswered={event.isPrivate ? () => setAnswerTick((t) => t + 1) : null} />
+          )}
+
+          {event.isPrivate && (
+            <PrivateEventRoomRow event={event} closed={cancelled || eventEnded} refreshKey={participationTick + answerTick} myRoomCodes={myRoomCodes} onCreateRoom={onCreateRoom} onOpenRoom={onOpenRoom} />
           )}
 
           {event.description && <p style={{ margin: "0 0 18px", fontSize: "14px", lineHeight: 1.5, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{event.description}</p>}
@@ -907,7 +970,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   );
 }
 
-export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, openEventId = null, onOpenEventHandled = null, defaultView = CAL_DEFAULT_VIEW, defaultRadiusKm = CAL_RADIUS.default, rememberRadius = false, rememberView = false, onRememberRadius = null, onRememberView = null, onMapViewChange = null, mainScrollRef }) {
+export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBibaxProfile: onOpenBibaxProfileProp = null, openEventId = null, onOpenEventHandled = null, defaultView = CAL_DEFAULT_VIEW, defaultRadiusKm = CAL_RADIUS.default, rememberRadius = false, rememberView = false, onRememberRadius = null, onRememberView = null, onMapViewChange = null, myRoomCodes = null, onCreateRoom = null, onOpenRoom = null, mainScrollRef }) {
   const { restored, save, open } = useListReturn("bibaCal", mainScrollRef);
   const onOpenVenue = open(onOpenVenueProp);
   const onOpenBibaxProfile = onOpenBibaxProfileProp ? open(onOpenBibaxProfileProp) : null;
@@ -1279,6 +1342,9 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
               : null
           }
           participantsOpenAtStart={reopenParticipants}
+          myRoomCodes={myRoomCodes}
+          onCreateRoom={onCreateRoom}
+          onOpenRoom={onOpenRoom}
           onEventChange={async () => {
             // Modifié ou annulé par son organisateur : on relit l'événement pour la fiche, et la liste se relit.
             const fresh = await loadPrivateEventById(opened.id);
