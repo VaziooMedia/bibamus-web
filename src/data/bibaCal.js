@@ -462,7 +462,7 @@ export async function setBibaCalViewFollow(on) {
   return { error: "failed" };
 }
 
-// La notification d'un rappel porte, en JSON dans `post_preview`, le début de l'événement (`s`), le palier atteint en heures (`h` : 168, 72 ou 24) et, depuis le SQL 18, le mode d'heure (`m` : « day » = événement « Sans heure »).
+// La notification d'un rappel porte, en JSON dans `post_preview`, le début de l'événement (`s`), le palier atteint en heures (`h` : 168, 72, 24, ou 3 pour le rappel de sécurité du SQL 31) et, depuis le SQL 18, le mode d'heure (`m` : « day » = événement « Sans heure »).
 // Rend { startsAt, hours, noHours } ou null.
 export function parseReminderInfo(postPreview) {
   try {
