@@ -407,7 +407,14 @@ export const PulseCard = React.forwardRef(function PulseCard({ entry, directorie
     if (onDeleted) onDeleted(entry.id);
   };
 
+  // On ne se Bixe pas et on ne se dit pas Cheers soi-même (2026-12-26) : sur sa propre carte les deux boutons sont grisés, comme « J'arrive ! ».
+  // Une réaction déjà donnée avant cette règle reste retirable (le retrait est toujours possible, comme côté serveur).
+  const isMine = !!myUserId && entry.actorId === myUserId;
+  const bixLocked = isMine && !entry.iBixed;
+  const santeLocked = isMine && !entry.iSaidSante;
+
   const handleBix = () => {
+    if (bixLocked) return;
     onUpdate({ iBixed: !entry.iBixed, bixCount: entry.iBixed ? entry.bixCount - 1 : entry.bixCount + 1 });
     togglePulseBix(entry.id, entry.iBixed);
   };
@@ -418,6 +425,7 @@ export const PulseCard = React.forwardRef(function PulseCard({ entry, directorie
   };
 
   const handleSante = () => {
+    if (santeLocked) return;
     onUpdate({ iSaidSante: !entry.iSaidSante, santeCount: entry.iSaidSante ? entry.santeCount - 1 : entry.santeCount + 1 });
     toggleSanteReaction(entry.id);
   };
@@ -458,6 +466,7 @@ export const PulseCard = React.forwardRef(function PulseCard({ entry, directorie
   const cheersButton = (
     <button
       onClick={handleSante}
+      disabled={santeLocked}
       style={{
         display: "flex",
         alignItems: "center",
@@ -469,7 +478,8 @@ export const PulseCard = React.forwardRef(function PulseCard({ entry, directorie
         fontSize: "11.5px",
         fontWeight: 700,
         color: entry.santeCount > 0 ? COLORS.amber : COLORS.inkSoft,
-        cursor: "pointer",
+        cursor: santeLocked ? "default" : "pointer",
+        opacity: santeLocked ? 0.45 : 1,
       }}
     >
       <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "16px", height: "16px", flexShrink: 0 }}>
@@ -736,6 +746,7 @@ export const PulseCard = React.forwardRef(function PulseCard({ entry, directorie
           {isPlaceCheck && incomingButton}
           <button
             onClick={handleBix}
+            disabled={bixLocked}
             style={{
               display: "flex",
               alignItems: "center",
@@ -746,7 +757,8 @@ export const PulseCard = React.forwardRef(function PulseCard({ entry, directorie
               padding: "4px 10px",
               fontSize: "11.5px",
               fontWeight: 700,
-              cursor: "pointer",
+              cursor: bixLocked ? "default" : "pointer",
+              opacity: bixLocked ? 0.45 : 1,
             }}
           >
             <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "16px", height: "16px", flexShrink: 0 }}>
