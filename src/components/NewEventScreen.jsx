@@ -14,12 +14,16 @@ import { venuePillStyle, VENUE_PILL_AVATAR } from "./PillTabs.jsx";
 
 // `prefill` (facultatif, BibaRoom créé depuis la fiche d'un événement privé, décidé par Mehdi le 2026-12-25) : { name (le titre de l'événement), date (son jour, AAAA-MM-JJ), venueId et venueName (son Lieu, seulement
 // si c'est un Lieu du répertoire), invited ([{ userId, code, name }] : les Bibax « On Fire ! » ou « Rappel », qui reçoivent l'invitation habituelle et peuvent être retirés avant de créer) }.
+// Le Lieu de l'événement est montré en tête de la section « Lieu » (décidé par Mehdi le 2026-12-26) : un lieu du répertoire en pastille déjà choisie (avec sa photo ; un favori garde sa pastille habituelle dans « Favoris »), un lieu écrit à la main (`placeText`) en simple rappel : il ne peut pas devenir le lieu du salon, on choisit @Home, @Event ou un lieu.
+// `prefill.venue` (le lieu du répertoire, pour sa photo et sa devise par défaut) et `prefill.placeText` (le lieu écrit à la main, sinon vide).
 // Tout se modifie comme d'habitude ; la case « Publier dans BibaPulse » démarre décochée (une carte de lancement montrerait le titre d'un événement privé aux relations de l'organisateur).
 export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, venues = [], onResolvePublicVenue, bibros = [], myUserId, prefill = null }) {
   const [name, setName] = useState(prefill ? prefill.name || "" : "");
-  const [currency, setCurrency] = useState("euro");
+  // Le lieu du répertoire de l'événement (favori ou non) : mêmes réglages par défaut (devise, valeur du jeton) que quand on le choisit à la main.
+  const prefillVenue = prefill && prefill.venueId ? venues.find((v) => v.id === prefill.venueId) || prefill.venue || null : null;
+  const [currency, setCurrency] = useState(prefillVenue && prefillVenue.defaultCurrency ? prefillVenue.defaultCurrency : "euro");
   const [date, setDate] = useState(prefill && prefill.date ? prefill.date : todayISO());
-  const [jetonUnitValue, setJetonUnitValue] = useState("");
+  const [jetonUnitValue, setJetonUnitValue] = useState(prefillVenue && prefillVenue.defaultCurrency === "jeton" && prefillVenue.jetonUnitValue ? String(prefillVenue.jetonUnitValue) : "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [selectedVenueId, setSelectedVenueId] = useState(prefill && prefill.venueId ? prefill.venueId : null);
@@ -48,6 +52,11 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
   const linkedVenueLabel =
     selectedVenueId === "@home" ? "@Home" : selectedVenueId === "@event" ? "@Event" : selectedVenueId ? venues.find((v) => v.id === selectedVenueId)?.name || (prefill && prefill.venueId === selectedVenueId ? prefill.venueName : null) : null;
 
+  // BibaRoom créé depuis un événement : le titre est celui de l'événement, choisir ou changer de lieu ne le remplace jamais (sinon @Home ou @Event effaceraient le nom de l'événement).
+  const keepTitle = !!prefill;
+  const eventVenueNotFavorite = !!(prefill && prefill.venueId && prefill.venueName && !venues.some((v) => v.id === prefill.venueId));
+  const eventPlaceText = prefill && !prefill.venueId && typeof prefill.placeText === "string" ? prefill.placeText.trim() : "";
+
   const pickVenue = (venue) => {
     if (selectedVenueId === venue.id) {
       setSelectedVenueId(null);
@@ -57,10 +66,26 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
       setEventMode("tournees");
     }
     setSelectedVenueId(venue.id);
-    setName(venue.name);
+    if (!keepTitle) setName(venue.name);
     if (venue.defaultCurrency) {
       setCurrency(venue.defaultCurrency);
       setJetonUnitValue(venue.defaultCurrency === "jeton" && venue.jetonUnitValue ? String(venue.jetonUnitValue) : "");
+    }
+  };
+
+  // La pastille du lieu de l'événement (quand ce lieu n'est pas dans mes favoris) : un appui la choisit ou la retire ; le titre de la session n'est jamais remplacé (c'est celui de l'événement).
+  const pickPrefillVenue = () => {
+    if (selectedVenueId === prefill.venueId) {
+      setSelectedVenueId(null);
+      return;
+    }
+    if (selectedVenueId === "@home") {
+      setEventMode("tournees");
+    }
+    setSelectedVenueId(prefill.venueId);
+    if (prefillVenue && prefillVenue.defaultCurrency) {
+      setCurrency(prefillVenue.defaultCurrency);
+      setJetonUnitValue(prefillVenue.defaultCurrency === "jeton" && prefillVenue.jetonUnitValue ? String(prefillVenue.jetonUnitValue) : "");
     }
   };
 
@@ -71,7 +96,7 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
       return;
     }
     setSelectedVenueId("@home");
-    setName("@Home");
+    if (!keepTitle) setName("@Home");
     setEventMode("openbar");
     setCurrency("euro");
   };
@@ -85,7 +110,7 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
       setEventMode("tournees");
     }
     setSelectedVenueId("@event");
-    setName("@Event");
+    if (!keepTitle) setName("@Event");
   };
 
   const pickFromDirectory = (publicVenueOrDraft) => {
@@ -98,7 +123,7 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
       setEventMode("tournees");
     }
     setSelectedVenueId(null);
-    setName("");
+    if (!keepTitle) setName("");
   };
 
   const handleSubmit = async () => {
@@ -128,6 +153,21 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
       </h1>
 
       <SectionTitle>Lieu</SectionTitle>
+      {eventVenueNotFavorite && (
+        <div data-prefill-venue style={{ marginBottom: "16px" }}>
+          <label style={{ fontSize: "13px", fontWeight: 600, color: COLORS.inkSoft, marginBottom: "8px", display: "block" }}>Lieu de l'événement</label>
+          <button onClick={pickPrefillVenue} style={venuePillStyle(selectedVenueId === prefill.venueId, true)}>
+            <EntityAvatar photoUrl={prefill.venue ? prefill.venue.profilePhotoUrl : null} photoEmoji={prefill.venue ? prefill.venue.avatarEmoji : null} size={VENUE_PILL_AVATAR} />
+            {prefill.venueName}
+          </button>
+        </div>
+      )}
+      {eventPlaceText && (
+        <div data-prefill-place-text style={{ marginBottom: "16px" }}>
+          <label style={{ fontSize: "13px", fontWeight: 600, color: COLORS.inkSoft, marginBottom: "6px", display: "block" }}>Lieu de l'événement</label>
+          <p style={{ margin: 0, fontSize: "13.5px", color: COLORS.ink, overflowWrap: "anywhere" }}>{eventPlaceText}</p>
+        </div>
+      )}
       <div style={{ marginBottom: "16px" }}>
         <label style={{ fontSize: "13px", fontWeight: 600, color: COLORS.inkSoft, marginBottom: "8px", display: "block" }}>Favoris</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
