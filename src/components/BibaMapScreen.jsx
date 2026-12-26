@@ -1,6 +1,6 @@
 // ============================================================
-// BibaMap : les Lieux (vert fluo), les Shops (rose fluo) et les Producteurs (bleu fluo) sur une seule carte, avec une légende à cases à cocher
-// pour afficher ou masquer chaque catégorie. Accessible depuis « Voir sur la carte » des Lieux, des Shops et des Producteurs : seule la catégorie d'où l'on vient
+// BibaMap : les Lieux (vert fluo), les Producteurs (bleu fluo) et les Shops (rose fluo) sur une seule carte, avec une légende à cases à cocher
+// pour afficher ou masquer chaque catégorie (ordre de BibAtlas : Lieux, Producteurs, Shops, décidé par Mehdi le 2026-12-26). Accessible depuis « Voir sur la carte » des Lieux, des Producteurs et des Shops : seule la catégorie d'où l'on vient
 // est cochée à l'ouverture (`startKind`), les autres se cochent dans la légende.
 // `react-leaflet`, tuiles raster OpenStreetMap. Un repère ne porte que le nom et la position ; la fiche (et les horaires Google pour les lieux et les magasins)
 // n'est lue qu'au toucher du repère. Seuls les shops qui ont un magasin avec des coordonnées ont un repère (une boutique en ligne n'en a pas).
@@ -31,11 +31,11 @@ import { PRODUCER_TYPE_LIST_KEY, PRODUCER_PROFILE_LIST_KEY } from "../producerLi
 import { resolveTagLabels } from "./BreweryBrandDetailScreens.jsx";
 import { openStatusOf, splitTypeTags, mapCardLabel } from "../venueMapCard.js";
 
-// Les trois catégories de la carte, dans l'ordre de la légende. La couleur est celle du repère, de la case de la légende et du petit point du cadre.
+// Les trois catégories de la carte, dans l'ordre de la légende (celui de BibAtlas : Lieux, Producteurs, Shops). La couleur est celle du repère, de la case de la légende et du petit point du cadre.
 const LAYERS = [
   { key: "venue", label: "Lieux", color: COLORS.amber, none: "Aucun lieu localisé pour l'instant." },
-  { key: "shop", label: "Shops", color: COLORS.pinkFluo, none: "Aucun shop localisé pour l'instant." },
   { key: "producer", label: "Producteurs", color: COLORS.jetonFluo, none: "Aucun producteur localisé pour l'instant." },
+  { key: "shop", label: "Shops", color: COLORS.pinkFluo, none: "Aucun shop localisé pour l'instant." },
 ];
 const KINDS = LAYERS.map((l) => l.key);
 // À l'ouverture, seule la catégorie d'où l'on vient est cochée (sans catégorie connue : tout est coché).

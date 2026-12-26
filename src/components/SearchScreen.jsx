@@ -551,7 +551,11 @@ export function SearchScreen({
             />
             <ActionCard
               icon={atlasCardIcon("bibax", 26)}
-              title="Bibax"
+              title={
+                <>
+                  Biba<span style={{ color: COLORS.amber }}>x</span>
+                </>
+              }
               subtitle="Mes Bibax et recherche de Bibax"
               onClick={goToBibax}
             />
