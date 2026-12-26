@@ -1140,8 +1140,10 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   const categoryChips = [{ key: "all", label: "Tout" }, ...categoryList.map((c) => ({ key: c.code, label: c.fr }))];
   const activeCategory = categoryChips.some((c) => c.key === category) ? category : "all";
   const shown = all.filter((e) => activeCategory === "all" || e.categories.includes(activeCategory));
-  // Les événements privés se rangent dans la même liste, par jour et par heure, sous « Tout » seulement ; la carte, elle, n'en montre jamais.
+  // Les événements privés se rangent dans la même liste, par jour et par heure, sous « Tout » seulement.
   const privateShown = activeCategory === "all" ? privateEvents : [];
+  // La carte montre aussi mes événements privés (sous « Tout » seulement, sans les annulés ; seuls ceux qui ont une position y ont une épingle), triés avec les autres par jour et par heure.
+  const mapSource = privateShown.length > 0 ? [...shown, ...privateShown.filter((e) => e.status !== "cancelled")].sort((a, b) => a.startsAt - b.startsAt) : shown;
   const groups = groupEventsByDay(privateShown.length > 0 ? [...shown, ...privateShown].sort((a, b) => a.startsAt - b.startsAt) : shown, now);
   const renderGroups = (list) =>
     list.map((group) => (
@@ -1289,9 +1291,9 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
           )}
           {events !== null && all.length > 0 && shown.length === 0 && <p data-cal-empty style={noteStyle}>Aucun event dans cette catégorie.</p>}
 
-          {view === "map" && events !== null && shown.length > 0 && (
-            groupEventsByPlace(shown).length > 0 ? (
-              <BibaCalMap events={shown.filter((e) => eventInPeriod(e, period, now))} origin={origin} radiusKm={radiusKm} now={now} period={period} onPeriodChange={setPeriod} onOpenEvent={setOpened} />
+          {view === "map" && events !== null && (shown.length > 0 || privateShown.length > 0) && (
+            groupEventsByPlace(mapSource).length > 0 ? (
+              <BibaCalMap events={mapSource.filter((e) => eventInPeriod(e, period, now))} origin={origin} radiusKm={radiusKm} now={now} period={period} onPeriodChange={setPeriod} onOpenEvent={setOpened} />
             ) : (
               <p data-cal-empty style={noteStyle}>Aucun event localisé pour l'instant.</p>
             )
