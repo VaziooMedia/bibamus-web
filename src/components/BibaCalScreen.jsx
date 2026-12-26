@@ -58,6 +58,8 @@ function RadiusSlider({ value, onCommit }) {
 function EventRow({ event, categoryList, now, last, onClick }) {
   // Un événement privé annulé reste dans la liste, titre barré et « Annulé » à la place de l'heure (décidé par Mehdi le 2026-12-24 ; SQL 26).
   const cancelled = event.isPrivate && event.status === "cancelled";
+  // Masqué par la modération (SQL 33, décidé par Mehdi le 2026-12-26) : seul l'organisateur le voit encore ; « Masqué par la modération » à la place de l'heure, titre grisé (choix de Claude : sans le barrer).
+  const hidden = event.isPrivate && event.status === "hidden";
   const started = event.startsAt <= now;
   const categories = eventCategoryNames(event, categoryList).join(" + ");
   const where = [event.venue.name, event.venue.city].filter(Boolean).join(" · ");
@@ -73,12 +75,14 @@ function EventRow({ event, categoryList, now, last, onClick }) {
         {/* Un événement privé porte un petit cadenas gris devant son titre (décidé par Mehdi le 2026-12-24). */}
         <span style={{ display: "flex", alignItems: "center", gap: event.isPrivate ? "5px" : 0, fontSize: "14.5px", fontWeight: 700 }}>
           {event.isPrivate && <span data-event-row-lock style={{ display: "flex", flexShrink: 0 }}><NavIcon name="lock" size={13} color={COLORS.inkSoft} /></span>}
-          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(cancelled ? { textDecoration: "line-through", color: COLORS.inkSoft } : {}) }}>{event.title}</span>
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(cancelled ? { textDecoration: "line-through", color: COLORS.inkSoft } : hidden ? { color: COLORS.inkSoft } : {}) }}>{event.title}</span>
         </span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{where}</span>
         <span style={{ display: "block", fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px", overflowWrap: "anywhere" }}>
           {cancelled ? (
             <span data-event-row-cancelled style={{ color: COLORS.pinkFluo, fontWeight: 700 }}>Annulé</span>
+          ) : hidden ? (
+            <span data-event-row-hidden style={{ color: COLORS.pinkFluo, fontWeight: 700 }}>Masqué par la modération</span>
           ) : (
             <span style={{ color: COLORS.amber, fontWeight: 700 }}>{!hasEndHour(event) ? timeModeText(event) : started ? "En cours" : formatTime(event.startsAt)}</span>
           )}
@@ -744,9 +748,11 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
     return () => clearTimeout(timer);
   }, [addedToCalendar]);
   const cancelled = event.isPrivate && event.status === "cancelled";
-  const started = event.startsAt <= now && !cancelled;
+  // Masqué par la modération (SQL 33) : l'organisateur le voit encore, sans pouvoir le modifier, l'annuler, inviter ni créer de BibaRoom ; seule la modération peut le rétablir.
+  const hidden = event.isPrivate && event.status === "hidden";
+  const started = event.startsAt <= now && !cancelled && !hidden;
   const eventEnded = (event.endsAt || new Date(event.startsAt.getTime() + 6 * 60 * 60 * 1000)) <= now;
-  const canManage = event.isPrivate && event.isMine && !cancelled && !eventEnded;
+  const canManage = event.isPrivate && event.isMine && !cancelled && !hidden && !eventEnded;
   const cancelEvent = async () => {
     if (cancelBusy) return;
     setActionError("");
@@ -849,13 +855,14 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
               </h1>
             </div>
             {actionError && <p data-event-action-error style={{ margin: "8px 0 0", fontSize: "12.5px", color: COLORS.alert, whiteSpace: "pre-line" }}>{actionError}</p>}
-            {(categoryNames.length > 0 || started || cancelled) && (
+            {(categoryNames.length > 0 || started || cancelled || hidden) && (
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px" }}>
                 {categoryNames.map((name) => (
                   <span key={name} style={{ background: COLORS.paperAlt, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.ink }}>{name}</span>
                 ))}
                 {started && <span style={{ background: COLORS.amber, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.paper }}>En cours</span>}
                 {cancelled && <span data-event-cancelled style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Annulé</span>}
+                {hidden && <span data-event-hidden style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Masqué par la modération</span>}
               </div>
             )}
             {/* L'organisateur, seulement quand ce n'est pas le lieu (le bloc du lieu est juste en dessous) : texte libre encodé dans la gestion (SQL 17). */}
@@ -869,7 +876,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           {/* Sans bloc « lieu » juste dessous (un événement privé sans lieu), on garde le même écart avec ce qui suit. */}
           <div data-event-when style={{ background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box", marginBottom: venue.isPlace && !(venue.name || venue.city || placeAddress) ? "10px" : 0 }}>
             {/* Un événement annulé ne s'ajoute plus à l'agenda. */}
-            {infoRow("calendar", dayLine, cancelled ? null : addToCalendarButton, hasNoHours(event))}
+            {infoRow("calendar", dayLine, cancelled || hidden ? null : addToCalendarButton, hasNoHours(event))}
             {/* Sans heure : seulement la date, pas de ligne d'heure. */}
             {!hasNoHours(event) && infoRow("clock", timeLine, null, true)}
           </div>
@@ -903,13 +910,13 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
 
           {/* Événement privé : l'organisateur invite et suit les réponses (bloc « Invités ») ; un invité répond comme sur un événement public (SQL 24). */}
           {event.isPrivate && event.isMine ? (
-            <PrivateEventHost event={event} closed={event.status === "cancelled" || eventEnded} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
+            <PrivateEventHost event={event} closed={cancelled || hidden || eventEnded} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
           ) : cancelled ? null : (
             <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} onAnswered={event.isPrivate ? () => setAnswerTick((t) => t + 1) : null} />
           )}
 
           {event.isPrivate && (
-            <PrivateEventRoomRow event={event} closed={cancelled || eventEnded} refreshKey={participationTick + answerTick} myRoomCodes={myRoomCodes} onCreateRoom={onCreateRoom} onOpenRoom={onOpenRoom} />
+            <PrivateEventRoomRow event={event} closed={cancelled || hidden || eventEnded} refreshKey={participationTick + answerTick} myRoomCodes={myRoomCodes} onCreateRoom={onCreateRoom} onOpenRoom={onOpenRoom} />
           )}
 
           {event.description && <p style={{ margin: "0 0 18px", fontSize: "14px", lineHeight: 1.5, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{event.description}</p>}
@@ -925,7 +932,8 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
               Plus d'infos
             </a>
           )}
-          {myBibroCode && !event.isPrivate && (
+          {/* Les trois points : tout événement public ; un événement privé seulement pour ses invités, jamais pour son organisateur (SQL 33, décidé par Mehdi le 2026-12-26). */}
+          {myBibroCode && !event.isMine && (
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "14px" }}>
               <button type="button" data-event-menu title="Plus d'options" aria-label="Plus d'options" onClick={() => setMenuOpen(true)} style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", alignItems: "center" }}>
                 <NavIcon name="dots" size={26} color={COLORS.inkSoft} />
@@ -951,7 +959,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           </div>
         </div>
       )}
-      {reporting && <ReportModal entityType="event" entityId={event.id} myBibroCode={myBibroCode} onClose={() => setReporting(false)} />}
+      {reporting && <ReportModal entityType={event.isPrivate ? "private_event" : "event"} entityId={event.id} myBibroCode={myBibroCode} onClose={() => setReporting(false)} />}
       {participantsOpen && <EventParticipantsOverlay event={event} onOpenProfile={onOpenProfile} canRemove={canManage} onClose={() => { setParticipantsOpen(false); setParticipationTick((t) => t + 1); }} />}
       {editing && (
         <PrivateEventForm
@@ -1142,8 +1150,8 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   const shown = all.filter((e) => activeCategory === "all" || e.categories.includes(activeCategory));
   // Les événements privés se rangent dans la même liste, par jour et par heure, sous « Tout » seulement.
   const privateShown = activeCategory === "all" ? privateEvents : [];
-  // La carte montre aussi mes événements privés (sous « Tout » seulement, sans les annulés ; seuls ceux qui ont une position y ont une épingle), triés avec les autres par jour et par heure.
-  const mapSource = privateShown.length > 0 ? [...shown, ...privateShown.filter((e) => e.status !== "cancelled")].sort((a, b) => a.startsAt - b.startsAt) : shown;
+  // La carte montre aussi mes événements privés (sous « Tout » seulement, sans les annulés ni les masqués par la modération ; seuls ceux qui ont une position y ont une épingle), triés avec les autres par jour et par heure.
+  const mapSource = privateShown.length > 0 ? [...shown, ...privateShown.filter((e) => e.status !== "cancelled" && e.status !== "hidden")].sort((a, b) => a.startsAt - b.startsAt) : shown;
   const groups = groupEventsByDay(privateShown.length > 0 ? [...shown, ...privateShown].sort((a, b) => a.startsAt - b.startsAt) : shown, now);
   const renderGroups = (list) =>
     list.map((group) => (

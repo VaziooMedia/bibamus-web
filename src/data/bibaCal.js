@@ -490,7 +490,7 @@ export async function respondEventReminder(notificationId, action) {
    Décidé par Mehdi le 2026-12-24 (cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md) : un compte crée un événement privé (anniversaire, soirée entre amis…) ; seuls son créateur et ses invités le voient.
    Il n'entre JAMAIS dans `events_directory` ni dans `get_nearby_events` : tout passe par `create_private_event`, `get_my_private_events` et `get_private_event` (aucune lecture directe).
    Étape 1 (SQL 23) : le créateur seul ; les invitations viennent au SQL 24. Un événement privé a la même forme qu'un événement public (la liste et la fiche le lisent pareil),
-   avec `isPrivate: true`, `isMine`, `status` (« active » ou « cancelled »), `createdBy` et `myLevel`. Il n'a pas de catégorie, pas de lien, pas de distance. */
+   avec `isPrivate: true`, `isMine`, `status` (« active », « cancelled » ou « hidden » : masqué par la modération, SQL 33, vu par son seul organisateur), `createdBy` et `myLevel`. Il n'a pas de catégorie, pas de lien, pas de distance. */
 
 export const PRIVATE_EVENT_LIMITS = { title: 80, description: 1000, place: 200 };
 
@@ -555,7 +555,7 @@ function rowToPrivateEvent(row) {
     isPrivate: true,
     isMine: !!row.is_mine,
     createdBy: row.created_by,
-    status: row.status === "cancelled" ? "cancelled" : "active",
+    status: row.status === "cancelled" ? "cancelled" : row.status === "hidden" ? "hidden" : "active",
     myLevel: readLevel(row.my_level),
   };
 }
