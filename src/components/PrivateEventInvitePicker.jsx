@@ -99,6 +99,7 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
     const chosenClubs = clubs.filter((c) => selectedClubs.has(c.id)).map((c) => ({ id: c.id, name: c.name, photoUrl: c.photoUrl }));
     onConfirm(people.filter((b) => selected.has(b.userId)).map((b) => ({ userId: b.userId, name: b.name, lastName: b.lastName, avatarUrl: b.avatarUrl })), chosenClubs);
   };
+  // Onglet non sélectionné : le texte reste clair, mais le « x » de Bibax et le « Club » de BibaClub restent en vert fluo (écriture habituelle des marques) ; sélectionné : tout le mot est en vert fluo (décidé par Mehdi le 2026-12-26).
   const tabButton = (key, label, n) => {
     const on = tab === key;
     return (
@@ -132,8 +133,8 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
 
           {hasClubs && (
             <div role="tablist" aria-label="Qui inviter" style={{ display: "flex", gap: "8px", margin: "0 0 14px" }}>
-              {tabButton("bibax", "Bibax", selected.size)}
-              {tabButton("club", "BibaClub", selectedClubs.size)}
+              {tabButton("bibax", <>Biba<span style={{ color: COLORS.amber }}>x</span></>, selected.size)}
+              {tabButton("club", <>Biba<span style={{ color: COLORS.amber }}>Club</span></>, selectedClubs.size)}
             </div>
           )}
 
