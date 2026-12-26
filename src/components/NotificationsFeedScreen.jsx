@@ -42,6 +42,29 @@ const PROFILE_TYPES = ["bibax_request", "bibax_accepted"];
 // Les notifications d'un événement privé (invitation, modification, annulation) : même ligne (titre, jour et heure) ; y toucher ouvre la fiche.
 const PRIVATE_EVENT_TYPES = ["private_event_invitation", "private_event_update", "private_event_cancelled"];
 
+// L'alerte envoyée à l'organisateur quand la modération masque son événement privé (type `private_event_hidden`, SQL 33, décidé par Mehdi le 2026-12-26) : pas de personne derrière (la modération reste anonyme),
+// un petit rond avec le cadenas ; `previewText` = le titre de l'événement. Y toucher ouvre la fiche (où il est marqué « Masqué par la modération »).
+function PrivateEventHiddenRow({ n, onOpenEvent }) {
+  return (
+    <div
+      data-private-event-hidden={n.id}
+      onClick={() => n.entityId && onOpenEvent && onOpenEvent(n.entityId)}
+      style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "14px", textAlign: "left", cursor: n.entityId && onOpenEvent ? "pointer" : "default", color: COLORS.ink, opacity: n.read ? 0.7 : 1, boxSizing: "border-box" }}
+    >
+      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "40px", height: "40px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
+        <NavIcon name="lock" size={19} color={COLORS.pinkFluo} />
+      </span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: "14px", overflowWrap: "anywhere" }}>
+          Ton événement <strong>« {n.previewText || "…"} »</strong> a été masqué par la modération.
+        </span>
+        <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{timeAgo(n.createdAt)}</div>
+      </span>
+      {!n.read && <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0 }} />}
+    </div>
+  );
+}
+
 // Le début de l'événement d'une invitation privée : `postPreview` est un JSON { s } ; rend un Date, ou null s'il est illisible.
 const inviteStart = (n) => {
   const info = parseReminderInfo(n.postPreview);
@@ -250,6 +273,7 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
             {notifications.map((n, i) => {
               // Rappel BibaCal : une ligne à part (titre de l'événement, jour et heure, trois gestes), sans personne derrière la notification.
               if (n.type === "event_reminder") return <EventReminderRow key={n.id} n={n} timeAgo={timeAgo} onOpenEvent={onOpenEvent} />;
+              if (n.type === "private_event_hidden") return <PrivateEventHiddenRow key={n.id} n={n} onOpenEvent={onOpenEvent} />;
               const pendingRequest = n.type === "bibax_request" ? pendingBibax.find((r) => r.userId === n.actorId) : null;
               const isActionable = (n.type === "bibax_request" && pendingRequest) || n.type === "salon_invite";
               const responded = n.status === "accepted" || n.status === "declined" ? n.status : respondedIds[n.id];
