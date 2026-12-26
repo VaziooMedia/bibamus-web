@@ -2882,6 +2882,7 @@ export default function App() {
                 onUnrate={() => unrateDrink(viewedDrinkId)}
                 onToggleMode={(mode) => toggleTastedServingMode(viewedDrinkId, mode)}
                 onCheckDrink={(drinkId, venueId, opts) => checkInDrink(drinkId, venueId, opts)}
+                onCheckConfirmed={confirmDrinkCheck}
                 autoOpenCheck={homeCheckFlow === "drink" || homeCheckFlow === "rate"}
                 onCheckFlowFinished={finishHomeCheck}
                 onBack={() => {

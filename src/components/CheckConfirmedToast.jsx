@@ -1,20 +1,26 @@
 // ============================================================
 // Petite popup de confirmation, encadrée en rose, en haut de l'écran : un check (« Check confirmé », parcours depuis l'accueil, salon,
-// BibaSolo) ou la note d'une marque (« Note confirmée » / « Note retirée » : `title` ; `icon` : le check par défaut, une croix pour « Note retirée » ; `detail` : une ligne en plus sous le nom, par exemple « Avis confirmé » après le check d'un lieu). Disparaît toute seule après 2,5 secondes ; un tap la ferme tout de suite.
+// BibaSolo) ou la note d'une marque (« Note confirmée » / « Note retirée » : `title` ; `icon` : le check par défaut, une croix pour « Note retirée » ; `detail` : une ligne en plus sous le nom, par exemple « Avis confirmé » après le check d'un lieu). Un check (« Check confirmé », avec ou sans `detail`) RESTE affiché jusqu'à un appui dessus (demandé par Mehdi le 2026-12-26 : « trop vite passé ») ; une note (« Note confirmée » / « Note retirée ») disparaît toute seule après 2,5 secondes (`durationMs`), et dans les deux cas un tap la ferme tout de suite.
 // ============================================================
 import React, { useEffect, useRef } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 
-export function CheckConfirmedToast({ name, title = "Check confirmé", detail = null, icon = "check", onDone, durationMs = 2500 }) {
+// durationMs (facultatif) : null = reste jusqu'à un appui ; un nombre = disparaît seule après ce délai. Non donné : « Check confirmé » reste jusqu'à
+// un appui, une note (« Note confirmée » / « Note retirée ») disparaît après 2,5 secondes.
+const CHECK_TITLE = "Check confirmé";
+const NOTE_DURATION_MS = 2500;
+export function CheckConfirmedToast({ name, title = CHECK_TITLE, detail = null, icon = "check", onDone, durationMs }) {
+  const autoCloseMs = durationMs !== undefined ? durationMs : title === CHECK_TITLE ? null : NOTE_DURATION_MS;
   // onDone est relu à chaque rendu sans relancer le minuteur : App se redessine souvent, et le minuteur
   // ne doit pas repartir de zéro à chaque fois (la popup ne disparaîtrait jamais).
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   useEffect(() => {
-    const timer = setTimeout(() => doneRef.current && doneRef.current(), durationMs);
+    if (autoCloseMs == null) return undefined;
+    const timer = setTimeout(() => doneRef.current && doneRef.current(), autoCloseMs);
     return () => clearTimeout(timer);
-  }, [durationMs]);
+  }, [autoCloseMs]);
 
   return (
     <div

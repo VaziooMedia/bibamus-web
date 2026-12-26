@@ -110,6 +110,7 @@ export function DrinkDetailScreen({
   onCheckDrink,
   autoOpenCheck = false,
   onCheckFlowFinished,
+  onCheckConfirmed,
   onBack,
   onOpenBrand,
   onOpenBrewery,
@@ -477,6 +478,9 @@ export function DrinkDetailScreen({
       return;
     }
     setJustChecked(true);
+    // Check fait directement sur la fiche (pas depuis l'accueil) : la popup « Check confirmé » s'affiche tout de suite, sans attendre
+    // la publication dans BibaPulse (depuis l'accueil, c'est la fin du parcours qui l'affiche : `onCheckFlowFinished`).
+    if (!inHomeCheckFlow && onCheckConfirmed) onCheckConfirmed({ name: drink.name });
     const pulseResult = await onCheckDrink(drink.id, result.venueId, {
       publishToPulse: result.publishToPulse,
       visibility: result.visibility,
