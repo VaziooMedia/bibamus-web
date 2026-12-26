@@ -267,10 +267,16 @@ export function VenueDetailScreen({ venue, myBibroCode, myUserId, onToggleLike, 
       if (inHomeCheckFlow) finishHomeFlow(null);
       return;
     }
-    setJustCheckedIn(true);
     // Si l'enregistrement de l'avis échoue, App prévient déjà la personne (le check, lui, est bien enregistré) : on n'annonce alors pas d'avis.
     let ratingFailed = false;
     const pulseResult = await onCheckIn({ publishToPulse: result.publishToPulse, visibility: result.visibility, content: result.content, drink: result.drink, ratingChange: result.ratingChange, venueRating: result.venueRating, discovery: result.discovery, onRatingFailed: () => { ratingFailed = true; } });
+    // Le passage n'a pas pu être enregistré : pas de « Check confirmé », un message d'erreur, et on reste sur la fiche.
+    if (pulseResult && pulseResult.recordFailed) {
+      notify("Ton check-in n'a pas pu être enregistré.\nRéessaie dans un instant.");
+      if (inHomeCheckFlow) finishHomeFlow(null);
+      return;
+    }
+    setJustCheckedIn(true);
     if (pulseResult && pulseResult.error) notify("Ton check-in est enregistré, mais sa publication dans BibaPulse a échoué : " + pulseResult.error);
     // La confirmation rose (dessinée par App) annonce le check, et l'avis s'il a été donné, modifié ou retiré.
     const detail = result.ratingChange && !ratingFailed ? (result.ratingChange.value == null ? "Avis retiré" : "Avis confirmé") : null;
