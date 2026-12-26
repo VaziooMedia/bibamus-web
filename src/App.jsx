@@ -2013,13 +2013,16 @@ export default function App() {
   //     — sauf si son enregistrement a échoué ou s'il a été retiré.
   // Si publishToPulse est faux, rien n'est publié mais le passage (et le produit) sont bien
   // enregistrés. L'émission d'événement ci-dessous ne sert qu'aux statistiques (skipPulse).
-  // Renvoie le résultat de la publication ({ ok } ou { error }), ou null si rien n'a été publié.
+  // Renvoie le résultat de la publication ({ ok } ou { error }), ou null si rien n'a été publié ; { error, recordFailed: true } si le passage lui-même n'a pas pu être enregistré.
   const checkInVenue = async (venueId, { publishToPulse = true, visibility = null, content = null, drink = null, ratingChange = null, venueRating = null, discovery = false, onRatingFailed = null } = {}) => {
-    // Marquage local existant, conservé tel quel (présence en temps réel sur cet appareil).
-    setCheckedInVenueId(venueId);
     emitEvent(EVENT_TYPES.VENUE_CHECKED, { actorBibroCode: profile.myBibroCode, entityType: "venue", entityId: venueId, skipPulse: true });
     // Persistance réelle en base — c'est elle qui autorise ensuite à laisser un avis sur ce lieu.
-    await recordVenueCheckIn(venueId);
+    const visit = await recordVenueCheckIn(venueId);
+    // Le passage n'a pas pu être enregistré (2026-12-26) : ni avis, ni produit, ni publication, pas de marquage de présence ; la fiche
+    // affiche un message d'erreur au lieu de « Check confirmé ».
+    if (visit && visit.error) return { error: visit.error, recordFailed: true };
+    // Marquage local existant (présence en temps réel sur cet appareil), seulement une fois le passage enregistré.
+    setCheckedInVenueId(venueId);
     trackEvent("place_checked", "venue", profile.myBibroCode);
     // Avis sur le lieu, donné dans la fenêtre de check : APRÈS l'enregistrement du passage, puisque c'est lui
     // qui autorise l'avis. ratingChange : { value: 1..5 } pour donner ou modifier l'avis, { value: null } pour
@@ -2034,10 +2037,18 @@ export default function App() {
       }
     }
     // Le produit ajouté compte dans les statistiques, comme un check de ce produit dans ce lieu.
-    if (drink) await recordDrinkConsumption(drink.id, venueId);
+    // Si le produit n'a pas pu être enregistré, le passage l'est quand même : on prévient, et la carte ne le mentionne pas.
+    let drinkFailed = false;
+    if (drink) {
+      const drinkResult = await recordDrinkConsumption(drink.id, venueId);
+      if (drinkResult && drinkResult.error) {
+        drinkFailed = true;
+        notify("Ton check-in est enregistré, mais ton produit n'a pas pu être ajouté.\nTu pourras le checker depuis sa fiche.");
+      }
+    }
     if (!publishToPulse) return null;
     const placeContent = { ...(content || {}) };
-    if (drink) placeContent.drinkId = drink.id;
+    if (drink && !drinkFailed) placeContent.drinkId = drink.id;
     if (venueRating != null && !ratingFailed) placeContent.venueRating = venueRating;
     // « Je découvre ce lieu pour la première fois » (case de la fenêtre PlaceCheck, premier passage seulement) : la carte reste un PlaceCheck,
     // marqué metadata.discovery par la fonction Edge create-pulse-event (version 10).
