@@ -2001,6 +2001,7 @@ export default function App() {
     const recorded = await recordDrinkCheckIn(drinkId, venueId, volumeCl);
     if (!recorded?.error) dropFromWishlist(drinkId);
     trackEvent("drink_checked", "drink", profile.myBibroCode);
+    return recorded; // { ok } ou { error } : l'appelant peut dire à la personne que le verre n'a pas été enregistré
   };
 
   // Check-in dans un lieu, confirmé depuis la fenêtre « Place Check-in ». Une seule publication
@@ -2050,8 +2051,13 @@ export default function App() {
   // produit, "Check" ensuite. L'émission d'événement ci-dessous ne sert qu'aux statistiques
   // (skipPulse) : la publication, elle, est faite une seule fois plus bas. Renvoie le résultat de
   // la publication ({ ok } ou { error }), ou null si rien n'a été publié.
-  const checkInDrink = async (drinkId, venueId, { publishToPulse = true, volumeCl = null, visibility = null, content = null, discovery } = {}) => {
-    await recordDrinkConsumption(drinkId, venueId, volumeCl);
+  // Si le verre n'a pas pu être enregistré : rien n'est publié (une carte « Check » sans check serait fausse) et le résultat est
+  // { error, recordFailed: true } : la fiche affiche alors un message d'erreur au lieu de « Check confirmé ».
+  // onRecorded (facultatif) : appelé dès que le verre est enregistré, avant la publication dans BibaPulse (la fiche y affiche sa popup).
+  const checkInDrink = async (drinkId, venueId, { publishToPulse = true, volumeCl = null, visibility = null, content = null, discovery, onRecorded = null } = {}) => {
+    const recorded = await recordDrinkConsumption(drinkId, venueId, volumeCl);
+    if (recorded && recorded.error) return { error: recorded.error, recordFailed: true };
+    if (onRecorded) onRecorded();
     if (!publishToPulse) return null;
     // Le check vient d'être enregistré : s'il est le seul, c'est le premier de cette personne.
     const checkCount = await loadMyDrinkCheckinCount(drinkId);

@@ -477,16 +477,25 @@ export function DrinkDetailScreen({
       }
       return;
     }
-    setJustChecked(true);
-    // Check fait directement sur la fiche (pas depuis l'accueil) : la popup « Check confirmé » s'affiche tout de suite, sans attendre
+    // Check fait directement sur la fiche (pas depuis l'accueil) : la popup « Check confirmé » s'affiche dès que le verre est enregistré, sans attendre
     // la publication dans BibaPulse (depuis l'accueil, c'est la fin du parcours qui l'affiche : `onCheckFlowFinished`).
-    if (!inHomeCheckFlow && onCheckConfirmed) onCheckConfirmed({ name: drink.name });
     const pulseResult = await onCheckDrink(drink.id, result.venueId, {
       publishToPulse: result.publishToPulse,
       visibility: result.visibility,
       content: result.content,
       discovery: result.discovery,
+      onRecorded: !inHomeCheckFlow && onCheckConfirmed ? () => onCheckConfirmed({ name: drink.name }) : undefined,
     });
+    // Le verre n'a pas pu être enregistré : pas de « Check confirmé », un message d'erreur, et on reste sur la fiche (la note donnée dans la fenêtre, elle, est déjà enregistrée).
+    if (pulseResult && pulseResult.recordFailed) {
+      notify("Ton check n'a pas pu être enregistré.\nRéessaie dans un instant.");
+      if (inHomeCheckFlow) {
+        setInHomeCheckFlow(false);
+        onCheckFlowFinished && onCheckFlowFinished(null);
+      }
+      return;
+    }
+    setJustChecked(true);
     setMyCheckCount((n) => (n == null ? 1 : n + 1));
     // Le check lui-même est enregistré ; seule la publication dans BibaPulse a échoué.
     if (pulseResult && pulseResult.error) {
