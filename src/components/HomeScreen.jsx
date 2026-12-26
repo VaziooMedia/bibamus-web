@@ -599,14 +599,30 @@ export function HomeScreen({
               <span style={{ color: COLORS.amber }}>x</span>
               <span style={{ color: COLORS.inkSoft }}> - Suggestions rapides</span>
             </span>
+            {/* Ouvre la page Suggestions de Mes Bibax : le même rond vert fluo et la même flèche sombre que « BibaPulse - Extraits » (HomeExtraits.jsx, 30 px, marges négatives pour garder la hauteur de la ligne), à la place du texte « Voir tout » (Mehdi, 2026-12-26). La petite flèche d'à côté déplie ou replie le carrousel. */}
             <span
+              data-suggestions-arrow
+              role="link"
+              aria-label="Voir toutes les suggestions"
               onClick={(e) => {
                 e.stopPropagation();
                 goToBibaxSuggestions();
               }}
-              style={{ marginLeft: "auto", marginRight: "4px", fontSize: "12.5px", fontWeight: 400, color: COLORS.amber, whiteSpace: "nowrap" }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "30px",
+                height: "30px",
+                margin: "-4px 0 -4px auto",
+                borderRadius: "50%",
+                flexShrink: 0,
+                boxSizing: "border-box",
+                background: COLORS.amber,
+                cursor: "pointer",
+              }}
             >
-              Voir tout
+              <NavIcon name="chevron-right" size={15} color={COLORS.paper} />
             </span>
             <span style={{ display: "inline-flex", transform: `rotate(${suggestionsExpanded ? 90 : 0}deg)`, transition: "transform 0.15s ease" }}>
               <NavIcon name="chevron-right" size={14} color={COLORS.amber} />
