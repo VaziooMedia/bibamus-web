@@ -1101,7 +1101,15 @@ export default function App() {
     const dayISO = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
     setRoomForEvent({
       eventId: event.id,
-      prefill: { name: event.title, date: dayISO, venueId: event.venueId || null, venueName: event.venue ? event.venue.name : "", invited },
+      prefill: {
+        name: event.title,
+        date: dayISO,
+        venueId: event.venueId || null,
+        venueName: event.venue ? event.venue.name : "",
+        venue: event.venueId && event.venue ? event.venue : null,
+        placeText: event.venueId ? "" : event.placeText || "",
+        invited,
+      },
     });
     setScreen("newSalonEvent");
   };
