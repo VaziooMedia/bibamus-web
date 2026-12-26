@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from "react";
 import { NavigationContext, ProfileNavContext } from "./contexts.js";
 import { EVENT_TYPES } from "./events.js";
+import { mergeConfirmedBibax } from "./bibaxListMerge.js";
 import { isHomeCheckScreen } from "./checkFlow.js";
 import { BottomNav } from "./components/ui.jsx";
 import { useHideOnScroll } from "./hooks/useHideOnScroll.js";
@@ -118,6 +119,7 @@ import {
   removeBibaxByCode,
   blockUser,
   loadMyBibax,
+  loadMyBibaxOrNull,
   loadPendingBibaxRequests,
   loadSentBibaxRequests,
   loadBibaxSuggestions,
@@ -536,45 +538,15 @@ export default function App() {
   // Synchronise les demandes mutuelles déjà confirmées (envoyées par vous, ou reçues et
   // acceptées) vers la liste locale — sans ça, un Bibax accepté par l'autre personne
   // n'apparaîtrait jamais tant qu'on ne l'aurait pas re-ajouté soi-même.
+  // Depuis le 2026-12-26 la base fait foi dans les deux sens : un Bibax qu'elle ne confirme plus (retiré par l'autre, compte supprimé,
+  // reste d'avant le système de demandes) disparaît de la liste, et son propre compte n'y figure jamais (`bibaxListMerge.js`).
   useEffect(() => {
     if (!profileLoaded || !profile.myBibroCode) return;
     const syncBibax = () => {
-      loadMyBibax().then((confirmed) => {
-        setBibros((prev) => {
-          const byCode = new Map(prev.map((b) => [b.code, b]));
-          confirmed.forEach((c) => {
-            if (!c.bibroCode) return;
-            const existing = byCode.get(c.bibroCode);
-            byCode.set(c.bibroCode, {
-              ...existing,
-              code: c.bibroCode,
-              userId: c.userId,
-              name: c.name,
-              firstName: c.name,
-              lastName: c.lastName || "",
-              nickname: c.nickname || "",
-              avatarUrl: c.avatarUrl || null,
-              city: c.city || "",
-              locality: c.locality || "",
-              country: c.country || "",
-              birthDate: c.birthDate || null,
-              shareAge: c.shareAge,
-              bio: c.bio || "",
-              registeredAt: c.registeredAt || null,
-              facebookUrl: c.facebookUrl || "",
-              instagramUrl: c.instagramUrl || "",
-              tiktokUrl: c.tiktokUrl || "",
-              snapchatUrl: c.snapchatUrl || "",
-              whatsappUrl: c.whatsappUrl || "",
-              xUrl: c.xUrl || "",
-              threadsUrl: c.threadsUrl || "",
-              linkedinUrl: c.linkedinUrl || "",
-              alias: existing?.alias || "",
-              addedAt: existing?.addedAt || Date.now(),
-            });
-          });
-          return Array.from(byCode.values());
-        });
+      // `loadMyBibaxOrNull` rend `null` si la lecture échoue : dans ce cas la liste de l'appareil ne bouge pas (une panne ne doit pas la vider).
+      loadMyBibaxOrNull().then((confirmed) => {
+        if (!confirmed) return;
+        setBibros((prev) => mergeConfirmedBibax(prev, confirmed, { myUserId: session?.user?.id, myBibroCode: profile.myBibroCode }));
       });
     };
     syncBibax();
@@ -3905,6 +3877,7 @@ export default function App() {
                       const byCode = new Map(prev.map((b) => [b.code, b]));
                       confirmed.forEach((c) => {
                         if (!c.bibroCode) return;
+                        if (c.userId === session.user.id || c.bibroCode === profile.myBibroCode) return;
                         const existing = byCode.get(c.bibroCode);
                         byCode.set(c.bibroCode, {
                           ...existing,

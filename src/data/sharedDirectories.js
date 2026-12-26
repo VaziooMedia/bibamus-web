@@ -5614,11 +5614,12 @@ export async function removeBibaxByCode(bibroCode) {
   return data;
 }
 
-export async function loadMyBibax() {
+// Rend `null` quand la lecture échoue (la synchronisation de la liste de l'appareil ne doit alors rien retirer) ; `loadMyBibax` rend `[]` dans ce cas, comme avant.
+export async function loadMyBibaxOrNull() {
   const { data, error } = await supabase.rpc("get_my_bibax");
   if (error) {
     console.error("loadMyBibax:", error);
-    return [];
+    return null;
   }
   return data.map((r) => ({
     relationshipId: r.relationship_id,
@@ -5644,6 +5645,10 @@ export async function loadMyBibax() {
     threadsUrl: r.threads_url,
     linkedinUrl: r.linkedin_url,
   }));
+}
+
+export async function loadMyBibax() {
+  return (await loadMyBibaxOrNull()) || [];
 }
 
 // Noms d'utilisateur (@nom) de mes Bibax confirmés : { [userId]: "nom" }. `get_my_bibax` ne les donne pas ; cette fonction (script « bibamus-sql-bibax-noms-d-utilisateur.sql ») ne rend que ceux
