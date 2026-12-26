@@ -172,7 +172,6 @@ export function HomeScreen({
 
   const [bibaxSuggestionsPool, setBibaxSuggestionsPool] = useState(null);
   const [addingBibaxCode, setAddingBibaxCode] = useState(null);
-  const [suggestionsExpanded, setSuggestionsExpanded] = useState(true);
   useEffect(() => {
     // Charge plus que ce qui est affiché (8 cartes dans le carrousel) — dès qu'on en ajoute une ou qu'on en supprime une,
     // la suivante du lot prend directement sa place, sans nouvel aller-retour serveur.
@@ -589,27 +588,22 @@ export function HomeScreen({
       {bibaxSuggestions && bibaxSuggestions.length > 0 && (
         <div style={{ marginBottom: "18px" }}>
           <div style={{ height: "2px", background: COLORS.pinkFluo, margin: "0 -20px 18px" }} />
-          <button
-            onClick={() => setSuggestionsExpanded((e) => !e)}
-            style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: suggestionsExpanded ? "8px" : 0, background: "none", border: "none", padding: 0, width: "100%", cursor: "pointer" }}
-          >
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px", width: "100%" }}>
             <span style={{ width: "4px", height: "14px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />
             <span style={{ fontSize: "13px", fontWeight: 700, whiteSpace: "nowrap" }}>
               <span style={{ color: COLORS.ink }}>Biba</span>
               <span style={{ color: COLORS.amber }}>x</span>
               <span style={{ color: COLORS.inkSoft }}> - Suggestions rapides</span>
             </span>
-            {/* Ouvre la page Suggestions de Mes Bibax : le même rond vert fluo et la même flèche sombre que « BibaPulse - Extraits » (HomeExtraits.jsx, 30 px, marges négatives pour garder la hauteur de la ligne), à la place du texte « Voir tout » (Mehdi, 2026-12-26). La petite flèche d'à côté déplie ou replie le carrousel. */}
-            <span
+            {/* Ouvre la page Suggestions de Mes Bibax : le même rond vert fluo et la même flèche sombre que « BibaPulse - Extraits » (HomeExtraits.jsx, 30 px, marges négatives pour garder la hauteur de la ligne), à la place du texte « Voir tout » (Mehdi, 2026-12-26). Le repli du carrousel et sa petite flèche ont été retirés le même jour (Mehdi : « Tu peux l'enlever ») : le rond est à l'extrême droite, aligné sur celui de Pulse. */}
+            <button
               data-suggestions-arrow
-              role="link"
               aria-label="Voir toutes les suggestions"
-              onClick={(e) => {
-                e.stopPropagation();
-                goToBibaxSuggestions();
-              }}
+              onClick={() => goToBibaxSuggestions()}
               style={{
                 display: "inline-flex",
+                border: "none",
+                padding: 0,
                 alignItems: "center",
                 justifyContent: "center",
                 width: "30px",
@@ -623,21 +617,16 @@ export function HomeScreen({
               }}
             >
               <NavIcon name="chevron-right" size={15} color={COLORS.paper} />
-            </span>
-            <span style={{ display: "inline-flex", transform: `rotate(${suggestionsExpanded ? 90 : 0}deg)`, transition: "transform 0.15s ease" }}>
-              <NavIcon name="chevron-right" size={14} color={COLORS.amber} />
-            </span>
-          </button>
-          {suggestionsExpanded && (
-            <BibaxSuggestionsCarousel
-              suggestions={bibaxSuggestions}
-              onOpen={onOpenBibaxProfile}
-              onAdd={addSuggestedBibax}
-              onDismiss={dismissSuggestedBibax}
-              busyCode={addingBibaxCode}
-              onSeeAll={goToBibaxSuggestions}
-            />
-          )}
+            </button>
+          </div>
+          <BibaxSuggestionsCarousel
+            suggestions={bibaxSuggestions}
+            onOpen={onOpenBibaxProfile}
+            onAdd={addSuggestedBibax}
+            onDismiss={dismissSuggestedBibax}
+            busyCode={addingBibaxCode}
+            onSeeAll={goToBibaxSuggestions}
+          />
         </div>
       )}
     </div>
