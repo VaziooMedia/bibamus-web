@@ -11,6 +11,8 @@ import { NearbyVenueSuggestions } from "./NearbyVenueSuggestions.jsx";
 import { capitalizeFirst, todayISO } from "../utils.js";
 import { loadMyClubs } from "../data/sharedDirectories.js";
 import { venuePillStyle, VENUE_PILL_AVATAR } from "./PillTabs.jsx";
+import homeSalonIconUrl from "../assets/brand/home-icon.svg";
+import eventSalonIconUrl from "../assets/brand/event-icon.svg";
 
 // `prefill` (facultatif, BibaRoom créé depuis la fiche d'un événement privé, décidé par Mehdi le 2026-12-25) : { name (le titre de l'événement), date (son jour, AAAA-MM-JJ), venueId et venueName (son Lieu, seulement
 // si c'est un Lieu du répertoire), invited ([{ userId, code, name }] : les Bibax « On Fire ! » ou « Rappel », qui reçoivent l'invitation habituelle et peuvent être retirés avant de créer) }.
@@ -168,10 +170,13 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
       <div style={{ marginBottom: "16px" }}>
         <label style={{ fontSize: "13px", fontWeight: 600, color: COLORS.inkSoft, marginBottom: "8px", display: "block" }}>Favoris</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-          <button onClick={pickHome} style={venuePillStyle(selectedVenueId === "@home")}>
+          {/* @Home et @Event ont leur rond de profil comme les lieux favoris (demandé par Mehdi le 2026-12-27) : la maison et le feu d'artifice des salons de ce type. */}
+          <button data-place-pill="home" onClick={pickHome} style={venuePillStyle(selectedVenueId === "@home", true)}>
+            <EntityAvatar size={VENUE_PILL_AVATAR} fallbackImageUrl={homeSalonIconUrl} />
             @Home
           </button>
-          <button onClick={pickEventPlace} style={venuePillStyle(selectedVenueId === "@event")}>
+          <button data-place-pill="event" onClick={pickEventPlace} style={venuePillStyle(selectedVenueId === "@event", true)}>
+            <EntityAvatar size={VENUE_PILL_AVATAR} fallbackImageUrl={eventSalonIconUrl} />
             @Event
           </button>
           {venues.map((v) => (
