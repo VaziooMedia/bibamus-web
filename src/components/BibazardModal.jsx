@@ -3,11 +3,10 @@
 // telle quelle depuis le prototype Claude.
 // ============================================================
 import React, { useState } from "react";
-import { COLORS, MENU_CATEGORIES, VOLUME_DISPLAY_TYPES } from "../constants.js";
+import { COLORS, MENU_CATEGORIES, VOLUME_DISPLAY_TYPES, SERVING_MODE_LABELS } from "../constants.js";
 import { PrimaryButton } from "./ui.jsx";
-import { DrinkBadges } from "./DrinkDisplay.jsx";
-import { drinkTypeLabel, isAlcoholicDrink, formatCount } from "../utils.js";
-import { CountryFlagImg } from "./icons.jsx";
+import { getDrinkBadgeItems, renderDrinkBadgeItem } from "./DrinkDisplay.jsx";
+import { drinkTypeLabel, isAlcoholicDrink, formatCount, displayedAbv } from "../utils.js";
 
 export function BibazardModal({ menu, friendName, onConfirm, onClose }) {
   const categoryOf = (d) => (MENU_CATEGORIES.includes(d.menuCategory) ? d.menuCategory : MENU_CATEGORIES.includes(d.type) ? d.type : "Non classé");
@@ -192,12 +191,28 @@ export function BibazardModal({ menu, friendName, onConfirm, onClose }) {
                   <span style={{ color: COLORS.amber }}> {formatCount(resultDrink.volumeCl)}cl.</span>
                 )}
               </span>
-              {phase === "result" && resultDrink && (
-                <span style={{ fontSize: "11.5px", color: COLORS.inkSoft, fontWeight: 600, display: "flex", alignItems: "center", gap: "5px" }}>
-                  {categoryOf(resultDrink) === "Bières & Cidres" && resultDrink.abv != null && <span>{resultDrink.abv.toFixed(1)}%</span>}
-                  {resultDrink.nationality && <CountryFlagImg country={resultDrink.nationality} size={14} />}
-                </span>
-              )}
+              {phase === "result" && resultDrink && (() => {
+                // Une seule ligne sous le nom : type de service (« Bouteille », « On tap »… ; bières et cidres seulement, en premier), degré (« 5.2% ABV » ; même règle que dans
+                // la carte d'un lieu : tout produit dont la fiche donne un degré, sauf un soft ou une boisson chaude sans alcool), puis drapeau, palier d'alcool (0.0%, Alcohol free…), bio, sans gluten… — les mêmes pastilles que partout dans l'app — séparés par un petit point vert,
+                // comme dans la carte d'un lieu en BibaSolo.
+                const isBeer = categoryOf(resultDrink) === "Bières & Cidres";
+                const parts = [
+                  isBeer && resultDrink.servingMode && SERVING_MODE_LABELS[resultDrink.servingMode] ? <span key="serving">{SERVING_MODE_LABELS[resultDrink.servingMode]}</span> : null,
+                  displayedAbv(resultDrink) != null ? <span key="abv">{resultDrink.abv.toFixed(1)}% ABV</span> : null,
+                  ...getDrinkBadgeItems(resultDrink, { size: 12 }).map((it) => renderDrinkBadgeItem(it, { drink: resultDrink, size: 12 })),
+                ].filter(Boolean);
+                if (parts.length === 0) return null;
+                return (
+                  <span data-bibazard-line style={{ fontSize: "11.5px", color: COLORS.inkSoft, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "6px" }}>
+                    {parts.map((part, i) => (
+                      <React.Fragment key={i}>
+                        {i > 0 && <span style={{ width: "4px", height: "4px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0 }} />}
+                        {part}
+                      </React.Fragment>
+                    ))}
+                  </span>
+                );
+              })()}
             </div>
 
             {phase === "spinning" && (
@@ -211,11 +226,6 @@ export function BibazardModal({ menu, friendName, onConfirm, onClose }) {
 
             {phase === "result" && (
               <>
-                {resultDrink && (
-                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "6px", marginBottom: "16px" }}>
-                    <DrinkBadges drink={resultDrink} size={12} />
-                  </div>
-                )}
                 <div style={{ display: "flex", gap: "10px" }}>
                   {!hasReplayed && (
                     <button
