@@ -3,30 +3,60 @@
 // à la racine du site (public/) pour pouvoir intercepter les requêtes de toute l'app.
 
 // Deux Push ont leur propre destination, reconnus à leur titre (décidé par Mehdi le 2026-12-23) :
-//  - « BibaCal » (un rappel d'événement) ouvre le centre de notifications, où se trouve la ligne du rappel avec ses gestes ;
+//  - « BibaCal » (un rappel d'événement, ou une alerte d'événement privé) : l'app ouvre la fiche de l'événement quand c'est une alerte d'événement privé (invitation, modification, annulation, masqué, rétabli),
+//    sinon le centre de notifications, où se trouve la ligne du rappel avec ses gestes (décidé par Mehdi le 2026-12-27 : le toucher doit mener à l'événement) ;
 //  - « BibaFlash » (une nouvelle anecdote) ouvre l'écran BibaFlash.
+// Sur un iPhone, ramener l'app au premier plan ne la fait pas toujours naviguer (le toucher la rouvrait sur son dernier écran) : au toucher, ce gestionnaire NOTE donc la destination dans le téléphone
+// (IndexedDB « bibamus-push », magasin « pending », clé « destination » : { kind, body, at } ; mêmes noms que src/data/pushDestination.js) ; l'app la lit dès qu'elle revient au premier plan et décide de l'écran
+// (c'est elle qui retrouve l'événement à partir du texte du Push). Le message et l'adresse ci-dessous restent en secours, quand la note ne peut pas être écrite.
 // Ce gestionnaire est déclaré AVANT l'initialisation de Firebase, exprès : celui de Firebase (déclaré à l'initialisation) arrête sinon la suite
 // des gestionnaires. Les autres notifications ne sont pas touchées : on sort sans rien faire et elles gardent leur comportement habituel
 // (ouvrir l'app sur l'accueil).
 const PUSH_DESTINATIONS = {
-  BibaCal: { message: "open-notifications-feed", start: "/?ouvrir=notifications" },
-  BibaFlash: { message: "open-bibaflash", start: "/?ouvrir=flash" },
+  BibaCal: { kind: "bibacal", message: "open-notifications-feed", start: "/?ouvrir=notifications" },
+  BibaFlash: { kind: "bibaflash", message: "open-bibaflash", start: "/?ouvrir=flash" },
 };
+function rememberPushDestination(record) {
+  return new Promise((resolve) => {
+    try {
+      const open = indexedDB.open("bibamus-push", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("pending");
+      open.onerror = () => resolve();
+      open.onsuccess = () => {
+        const db = open.result;
+        try {
+          const tx = db.transaction("pending", "readwrite");
+          tx.objectStore("pending").put(record, "destination");
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = tx.onabort = () => { db.close(); resolve(); };
+        } catch (e) {
+          db.close();
+          resolve();
+        }
+      };
+    } catch (e) {
+      resolve();
+    }
+  });
+}
 self.addEventListener("notificationclick", (event) => {
   const destination = PUSH_DESTINATIONS[event.notification.title];
   if (!destination) return;
   event.stopImmediatePropagation();
   event.notification.close();
+  const record = { kind: destination.kind, body: event.notification.body || "", at: Date.now() };
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsArr) => {
-      if (clientsArr.length > 0) {
-        // L'app est déjà ouverte : on la ramène au premier plan et on lui demande d'ouvrir l'écran.
-        clientsArr[0].postMessage({ type: destination.message });
-        return clientsArr[0].focus().catch(() => {});
-      }
-      // L'app est fermée : on l'ouvre directement sur l'écran (l'adresse est nettoyée par l'app au démarrage).
-      return self.clients.openWindow(destination.start);
-    })
+    rememberPushDestination(record)
+      .then(() => self.clients.matchAll({ type: "window", includeUncontrolled: true }))
+      .then((clientsArr) => {
+        if (clientsArr.length > 0) {
+          // L'app est déjà ouverte : on la ramène au premier plan et on la prévient (elle lit alors la note).
+          clientsArr[0].postMessage({ type: destination.message });
+          return clientsArr[0].focus().catch(() => {});
+        }
+        // L'app est fermée : on l'ouvre (l'adresse est nettoyée par l'app au démarrage ; la note décide ensuite de l'écran).
+        return self.clients.openWindow(destination.start);
+      })
   );
 });
 

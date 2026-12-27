@@ -1,0 +1,70 @@
+// ============================================================
+// Où mène le toucher d'une notification Push (décidé par Mehdi le 2026-12-27).
+// Le service worker (public/firebase-messaging-sw.js) ne peut pas toujours faire naviguer l'app d'un iPhone : au toucher, il NOTE donc la destination dans le téléphone
+// (IndexedDB « bibamus-push », magasin « pending », clé « destination » : { kind, body, at }), et l'app la LIT dès qu'elle est prête et revient au premier plan.
+// Le même nom de base, de magasin et de clé sont écrits à la main dans le service worker : à garder identiques.
+// Pour une alerte d'événement privé (invitation, modification, annulation, masqué, rétabli, « reste masqué »), l'app retrouve la fiche grâce au titre écrit dans le texte du Push
+// (2e ligne : « <nom> t'invite à un événement privé\n<titre>\n<quand> ») et à la ligne correspondante du centre de notifications. Les rappels (« …\nTu en es ?! ») et le reste ouvrent le centre de notifications.
+// ============================================================
+const DB_NAME = "bibamus-push";
+const STORE = "pending";
+const KEY = "destination";
+const MAX_AGE_MS = 5 * 60 * 1000; // une note plus vieille n'est plus suivie (le Push touché il y a longtemps ne doit pas surprendre)
+
+// Les types du centre de notifications qui parlent d'un événement privé (une ligne par événement et par alerte).
+export const PRIVATE_EVENT_NOTIFICATION_TYPES = ["private_event_invitation", "private_event_update", "private_event_cancelled", "private_event_hidden", "private_event_restored"];
+
+// Lit et efface la note du service worker ; rend { kind, body } si elle est récente, sinon null (aussi quand IndexedDB n'est pas disponible).
+export function consumePushDestination(now = Date.now()) {
+  return new Promise((resolve) => {
+    try {
+      if (typeof indexedDB === "undefined") return resolve(null);
+      const open = indexedDB.open(DB_NAME, 1);
+      open.onupgradeneeded = () => open.result.createObjectStore(STORE);
+      open.onerror = () => resolve(null);
+      open.onsuccess = () => {
+        const db = open.result;
+        let found = null;
+        try {
+          const tx = db.transaction(STORE, "readwrite");
+          const store = tx.objectStore(STORE);
+          const get = store.get(KEY);
+          get.onsuccess = () => {
+            found = get.result || null;
+            if (found) store.delete(KEY);
+          };
+          tx.oncomplete = () => {
+            db.close();
+            resolve(found && typeof found.at === "number" && now - found.at <= MAX_AGE_MS && now >= found.at - 60000 ? { kind: found.kind, body: String(found.body || "") } : null);
+          };
+          tx.onerror = tx.onabort = () => {
+            db.close();
+            resolve(null);
+          };
+        } catch (e) {
+          db.close();
+          resolve(null);
+        }
+      };
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+// Le titre de l'événement dans le texte d'un Push d'événement privé, ou null si ce n'est pas un tel Push (un rappel, ou autre chose).
+export function parsePrivateEventPush(body) {
+  const lines = String(body || "").split("\n").map((l) => l.trim());
+  if (lines.length < 2) return null;
+  if (lines[lines.length - 1] === "Tu en es ?!") return null; // un rappel : il garde le centre de notifications (ses gestes y sont)
+  if (!/événement privé/.test(lines[0])) return null;
+  return lines[1] ? { title: lines[1] } : null;
+}
+
+// L'identifiant de l'événement : la ligne la plus récente du centre de notifications qui parle d'un événement privé de ce titre ; null si aucune.
+export function findPrivateEventIdForPush(title, notifications) {
+  const wanted = String(title || "").trim();
+  if (!wanted) return null;
+  const row = (notifications || []).find((n) => PRIVATE_EVENT_NOTIFICATION_TYPES.includes(n.type) && n.entityId && String(n.previewText || "").trim() === wanted);
+  return row ? row.entityId : null;
+}

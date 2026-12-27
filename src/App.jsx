@@ -67,6 +67,7 @@ import { SettingsScreen, EventSettingsScreen, WaterAlertSettingsScreen } from ".
 import { MyProductsHubScreen, MyProductsListScreen } from "./components/MyProductsScreens.jsx";
 import { MyDrinkChecksScreen } from "./components/MyDrinkChecksScreen.jsx";
 import { AccountScreen, FieldEditScreen, GenderEditScreen, EmailViewScreen, UsernameEditScreen, PhoneEditScreen, LocationEditScreen, PhotoEditScreen, DeactivateAccountScreen, SettingsComingSoonScreen, PublicProfileScreen, SocialLinkEditScreen } from "./components/AccountScreen.jsx";
+import { consumePushDestination, parsePrivateEventPush, findPrivateEventIdForPush } from "./data/pushDestination.js";
 import { FeaturesScreen, FeaturesClubsScreen, FeaturesBibaCalScreen, FeaturesBibaFlashScreen } from "./components/FeaturesScreens.jsx";
 import { SecurityScreen, PasswordChangeScreen, EmailVerifyScreen, ResetSessionsScreen, DataExportScreen, BlockedUsersScreen, PermissionsScreen, MyStatsPrivacyScreen, StoryTagsPrivacyScreen } from "./components/SecurityScreen.jsx";
 import { NotificationsScreen } from "./components/NotificationsScreen.jsx";
@@ -166,6 +167,7 @@ import {
   sendNotification,
   publishRoomLaunchToPulse,
   publishRoomJoinToPulse,
+  loadMyNotifications,
 } from "./data/sharedDirectories.js";
 import { loadSalon, createSalon, saveSalon, subscribeToSalon, loadMyActiveSalons, declineSalonInvite } from "./data/salons.js";
 import { loadPredictGame, createPredictGame, savePredictGame, subscribeToPredictGame, generatePredictGameCode } from "./data/predictGames.js";
@@ -232,17 +234,6 @@ export default function App() {
   // Après avoir lu l'adresse (une seule fois, plus haut), on la nettoie : un rechargement ne ramènera pas sur les notifications.
   useEffect(() => {
     if (OPEN_NOTIFICATIONS_AT_START || OPEN_BIBAFLASH_AT_START) window.history.replaceState(null, "", "/");
-  }, []);
-
-  // Un Push de rappel BibaCal touché alors que l'app était déjà ouverte : le service worker lui envoie un message, et elle ouvre le centre de notifications.
-  useEffect(() => {
-    if (!("serviceWorker" in navigator)) return undefined;
-    const onSwMessage = (event) => {
-      if (event.data && event.data.type === "open-notifications-feed") setScreen("notificationsFeed");
-      if (event.data && event.data.type === "open-bibaflash") setScreen("bibaFlash");
-    };
-    navigator.serviceWorker.addEventListener("message", onSwMessage);
-    return () => navigator.serviceWorker.removeEventListener("message", onSwMessage);
   }, []);
 
   // Changer d'écran ne recharge jamais vraiment la page (tout reste dans le même conteneur
@@ -1446,6 +1437,58 @@ export default function App() {
   const [searchInitialTab, setSearchInitialTab] = useState("lieux");
   // Fiche d'un événement à ouvrir dès l'arrivée sur BibaCal (touche sur une notification de rappel) ; BibaCal le remet à vide une fois l'ouverture tentée.
   const [calOpenEventId, setCalOpenEventId] = useState(null);
+  // Un Push touché (décidé par Mehdi le 2026-12-27 : le toucher mène à l'événement). Le service worker note la destination dans le téléphone (src/data/pushDestination.js) ; l'app la lit dès qu'elle est prête
+  // et revient au premier plan (aussi à son lancement, et quand le service worker la prévient par un message) : alerte d'événement privé -> fiche de l'événement (retrouvé par son titre dans le centre de
+  // notifications) ; sinon (rappel, événement introuvable) -> centre de notifications ; BibaFlash -> écran BibaFlash. Sans note lisible, le message du service worker suffit à choisir l'écran.
+  const pushReady = !!session && profileLoaded && !loading && authChecked && splashDone;
+  useEffect(() => {
+    if (!pushReady) return undefined;
+    let busy = false;
+    const openFromPush = async (fallbackType) => {
+      if (busy) return;
+      busy = true;
+      try {
+        const dest = await consumePushDestination();
+        if (!dest) {
+          if (fallbackType === "open-notifications-feed") setScreen("notificationsFeed");
+          if (fallbackType === "open-bibaflash") setScreen("bibaFlash");
+          return;
+        }
+        if (dest.kind === "bibaflash") {
+          setScreen("bibaFlash");
+          return;
+        }
+        const parsed = parsePrivateEventPush(dest.body);
+        if (parsed) {
+          const eventId = findPrivateEventIdForPush(parsed.title, await loadMyNotifications(30));
+          if (eventId) {
+            setCalOpenEventId(eventId);
+            setScreen("bibaCal");
+            return;
+          }
+        }
+        setScreen("notificationsFeed");
+      } finally {
+        busy = false;
+      }
+    };
+    openFromPush(null);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") openFromPush(null);
+    };
+    const onFocus = () => openFromPush(null);
+    const onSwMessage = (event) => openFromPush(event.data && event.data.type);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("pageshow", onFocus);
+    if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", onSwMessage);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pageshow", onFocus);
+      if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", onSwMessage);
+    };
+  }, [pushReady]);
   // BibaRoom créé depuis la fiche d'un événement privé (SQL 32, décidé par Mehdi le 2026-12-25) : { eventId, prefill } tant que l'écran de création pré-rempli est ouvert, sinon null.
   const [roomForEvent, setRoomForEvent] = useState(null);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
