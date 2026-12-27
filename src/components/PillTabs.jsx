@@ -130,3 +130,33 @@ export function TabBadge({ count, background = "#FF3B3B", color = "#fff" }) {
     </span>
   );
 }
+
+// Pastille d'une rangée de catégories qui défile sur le côté (carte d'une tournée de BibaRoom, carte d'un lieu dans BibaSolo) : contour vert de 2 px, pleine quand elle est
+// choisie. `star` ajoute l'étoile des « Favoris ». Même style que les étiquettes de la recherche BibAtlas. Le nombre de produits n'est pas dans la pastille : il s'affiche
+// entre la rangée et la liste.
+export function CategoryPill({ label, star = false, active, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "5px",
+        background: active ? COLORS.amber : "none",
+        border: `2px solid ${COLORS.amber}`,
+        borderRadius: "999px",
+        padding: "6px 12px",
+        fontSize: "12.5px",
+        fontWeight: 700,
+        color: active ? COLORS.paper : COLORS.ink,
+        cursor: "pointer",
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+      }}
+    >
+      {star && <span style={{ color: active ? COLORS.paper : COLORS.amber }}>★</span>}
+      {label}
+    </button>
+  );
+}
