@@ -234,10 +234,43 @@ const menuBadgeStyle = {
   whiteSpace: "nowrap",
 };
 
+// Un même produit servi en plusieurs volumes (« Jupiler » 25 cl. et 33 cl.) n'occupe qu'un seul bloc de la carte, comme dans BibaRoom (GroupedDrinkCard) : les volumes sont
+// des pastilles, du plus petit au plus grand (volume vide en dernier). On regroupe par fiche du produit ET par catégorie de la carte : « Gin » en Spiritueux et « Gin »
+// en Shots restent deux blocs, puisque la catégorie décide s'il s'agit d'un shot.
+function groupMenuItems(items, categoryOf) {
+  const groups = [];
+  const byKey = new Map();
+  for (const item of items) {
+    const key = `${categoryOf(item)}|${item.sourceDrinkId}`;
+    const existing = byKey.get(key);
+    if (existing) existing.variants.push(item);
+    else {
+      const group = { key, variants: [item] };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+  }
+  const volumeOf = (v) => (v.volumeCl > 0 ? v.volumeCl : null);
+  for (const g of groups) {
+    g.variants.sort((x, y) => {
+      const a = volumeOf(x);
+      const b = volumeOf(y);
+      if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+      return a - b;
+    });
+  }
+  return groups;
+}
+
 // Bloc produit — reproduit exactement la présentation de la carte d'un lieu dans BibAtlas
 // (ligne 1 : nom + volume ; ligne 2 : service, drapeau, degré d'alcool, badges, prix ; ligne 3 :
 // producteur), avec le drapeau sans fond et le degré d'alcool toujours visible s'il est connu.
-function MenuItemBlock({ item, onClick }) {
+// `variants` = les lignes de la carte d'un même produit (une par volume). Toucher une pastille change seulement le volume affiché (et son prix) ; toucher le bloc choisit
+// le produit avec le volume affiché. Le volume de départ est celui que la carte marque par défaut, sinon le plus petit.
+function MenuItemBlock({ variants, onSelect }) {
+  const [selectedId, setSelectedId] = useState(() => (variants.find((v) => v.isDefault) || variants[0]).id);
+  const item = variants.find((v) => v.id === selectedId) || variants[0];
+  const hasMultipleVolumes = variants.length > 1;
   const alcoholTier = displayedAlcoholTier(item);
   const priceText = item.price != null ? formatMoney(item.price, "euro") : null;
   const priceParts = priceText ? priceText.split(" ") : [];
@@ -274,16 +307,55 @@ function MenuItemBlock({ item, onClick }) {
   ].filter(Boolean);
 
   return (
-    <button
-      onClick={onClick}
+    // Un bloc touchable (pas un <button>) : il contient les pastilles de volume, qui sont des boutons.
+    <div
+      role="button"
+      tabIndex={0}
+      data-menu-block
+      onClick={() => onSelect(item)}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onSelect(item);
+        }
+      }}
       style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "14px", textAlign: "left", cursor: "pointer" }}
     >
       <EntityAvatar photoUrl={item.photoUrl} size={44} fallbackIcon="bottle" />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: "6px" }}>
           <span style={{ fontSize: "15px", fontWeight: 700, color: COLORS.ink }}>{item.name}</span>
-          {item.volumeCl && <span style={{ fontSize: "11px", fontWeight: 700, color: COLORS.amber }}>{formatCount(item.volumeCl)}{volumeUnit(item.type)}</span>}
+          {!hasMultipleVolumes && item.volumeCl && <span style={{ fontSize: "11px", fontWeight: 700, color: COLORS.amber }}>{formatCount(item.volumeCl)}{volumeUnit(item.type)}</span>}
         </div>
+
+        {hasMultipleVolumes && (
+          <div role="group" aria-label="Volume" style={{ display: "flex", alignItems: "center", gap: "5px", flexWrap: "wrap", marginTop: "6px" }}>
+            {variants.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                aria-pressed={v.id === item.id}
+                data-volume-pill
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedId(v.id);
+                }}
+                style={{
+                  background: v.id === item.id ? COLORS.amber : "transparent",
+                  color: v.id === item.id ? COLORS.paper : COLORS.inkSoft,
+                  border: `1.5px solid ${v.id === item.id ? COLORS.amber : COLORS.inkSoft}`,
+                  borderRadius: "999px",
+                  padding: "2px 8px",
+                  fontSize: "11.5px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                {v.volumeCl > 0 ? `${formatCount(v.volumeCl)} ${volumeUnit(v.type)}` : "–"}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "5px", flexWrap: "wrap" }}>
           {line2Parts.map((part, i) => (
@@ -301,7 +373,7 @@ function MenuItemBlock({ item, onClick }) {
 
         {item.brewery && <p style={{ fontSize: "12px", color: COLORS.inkSoft, margin: "4px 0 0 0" }}>{item.brewery}</p>}
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -380,6 +452,8 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
   const categoryOf = (d) => (MENU_CATEGORIES.includes(d.menuCategory) ? d.menuCategory : MENU_CATEGORIES.includes(d.type) ? d.type : "Non classé");
   const venueCategories = [...MENU_CATEGORIES, "Non classé"].filter((cat) => venueMenuItems.some((d) => categoryOf(d) === cat));
   const itemsInCategory = (cat) => venueMenuItems.filter((d) => categoryOf(d) === cat);
+  // Les lignes de la carte regroupées par produit (un bloc par produit, ses volumes en pastilles).
+  const menuGroups = (items) => groupMenuItems(items, categoryOf);
   const visibleRecentDrinks = bibaZeroActive ? recentDrinks.filter((d) => !isAlcoholicDrink(d)) : recentDrinks;
 
   const q = query.trim();
@@ -725,11 +799,9 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
                   />
                   {carteQuery.trim().length > 0 ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                      {venueMenuItems
-                        .filter((d) => carteMatches(entityNames(d)))
-                        .map((item) => (
-                          <MenuItemBlock key={item.id} item={item} onClick={() => selectVenueMenuItem(item)} />
-                        ))}
+                      {menuGroups(venueMenuItems.filter((d) => carteMatches(entityNames(d)))).map((g) => (
+                        <MenuItemBlock key={g.key} variants={g.variants} onSelect={selectVenueMenuItem} />
+                      ))}
                     </div>
                   ) : (
                     <div style={{ background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "0 12px" }}>
@@ -754,7 +826,7 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
                           }}
                         >
                           {drinkTypeLabel(cat)}
-                          <span style={{ fontSize: "12.5px", color: COLORS.inkSoft }}>{itemsInCategory(cat).length} →</span>
+                          <span style={{ fontSize: "12.5px", color: COLORS.inkSoft }}>{menuGroups(itemsInCategory(cat)).length} →</span>
                         </button>
                       ))}
                     </div>
@@ -770,11 +842,9 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
                     style={{ width: "100%", boxSizing: "border-box", padding: "12px 14px", marginBottom: "14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, color: COLORS.ink, fontSize: "14px" }}
                   />
                   <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                    {itemsInCategory(activeCategory)
-                      .filter((d) => categoryMatches(entityNames(d)))
-                      .map((item) => (
-                        <MenuItemBlock key={item.id} item={item} onClick={() => selectVenueMenuItem(item)} />
-                      ))}
+                    {menuGroups(itemsInCategory(activeCategory).filter((d) => categoryMatches(entityNames(d)))).map((g) => (
+                      <MenuItemBlock key={g.key} variants={g.variants} onSelect={selectVenueMenuItem} />
+                    ))}
                   </div>
                 </>
               )}
