@@ -11,7 +11,7 @@ import { COLORS, VOLUME_DISPLAY_TYPES, MENU_CATEGORIES, SERVING_MODE_LABELS } fr
 import { NavIcon, CountryFlagImg, WaterAlertIcon, TokenPinkIcon, TokenGreenIcon } from "./icons.jsx";
 import { GlutenFreeIcon } from "./DrinkDisplay.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar, BackFooterLink, MoneyAmount } from "./ui.jsx";
-import { VENUE_PILL_AVATAR } from "./PillTabs.jsx";
+import { VENUE_PILL_AVATAR, CategoryPill } from "./PillTabs.jsx";
 import { BibaBobModal, WaterAlertModal } from "./DashboardParts.jsx";
 import { BarcodeScannerModal } from "./BarcodeScannerModal.jsx";
 import { requestNotificationPermissionAndGetToken } from "../firebaseClient.js";
@@ -432,7 +432,9 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
   const [scannerOpen, setScannerOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(null);
   const [carteQuery, setCarteQuery] = useState("");
-  const [categoryQuery, setCategoryQuery] = useState("");
+  // Rangée de pastilles de catégories de la carte (comme dans BibaRoom) : sa ligne défilante, et un repère à l'endroit où elle commence dans la page.
+  const pillsRowRef = useRef(null);
+  const pillsAnchorRef = useRef(null);
 
   // Carte du lieu choisi — comme dans un salon, seuls les vrais produits du catalogue (pas les
   // ajouts purement locaux au menu d'un lieu) peuvent être réutilisés ici, sinon le nom ne se
@@ -455,6 +457,30 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
   const itemsInCategory = (cat) => venueMenuItems.filter((d) => categoryOf(d) === cat);
   // Les lignes de la carte regroupées par produit (un bloc par produit, ses volumes en pastilles).
   const menuGroups = (items) => groupMenuItems(items, categoryOf);
+  // Pastille choisie : null = « Tous ». Si sa catégorie n'a plus de produit, retour sur « Tous ».
+  const activePill = venueCategories.includes(activeCategory) ? activeCategory : null;
+  // Nombre de produits affichés (une carte = un produit, même avec plusieurs volumes).
+  const shownCount = menuGroups(activePill ? itemsInCategory(activePill) : venueMenuItems).length;
+  // Choisir une pastille depuis le milieu de la liste ramène au début de cette liste, juste sous les pastilles (le conteneur qui défile est le premier parent défilant).
+  const selectPill = (cat) => {
+    setActiveCategory(cat);
+    const anchor = pillsAnchorRef.current;
+    if (!anchor) return;
+    let scroller = anchor.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    if (!scroller) return;
+    const natural = anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    if (scroller.scrollTop > natural) scroller.scrollTo(0, natural);
+  };
+  // La pastille choisie reste visible dans la ligne qui défile.
+  useEffect(() => {
+    const row = pillsRowRef.current;
+    const btn = row ? row.querySelector('[aria-pressed="true"]') : null;
+    if (!row || !btn) return;
+    const r = row.getBoundingClientRect();
+    const b = btn.getBoundingClientRect();
+    row.scrollTo({ left: row.scrollLeft + (b.left - r.left) - (r.width - b.width) / 2, behavior: "smooth" });
+  }, [activePill, pickMode]);
   const visibleRecentDrinks = bibaZeroActive ? recentDrinks.filter((d) => !isAlcoholicDrink(d)) : recentDrinks;
 
   const q = query.trim();
@@ -495,7 +521,6 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
   }, [pickMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Même règle de recherche que partout dans l'app (voir makeSearchMatcher) pour la carte du lieu, une catégorie de la carte et les produits génériques.
   const carteMatches = makeSearchMatcher(carteQuery);
-  const categoryMatches = makeSearchMatcher(categoryQuery);
   const genericMatches = makeSearchMatcher(genericQuery);
   const genericResults = genericDrinks.filter((d) => genericMatches(entityNames(d))).filter((d) => !bibaZeroActive || !isAlcoholicDrink(d));
   // Les dérivés des produits proposés (mes verres, carte du lieu, résultats de recherche) sont lus d'avance : au moment où on touche un produit, on sait
@@ -687,7 +712,10 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 {venueMenuItems.length > 0 && (
                   <button
-                    onClick={() => setPickMode("carte")}
+                    onClick={() => {
+                      setActiveCategory(null);
+                      setPickMode("carte");
+                    }}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -781,76 +809,71 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
 
           {pickMode === "carte" && (
             <>
+              <style>{`.solo-pills-row::-webkit-scrollbar { display: none; }`}</style>
               <button
-                onClick={() => (activeCategory ? setActiveCategory(null) : setPickMode(null))}
+                onClick={() => setPickMode(null)}
                 style={{ display: "flex", alignItems: "center", gap: "6px", background: "none", border: "none", color: COLORS.inkSoft, fontSize: "13px", fontWeight: 600, cursor: "pointer", padding: 0, marginBottom: "14px" }}
               >
                 <NavIcon name="back-triangle" size={12} color={COLORS.inkSoft} />
-                {activeCategory ? "Catégories" : "Retour"}
+                Retour
               </button>
 
-              {!activeCategory ? (
-                <>
-                  <input
-                    type="text"
-                    value={carteQuery}
-                    onChange={(e) => setCarteQuery(e.target.value)}
-                    placeholder="Rechercher dans la carte..."
-                    style={{ width: "100%", boxSizing: "border-box", padding: "12px 14px", marginBottom: "14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, color: COLORS.ink, fontSize: "14px" }}
-                  />
-                  {carteQuery.trim().length > 0 ? (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                      {menuGroups(venueMenuItems.filter((d) => carteMatches(entityNames(d)))).map((g) => (
-                        <MenuItemBlock key={g.key} variants={g.variants} onSelect={selectVenueMenuItem} />
-                      ))}
-                    </div>
-                  ) : (
-                    <div style={{ background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "0 12px" }}>
-                      {venueCategories.map((cat, i) => (
-                        <button
-                          key={cat}
-                          onClick={() => setActiveCategory(cat)}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            width: "100%",
-                            background: "none",
-                            border: "none",
-                            borderBottom: i === venueCategories.length - 1 ? "none" : `1px solid ${COLORS.paperAlt}`,
-                            padding: "14px 4px",
-                            textAlign: "left",
-                            cursor: "pointer",
-                            color: COLORS.ink,
-                            fontSize: "14px",
-                            fontWeight: 600,
-                          }}
-                        >
-                          {drinkTypeLabel(cat)}
-                          <span style={{ fontSize: "12.5px", color: COLORS.inkSoft }}>{menuGroups(itemsInCategory(cat)).length} →</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </>
+              <input
+                type="text"
+                value={carteQuery}
+                onChange={(e) => setCarteQuery(e.target.value)}
+                placeholder="Rechercher dans la carte..."
+                style={{ width: "100%", boxSizing: "border-box", padding: "12px 14px", marginBottom: "14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, color: COLORS.ink, fontSize: "14px" }}
+              />
+              {carteQuery.trim().length > 0 ? (
+                // Pendant une recherche : la rangée de pastilles et le nombre disparaissent, les résultats s'affichent à plat sur toute la carte.
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {menuGroups(venueMenuItems.filter((d) => carteMatches(entityNames(d)))).map((g) => (
+                    <MenuItemBlock key={g.key} variants={g.variants} onSelect={selectVenueMenuItem} />
+                  ))}
+                </div>
               ) : (
                 <>
-                  <input
-                    type="text"
-                    value={categoryQuery}
-                    onChange={(e) => setCategoryQuery(e.target.value)}
-                    placeholder={`Rechercher dans ${drinkTypeLabel(activeCategory)}...`}
-                    style={{ width: "100%", boxSizing: "border-box", padding: "12px 14px", marginBottom: "14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, color: COLORS.ink, fontSize: "14px" }}
-                  />
-                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                    {menuGroups(itemsInCategory(activeCategory).filter((d) => categoryMatches(entityNames(d)))).map((g) => (
-                      <MenuItemBlock key={g.key} variants={g.variants} onSelect={selectVenueMenuItem} />
-                    ))}
+                  <div ref={pillsAnchorRef} />
+                  {/* Pastilles : une seule ligne qui défile sur le côté (jamais à la ligne, un fondu à droite), collée en haut de l'écran pendant le défilement de la liste. */}
+                  <div style={{ position: "sticky", top: 0, zIndex: 4, background: COLORS.paper, paddingBottom: "8px" }}>
+                    <div
+                      ref={pillsRowRef}
+                      className="solo-pills-row"
+                      style={{ display: "flex", flexWrap: "nowrap", gap: "8px", overflowX: "auto", padding: "8px 0", scrollbarWidth: "none", msOverflowStyle: "none" }}
+                    >
+                      <CategoryPill label="Tous" active={activePill === null} onClick={() => selectPill(null)} />
+                      {venueCategories.map((cat) => (
+                        <CategoryPill key={cat} label={drinkTypeLabel(cat)} active={cat === activePill} onClick={() => selectPill(cat)} />
+                      ))}
+                      {/* Espace en fin de ligne : la dernière pastille, une fois tout défilé, ne reste pas sous le fondu de droite. */}
+                      <span aria-hidden="true" style={{ flex: "0 0 30px" }} />
+                    </div>
+                    <div style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: "34px", background: `linear-gradient(to left, ${COLORS.paper}, transparent)`, pointerEvents: "none" }} />
                   </div>
+                  <div data-carte-count style={{ fontSize: "12.5px", fontWeight: 600, color: COLORS.inkSoft, margin: "0 0 10px" }}>
+                    {shownCount} produit{shownCount > 1 ? "s" : ""}
+                  </div>
+                  {(activePill ? [activePill] : venueCategories).map((cat) => (
+                    <div key={cat} style={{ marginBottom: "16px" }}>
+                      {/* « Tous » : chaque catégorie sous son titre ; une pastille de catégorie ne montre que ses produits, sans titre. */}
+                      {!activePill && (
+                        <div style={{ fontSize: "13px", fontWeight: 700, color: COLORS.inkSoft, marginBottom: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
+                          <span style={{ width: "4px", height: "14px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />
+                          {drinkTypeLabel(cat).toUpperCase()}
+                        </div>
+                      )}
+                      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                        {menuGroups(itemsInCategory(cat)).map((g) => (
+                          <MenuItemBlock key={g.key} variants={g.variants} onSelect={selectVenueMenuItem} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </>
               )}
             </>
-              )}
+          )}
 
           {pickMode === "generic" && (
             <>

@@ -7,6 +7,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { COLORS, MENU_CATEGORIES, VOLUME_DISPLAY_TYPES, SUBTYPE_LABELS } from "../constants.js";
 import { NavIcon, TokenPinkIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton, MoneyAmount, EntityAvatar } from "./ui.jsx";
+import { CategoryPill } from "./PillTabs.jsx";
 import { BibaxSearchPicker } from "./Pickers.jsx";
 import { BibazardModal } from "./BibazardModal.jsx";
 import { BobBadge, DrinkBadges, getDrinkBadgeItems } from "./DrinkDisplay.jsx";
@@ -283,35 +284,6 @@ function TokenStepper({ value, onChange }) {
         </button>
       </div>
     </div>
-  );
-}
-
-// Pastille de catégorie — même style que les étiquettes de la recherche BibAtlas. Le nombre de
-// produits n'est pas dedans : il s'affiche entre les pastilles et la liste.
-function CategoryPill({ label, star = false, active, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={active}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "5px",
-        background: active ? COLORS.amber : "none",
-        border: `2px solid ${COLORS.amber}`,
-        borderRadius: "999px",
-        padding: "6px 12px",
-        fontSize: "12.5px",
-        fontWeight: 700,
-        color: active ? COLORS.paper : COLORS.ink,
-        cursor: "pointer",
-        whiteSpace: "nowrap",
-        flexShrink: 0,
-      }}
-    >
-      {star && <span style={{ color: active ? COLORS.paper : COLORS.amber }}>★</span>}
-      {label}
-    </button>
   );
 }
 
