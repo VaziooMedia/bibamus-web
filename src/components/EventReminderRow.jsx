@@ -6,7 +6,8 @@
 // Un événement PRIVÉ (SQL 27, décidé par Mehdi le 2026-12-25) envoie la même ligne : `entityId` commence par « pevent- », la ligne porte alors le petit cadenas gris de la liste BibaCal devant le titre ;
 // les trois gestes et l'ouverture de la fiche sont les mêmes (`respond_event_reminder` répond aux deux sortes d'événement).
 // Trois gestes, tant que la notification est en attente et que l'événement n'a pas commencé : On Fire ! (flamme), Sans moi (signe de la paix), Reporter (horloge, seulement s'il reste
-// un palier plus court : le serveur descend d'un cran, une semaine > 3 jours > 24 heures ; le rappel de 3 heures du SQL 31 et celui de 24 heures n'ont pas de report). Toucher le texte ouvre la fiche de l'événement.
+// un palier plus court : le serveur descend d'un cran, une semaine > 3 jours > 24 heures > 3 heures (SQL 37, décidé par Mehdi le 2026-12-27) ; seul le rappel de 3 heures n'a pas de report).
+// Si le prochain palier n'est pas possible (nuit, événement trop proche), le serveur répond « Plus de report possible » et la ligne l'affiche. Toucher le texte ouvre la fiche de l'événement.
 // ============================================================
 import React, { useState } from "react";
 import { COLORS } from "../constants.js";
@@ -24,8 +25,9 @@ export function EventReminderRow({ n, timeAgo, onOpenEvent }) {
   const [answer, setAnswer] = useState(null); // { kind: "going" | "out" | "postpone", remindAt }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [noPostpone, setNoPostpone] = useState(false); // le serveur a répondu « Plus de report possible » : on garde On Fire ! et Nope !, sans Reporter
   const pending = n.status === "pending" && !answer && info && info.startsAt.getTime() > Date.now();
-  const canPostpone = info ? info.hours > 24 : false;
+  const canPostpone = info ? info.hours > 3 && !noPostpone : false;
   const isPrivate = typeof n.entityId === "string" && n.entityId.startsWith("pevent-");
 
   const respond = async (kind) => {
@@ -36,7 +38,8 @@ export function EventReminderRow({ n, timeAgo, onOpenEvent }) {
     setBusy(false);
     if (result.error) {
       setError(result.error);
-      if (result.error === "none" || result.error === "gone") setAnswer({ kind: "done" });
+      if (result.error === "none") setNoPostpone(true);
+      if (result.error === "gone") setAnswer({ kind: "done" });
       return;
     }
     setAnswer({ kind, remindAt: result.remindAt });
