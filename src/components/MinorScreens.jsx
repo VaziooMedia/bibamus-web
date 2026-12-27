@@ -8,6 +8,8 @@ import { NavIcon, WaterAlertIcon, TokenPinkIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, BackFooterLink, PrimaryButton, SectionTitle, EntityAvatar } from "./ui.jsx";
 import { venuePillStyle, VENUE_PILL_AVATAR } from "./PillTabs.jsx";
 import settingsIconUrl from "../assets/brand/settings-icon.png";
+import homeSalonIconUrl from "../assets/brand/home-icon.svg";
+import eventSalonIconUrl from "../assets/brand/event-icon.svg";
 import tokIconUrl from "../assets/brand/tok.svg";
 import { PublicVenueSearchPicker } from "./Pickers.jsx";
 import { NearbyVenueSuggestions } from "./NearbyVenueSuggestions.jsx";
@@ -183,10 +185,13 @@ export function EventSettingsScreen({ event, onSave, onBack, venues = [], onReso
       <div style={{ marginBottom: "16px", marginTop: "8px" }}>
         <label style={{ fontSize: "13px", fontWeight: 600, color: COLORS.inkSoft, marginBottom: "8px", display: "block" }}>Favoris</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-          <button onClick={() => pickPlace("@home")} style={venuePillStyle(selectedVenueId === "@home")}>
+          {/* Comme dans « Nouveau BibaRoom » (décidé par Mehdi le 2026-12-27) : @Home et @Event ont leur rond de profil, la maison et le feu d'artifice des salons de ce type. */}
+          <button data-place-pill="home" onClick={() => pickPlace("@home")} style={venuePillStyle(selectedVenueId === "@home", true)}>
+            <EntityAvatar size={VENUE_PILL_AVATAR} fallbackImageUrl={homeSalonIconUrl} />
             @Home
           </button>
-          <button onClick={() => pickPlace("@event")} style={venuePillStyle(selectedVenueId === "@event")}>
+          <button data-place-pill="event" onClick={() => pickPlace("@event")} style={venuePillStyle(selectedVenueId === "@event", true)}>
+            <EntityAvatar size={VENUE_PILL_AVATAR} fallbackImageUrl={eventSalonIconUrl} />
             @Event
           </button>
           {venues.map((v) => (
