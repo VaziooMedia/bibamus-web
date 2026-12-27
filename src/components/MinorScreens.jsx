@@ -162,8 +162,7 @@ export function EventSettingsScreen({ event, onSave, onBack, venues = [], onReso
     pickPlace(resolved.id);
   };
 
-  const linkedVenueLabel =
-    selectedVenueId === "@home" ? "@Home" : selectedVenueId === "@event" ? "@Event" : selectedVenueId ? venues.find((v) => v.id === selectedVenueId)?.name : null;
+  // (La ligne « Lieu lié : … » sous les lieux a été supprimée le 2026-12-27, à la demande de Mehdi : le lieu choisi est déjà visible en pastille verte.)
 
   const modes = [
     { key: "tournees", label: "Mode ORBIS", desc: "Tournées" },
@@ -206,13 +205,6 @@ export function EventSettingsScreen({ event, onSave, onBack, venues = [], onReso
         <NearbyVenueSuggestions onPick={pickFromDirectory} selectedVenueId={selectedVenueId} forceCollapseKey={directoryOpenCount} />
         <PublicVenueSearchPicker myVenues={venues} onPick={pickFromDirectory} onOpen={() => setDirectoryOpenCount((n) => n + 1)} />
       </div>
-
-      {linkedVenueLabel && (
-        <p style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11.5px", color: COLORS.amber, fontWeight: 600, marginBottom: "8px" }}>
-          <NavIcon name="map-pin" size={13} color={COLORS.amber} />
-          Lieu lié : {linkedVenueLabel}
-        </p>
-      )}
 
       <div style={{ height: "1px", background: COLORS.paperAlt, margin: "8px 0 16px" }} />
       {/* Les 4 blocs du mode, les 2 du type de paiement et le bloc Tok : mêmes dimensions fines que dans « Nouveau BibaRoom » (contour de 1,5 px, rayon de 10 px, marges et textes réduits) — Mehdi, 2026-11-19. */}

@@ -47,10 +47,7 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSalon, myUserId]);
 
-  // Le titre de la session est librement modifiable — sans ce repère, personnaliser le titre
-  // faisait perdre toute trace visible du lieu réellement lié.
-  const linkedVenueLabel =
-    selectedVenueId === "@home" ? "@Home" : selectedVenueId === "@event" ? "@Event" : selectedVenueId ? venues.find((v) => v.id === selectedVenueId)?.name || (prefill && prefill.venueId === selectedVenueId ? prefill.venueName : null) : null;
+  // (La ligne « Lieu lié : … » sous le titre a été supprimée le 2026-12-27, à la demande de Mehdi : le lieu choisi est déjà visible dans la section « Lieu », en pastille verte.)
 
   // BibaRoom créé depuis un événement : le titre est celui de l'événement, choisir ou changer de lieu ne le remplace jamais (sinon @Home ou @Event effaceraient le nom de l'événement).
   const keepTitle = !!prefill;
@@ -229,12 +226,6 @@ export function NewEventScreen({ mode: screenKind = "solo", onCreate, onCancel, 
           </button>
         )}
       </div>
-      {linkedVenueLabel && (
-        <p style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11.5px", color: COLORS.amber, fontWeight: 600, marginTop: "-10px", marginBottom: "16px" }}>
-          <NavIcon name="map-pin" size={13} color={COLORS.amber} />
-          Lieu lié : {linkedVenueLabel}
-        </p>
-      )}
 
       <div style={{ height: "1px", background: COLORS.paperAlt, margin: "18px 0 16px" }} />
       <SectionTitle>Participants</SectionTitle>
