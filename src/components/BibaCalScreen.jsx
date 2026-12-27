@@ -699,12 +699,12 @@ function EventImage({ url }) {
   );
 }
 
-// Le crayon et la croix de l'organisateur, posés en haut à droite de la bande de la fiche (décidé par Mehdi le 2026-12-25 : sur la ligne du titre, ils le coupaient trop vite) : deux petits ronds sombres et translucides, lisibles sur n'importe quelle image.
-const MANAGE_BUTTON_STYLE = { width: "34px", height: "34px", borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.42)", cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" };
+// Le crayon et la croix de l'organisateur : deux petites icônes grises seules, en bas de la fiche, à droite, à la place des trois points que voient les invités (décidé par Mehdi le 2026-12-27 : posés sur l'image, ils donnaient l'impression de ne modifier ou supprimer que l'image ; « 1 - B, mais essaye de les mettre en bas de page »). Avant : sur la ligne du titre (ils le coupaient trop vite), puis sur l'image le 2026-12-25.
+const MANAGE_BUTTON_STYLE = { background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", alignItems: "center" };
 
 // La bande 3:1 d'un événement privé (décidé par Mehdi le 2026-12-24 : un événement public sans image n'affiche rien, mais une fiche privée aurait l'air nue) : toujours là, composée dans l'ordre
 // (1) de l'image de l'événement, sinon (2) de la photo de couverture du Lieu choisi, sinon (3) d'un dégradé sobre pris dans une petite palette (toujours le même pour un même événement) avec un cadenas en filigrane.
-function PrivateEventBand({ event, actions = null }) {
+function PrivateEventBand({ event }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [coverFailed, setCoverFailed] = useState(false);
   const cover = event.venue && event.venue.coverPhotoUrl;
@@ -719,7 +719,6 @@ function PrivateEventBand({ event, actions = null }) {
           <NavIcon name="lock" size={64} color={COLORS.chalkWhite} />
         </span>
       )}
-      {actions}
     </div>
   );
 }
@@ -731,7 +730,7 @@ function PrivateEventBand({ event, actions = null }) {
 export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVenue, onOpenProfile = null, participantsOpenAtStart = false, onEventChange = null, myRoomCodes = null, onCreateRoom = null, onOpenRoom = null }) {
   const [participantsOpen, setParticipantsOpen] = useState(participantsOpenAtStart);
   const [answerTick, setAnswerTick] = useState(0);
-  // L'organisateur d'un événement privé encore actif : un petit crayon (modifier) et une petite croix (annuler, avec la fenêtre de confirmation) en haut à droite de la bande de la fiche (décidé par Mehdi le 2026-12-25, SQL 26 ; déplacés de la ligne du titre le 2026-12-25).
+  // L'organisateur d'un événement privé encore actif : un petit crayon (modifier) et une petite croix (annuler, avec la fenêtre de confirmation) en bas de la fiche, à droite, à la place des trois points (décidé par Mehdi le 2026-12-25, SQL 26 ; sur la bande de l'image le 2026-12-25, puis en bas de la fiche le 2026-12-27).
   const [editing, setEditing] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -831,16 +830,6 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
             <PrivateEventBand
               key={`${event.id}|${event.imageUrl || ""}`}
               event={event}
-              actions={canManage ? (
-                <span data-event-manage style={{ position: "absolute", top: "8px", right: "8px", display: "flex", gap: "8px" }}>
-                  <button type="button" data-event-edit title="Modifier l'événement" aria-label="Modifier l'événement" onClick={() => setEditing(true)} style={MANAGE_BUTTON_STYLE}>
-                    <NavIcon name="pencil" size={16} color={COLORS.chalkWhite} />
-                  </button>
-                  <button type="button" data-event-cancel title="Annuler l'événement" aria-label="Annuler l'événement" disabled={cancelBusy} onClick={cancelEvent} style={{ ...MANAGE_BUTTON_STYLE, opacity: cancelBusy ? 0.5 : 1 }}>
-                    <NavIcon name="x" size={16} color={COLORS.chalkWhite} />
-                  </button>
-                </span>
-              ) : null}
             />
           ) : <EventImage key={event.imageUrl || ""} url={event.imageUrl} />}
           <div style={{ margin: "4px 0 16px" }}>
@@ -931,6 +920,17 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
               <NavIcon name="link" size={16} color={COLORS.amber} />
               Plus d'infos
             </a>
+          )}
+          {/* Le crayon et la croix de l'organisateur, au même endroit que les trois points des invités (qu'il ne voit jamais). */}
+          {canManage && (
+            <div data-event-manage style={{ display: "flex", justifyContent: "flex-end", gap: "6px", marginTop: "14px" }}>
+              <button type="button" data-event-edit title="Modifier l'événement" aria-label="Modifier l'événement" onClick={() => setEditing(true)} style={MANAGE_BUTTON_STYLE}>
+                <NavIcon name="pencil" size={22} color={COLORS.inkSoft} />
+              </button>
+              <button type="button" data-event-cancel title="Annuler l'événement" aria-label="Annuler l'événement" disabled={cancelBusy} onClick={cancelEvent} style={{ ...MANAGE_BUTTON_STYLE, opacity: cancelBusy ? 0.5 : 1 }}>
+                <NavIcon name="x" size={22} color={COLORS.inkSoft} />
+              </button>
+            </div>
           )}
           {/* Les trois points : tout événement public ; un événement privé seulement pour ses invités, jamais pour son organisateur (SQL 33, décidé par Mehdi le 2026-12-26). */}
           {myBibroCode && !event.isMine && (
