@@ -19,7 +19,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, loadPrivateEventHiddenReason, loadPrivateEventRoomCode, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent, inviteClubToPrivateEvent, cancelPrivateEvent, removePrivateEventInvitee } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, loadPrivateEventHiddenInfo, loadPrivateEventRoomCode, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent, inviteClubToPrivateEvent, cancelPrivateEvent, removePrivateEventInvitee } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { BibaCalMap } from "./BibaCalMap.jsx";
 import { PrivateEventForm } from "./PrivateEventForm.jsx";
@@ -734,8 +734,9 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   const [editing, setEditing] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [actionError, setActionError] = useState("");
-  // La raison donnée par la modération (SQL 34), lue seulement pour l'organisateur d'un événement masqué.
-  const [hiddenReason, setHiddenReason] = useState(null);
+  // L'état de l'événement masqué (SQL 34 et 36), lu seulement pour son organisateur : la raison donnée par la modération, « une modification attend la modération », « annulé par moi ».
+  const [hiddenInfo, setHiddenInfo] = useState(null);
+  const [infoTick, setInfoTick] = useState(0);
   const [participationTick, setParticipationTick] = useState(0);
   // Signaler l'événement (décidé par Mehdi le 2026-12-22) : trois points en bas de la fiche → menu du bas → fenêtre commune des signalements. Seulement pour un compte connecté (code Bibro).
   const { myBibroCode } = useContext(ProfileNavContext);
@@ -749,27 +750,37 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
     return () => clearTimeout(timer);
   }, [addedToCalendar]);
   const cancelled = event.isPrivate && event.status === "cancelled";
-  // Masqué par la modération (SQL 33) : l'organisateur le voit encore, sans pouvoir le modifier, l'annuler, inviter ni créer de BibaRoom ; seule la modération peut le rétablir.
+  // Masqué par la modération (SQL 33) : l'organisateur le voit encore, sans inviter ni créer de BibaRoom ; seule la modération peut le rétablir.
+  // Il peut en revanche le corriger (crayon) ou l'annuler (croix) tant que l'événement n'est pas terminé (SQL 36, décidé par Mehdi le 2026-12-27) : il reste masqué, la modification est envoyée à la modération, qui le rétablit ou le garde masqué.
   const hidden = event.isPrivate && event.status === "hidden";
   const started = event.startsAt <= now && !cancelled && !hidden;
   const eventEnded = (event.endsAt || new Date(event.startsAt.getTime() + 6 * 60 * 60 * 1000)) <= now;
   const canManage = event.isPrivate && event.isMine && !cancelled && !hidden && !eventEnded;
-  const reasonWanted = hidden && event.isMine;
+  const infoWanted = hidden && event.isMine;
   useEffect(() => {
-    if (!reasonWanted) {
-      setHiddenReason(null);
+    if (!infoWanted) {
+      setHiddenInfo(null);
       return undefined;
     }
     let alive = true;
-    loadPrivateEventHiddenReason(event.id).then((reason) => { if (alive) setHiddenReason(reason); });
+    loadPrivateEventHiddenInfo(event.id).then((info) => { if (alive) setHiddenInfo(info); });
     return () => { alive = false; };
-  }, [reasonWanted, event.id]);
+  }, [infoWanted, event.id, infoTick]);
+  const hiddenWasCancelled = Boolean(hidden && hiddenInfo && hiddenInfo.wasCancelled);
+  // Le crayon et la croix : l'événement actif, ou masqué et pas annulé pendant le masquage. `canManage` (retirer un invité) reste réservé à l'événement actif.
+  const canEdit = canManage || (infoWanted && hiddenInfo && hiddenInfo.available && !hiddenWasCancelled && !eventEnded);
   const cancelEvent = async () => {
     if (cancelBusy) return;
     setActionError("");
     const ok = await askConfirm({
       title: "Annuler cet événement ?",
-      message: (
+      message: hidden ? (
+        <>
+          Il est masqué par la modération : personne n'est prévenu.
+          <br />
+          S'il est un jour rétabli, il apparaîtra comme annulé.
+        </>
+      ) : (
         <>
           Les invités seront prévenus dans leurs notifications.
           <br />
@@ -788,6 +799,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
       setActionError(HOST_ERRORS[result.error] || HOST_ERRORS.failed);
       return;
     }
+    setInfoTick((n) => n + 1);
     if (onEventChange) onEventChange();
   };
   const categoryNames = eventCategoryNames(event, categoryList);
@@ -864,11 +876,17 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
                 {started && <span style={{ background: COLORS.amber, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.paper }}>En cours</span>}
                 {cancelled && <span data-event-cancelled style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Annulé</span>}
                 {hidden && <span data-event-hidden style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Masqué par la modération</span>}
+                {hiddenWasCancelled && <span data-event-cancelled style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Annulé</span>}
               </div>
             )}
-            {hidden && event.isMine && hiddenReason && (
+            {hidden && event.isMine && hiddenInfo && hiddenInfo.reason && (
               <p data-event-hidden-reason style={{ margin: "8px 0 0", fontSize: "13px", lineHeight: 1.35, color: COLORS.pinkFluo, overflowWrap: "anywhere" }}>
-                Raison : {hiddenReason}
+                Raison : {hiddenInfo.reason}
+              </p>
+            )}
+            {hidden && event.isMine && hiddenInfo && hiddenInfo.reviewPending && (
+              <p data-event-review-pending style={{ margin: "8px 0 0", fontSize: "13px", lineHeight: 1.35, color: COLORS.inkSoft }}>
+                Modification envoyée à la modération
               </p>
             )}
             {/* L'organisateur, seulement quand ce n'est pas le lieu (le bloc du lieu est juste en dessous) : texte libre encodé dans la gestion (SQL 17). */}
@@ -939,7 +957,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
             </a>
           )}
           {/* Le crayon et la croix de l'organisateur, au même endroit que les trois points des invités (qu'il ne voit jamais). */}
-          {canManage && (
+          {canEdit && (
             <div data-event-manage style={{ display: "flex", justifyContent: "flex-end", gap: "6px", marginTop: "14px" }}>
               <button type="button" data-event-edit title="Modifier l'événement" aria-label="Modifier l'événement" onClick={() => setEditing(true)} style={MANAGE_BUTTON_STYLE}>
                 <NavIcon name="pencil" size={22} color={COLORS.inkSoft} />
@@ -984,6 +1002,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           onClose={() => setEditing(false)}
           onSaved={({ imageFailed = false } = {}) => {
             setEditing(false);
+            setInfoTick((n) => n + 1);
             if (onEventChange) onEventChange();
             // Les modifications sont enregistrées, seul le changement d'image a échoué : on le dit, et on peut réessayer avec le crayon.
             if (imageFailed) notify("Les modifications sont enregistrées mais l'image n'a pas pu l'être.\nTu peux réessayer avec le crayon.");

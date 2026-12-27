@@ -593,6 +593,22 @@ export async function loadPrivateEventHiddenReason(eventId) {
   return typeof data === "string" && data.trim() ? data.trim() : null;
 }
 
+// L'état de MON événement privé masqué par la modération (SQL 36, décidé par Mehdi le 2026-12-27) : { reason, reviewPending, wasCancelled, available } ou null (pas masqué, pas l'organisateur, ou lecture impossible).
+// `reason` : la raison donnée par la modération (ou null) ; `reviewPending` : une modification faite par l'organisateur attend la modération ; `wasCancelled` : l'organisateur l'a annulé pendant le masquage.
+// `available` : faux quand le script SQL 36 n'est pas encore lancé : on relit alors seulement la raison (SQL 34) et la fiche ne propose ni le crayon ni la croix, que le serveur refuserait.
+export async function loadPrivateEventHiddenInfo(eventId) {
+  if (!eventId) return null;
+  const { data, error } = await supabase.rpc("get_private_event_hidden_info", { p_id: eventId });
+  if (error) {
+    const reason = await loadPrivateEventHiddenReason(eventId);
+    return reason ? { reason, reviewPending: false, wasCancelled: false, available: false } : null;
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) return null;
+  const reason = typeof row.hidden_reason === "string" && row.hidden_reason.trim() ? row.hidden_reason.trim() : null;
+  return { reason, reviewPending: row.review_pending === true, wasCancelled: row.was_cancelled === true, available: true };
+}
+
 // La fiche d'un événement privé par son identifiant : l'événement, ou null s'il n'existe pas, si je n'y suis pas invité ou si la lecture échoue.
 export async function loadPrivateEventById(eventId) {
   if (!eventId) return null;
@@ -842,7 +858,8 @@ export async function loadPrivateEventGuests(eventId) {
   return guests;
 }
 
-// Annule un événement privé (créateur seulement ; annuler deux fois ne change rien). La fiche reste lisible, « Annulé ». Rend { ok: true } ou { error } : "login", "missing", "ended" ou "failed".
+// Annule un événement privé (créateur seulement ; annuler deux fois ne change rien). La fiche reste lisible, « Annulé ». Un événement MASQUÉ par la modération peut aussi être annulé (SQL 36) : il reste masqué et personne n'est prévenu.
+// Rend { ok: true } ou { error } : "login", "missing", "ended" ou "failed".
 export async function cancelPrivateEvent(eventId) {
   const { error } = await supabase.rpc("cancel_private_event", { p_id: eventId });
   if (!error) return { ok: true };
