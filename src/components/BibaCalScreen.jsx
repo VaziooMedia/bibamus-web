@@ -1054,6 +1054,36 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
       cancelled = true;
     };
   }, [myBibroCode, privateTick]);
+  // Retour de l'app au premier plan (téléphone déverrouillé, retour d'une autre app) : la liste des événements privés et la fiche ouverte se relisent,
+  // pour qu'un événement masqué, annulé ou modifié entre-temps s'affiche à jour (décidé par Mehdi le 2026-12-27 : avant, il fallait passer par la notification).
+  const openedRef = useRef(opened);
+  openedRef.current = opened;
+  useEffect(() => {
+    if (!myBibroCode) return undefined;
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible") return;
+      setPrivateTick((t) => t + 1);
+      const current = openedRef.current;
+      if (current && current.isPrivate) {
+        const fresh = await loadPrivateEventById(current.id);
+        if (fresh && openedRef.current && openedRef.current.id === fresh.id) setOpened(fresh);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [myBibroCode]);
+  // Ouverture de la fiche d'un événement privé depuis la liste : l'événement est relu une fois (la liste peut dater).
+  const openedPrivateId = opened && opened.isPrivate ? opened.id : null;
+  useEffect(() => {
+    if (!openedPrivateId) return undefined;
+    let cancelled = false;
+    loadPrivateEventById(openedPrivateId).then((fresh) => {
+      if (!cancelled && fresh) setOpened((prev) => (prev && prev.id === fresh.id ? fresh : prev));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [openedPrivateId]);
   // Arrivée depuis une notification de rappel : la fiche de l'événement s'ouvre toute seule (une fois). Un événement retiré ou illisible le dit, en une ligne.
   useEffect(() => {
     if (!openEventId) return undefined;
