@@ -19,7 +19,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, loadPrivateEventRoomCode, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent, inviteClubToPrivateEvent, cancelPrivateEvent, removePrivateEventInvitee } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, loadPrivateEventHiddenReason, loadPrivateEventRoomCode, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent, inviteClubToPrivateEvent, cancelPrivateEvent, removePrivateEventInvitee } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { BibaCalMap } from "./BibaCalMap.jsx";
 import { PrivateEventForm } from "./PrivateEventForm.jsx";
@@ -734,6 +734,8 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   const [editing, setEditing] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  // La raison donnée par la modération (SQL 34), lue seulement pour l'organisateur d'un événement masqué.
+  const [hiddenReason, setHiddenReason] = useState(null);
   const [participationTick, setParticipationTick] = useState(0);
   // Signaler l'événement (décidé par Mehdi le 2026-12-22) : trois points en bas de la fiche → menu du bas → fenêtre commune des signalements. Seulement pour un compte connecté (code Bibro).
   const { myBibroCode } = useContext(ProfileNavContext);
@@ -752,6 +754,16 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   const started = event.startsAt <= now && !cancelled && !hidden;
   const eventEnded = (event.endsAt || new Date(event.startsAt.getTime() + 6 * 60 * 60 * 1000)) <= now;
   const canManage = event.isPrivate && event.isMine && !cancelled && !hidden && !eventEnded;
+  const reasonWanted = hidden && event.isMine;
+  useEffect(() => {
+    if (!reasonWanted) {
+      setHiddenReason(null);
+      return undefined;
+    }
+    let alive = true;
+    loadPrivateEventHiddenReason(event.id).then((reason) => { if (alive) setHiddenReason(reason); });
+    return () => { alive = false; };
+  }, [reasonWanted, event.id]);
   const cancelEvent = async () => {
     if (cancelBusy) return;
     setActionError("");
@@ -853,6 +865,11 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
                 {cancelled && <span data-event-cancelled style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Annulé</span>}
                 {hidden && <span data-event-hidden style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Masqué par la modération</span>}
               </div>
+            )}
+            {hidden && event.isMine && hiddenReason && (
+              <p data-event-hidden-reason style={{ margin: "8px 0 0", fontSize: "13px", lineHeight: 1.35, color: COLORS.pinkFluo, overflowWrap: "anywhere" }}>
+                Raison : {hiddenReason}
+              </p>
             )}
             {/* L'organisateur, seulement quand ce n'est pas le lieu (le bloc du lieu est juste en dessous) : texte libre encodé dans la gestion (SQL 17). */}
             {event.organizer && (

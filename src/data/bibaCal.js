@@ -581,6 +581,18 @@ export async function loadMyPrivateEvents({ limit = 100 } = {}) {
   return { events: await withPrivateVenues((data || []).map(rowToPrivateEvent)), error: false };
 }
 
+// La raison que la modération a donnée en masquant un événement privé (SQL 34, décidé par Mehdi le 2026-12-27) : lue par son organisateur seulement, pour l'afficher sous « Masqué par la modération ».
+// Rend le texte, ou null (pas de raison, pas masqué, pas l'organisateur, ou lecture impossible).
+export async function loadPrivateEventHiddenReason(eventId) {
+  if (!eventId) return null;
+  const { data, error } = await supabase.rpc("get_private_event_hidden_reason", { p_id: eventId });
+  if (error) {
+    console.error("loadPrivateEventHiddenReason:", error);
+    return null;
+  }
+  return typeof data === "string" && data.trim() ? data.trim() : null;
+}
+
 // La fiche d'un événement privé par son identifiant : l'événement, ou null s'il n'existe pas, si je n'y suis pas invité ou si la lecture échoue.
 export async function loadPrivateEventById(eventId) {
   if (!eventId) return null;
