@@ -277,31 +277,32 @@ function MenuItemBlock({ variants, onSelect }) {
   const priceSymbol = priceParts.length > 1 ? priceParts.pop() : null;
   const priceNumber = priceParts.join(" ");
 
+  // Même ordre que la ligne du résultat de BibAzard : type de service, % ABV, pays (drapeau), puis les symboles 0.0%, sans gluten et bio.
   const line2Parts = [
     item.servingMode && SERVING_MODE_LABELS[item.servingMode] ? (
       <span key="serving" style={{ fontSize: "11px", color: COLORS.inkSoft }}>
         {SERVING_MODE_LABELS[item.servingMode]}
       </span>
     ) : null,
-    item.nationality ? <CountryFlagImg key="flag" country={item.nationality} size={16} /> : null,
     displayedAbv(item) != null ? (
       <span key="abv" style={{ fontSize: "11px", color: COLORS.inkSoft }}>
         {item.abv.toFixed(1)}% ABV
       </span>
     ) : null,
+    item.nationality ? <CountryFlagImg key="flag" country={item.nationality} size={16} /> : null,
     alcoholTier ? (
       <span key={alcoholTier.key} title={alcoholTier.title} style={menuBadgeStyle}>
         {alcoholTier.label}
       </span>
     ) : null,
-    item.bio ? (
-      <span key="bio" style={menuBadgeStyle}>
-        🌱 BIO
-      </span>
-    ) : null,
     item.glutenFree ? (
       <span key="gf" style={{ ...menuBadgeStyle, padding: "3px", display: "inline-flex", alignItems: "center" }}>
         <GlutenFreeIcon size={11} />
+      </span>
+    ) : null,
+    item.bio ? (
+      <span key="bio" style={menuBadgeStyle}>
+        🌱 BIO
       </span>
     ) : null,
   ].filter(Boolean);
@@ -319,7 +320,7 @@ function MenuItemBlock({ variants, onSelect }) {
           onSelect(item);
         }
       }}
-      style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "14px", textAlign: "left", cursor: "pointer" }}
+      style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "14px 8px 14px 14px", textAlign: "left", cursor: "pointer" }}
     >
       <EntityAvatar photoUrl={item.photoUrl} size={44} fallbackIcon="bottle" />
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -329,7 +330,7 @@ function MenuItemBlock({ variants, onSelect }) {
         </div>
 
         {hasMultipleVolumes && (
-          <div role="group" aria-label="Volume" style={{ display: "flex", alignItems: "center", gap: "5px", flexWrap: "wrap", marginTop: "6px" }}>
+          <div role="group" aria-label="Volume" style={{ display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap", marginTop: "6px" }}>
             {variants.map((v) => (
               <button
                 key={v.id}
@@ -343,10 +344,10 @@ function MenuItemBlock({ variants, onSelect }) {
                 style={{
                   background: v.id === item.id ? COLORS.amber : "transparent",
                   color: v.id === item.id ? COLORS.paper : COLORS.inkSoft,
-                  border: `1.5px solid ${v.id === item.id ? COLORS.amber : COLORS.inkSoft}`,
+                  border: `1px solid ${v.id === item.id ? COLORS.amber : COLORS.inkSoft}`,
                   borderRadius: "999px",
-                  padding: "2px 8px",
-                  fontSize: "11.5px",
+                  padding: "1px 6px",
+                  fontSize: "10.5px",
                   fontWeight: 700,
                   cursor: "pointer",
                 }}
@@ -357,7 +358,7 @@ function MenuItemBlock({ variants, onSelect }) {
           </div>
         )}
 
-        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "5px", flexWrap: "wrap" }}>
+        <div data-menu-line style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "5px", flexWrap: "wrap" }}>
           {line2Parts.map((part, i) => (
             <React.Fragment key={i}>
               {i > 0 && <span style={{ width: "4px", height: "4px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0 }} />}
