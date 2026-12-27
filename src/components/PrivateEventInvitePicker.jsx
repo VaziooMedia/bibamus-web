@@ -16,7 +16,7 @@ import { ScreenTitle } from "./MyFavoritesScreen.jsx";
 import { loadMyBibax } from "../data/sharedDirectories.js";
 import { loadMyClubsToInvite } from "../data/bibaCal.js";
 
-const SEARCH_FROM = 7; // le champ de recherche apparaît quand il y a plus de 6 Bibax à choisir
+const SEARCH_FROM = 7; // le champ de recherche apparaît quand il y a plus de 6 Bibax à choisir, et de même quand il y a plus de 6 BibaClubs (Mehdi, 2026-12-27 : « une barre de recherche pour les 2 cas »)
 
 const fullName = (b) => [b.name, b.lastName].filter(Boolean).join(" ") || "Bibax";
 const normalize = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -29,6 +29,7 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
   const [selectedClubs, setSelectedClubs] = useState(() => new Set(initialClubs.map((c) => c.id)));
   const [tab, setTab] = useState("bibax");
   const [query, setQuery] = useState("");
+  const [clubQuery, setClubQuery] = useState(""); // la recherche de la pastille BibaClub est à part : changer de pastille ne garde pas le texte de l'autre
   const [limitHit, setLimitHit] = useState(false);
 
   useEffect(() => {
@@ -88,6 +89,8 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
 
   const q = normalize(query.trim());
   const shown = people === null ? [] : q ? people.filter((b) => normalize(fullName(b)).includes(q)) : people;
+  const cq = normalize(clubQuery.trim());
+  const shownClubs = clubs === null ? [] : cq ? clubs.filter((c) => normalize(c.name).includes(cq)) : clubs;
   const hasClubs = clubs !== null && clubs.length > 0;
   // Le titre : « Inviter des Bibax » ; dès que je peux aussi inviter un BibaClub, simplement « Inviter ».
   const heading = title || (hasClubs ? "Inviter" : "Inviter des Bibax");
@@ -99,6 +102,19 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
     const chosenClubs = clubs.filter((c) => selectedClubs.has(c.id)).map((c) => ({ id: c.id, name: c.name, photoUrl: c.photoUrl }));
     onConfirm(people.filter((b) => selected.has(b.userId)).map((b) => ({ userId: b.userId, name: b.name, lastName: b.lastName, avatarUrl: b.avatarUrl })), chosenClubs);
   };
+  // Le champ de recherche (petite loupe, sans texte d'exemple), le même pour les deux pastilles.
+  const searchField = (value, onChange, label, dataKey) => (
+    <div style={{ display: "flex", alignItems: "center", gap: "10px", boxSizing: "border-box", width: "100%", padding: "10px 14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, margin: "0 0 12px" }}>
+      <NavIcon name="search" size={17} color={COLORS.inkSoft} />
+      <input
+        {...{ [dataKey]: true }}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={label}
+        style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", color: COLORS.ink, fontSize: "16px", fontFamily: "inherit", padding: 0 }}
+      />
+    </div>
+  );
   // Onglet non sélectionné : le texte reste clair, mais le « x » de Bibax et le « Club » de BibaClub restent en vert fluo (écriture habituelle des marques) ; sélectionné : tout le mot est en vert fluo (décidé par Mehdi le 2026-12-26).
   const tabButton = (key, label, n) => {
     const on = tab === key;
@@ -138,9 +154,10 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
             </div>
           )}
 
-          {showClubs && (
+          {showClubs && clubs.length >= SEARCH_FROM && searchField(clubQuery, setClubQuery, "Chercher un BibaClub", "data-invite-club-search")}
+          {showClubs && shownClubs.length > 0 && (
             <div data-invite-clubs style={{ background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", overflow: "hidden" }}>
-              {clubs.map((c, i) => {
+              {shownClubs.map((c, i) => {
                 const on = selectedClubs.has(c.id);
                 return (
                   <button
@@ -166,23 +183,13 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
               })}
             </div>
           )}
+          {showClubs && shownClubs.length === 0 && <p data-invite-club-no-result style={{ fontSize: "14px", color: COLORS.inkSoft }}>Aucun résultat.</p>}
           {showClubs && <p data-invite-clubs-note style={{ margin: "10px 2px 0", fontSize: "12.5px", color: COLORS.inkSoft }}>Tous les membres du club sont invités.</p>}
 
           {!showClubs && people === null && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Chargement...</p>}
           {!showClubs && people !== null && people.length === 0 && <p data-invite-empty style={{ fontSize: "14px", color: COLORS.inkSoft }}>Aucun Bibax à inviter.</p>}
 
-          {!showClubs && people !== null && people.length >= SEARCH_FROM && (
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", boxSizing: "border-box", width: "100%", padding: "10px 14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, margin: "0 0 12px" }}>
-              <NavIcon name="search" size={17} color={COLORS.inkSoft} />
-              <input
-                data-invite-search
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="Chercher un Bibax"
-                style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", color: COLORS.ink, fontSize: "16px", fontFamily: "inherit", padding: 0 }}
-              />
-            </div>
-          )}
+          {!showClubs && people !== null && people.length >= SEARCH_FROM && searchField(query, setQuery, "Chercher un Bibax", "data-invite-search")}
 
           {!showClubs && shown.length > 0 && (
             <div style={{ background: COLORS.surfaceAlt, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", overflow: "hidden" }}>
