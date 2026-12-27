@@ -71,6 +71,8 @@ export function ReportModal({ entityType, entityId, myBibroCode, directory = [],
   const [duplicateTarget, setDuplicateTarget] = useState(null);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
+  // SQL 35 : la personne avait déjà signalé cet événement (un seul signalement par personne et par événement, même après son traitement).
+  const [alreadyReported, setAlreadyReported] = useState(false);
   const [error, setError] = useState(null);
 
   const REASONS = reasonsFor(entityType, canBeClosed);
@@ -144,6 +146,10 @@ export function ReportModal({ entityType, entityId, myBibroCode, directory = [],
     setError(null);
     const result = await submitReport(entityType, entityId, reason, comment, myBibroCode, isDuplicate ? duplicateTarget : null);
     setSending(false);
+    if (result.alreadyReported) {
+      setAlreadyReported(true);
+      return;
+    }
     if (result.error) {
       setError("Une erreur est survenue.\nRéessaie.");
       return;
@@ -166,10 +172,24 @@ export function ReportModal({ entityType, entityId, myBibroCode, directory = [],
           boxSizing: "border-box",
         }}
       >
-        {done ? (
+        {alreadyReported ? (
+          <>
+            <p data-report-already style={{ fontSize: "15px", color: COLORS.ink, fontWeight: 700, marginBottom: "20px" }}>
+              {entityType === "event" || entityType === "private_event" ? "Tu as déjà signalé cet événement." : "Tu as déjà fait ce signalement."}
+            </p>
+            <button
+              onClick={onClose}
+              style={{ width: "100%", background: COLORS.amber, border: "none", borderRadius: "10px", padding: "13px", fontWeight: 700, color: COLORS.paper, cursor: "pointer" }}
+            >
+              Fermer
+            </button>
+          </>
+        ) : done ? (
           <>
             <p style={{ fontSize: "15px", color: COLORS.ink, fontWeight: 700, marginBottom: "8px" }}>Merci, ton signalement a bien été transmis.</p>
-            <p style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "20px" }}>Un membre de l'équipe va l'examiner.</p>
+            <p data-report-done-note style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "20px", whiteSpace: "pre-line" }}>
+              {"Un membre de l'équipe va l'examiner.\nPour des raisons de confidentialité, le résultat du traitement de ce signalement ne te sera pas notifié."}
+            </p>
             <button
               onClick={onClose}
               style={{ width: "100%", background: COLORS.amber, border: "none", borderRadius: "10px", padding: "13px", fontWeight: 700, color: COLORS.paper, cursor: "pointer" }}

@@ -2628,6 +2628,8 @@ export async function submitReport(entityType, entityId, reason, comment, report
     duplicate_of_name: duplicateOf?.name || null,
   });
   if (error) {
+    // SQL 35 : un seul signalement par personne et par événement ; le serveur répond « Déjà signalé. » (code 23505)
+    if (error.code === "23505" && error.message === "Déjà signalé.") return { error: error.message, alreadyReported: true };
     console.error("submitReport:", error);
     return { error: error.message };
   }
