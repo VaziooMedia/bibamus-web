@@ -1,7 +1,7 @@
 // ============================================================
 // BibaCal : créer ou modifier un événement privé (décidé par Mehdi le 2026-12-24 ; cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md, SQL 23).
 // Une surcouche plein écran par-dessus BibaCal, comme la fiche d'un événement. Champs : Titre, Date, Début, Fin (facultative), Lieu (un Lieu de BibAtlas
-// ou un texte libre, facultatif), Invités (facultatif : ses Bibax confirmés, SQL 24), Description (facultative), Image (facultative, SQL 28).
+// ou un texte libre, OBLIGATOIRE depuis le 2026-12-27 : « sur Zoom », « Lieu à venir »…), Invités (facultatif : ses Bibax confirmés, SQL 24), Description (facultative), Image (facultative, SQL 28).
 // Les heures se lisent à l'heure de Bruxelles. Début = une date et une heure ; Fin (facultative) = une date et une heure, donc un événement peut finir un autre jour (décidé par Mehdi le 2026-12-25).
 // Quand on tape seulement l'heure de fin, la date de fin se remplit toute seule (le même jour, ou le lendemain si l'heure est avant ou égale à l'heure de début : une soirée qui finit après minuit) ;
 // on peut la changer. Une petite croix retire la fin (date et heure) : un champ de date ou d'heure ne peut pas se vider autrement sur un téléphone.
@@ -142,7 +142,9 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
   const endsAt = startsAt && end && endDateValue ? brusselsDateTime(endDateValue, end) : null;
   const endIncomplete = !!endDateValue && !end; // une date de fin sans heure
   const endBeforeStart = !!(startsAt && endsAt && endsAt <= startsAt);
-  const ready = title.trim().length > 0 && !!startsAt && !endIncomplete && !endBeforeStart && !busy && !imageBusy;
+  // Le lieu est obligatoire (décidé par Mehdi le 2026-12-27 : une visio s'écrit « sur Zoom », un lieu pas encore décidé « Lieu à venir ») : un Lieu de BibAtlas choisi, ou au moins un texte libre. Le serveur, lui, accepte toujours un lieu vide (anciens événements).
+  const hasPlace = !!venue || placeText.trim().length > 0;
+  const ready = title.trim().length > 0 && hasPlace && !!startsAt && !endIncomplete && !endBeforeStart && !busy && !imageBusy;
 
   // Le fichier choisi s'ouvre d'abord dans l'écran de cadrage ; après ✓, il part tout de suite à la vérification et l'adresse rendue est gardée jusqu'à « Créer » / « Enregistrer ».
   const pickImage = (e) => {
@@ -273,7 +275,7 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
             </p>
           )}
 
-          <label style={labelStyle} htmlFor="pev-place">Lieu (facultatif)</label>
+          <label style={labelStyle} htmlFor="pev-place">Lieu</label>
           {venue ? (
             <div data-pev="venue" style={{ display: "flex", alignItems: "center", gap: "10px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "8px 10px", marginBottom: "16px" }}>
               <EntityAvatar photoUrl={venue.profilePhotoUrl} photoEmoji={venue.avatarEmoji} size={36} />
