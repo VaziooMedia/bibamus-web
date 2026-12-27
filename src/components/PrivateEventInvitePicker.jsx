@@ -7,7 +7,7 @@
 // des Bibax et des BibaClubs ensemble (les choix se gardent d'une pastille à l'autre). Sans BibaClub, rien ne change. `initialClubs` : les BibaClubs déjà choisis ; `allowClubs={false}` les masque.
 // `onConfirm(people, clubs)` reçoit les Bibax choisis ({ userId, name, lastName, avatarUrl }) et les BibaClubs choisis ({ id, name, photoUrl }).
 // ============================================================
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
@@ -31,6 +31,7 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
   const [query, setQuery] = useState("");
   const [clubQuery, setClubQuery] = useState(""); // la recherche de la pastille BibaClub est à part : changer de pastille ne garde pas le texte de l'autre
   const [limitHit, setLimitHit] = useState(false);
+  const searchRef = useRef(null); // le champ de recherche affiché (un seul à la fois) : la croix d'effacement lui rend le focus
 
   useEffect(() => {
     let cancelled = false;
@@ -102,17 +103,30 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
     const chosenClubs = clubs.filter((c) => selectedClubs.has(c.id)).map((c) => ({ id: c.id, name: c.name, photoUrl: c.photoUrl }));
     onConfirm(people.filter((b) => selected.has(b.userId)).map((b) => ({ userId: b.userId, name: b.name, lastName: b.lastName, avatarUrl: b.avatarUrl })), chosenClubs);
   };
-  // Le champ de recherche (petite loupe, sans texte d'exemple), le même pour les deux pastilles.
+  // Le champ de recherche (petite loupe, sans texte d'exemple, petite croix pour tout effacer d'un coup, demandée par Mehdi le 2026-12-27 ; la même que celle des autres barres de recherche de l'app), le même pour les deux pastilles.
   const searchField = (value, onChange, label, dataKey) => (
     <div style={{ display: "flex", alignItems: "center", gap: "10px", boxSizing: "border-box", width: "100%", padding: "10px 14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, margin: "0 0 12px" }}>
       <NavIcon name="search" size={17} color={COLORS.inkSoft} />
       <input
         {...{ [dataKey]: true }}
+        ref={searchRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
         style={{ flex: 1, minWidth: 0, border: "none", background: "none", outline: "none", color: COLORS.ink, fontSize: "16px", fontFamily: "inherit", padding: 0 }}
       />
+      <button
+        type="button"
+        data-invite-search-clear
+        onClick={() => {
+          onChange("");
+          searchRef.current?.focus();
+        }}
+        aria-label="Effacer la recherche"
+        style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", margin: "-4px", flexShrink: 0, display: value.length > 0 ? "flex" : "none" }}
+      >
+        <NavIcon name="x" size={15} color={COLORS.inkSoft} />
+      </button>
     </div>
   );
   // Onglet non sélectionné : le texte reste clair, mais le « x » de Bibax et le « Club » de BibaClub restent en vert fluo (écriture habituelle des marques) ; sélectionné : tout le mot est en vert fluo (décidé par Mehdi le 2026-12-26).
