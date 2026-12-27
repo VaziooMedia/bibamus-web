@@ -43,6 +43,7 @@ import { drinkTypeLabel, resolveMenuItem, formatMoney, isAlcoholicDrink, flatten
 import bibaSoloIconUrl from "../assets/brand/bibasolo.svg";
 import carteIconUrl from "../assets/brand/carte.svg";
 import genericIconUrl from "../assets/brand/generic-icon-green.svg";
+import { BibazardModal } from "./BibazardModal.jsx";
 import drinkCheckIconUrl from "../assets/brand/drinkcheck2.svg";
 import bioIconUrl from "../assets/brand/bio.svg";
 import glutenFreeIconUrl from "../assets/brand/gluteen-free.svg";
@@ -354,6 +355,7 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
   // propre carte (par catégories), une recherche libre dans tout BibAtlas, ou une recherche
   // bornée aux produits marqués génériques.
   const [pickMode, setPickMode] = useState(null); // null | "carte" | "bibatlas" | "generic"
+  const [showBibazard, setShowBibazard] = useState(false); // la roulette BibAzard (même fenêtre que dans une tournée), proposée quand le lieu a une carte
   const [scannerOpen, setScannerOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(null);
   const [carteQuery, setCarteQuery] = useState("");
@@ -634,6 +636,36 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
                     <NavIcon name="chevron-right" size={16} color={COLORS.inkSoft} />
                   </button>
                 )}
+                {venueMenuItems.length > 0 && (
+                  <button
+                    data-bibazard-open
+                    onClick={() => setShowBibazard(true)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      width: "100%",
+                      boxSizing: "border-box",
+                      minHeight: "54px", // même hauteur que les rangées avec une icône (Carte, Produits génériques)
+                      background: COLORS.surface,
+                      border: `2px solid ${COLORS.amber}`,
+                      borderRadius: "12px",
+                      padding: "14px",
+                      cursor: "pointer",
+                      textAlign: "left",
+                    }}
+                  >
+                    <span style={{ flex: 1, fontSize: "14px", fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
+                      <span>
+                        <span style={{ color: COLORS.chalkWhite }}>Bib</span>
+                        <span style={{ color: COLORS.amber }}>Azard</span>
+                      </span>
+                      <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0 }} />
+                      <span style={{ color: COLORS.ink }}>Le hasard a soif !</span>
+                    </span>
+                    <NavIcon name="chevron-right" size={16} color={COLORS.inkSoft} />
+                  </button>
+                )}
                 <button
                   onClick={() => setPickMode("generic")}
                   style={{
@@ -655,6 +687,18 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
                   <NavIcon name="chevron-right" size={16} color={COLORS.inkSoft} />
                 </button>
               </div>
+              {showBibazard && (
+                <BibazardModal
+                  menu={venueMenuItems}
+                  friendName=""
+                  onConfirm={(itemId) => {
+                    // Le produit tiré au sort remplit le formulaire comme un choix sur la carte : rien n'est enregistré avant « Valider ».
+                    const item = venueMenuItems.find((m) => m.id === itemId);
+                    if (item) selectVenueMenuItem(item);
+                  }}
+                  onClose={() => setShowBibazard(false)}
+                />
+              )}
             </>
           )}
           </>

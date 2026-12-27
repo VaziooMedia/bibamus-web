@@ -86,7 +86,7 @@ export function BibazardModal({ menu, friendName, onConfirm, onClose }) {
           </span>
           <div style={{ width: "36px", height: "2px", background: COLORS.amber, opacity: 0.5, margin: "8px auto" }} />
           <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: phase === "selecting" ? "26px" : "24px", margin: 0, lineHeight: 1 }}>
-            {phase === "selecting" ? "Le hasard a soif !" : `Pour ${friendName}`}
+            {phase === "selecting" ? "Le hasard a soif !" : friendName ? `Pour ${friendName}` : "Pour toi"}
           </h2>
         </div>
 
