@@ -377,7 +377,7 @@ async function withParticipantProfiles(rows) {
    Depuis le SQL 27 (2026-12-25) le même rappel existe pour un événement PRIVÉ : la notification a le même type et la même forme, son `entityId` commence par « pevent- » ;
    `respond_event_reminder` répond aux deux sortes d'événement et le fil ajoute un petit cadenas (voir docs/BIBACAL-EVENEMENTS-PRIVES.md). */
 
-// Les délais, du plus long au plus court (heures avant le début) : « Reporter » descend d'un cran dans cette échelle.
+// Les délais, du plus long au plus court (heures avant le début) : « Reporter » descend d'un cran dans cette échelle, puis, depuis 24 heures, mène au rappel de 3 heures (SQL 31 et 37), qui n'est pas un réglage mais un dernier palier.
 export const REMINDER_DELAYS = [
   { hours: 168, label: "Une semaine avant" },
   { hours: 72, label: "3 jours avant" },
