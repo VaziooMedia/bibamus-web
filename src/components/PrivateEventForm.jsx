@@ -2,7 +2,7 @@
 // BibaCal : créer ou modifier un événement privé (décidé par Mehdi le 2026-12-24 ; cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md, SQL 23).
 // Une surcouche plein écran par-dessus BibaCal, comme la fiche d'un événement. Champs : Titre, Date, Début, Fin (facultative), Lieu (un Lieu de BibAtlas
 // ou un texte libre, OBLIGATOIRE depuis le 2026-12-27 : « sur Zoom », « Lieu à venir »…), Invités (facultatif : ses Bibax confirmés, SQL 24), Description (facultative), Image (facultative, SQL 28).
-// Les heures se lisent à l'heure de Bruxelles. Début = une date et une heure ; Fin (facultative) = une date et une heure, donc un événement peut finir un autre jour (décidé par Mehdi le 2026-12-25).
+// Les heures se lisent à l'heure de Bruxelles. Début (décidé par Mehdi le 2026-12-27) : les jours passés sont grisés dans le calendrier, et l'heure de début s'ouvre sur 20:00 pour un nouvel événement. Début = une date et une heure ; Fin (facultative) = une date et une heure, donc un événement peut finir un autre jour (décidé par Mehdi le 2026-12-25).
 // Quand on tape seulement l'heure de fin, la date de fin se remplit toute seule (le même jour, ou le lendemain si l'heure est avant ou égale à l'heure de début : une soirée qui finit après minuit) ;
 // on peut la changer. Une petite croix retire la fin (date et heure) : un champ de date ou d'heure ne peut pas se vider autrement sur un téléphone.
 // Modifier (décidé par Mehdi le 2026-12-25, SQL 26) : le crayon de la fiche rouvre ce même formulaire avec les valeurs de l'événement (`event`), bouton « Enregistrer », sans la ligne des invités
@@ -83,6 +83,8 @@ function editStart(event) {
   };
 }
 
+const DEFAULT_START_TIME = "20:00";
+
 // `event` (facultatif) : un événement privé à modifier. Sans lui, c'est une création.
 // `onCreated(id, { inviteFailed, imageFailed })` : l'événement est créé (l'écran se ferme tout seul après l'appel) ; `inviteFailed` vaut vrai si les invitations choisies n'ont pas pu partir
 // (l'événement existe quand même : on peut inviter depuis sa fiche), `imageFailed` si l'image n'a pas pu être rattachée (on peut la remettre avec le crayon). Création, image et invitations sont des appels séparés au serveur (SQL 24, 26 et 28).
@@ -92,7 +94,8 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
   const [initial] = useState(() => (event ? editStart(event) : null));
   const [title, setTitle] = useState(initial ? initial.title : "");
   const [date, setDate] = useState(initial ? initial.date : todayInputDate());
-  const [start, setStart] = useState(initial ? initial.start : "");
+  // Un nouvel événement s'ouvre avec 20:00 comme heure de début (décidé par Mehdi le 2026-12-27) : la plupart commencent vers là, et ajuster est plus rapide que de partir de l'heure de l'instant (17:08 ne ressemble jamais à une heure d'événement).
+  const [start, setStart] = useState(initial ? initial.start : DEFAULT_START_TIME);
   const [end, setEnd] = useState(initial ? initial.end : "");
   // La date de fin choisie à la main ; vide = automatique (voir plus bas).
   const [endDate, setEndDate] = useState(initial ? initial.endDate : "");
@@ -135,6 +138,9 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
     };
   }, [placeText, venue]);
 
+  // Les jours passés sont grisés dans le calendrier (décidé par Mehdi le 2026-12-27) : début à partir d'aujourd'hui, fin à partir du jour du début. En modification d'un événement dont le jour est déjà passé, ce jour reste choisissable (sinon le champ afficherait une date interdite). « Aujourd'hui mais une heure passée » ne se grise pas : le message « déjà terminé » reste le filet.
+  const today = todayInputDate();
+  const minStartDate = editing && initial.date < today ? initial.date : today;
   const startsAt = brusselsDateTime(date, start);
   // Date de fin : celle qu'on a choisie ; sinon, dès qu'une heure de fin est tapée, le jour du début (ou le lendemain si l'heure de fin est avant ou égale à l'heure de début).
   const autoEndDate = end && start && end <= start ? nextDay(date) : date;
@@ -252,7 +258,7 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
 
           <label style={labelStyle} htmlFor="pev-date">Début</label>
           <div style={{ display: "flex", gap: "10px", marginBottom: "16px" }}>
-            <input id="pev-date" data-pev="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={dateTimeStyle} />
+            <input id="pev-date" data-pev="date" type="date" min={minStartDate} value={date} onChange={(e) => setDate(e.target.value)} style={dateTimeStyle} />
             <input id="pev-start" data-pev="start" type="time" aria-label="Heure de début" value={start} onChange={(e) => setStart(e.target.value)} style={dateTimeStyle} />
           </div>
 
@@ -266,7 +272,7 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
             )}
           </div>
           <div style={{ display: "flex", gap: "10px", marginBottom: endIncomplete || endBeforeStart ? "6px" : "16px" }}>
-            <input id="pev-end-date" data-pev="end-date" type="date" aria-label="Date de fin" value={endDateValue} onChange={(e) => setEndDate(e.target.value)} style={dateTimeStyle} />
+            <input id="pev-end-date" data-pev="end-date" type="date" aria-label="Date de fin" min={date} value={endDateValue} onChange={(e) => setEndDate(e.target.value)} style={dateTimeStyle} />
             <input id="pev-end" data-pev="end" type="time" aria-label="Heure de fin" value={end} onChange={(e) => setEnd(e.target.value)} style={dateTimeStyle} />
           </div>
           {(endIncomplete || endBeforeStart) && (

@@ -8,7 +8,7 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { PageTitleWithBar } from "./AccountScreen.jsx";
 import { SecurityRow } from "./SecurityScreen.jsx";
-import { REMINDER_DELAYS, REMINDER_STYLES, REMINDER_DEFAULT_HOURS, REMINDER_DEFAULT_STYLE, reminderStyleHasPush, setBibaCalReminderSettings, CAL_VIEWS, normalizeCalView, setBibaCalDefaultView, normalizeCalRadius, setBibaCalDefaultRadius, setBibaCalRadiusFollow, setBibaCalViewFollow } from "../data/bibaCal.js";
+import { REMINDER_DELAYS, REMINDER_STYLES, REMINDER_DEFAULT_HOURS, REMINDER_DEFAULT_STYLE, reminderStyleHasPush, setBibaCalReminderSettings, setNotifEventInvitations, CAL_VIEWS, normalizeCalView, setBibaCalDefaultView, normalizeCalRadius, setBibaCalDefaultRadius, setBibaCalRadiusFollow, setBibaCalViewFollow } from "../data/bibaCal.js";
 import { hasActivePushSubscription } from "../data/sharedDirectories.js";
 import { RadiusRange } from "./RadiusRange.jsx";
 import { FLASH_CATEGORIES, FLASH_CATEGORY_KEYS, orderFlashCategories, setFlashSettings } from "../data/bibaFlash.js";
@@ -77,6 +77,7 @@ export function FeaturesClubsScreen({ profile, onSaveProfile, onBack }) {
 // « BibaCal » : le rappel des événements où j'ai répondu « Rappel » (décidé par Mehdi le 2026-12-23). Deux choix, enregistrés tout de suite par `set_bibacal_reminder_settings`
 // (le serveur reprogramme alors les rappels pas encore envoyés) : « Délai du rappel » (une semaine, 3 jours ou 24 heures avant) et « Notification » (dans l'app, Push seul, ou les deux).
 // Un échec remet le choix d'avant. Un Push choisi sans notifications push activées sur l'appareil le dit, en une ligne.
+// Dernier bloc (décidé par Mehdi le 2026-12-27) : « Événements privés », un interrupteur « Alerte push » (invitation, modification ou annulation), le même réglage que dans Paramètres > Notifications (`notif_event_invitations`, `set_notif_event_invitations`) ; grisé et éteint tant que le push n'est pas actif sur l'appareil.
 // Premier bloc (décidé par Mehdi le 2026-12-24) : « Affichage par défaut » (Liste ou Carte), réglage du compte enregistré tout de suite par `set_bibacal_default_view` (SQL 20) ; BibaCal s'ouvre alors sur cette vue.
 // Sous le choix et sous le curseur, un interrupteur « Reprendre le dernier … sélectionné » (décidé par Mehdi le 2026-12-24 ; SQL 22) : allumé, BibaCal enregistre chaque nouveau choix comme valeur par défaut.
 // Deuxième bloc (décidé par Mehdi le 2026-12-24) : « Rayon par défaut », le même curseur que dans BibaCal (5 à 100 km, par pas de 5), enregistré une fraction de seconde après le dernier mouvement par `set_bibacal_default_radius` (SQL 21) ; BibaCal s'ouvre alors avec ce rayon.
@@ -87,6 +88,7 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
   const [radius, setRadius] = useState(normalizeCalRadius(profile.bibacalDefaultRadiusKm));
   const [viewFollow, setViewFollow] = useState(profile.bibacalViewFollow === true);
   const [radiusFollow, setRadiusFollow] = useState(profile.bibacalRadiusFollow === true);
+  const [eventAlerts, setEventAlerts] = useState(profile.notifEventInvitations !== false);
   const [error, setError] = useState(false);
   const [pushRegistered, setPushRegistered] = useState(null); // null = pas encore vérifié
   useEffect(() => {
@@ -154,6 +156,19 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
     }
     onSaveProfile({ bibacalRadiusFollow: !before });
   };
+  // « Événements privés » (décidé par Mehdi le 2026-12-27) : le même réglage que dans Paramètres > Notifications (`notif_event_invitations`, enregistré par `set_notif_event_invitations`) ; les deux écrans lisent le profil de l'App, donc restent d'accord. Un échec remet l'interrupteur à sa place.
+  const toggleEventAlerts = async () => {
+    const before = eventAlerts;
+    setError(false);
+    setEventAlerts(!before);
+    const result = await setNotifEventInvitations(!before);
+    if (result.error) {
+      setEventAlerts(before);
+      setError(true);
+      return;
+    }
+    onSaveProfile({ notifEventInvitations: !before });
+  };
   // La ligne « Reprendre le dernier … sélectionné » : le texte à gauche, l'interrupteur à droite (comme les lignes de BibaFlash).
   const followRow = (label, on, onClick, dataKey) => (
     <div data-follow={dataKey} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginTop: "6px", paddingTop: "8px" }}>
@@ -162,6 +177,9 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
     </div>
   );
   const pushOff = reminderStyleHasPush(style) && (pushRegistered === false || profile.notifEnabled === false);
+  // Comme dans Notifications : tant que le push n'est pas actif sur l'appareil, l'interrupteur « Événements privés » est grisé et affiché éteint.
+  const pushActive = pushRegistered === true && profile.notifEnabled !== false;
+  const eventPushOff = pushRegistered === false || profile.notifEnabled === false;
   // `bar` = false : pas de trait sous le bloc (« Délai du rappel » et « Notification » forment un seul groupe sous la phrase d'introduction : un trait entre les deux laissait croire qu'elle ne valait que pour le délai).
   const group = (title, options, current, onPick, dataKey, bar = true, extra = null) => (
     <div style={{ padding: "14px", borderBottom: bar ? `1px solid ${COLORS.paperAlt}` : "none" }}>
@@ -217,8 +235,19 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
         <p data-reminder-intro style={{ fontSize: "12.5px", color: COLORS.inkSoft, margin: 0, padding: "14px 14px 0" }}>Pour les événements où tu es en « Rappel ».</p>
         {group("Délai du rappel", REMINDER_DELAYS.map((d) => ({ value: d.hours, label: d.label })), hours, (v) => choose(v, style), "hours", false)}
         {group("Notification", REMINDER_STYLES.map((o) => ({ value: o.key, label: o.label })), style, (v) => choose(hours, v), "style")}
+        <div data-event-alerts style={{ padding: "14px", borderBottom: `1px solid ${COLORS.paperAlt}` }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+            <span style={{ width: "4px", height: "14px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
+            <span style={{ fontWeight: 700, fontSize: "14px" }}>Événements privés</span>
+          </div>
+          <div style={{ fontSize: "12px", color: COLORS.inkSoft, margin: "0 0 4px 12px" }}>Invitation, modification ou annulation.</div>
+          <div style={{ marginLeft: "12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "8px 0", opacity: pushActive ? 1 : 0.55 }}>
+            <span style={{ fontSize: "14px", color: COLORS.ink }}>Alerte push</span>
+            <AmberSwitch on={pushActive && eventAlerts} onClick={() => pushActive && toggleEventAlerts()} label="Alerte push des événements privés" disabled={!pushActive} />
+          </div>
+        </div>
       </div>
-      {pushOff && (
+      {(pushOff || eventPushOff) && (
         <p data-reminder-push-hint style={{ fontSize: "12px", color: COLORS.inkSoft, margin: "12px 0 0" }}>
           Active d'abord les notifications push dans Paramètres, Notifications.
         </p>
@@ -232,14 +261,15 @@ export function FeaturesBibaCalScreen({ profile, onSaveProfile, onBack }) {
 }
 
 // L'interrupteur ambre des réglages (même dessin que « BibaClub publics »).
-function AmberSwitch({ on, onClick, label }) {
+function AmberSwitch({ on, onClick, label, disabled = false }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-pressed={on}
       aria-label={label}
-      style={{ width: "42px", height: "24px", borderRadius: "999px", border: "none", background: on ? COLORS.amber : COLORS.paperAlt, position: "relative", cursor: "pointer", padding: 0, flexShrink: 0 }}
+      style={{ width: "42px", height: "24px", borderRadius: "999px", border: "none", background: on ? COLORS.amber : COLORS.paperAlt, position: "relative", cursor: disabled ? "not-allowed" : "pointer", padding: 0, flexShrink: 0 }}
     >
       <span style={{ position: "absolute", top: "3px", left: on ? "21px" : "3px", width: "18px", height: "18px", borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} />
     </button>
