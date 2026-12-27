@@ -2,7 +2,7 @@
 // BibaCal : créer ou modifier un événement privé (décidé par Mehdi le 2026-12-24 ; cadrage : docs/BIBACAL-EVENEMENTS-PRIVES.md, SQL 23).
 // Une surcouche plein écran par-dessus BibaCal, comme la fiche d'un événement. Champs : Titre, Date, Début, Fin (facultative), Lieu (un Lieu de BibAtlas
 // ou un texte libre, OBLIGATOIRE depuis le 2026-12-27 : « sur Zoom », « Lieu à venir »…), Invités (facultatif : ses Bibax confirmés, SQL 24), Description (facultative), Image (facultative, SQL 28).
-// Les heures se lisent à l'heure de Bruxelles. Début (décidé par Mehdi le 2026-12-27) : les jours passés sont grisés dans le calendrier, et l'heure de début s'ouvre sur 20:00 pour un nouvel événement. Début = une date et une heure ; Fin (facultative) = une date et une heure, donc un événement peut finir un autre jour (décidé par Mehdi le 2026-12-25).
+// Les heures se lisent à l'heure de Bruxelles. Début (décidé par Mehdi le 2026-12-27) : les jours passés sont grisés dans le calendrier, et l'heure de début s'ouvre sur 20:00 pour un nouvel événement. Les dates se choisissent dans notre petit calendrier (`DatePicker.jsx`, champ « dim. 27/12/2026 ») et non dans le calendrier natif, car celui de Safari sur iPhone ignore `min` et ne grise rien ; les heures restent natives. Début = une date et une heure ; Fin (facultative) = une date et une heure, donc un événement peut finir un autre jour (décidé par Mehdi le 2026-12-25).
 // Quand on tape seulement l'heure de fin, la date de fin se remplit toute seule (le même jour, ou le lendemain si l'heure est avant ou égale à l'heure de début : une soirée qui finit après minuit) ;
 // on peut la changer. Une petite croix retire la fin (date et heure) : un champ de date ou d'heure ne peut pas se vider autrement sur un téléphone.
 // Modifier (décidé par Mehdi le 2026-12-25, SQL 26) : le crayon de la fiche rouvre ce même formulaire avec les valeurs de l'événement (`event`), bouton « Enregistrer », sans la ligne des invités
@@ -22,6 +22,7 @@ import { searchVenues, uploadPrivateEventImage } from "../data/sharedDirectories
 import { PRIVATE_EVENT_LIMITS, brusselsDateTime, todayInputDate, dayKey, formatTime, createPrivateEvent, updatePrivateEvent, setPrivateEventImage, inviteToPrivateEvent, inviteClubToPrivateEvent } from "../data/bibaCal.js";
 import { PrivateEventInvitePicker } from "./PrivateEventInvitePicker.jsx";
 import { ImageCropper } from "./ImageCropper.jsx";
+import { DateField, CalendarPanel } from "./DatePicker.jsx";
 
 const fieldStyle = {
   width: "100%",
@@ -97,6 +98,8 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
   // Un nouvel événement s'ouvre avec 20:00 comme heure de début (décidé par Mehdi le 2026-12-27) : la plupart commencent vers là, et ajuster est plus rapide que de partir de l'heure de l'instant (17:08 ne ressemble jamais à une heure d'événement).
   const [start, setStart] = useState(initial ? initial.start : DEFAULT_START_TIME);
   const [end, setEnd] = useState(initial ? initial.end : "");
+  // Le petit calendrier ouvert sous la rangée du début ou de la fin (un seul à la fois) : "start", "end" ou null.
+  const [openPicker, setOpenPicker] = useState(null);
   // La date de fin choisie à la main ; vide = automatique (voir plus bas).
   const [endDate, setEndDate] = useState(initial ? initial.endDate : "");
   const [description, setDescription] = useState(initial ? initial.description : "");
@@ -246,7 +249,7 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
       style={{ position: "fixed", inset: 0, zIndex: 3000, background: COLORS.paper, color: COLORS.ink, overflowY: "auto", overscrollBehavior: "contain", display: "flex", justifyContent: "center", fontFamily: "'Work Sans', sans-serif" }}
     >
       <div style={{ width: "100%", maxWidth: "480px", minHeight: "100%", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)" }}>
-        <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+        <div onFocus={(e) => { if (openPicker && !e.target.closest("[data-pev-datepicker]")) setOpenPicker(null); }} style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
           <PageHeader onBack={onClose} />
           <h1 style={{ display: "flex", alignItems: "center", gap: "8px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", lineHeight: 1.15, margin: "4px 0 18px" }}>
             <NavIcon name="lock" size={20} color={COLORS.amber} />
@@ -257,10 +260,13 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
           <input id="pev-title" data-pev="title" value={title} maxLength={PRIVATE_EVENT_LIMITS.title} onChange={(e) => setTitle(e.target.value)} style={{ ...fieldStyle, marginBottom: "16px" }} />
 
           <label style={labelStyle} htmlFor="pev-date">Début</label>
-          <div style={{ display: "flex", gap: "10px", marginBottom: "16px" }}>
-            <input id="pev-date" data-pev="date" type="date" min={minStartDate} value={date} onChange={(e) => setDate(e.target.value)} style={dateTimeStyle} />
+          <div style={{ display: "flex", gap: "10px", marginBottom: openPicker === "start" ? "8px" : "16px" }}>
+            <DateField id="pev-date" dataKey="date" ariaLabel="Date de début" value={date} open={openPicker === "start"} onToggle={() => setOpenPicker(openPicker === "start" ? null : "start")} style={dateTimeStyle} />
             <input id="pev-start" data-pev="start" type="time" aria-label="Heure de début" value={start} onChange={(e) => setStart(e.target.value)} style={dateTimeStyle} />
           </div>
+          {openPicker === "start" && (
+            <CalendarPanel key="start" label="Date de début" value={date} min={minStartDate} today={today} onPick={(k) => { setDate(k); setOpenPicker(null); }} style={{ marginBottom: "16px" }} />
+          )}
 
           {/* La croix qui retire la fin est sur la ligne du libellé, à droite : elle ne rétrécit pas les champs (à 340 px, « 03:00 AM » serait coupé). */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "0 0 6px", minHeight: "16px" }}>
@@ -271,10 +277,13 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
               </button>
             )}
           </div>
-          <div style={{ display: "flex", gap: "10px", marginBottom: endIncomplete || endBeforeStart ? "6px" : "16px" }}>
-            <input id="pev-end-date" data-pev="end-date" type="date" aria-label="Date de fin" min={date} value={endDateValue} onChange={(e) => setEndDate(e.target.value)} style={dateTimeStyle} />
+          <div style={{ display: "flex", gap: "10px", marginBottom: openPicker === "end" ? "8px" : endIncomplete || endBeforeStart ? "6px" : "16px" }}>
+            <DateField id="pev-end-date" dataKey="end-date" ariaLabel="Date de fin" value={endDateValue} open={openPicker === "end"} onToggle={() => setOpenPicker(openPicker === "end" ? null : "end")} style={dateTimeStyle} />
             <input id="pev-end" data-pev="end" type="time" aria-label="Heure de fin" value={end} onChange={(e) => setEnd(e.target.value)} style={dateTimeStyle} />
           </div>
+          {openPicker === "end" && (
+            <CalendarPanel key="end" label="Date de fin" value={endDateValue} min={date} today={today} onPick={(k) => { setEndDate(k); setOpenPicker(null); }} style={{ marginBottom: endIncomplete || endBeforeStart ? "6px" : "16px" }} />
+          )}
           {(endIncomplete || endBeforeStart) && (
             <p data-pev="end-error" style={{ margin: "0 0 16px", fontSize: "12.5px", color: COLORS.alert, whiteSpace: "pre-line" }}>
               {endIncomplete ? "Ajoute l'heure de fin,\nou retire la fin." : "La fin doit être après le début."}
