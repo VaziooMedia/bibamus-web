@@ -130,7 +130,7 @@ export function EventHistoryDetailScreen({ event, myBibroCode, displayTotal, rou
             {event.splitParticipants.map((p) => (
               <div key={p.name} style={{ display: "flex", justifyContent: "space-between", fontSize: "14px" }}>
                 <span>{p.name}</span>
-                <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 700, color: COLORS.amber }}>{formatMoney(p.amount, "euro")}</span>
+                <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 700, color: COLORS.amber }}><MoneyAmount value={p.amount} currency="euro" /></span>
               </div>
             ))}
           </div>
