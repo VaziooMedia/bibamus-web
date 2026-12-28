@@ -1,7 +1,7 @@
 # BibaRound : prise de commande rapide d'une tournée
 
-> **Statut : première étape EN LIGNE le 2026-12-28** (PR 556 de bibamus-web et PR 137 de Bibamus-Management, déploiements verts). **Seconde étape** (le lien facultatif avec la carte boissons d'un lieu, « 3 oui » de Mehdi le 2026-12-28) : **EN LIGNE le 2026-12-28** (PR 558 de bibamus-web, déploiement vert), validée par Mehdi (« 1 - je valide »).
-> Dernière mise à jour : 2026-12-28 (**seconde étape : le lieu facultatif et sa carte (volumes, prix, total), « + » pour ajouter un verre ; EN LIGNE le 2026-12-28, PR 558 de bibamus-web, déploiement vert**) ; 2026-12-28 (**création du document** : l'écran `BibaRoundScreen.jsx`, le bouton « Round » de l'accueil, la clé `round` de `HOME_TILE_KEYS`).
+> **Statut : première étape EN LIGNE le 2026-12-28** (PR 556 de bibamus-web et PR 137 de Bibamus-Management, déploiements verts). **Seconde étape** (le lien facultatif avec la carte boissons d'un lieu, « 3 oui » de Mehdi le 2026-12-28) : **EN LIGNE le 2026-12-28** (PR 558 de bibamus-web, déploiement vert), validée par Mehdi (« 1 - je valide »). **Retouche du 2026-12-28 à 21:10** (la carte sur sa page, un bloc par produit à pastilles de volumes, les lieux proches) : **écrite et simulée en local, pas encore en ligne** (branche `claude/bibaround-carte-page` de bibamus-web), à valider par Mehdi.
+> Dernière mise à jour : 2026-12-28 (**retouche de la seconde étape : la carte du lieu sur sa propre page, un bloc par produit avec pastilles de volumes, les lieux proches ; écrite et simulée en local, pas encore en ligne**) ; 2026-12-28 (**seconde étape : le lieu facultatif et sa carte (volumes, prix, total), « + » pour ajouter un verre ; EN LIGNE le 2026-12-28, PR 558 de bibamus-web, déploiement vert**) ; 2026-12-28 (**création du document** : l'écran `BibaRoundScreen.jsx`, le bouton « Round » de l'accueil, la clé `round` de `HOME_TILE_KEYS`).
 
 ## La demande
 
@@ -21,16 +21,27 @@ Puis à 20:41 : « Il n'y a même pas besoin d'écrire les noms des personnes fa
 
 Le lieu est **facultatif** : sans lieu, tout se passe comme ci-dessus.
 
-- Un lien discret **« Choisir un lieu »** (petite icône de lieu) sous le titre ouvre un champ **« Chercher un lieu... »** (`searchVenues`, 350 ms après la dernière touche, deux lettres au moins, huit résultats au plus : rond de profil, nom, ville). La croix referme la recherche ; « Aucun lieu trouvé. » quand rien ne correspond. Ce n'est pas le sélecteur complet des salons BibaRoom (pas de proposition d'ajouter un lieu absent).
-- Le lieu choisi s'affiche en un cadre (rond de profil, nom, ville) avec une **croix** pour le retirer, sans confirmation. Le champ de recherche devient « Chercher une boisson... ».
-- **Sa carte boissons apparaît sous le champ**, tant qu'aucune recherche ni choix de volume n'est en cours : pastilles « Tous » + les catégories présentes (les mêmes que dans la composition d'une tournée), puis une **ligne par volume** (nom, volume, mode de service quand il est connu, prix). La carte se lit comme ailleurs dans l'app : `venueMenuWithFiches` → `flattenMenu` → `resolveMenuItem` avec les fiches lues par `useTargetedDrinks`. Un produit dont la fiche n'existe plus est ignoré.
-- Un **« + »** ajoute un verre **au volume et au prix de la carte**, sans rien régler. Une fois commandé, la ligne montre la quantité avec « − » et « + » (le « + » reste au bord droit).
-- **La recherche reste là** : en tapant, les verres de la carte qui correspondent viennent d'abord (groupe « Carte », avec leur prix), puis les résultats de BibAtlas (groupe « BibAtlas ») qui s'ajoutent comme avant, sans prix. Sans lieu, l'écran n'a pas de groupes.
+**Retouche demandée par Mehdi le 2026-12-28 à 21:10**, après la première mise en ligne (la carte était affichée sous le champ de recherche) : « Non ça n'est pas gérable comme ça. La carte de l'établissement doit se trouver sur une page. Sinon c'est elle qui prend absolument toute la place de la page de commande. Et sur les boissons avec plusieurs volumes, mets un seul bloc avec les pastilles de volumes comme sur Solo et Room. Pour le lieu, suggère les lieux proches. »
+
+**Choisir le lieu**
+- Un lien discret **« Choisir un lieu »** (petite icône de lieu) sous le titre ouvre un champ **« Chercher un lieu... »** (`searchVenues`, 350 ms après la dernière touche, deux lettres au moins, huit résultats au plus : rond de profil, nom, ville), « Aucun lieu trouvé. » quand rien ne correspond, et la croix referme. Ce n'est pas le sélecteur complet des salons BibaRoom (pas de proposition d'ajouter un lieu absent).
+- **Les lieux proches** sont proposés sous le champ : c'est la suggestion habituelle de l'app (`NearbyVenueSuggestions`, la même que pour un salon BibaRoom) : un bouton **« Suggérer des lieux autour de moi »** ; **la position n'est demandée qu'à l'appui sur ce bouton**, jamais toute seule (règle de l'app). La liste « Près de toi : » donne les lieux avec leur distance (rayon élargi de 300 m à 10 km jusqu'à trois lieux) ; un appui sur l'un d'eux le choisit. En tapant dans le champ, la suggestion se cache (sans perdre la position déjà lue) et revient quand le champ est vidé.
+- Le lieu choisi s'affiche en un cadre (rond de profil, nom, ville) avec, quand sa carte contient des produits, un bouton **« Carte ›»**, et une **croix** pour le retirer (sans confirmation). Le champ de recherche devient « Chercher une boisson... ».
+
+**La carte du lieu a sa page**
+- Le bouton « Carte » du cadre du lieu l'ouvre ; la page de commande ne montre **jamais** la carte (elle reste courte). La page de la carte : titre « Carte », nom du lieu, pastilles « Tous » + les catégories présentes (comme dans la composition d'une tournée), puis les produits ; la flèche de retour ramène à la **commande** (pas à l'accueil).
+- **Un seul bloc par produit**, même servi en plusieurs volumes (comme `GroupedDrinkCard` de BibaRoom et `MenuItemBlock` de BibaSolo) : le rond du produit, son nom, le **prix du volume choisi**, puis les **volumes en pastilles** (du plus petit au plus grand, volume vide en dernier ; une seule pastille pleine, non cliquable, quand il n'y a qu'un volume ; aucune si le volume est inconnu), puis « − », la quantité commandée et « + ». Le volume par défaut de la carte est choisi au départ. Les produits sont regroupés par fiche **et** par catégorie de la carte (« Gin » en Spiritueux et « Gin » en Shots restent deux blocs, comme dans BibaSolo). Quand deux lignes ont le même volume (un fût et une bouteille), toutes les pastilles du produit disent aussi le mode de service (« 25 cl. · On tap »).
+- Un **« + »** ajoute un verre **au volume et au prix de la carte**, sans rien régler. Le bloc est encadré en vert dès qu'un verre de ce produit est dans la commande ; chaque volume a son propre compteur.
+- Un bouton arrondi **« Commande (N) · total »** reste en bas de la page de la carte (dès qu'un verre est commandé) et ramène à la commande.
+- Lecture de la carte comme ailleurs dans l'app : `venueMenuWithFiches` → `flattenMenu` → `resolveMenuItem` avec les fiches lues par `useTargetedDrinks`. Un produit dont la fiche n'existe plus est ignoré.
+
+**Sur la page de commande**
+- **La recherche reste là** : en tapant, les produits de la carte qui correspondent viennent d'abord (groupe « Carte », en blocs avec leurs volumes et leurs prix, avec « + »), puis les résultats de BibAtlas (groupe « BibAtlas ») qui s'ajoutent comme avant, sans prix. Sans lieu, l'écran n'a pas de groupes.
 - **Le total** (« Total 24,50 € » à droite de « Commande (N) ») n'est donné **que si chaque verre de la commande a un prix** : un total partiel serait trompeur. Un prix de 0 ou absent veut dire « prix inconnu ». Les prix sont dans la devise du lieu (euro, ou jeton). Chaque ligne affiche son prix (quantité × prix) quand elle en a un.
-- Sur une longue carte, la commande est loin en bas : un bouton arrondi flottant **« Commande (N) · total »** reste en bas de l'écran et y mène.
 - Une ligne de la commande est propre à **un produit, un volume et un prix** : le même produit au même volume mais à un autre prix (un fût et une bouteille, par exemple) fait deux lignes. Un verre ajouté depuis BibAtlas n'a pas de prix et ne se confond pas avec celui de la carte.
 - **Retirer ou changer de lieu enlève les prix** de la commande (ils appartenaient au lieu) : les verres restent, et deux lignes qui ne se distinguaient que par leur prix n'en font plus qu'une. **« Effacer » vide la commande mais garde le lieu.**
 - **« Copier »** ne change pas : les verres seulement, sans prix.
+- Le changement de page (commande ou carte) est interne à l'écran (`view` dans `BibaRoundScreen.jsx`) : la commande et le lieu sont partagés, et la page repart du haut à chaque changement.
 
 ## Où la commande est gardée
 
@@ -55,19 +66,28 @@ Dérivés (Mazout, Tango, Coca…), type de service choisi à la commande, choix
 - (d) Un appui sur un résultat ouvre le choix du volume (puis « Ajouter ») plutôt que d'ajouter tout de suite au volume habituel.
 - (e) Boutons « Copier » et « Effacer » en simples textes, « − » et « + » sur chaque ligne ; aucun texte d'explication sur la page.
 
-## Choix de Claude pour la seconde étape, validés par Mehdi le 2026-12-28 (« 1 - je valide » ; « 2 - oui » pour le bouton flottant)
+## Choix de Claude pour la seconde étape, validés par Mehdi le 2026-12-28 (« 1 - je valide » ; « 2 - oui » pour le bouton flottant, remplacé depuis par la page de la carte)
 
 - (f) Choix du lieu par une recherche simple (nom ou ville), pas par le sélecteur complet des salons.
-- (g) Carte affichée sous le champ avec les pastilles de catégories ; une ligne par volume ; « + » direct (volume et prix de la carte) ; quantité réglable sur la ligne.
+- (g) « + » direct (volume et prix de la carte) ; quantité réglable sur le produit.
 - (h) La recherche reste en place avec un lieu : « Carte » d'abord, « BibAtlas » ensuite.
 - (i) Total seulement quand chaque verre a un prix ; prix de 0 = inconnu.
 - (j) Retirer ou changer de lieu enlève les prix, les verres restent ; « Effacer » garde le lieu.
-- (k) Bouton flottant « Commande (N) · total » sur une longue carte.
 - (l) « Copier » sans les prix.
+
+## Choix de Claude pour la retouche du 2026-12-28 (21:10), à valider par Mehdi
+
+- (m) La carte s'ouvre par un bouton « Carte » dans le cadre du lieu, pas automatiquement après le choix du lieu.
+- (n) Le bouton flottant sur la carte est remplacé par un bouton « Commande (N) · total » en bas de la **page** de la carte ; la flèche de retour de cette page ramène à la commande.
+- (o) La recherche de la page de commande montre toujours les produits de la carte (en blocs, avec prix) avant ceux de BibAtlas.
+- (p) Les lieux proches : la suggestion habituelle de l'app, avec le bouton « Suggérer des lieux autour de moi » (la position n'est demandée qu'à l'appui).
+- (q) Le bloc d'un produit reprend l'aspect de BibaRoom (rond, nom, prix, pastilles, « − », quantité, « + ») ; le mode de service s'ajoute aux pastilles seulement quand un volume se répète.
 
 ## Simulation (en local, avec un faux serveur)
 
-**Seconde étape (lieu et carte) : 48 contrôles** (recherche de lieu, choix, pastilles, lignes de carte avec volume, service et prix, « + » et « − » sur la carte, lignes séparées selon le prix, total et sa disparition sans prix, bouton flottant, recherche « Carte » puis « BibAtlas », mémoire et carte relue après rechargement, effacement qui garde le lieu, retrait du lieu qui enlève les prix et rejoint les doublons, copie sans prix, carte sans prix, lieu sans carte, aucun débordement sur 390 px, aucune erreur) ; les 31 de la première étape passent toujours. Build OK. Pas essayé sur un vrai téléphone ni avec la vraie base.
+**Retouche du 2026-12-28 (carte sur sa page, blocs à pastilles, lieux proches) : 43 contrôles** (lieux proches : bouton, position seulement à l'appui, liste avec distances, cachée pendant la recherche, choix d'un appui ; la page de commande sans aucun produit de la carte et qui tient dans l'écran ; la page de la carte : titre, pastilles de catégories, un bloc par produit, trois pastilles de volumes pour Jupiler avec le service quand le volume se répète, prix qui suit la pastille, compteur propre à chaque volume, produit à un seul volume, sans prix, sans volume ; bouton « Commande (N) · total » et son total, « − », retour à la commande en haut de page, flèche de retour ; recherche « Carte » puis « BibAtlas » en blocs ; rechargement ; retrait du lieu ; lieu sans prix, lieu sans carte ; aucun débordement sur 390 px ; aucune erreur) ; les 31 de la première étape passent toujours.
+
+**Seconde étape, avant la retouche (carte sous le champ) : 48 contrôles** (recherche de lieu, choix, pastilles, lignes de carte avec volume, service et prix, « + » et « − » sur la carte, lignes séparées selon le prix, total et sa disparition sans prix, bouton flottant, recherche « Carte » puis « BibAtlas », mémoire et carte relue après rechargement, effacement qui garde le lieu, retrait du lieu qui enlève les prix et rejoint les doublons, copie sans prix, carte sans prix, lieu sans carte, aucun débordement sur 390 px, aucune erreur) ; les 31 de la première étape passent toujours. Build OK. Pas essayé sur un vrai téléphone ni avec la vraie base.
 
 **Première étape :**
 
