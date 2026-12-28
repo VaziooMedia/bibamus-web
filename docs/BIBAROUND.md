@@ -1,7 +1,7 @@
 # BibaRound : prise de commande rapide d'une tournée
 
-> **Statut : première étape EN LIGNE le 2026-12-28** (PR 556 de bibamus-web et PR 137 de Bibamus-Management, déploiements verts). **Seconde étape** (le lien facultatif avec la carte boissons d'un lieu, « 3 oui » de Mehdi le 2026-12-28) : **EN LIGNE le 2026-12-28** (PR 558 de bibamus-web, déploiement vert), validée par Mehdi (« 1 - je valide »). **Retouche du 2026-12-28 à 21:10** (la carte sur sa page, un bloc par produit à pastilles de volumes, les lieux proches) : **écrite et simulée en local, pas encore en ligne** (branche `claude/bibaround-carte-page` de bibamus-web), à valider par Mehdi.
-> Dernière mise à jour : 2026-12-28 (**retouche de la seconde étape : la carte du lieu sur sa propre page, un bloc par produit avec pastilles de volumes, les lieux proches ; écrite et simulée en local, pas encore en ligne**) ; 2026-12-28 (**seconde étape : le lieu facultatif et sa carte (volumes, prix, total), « + » pour ajouter un verre ; EN LIGNE le 2026-12-28, PR 558 de bibamus-web, déploiement vert**) ; 2026-12-28 (**création du document** : l'écran `BibaRoundScreen.jsx`, le bouton « Round » de l'accueil, la clé `round` de `HOME_TILE_KEYS`).
+> **Statut : première étape EN LIGNE le 2026-12-28** (PR 556 de bibamus-web et PR 137 de Bibamus-Management, déploiements verts). **Seconde étape** (le lien facultatif avec la carte boissons d'un lieu, « 3 oui » de Mehdi le 2026-12-28) : **EN LIGNE le 2026-12-28** (PR 558 de bibamus-web, déploiement vert), validée par Mehdi (« 1 - je valide »). **Retouche du 2026-12-28 à 21:10** (la carte sur sa page, un bloc par produit à pastilles de volumes, les lieux proches) : **EN LIGNE le 2026-12-28** (PR 560 de bibamus-web, déploiement vert), validée par Mehdi (« 1 - je valide »).
+> Dernière mise à jour : 2026-12-28 (**retouche de la seconde étape : la carte du lieu sur sa propre page, un bloc par produit avec pastilles de volumes, les lieux proches ; EN LIGNE le 2026-12-28, PR 560 de bibamus-web, déploiement vert**) ; 2026-12-28 (**seconde étape : le lieu facultatif et sa carte (volumes, prix, total), « + » pour ajouter un verre ; EN LIGNE le 2026-12-28, PR 558 de bibamus-web, déploiement vert**) ; 2026-12-28 (**création du document** : l'écran `BibaRoundScreen.jsx`, le bouton « Round » de l'accueil, la clé `round` de `HOME_TILE_KEYS`).
 
 ## La demande
 
@@ -75,7 +75,7 @@ Dérivés (Mazout, Tango, Coca…), type de service choisi à la commande, choix
 - (j) Retirer ou changer de lieu enlève les prix, les verres restent ; « Effacer » garde le lieu.
 - (l) « Copier » sans les prix.
 
-## Choix de Claude pour la retouche du 2026-12-28 (21:10), à valider par Mehdi
+## Choix de Claude pour la retouche du 2026-12-28 (21:10), validés par Mehdi le 2026-12-28 (« 1 - je valide » ; « 2 - non » : la position reste demandée seulement à l'appui sur le bouton)
 
 - (m) La carte s'ouvre par un bouton « Carte » dans le cadre du lieu, pas automatiquement après le choix du lieu.
 - (n) Le bouton flottant sur la carte est remplacé par un bouton « Commande (N) · total » en bas de la **page** de la carte ; la flèche de retour de cette page ramène à la commande.
