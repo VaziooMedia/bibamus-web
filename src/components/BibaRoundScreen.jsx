@@ -20,7 +20,7 @@
 // ============================================================
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { COLORS, SUBTYPE_LABELS, MENU_CATEGORIES, SERVING_MODE_LABELS } from "../constants.js";
-import { NavIcon } from "./icons.jsx";
+import { NavIcon, TokenPinkIcon } from "./icons.jsx";
 import { PageHeader, PrimaryButton, EntityAvatar, MoneyAmount } from "./ui.jsx";
 import { CategoryPill } from "./PillTabs.jsx";
 import { NearbyVenueSuggestions } from "./NearbyVenueSuggestions.jsx";
@@ -212,7 +212,7 @@ function MenuProductBlock({ variants, lines, currency, onAdd, onRemove }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
           <span data-block-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{selected.name}</span>
           {price != null && (
-            <span data-block-price style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", color: COLORS.ink, flexShrink: 0 }}><MoneyAmount value={price} currency={currencyOf(currency)} jetonIconSize={13} /></span>
+            <span data-block-price style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", color: COLORS.ink, flexShrink: 0 }}><MoneyAmount jetonIcon="pink" value={price} currency={currencyOf(currency)} jetonIconSize={13} /></span>
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginTop: "6px" }}>
@@ -583,7 +583,7 @@ export function BibaRoundScreen({ onBack }) {
             onClick={() => setView("order")}
             style={{ position: "sticky", bottom: "14px", display: "block", margin: "18px auto 0", background: COLORS.amber, color: COLORS.paper, border: "none", borderRadius: "999px", padding: "10px 18px", fontWeight: 700, fontSize: "13.5px", cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.35)" }}
           >
-            Commande ({total}){totalPrice != null && (<> · <MoneyAmount value={totalPrice} currency={totalCurrency} jetonIconSize={13} /></>)}
+            Commande ({total}){totalPrice != null && (<> · <MoneyAmount jetonIcon="pink" value={totalPrice} currency={totalCurrency} jetonIconSize={13} /></>)}
           </button>
         )}
       </div>
@@ -615,7 +615,7 @@ export function BibaRoundScreen({ onBack }) {
                   <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{f.name}</div>
                   <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginTop: "3px", fontSize: "12.5px", color: COLORS.inkSoft }}>
                     {f.volumeCl != null && <span>{volumeLabel(f.volumeCl, f.type).trim()}</span>}
-                    {price != null && <span data-favorite-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount value={price} currency={currencyOf(currency)} jetonIconSize={12} /></span>}
+                    {price != null && <span data-favorite-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount jetonIcon="pink" value={price} currency={currencyOf(currency)} jetonIconSize={12} /></span>}
                   </div>
                 </div>
                 <span aria-hidden="true" data-favorite-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
@@ -650,7 +650,7 @@ export function BibaRoundScreen({ onBack }) {
             onClick={() => setView("order")}
             style={{ position: "sticky", bottom: "14px", display: "block", margin: "18px auto 0", background: COLORS.amber, color: COLORS.paper, border: "none", borderRadius: "999px", padding: "10px 18px", fontWeight: 700, fontSize: "13.5px", cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.35)" }}
           >
-            Commande ({total}){totalPrice != null && (<> · <MoneyAmount value={totalPrice} currency={totalCurrency} jetonIconSize={13} /></>)}
+            Commande ({total}){totalPrice != null && (<> · <MoneyAmount jetonIcon="pink" value={totalPrice} currency={totalCurrency} jetonIconSize={13} /></>)}
           </button>
         )}
       </div>
@@ -813,7 +813,7 @@ export function BibaRoundScreen({ onBack }) {
             </div>
             {/* Facultatif : le prix payé, en euros ou en nombre de jetons. */}
             <div>
-              <label htmlFor="biba-round-price" style={fieldLabelStyle}>{priceUnit === "jeton" ? "Jetons" : "Prix"}</label>
+              <label htmlFor="biba-round-price" style={fieldLabelStyle}>{priceUnit === "jeton" ? "Jetons (facultatif)" : "Prix (facultatif)"}</label>
               <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                 <input
                   id="biba-round-price"
@@ -839,7 +839,7 @@ export function BibaRoundScreen({ onBack }) {
                         onClick={() => setPriceUnit(key)}
                         style={{ width: "36px", border: "none", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", background: active ? COLORS.amber : COLORS.surface, color: active ? COLORS.paper : COLORS.ink, fontSize: "14px", fontWeight: 700 }}
                       >
-                        {key === "jeton" ? <NavIcon name="jeton-token" size={14} color={active ? COLORS.paper : COLORS.jetonFluo} /> : "€"}
+                        {key === "jeton" ? <TokenPinkIcon size={14} /> : "€"}
                       </button>
                     );
                   })}
@@ -862,7 +862,7 @@ export function BibaRoundScreen({ onBack }) {
             <span style={{ fontSize: "13px", fontWeight: 700, color: COLORS.inkSoft }}>Commande ({total})</span>
             {totalPrice != null && (
               <span data-testid="biba-round-total" style={{ fontSize: "14px", fontWeight: 700, color: COLORS.ink }}>
-                Total <MoneyAmount value={totalPrice} currency={totalCurrency} jetonIconSize={13} />
+                Total <MoneyAmount jetonIcon="pink" value={totalPrice} currency={totalCurrency} jetonIconSize={13} />
               </span>
             )}
           </div>
@@ -886,7 +886,7 @@ export function BibaRoundScreen({ onBack }) {
                   </div>
                   <span style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
                     {l.volumeCl != null && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
-                    {l.price != null && <span data-line-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount value={l.qty * l.price} currency={lineCurrency(l)} jetonIconSize={12} /></span>}
+                    {l.price != null && <span data-line-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount jetonIcon="pink" value={l.qty * l.price} currency={lineCurrency(l)} jetonIconSize={12} /></span>}
                   </span>
                   <span aria-hidden="true" data-controls-bar style={{ gridRow: "1 / span 2", gridColumn: 5, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
                   {canFavorite(l) && (
