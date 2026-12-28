@@ -155,6 +155,7 @@ Choix de Claude pour les retouches de 22:45, **à valider par Mehdi** :
 - (ai) **Un prix tapé à la main reste sur sa ligne** quand on choisit, retire ou change de lieu (les prix de la carte, eux, sont retirés).
 - (aj) Le choix de la monnaie à l'ajout reprend celle du lieu (jetons si le lieu est en jetons, euros sinon) ; sans prix saisi, la monnaie ne compte pas. Un prix en jetons s'écrit avec une décimale au plus, un prix en euros avec deux.
 - (ak) Le prix de la page Favoris reprend la taille (12,5 px) et la couleur de celui de la liste ; la page Favoris n'a toujours pas de prix saisi à la main (un favori hors carte reste sans prix).
+- (al) **La règle du « € » plus petit n'est appliquée que dans BibaRound** pour l'instant. D'autres écrans montrent encore le prix sans `MoneyAmount` (la carte d'un lieu par catégorie, les statistiques personnelles, le « Wrapped »). Je n'y ai pas touché, puisque la demande de Mehdi n'est qu'une « règle générale » : à lui de dire s'il faut les passer aussi.
 
 ## Simulation (en local, avec un faux serveur)
 
