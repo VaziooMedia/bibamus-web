@@ -812,36 +812,35 @@ export function BibaRoundScreen({ onBack }) {
               const isFavorite = favorites.some((f) => f.key === favoriteKeyOfLineKey(l.key));
               return (
                 // Une ligne sur deux rangées, pour qu'un nom long reste lisible : « le nombre ×» forme une colonne fixe (les « × » sont donc alignés, même à deux chiffres),
-                // suivie d'une barre de séparation ; à droite, sur la première rangée le nom (une seule ligne, qui défile s'il est trop long) puis « − » « + », et sur la seconde le volume et le prix, puis l'étoile.
+                // suivie d'une barre de séparation ; à droite, une colonne pour le nom (une seule ligne qui défile s'il est trop long) puis, sur la seconde rangée, le volume et le prix ; une barre de séparation ; une colonne pour « − » « + » (première rangée) et l'étoile (seconde).
                 <div
                   key={l.key}
                   data-line={l.key}
-                  style={{ ...cardStyle, padding: "8px 10px", display: "grid", gridTemplateColumns: "28px 14px 18px minmax(0, 1fr)", columnGap: 0, rowGap: "4px", alignItems: "center" }}
+                  style={{ ...cardStyle, padding: "8px 10px", display: "grid", gridTemplateColumns: "28px 14px 18px minmax(0, 1fr) 17px auto", columnGap: 0, rowGap: "4px", alignItems: "center" }}
                 >
                   <span data-qty style={{ gridRow: "1 / span 2", gridColumn: 1, justifySelf: "end", paddingRight: "3px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber }}>{l.qty}</span>
                   <span aria-hidden="true" data-times style={{ gridRow: "1 / span 2", gridColumn: 2, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "16px", color: COLORS.amber }}>×</span>
                   <span aria-hidden="true" data-qty-bar style={{ gridRow: "1 / span 2", gridColumn: 3, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
-                  <div style={{ gridRow: 1, gridColumn: 4, display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
-                    <span data-line-name style={{ flex: 1, minWidth: 0, fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{l.name}</span>
+                  <span data-line-name style={{ gridRow: 1, gridColumn: 4, minWidth: 0, fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{l.name}</span>
+                  <div style={{ gridRow: 1, gridColumn: 6, justifySelf: "end" }}>
                     <Stepper name={l.name} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
                   </div>
-                  <div style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0 }}>
-                    <span style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
-                      {l.volumeCl != null && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
-                      {l.price != null && <span data-line-price>{formatMoney(l.qty * l.price, currency)}</span>}
-                    </span>
-                    {canFavorite(l) && (
-                      <button
-                        onClick={() => toggleFavoriteLine(l)}
-                        aria-label={isFavorite ? `Retirer des favoris : ${l.name}` : `Mettre en favori : ${l.name}`}
-                        aria-pressed={isFavorite}
-                        data-line-star
-                        style={{ background: "none", border: "none", cursor: "pointer", padding: "2px 0", width: "28px", display: "flex", justifyContent: "center", flexShrink: 0 }}
-                      >
-                        <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
-                      </button>
-                    )}
-                  </div>
+                  <span style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
+                    {l.volumeCl != null && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
+                    {l.price != null && <span data-line-price>{formatMoney(l.qty * l.price, currency)}</span>}
+                  </span>
+                  <span aria-hidden="true" data-controls-bar style={{ gridRow: "1 / span 2", gridColumn: 5, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
+                  {canFavorite(l) && (
+                    <button
+                      onClick={() => toggleFavoriteLine(l)}
+                      aria-label={isFavorite ? `Retirer des favoris : ${l.name}` : `Mettre en favori : ${l.name}`}
+                      aria-pressed={isFavorite}
+                      data-line-star
+                      style={{ gridRow: 2, gridColumn: 6, justifySelf: "end", background: "none", border: "none", cursor: "pointer", padding: "2px 0", width: "28px", display: "flex", justifyContent: "center" }}
+                    >
+                      <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
+                    </button>
+                  )}
                 </div>
               );
             })}
