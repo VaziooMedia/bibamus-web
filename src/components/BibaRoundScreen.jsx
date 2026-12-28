@@ -593,6 +593,7 @@ export function BibaRoundScreen({ onBack }) {
                 >
                   <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
                 </button>
+                <span aria-hidden="true" data-favorite-star-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
                 <EntityAvatar photoUrl={f.photoUrl} photoEmoji={f.avatarEmoji} size={44} fallbackIcon="bottle" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{f.name}</div>
@@ -720,8 +721,8 @@ export function BibaRoundScreen({ onBack }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label={venue ? "Rechercher sur BibAtlas" : "Rechercher dans BibAtlas"}
-          placeholder={venue ? "Rechercher sur BibAtlas" : "Rechercher dans BibAtlas"}
+          aria-label="Rechercher dans BibAtlas"
+          placeholder="Rechercher dans BibAtlas"
           style={{ flex: 1, minWidth: 0, border: "none", background: "none", color: COLORS.ink, fontSize: "14px", outline: "none" }}
         />
         {favorites.length > 0 && (
