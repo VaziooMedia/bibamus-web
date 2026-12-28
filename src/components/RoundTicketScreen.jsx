@@ -12,6 +12,12 @@ import { loadSalon } from "../data/salons.js";
 import { drinkLabel } from "../beerDerivatives.js";
 import { useBeerDerivativeList } from "../hooks/useBeerDerivatives.js";
 
+// Montant en euros : le sigle « € » est plus petit que le nombre (règle générale des prix) ; il garde la couleur du texte.
+const euroNumber = (value) => formatMoney(value, "euro").replace(" €", "");
+function SmallEuro() {
+  return <span style={{ fontSize: "0.7em", fontWeight: 600, opacity: 0.8 }}> €</span>;
+}
+
 export function RoundTicketScreen({ event, draftFriends, draftOrders, onEdit, onFinish }) {
   const [pausedCodes, setPausedCodes] = useState(new Set());
   // Les dérivés (Mazout, Tango…) : leur nom s'affiche dans les lignes du ticket dès que la liste est lue.
@@ -401,8 +407,8 @@ export function RoundTicketScreen({ event, draftFriends, draftOrders, onEdit, on
                             textAlign: "center",
                           }}
                         >
-                          <div style={{ fontWeight: 700, fontSize: "13px" }}>+{formatMoney(p.tip, "euro")}</div>
-                          <div style={{ fontSize: "10px", opacity: 0.75 }}>→ {formatMoney(p.target, "euro")}</div>
+                          <div style={{ fontWeight: 700, fontSize: "13px" }}>+{euroNumber(p.tip)}<SmallEuro /></div>
+                          <div style={{ fontSize: "10px", opacity: 0.75 }}>→ {euroNumber(p.target)}<SmallEuro /></div>
                         </button>
                       ))}
                       {tip > 0 && (
