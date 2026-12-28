@@ -1106,6 +1106,13 @@ M 418 169 L 410 176 L 406 186 L 406 194 L 412 211 L 415 216 L 419 229 L 422 234 
           <path d="M4.5 17v2.5A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V17" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
         </svg>
       );
+    case "copy":
+      return (
+        <svg {...common} strokeWidth="1.7">
+          <rect x="9" y="9" width="11" height="11" rx="2" />
+          <path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5" />
+        </svg>
+      );
     case "trash":
       return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none">

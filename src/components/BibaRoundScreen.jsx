@@ -131,6 +131,7 @@ const categoryOf = (d) => (MENU_CATEGORIES.includes(d.menuCategory) ? d.menuCate
 const fieldLabelStyle = { fontSize: "12px", fontWeight: 600, color: COLORS.inkSoft, display: "block", marginBottom: "6px" };
 const stepButtonStyle = { width: "26px", height: "26px", borderRadius: "7px", border: "none", fontSize: "15px", fontWeight: 700, cursor: "pointer", flexShrink: 0 };
 const textButtonStyle = { background: "none", border: "none", fontSize: "13px", fontWeight: 600, cursor: "pointer", padding: "8px 4px" };
+const iconButtonStyle = { background: "none", border: "none", cursor: "pointer", padding: "8px 4px", display: "flex" };
 const cardStyle = { background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px" };
 const groupTitleStyle = { fontSize: "13px", fontWeight: 700, color: COLORS.inkSoft, margin: "16px 0 8px", display: "flex", alignItems: "center", gap: "8px" };
 
@@ -583,6 +584,16 @@ export function BibaRoundScreen({ onBack }) {
                 data-favorite-row={f.key}
                 style={{ background: count > 0 ? COLORS.surfaceAlt : COLORS.paperAlt, border: `2px solid ${count > 0 ? COLORS.amber : "transparent"}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}
               >
+                <button
+                  onClick={() => toggleFavorite(f)}
+                  aria-label={isFavorite ? `Retirer des favoris : ${f.name}` : `Remettre en favori : ${f.name}`}
+                  aria-pressed={isFavorite}
+                  data-favorite-star={isFavorite ? "on" : "off"}
+                  style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", display: "flex", flexShrink: 0 }}
+                >
+                  <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
+                </button>
+                <span aria-hidden="true" data-favorite-star-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
                 <EntityAvatar photoUrl={f.photoUrl} photoEmoji={f.avatarEmoji} size={44} fallbackIcon="bottle" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{f.name}</div>
@@ -592,32 +603,13 @@ export function BibaRoundScreen({ onBack }) {
                   </div>
                 </div>
                 <span aria-hidden="true" data-favorite-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-                  <button
-                    onClick={() => changeQty(favoriteLineKey(f), -1)}
-                    disabled={count === 0}
-                    aria-label={`Retirer un verre : ${f.name}`}
-                    style={{ width: "28px", height: "28px", borderRadius: "8px", border: "none", background: count === 0 ? "transparent" : COLORS.paperAlt, color: COLORS.inkSoft, fontSize: "16px", cursor: count === 0 ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
-                  >
-                    −
-                  </button>
-                  <span data-favorite-count style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", minWidth: "14px", textAlign: "center" }}>{count}</span>
-                  <button
-                    onClick={() => addFavorite(f)}
-                    aria-label={`Ajouter un verre : ${f.name}`}
-                    style={{ width: "28px", height: "28px", borderRadius: "8px", border: "none", background: COLORS.amber, color: COLORS.paper, fontSize: "16px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
-                  >
-                    +
-                  </button>
-                </div>
                 <button
-                  onClick={() => toggleFavorite(f)}
-                  aria-label={isFavorite ? `Retirer des favoris : ${f.name}` : `Remettre en favori : ${f.name}`}
-                  aria-pressed={isFavorite}
-                  data-favorite-star={isFavorite ? "on" : "off"}
-                  style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", display: "flex", flexShrink: 0 }}
+                  onClick={() => addFavorite(f)}
+                  aria-label={`Ajouter un verre : ${f.name}`}
+                  data-favorite-add
+                  style={{ width: "32px", height: "32px", borderRadius: "50%", border: "none", background: COLORS.amber, color: COLORS.paper, fontSize: "20px", fontWeight: 700, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0 }}
                 >
-                  <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
+                  +
                 </button>
               </div>
             );
@@ -729,13 +721,13 @@ export function BibaRoundScreen({ onBack }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label={venue ? "Chercher une boisson" : "Chercher dans BibAtlas"}
-          placeholder={venue ? "Chercher une boisson..." : "Chercher dans BibAtlas..."}
+          aria-label="Rechercher dans BibAtlas"
+          placeholder="Rechercher dans BibAtlas"
           style={{ flex: 1, minWidth: 0, border: "none", background: "none", color: COLORS.ink, fontSize: "14px", outline: "none" }}
         />
         {favorites.length > 0 && (
           <button onClick={openFavorites} aria-label="Favoris" data-testid="biba-round-open-favorites" style={{ background: "none", border: "none", cursor: "pointer", padding: "2px", display: "flex", flexShrink: 0 }}>
-            <NavIcon name="star" size={20} color={COLORS.amber} />
+            <NavIcon name="star" size={20} color={COLORS.amber} filled />
           </button>
         )}
       </div>
@@ -828,7 +820,7 @@ export function BibaRoundScreen({ onBack }) {
                   </div>
                   <span style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
                     {l.volumeCl != null && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
-                    {l.price != null && <span data-line-price>{formatMoney(l.qty * l.price, currency)}</span>}
+                    {l.price != null && <span data-line-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>{formatMoney(l.qty * l.price, currency)}</span>}
                   </span>
                   <span aria-hidden="true" data-controls-bar style={{ gridRow: "1 / span 2", gridColumn: 5, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
                   {canFavorite(l) && (
@@ -847,11 +839,11 @@ export function BibaRoundScreen({ onBack }) {
             })}
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "10px" }}>
-            <button onClick={copyOrder} style={{ ...textButtonStyle, color: COLORS.amber }}>
-              Copier
+            <button onClick={copyOrder} aria-label="Copier la commande" data-testid="biba-round-copy" style={iconButtonStyle}>
+              <NavIcon name="copy" size={20} color={COLORS.amber} />
             </button>
-            <button onClick={clearOrder} style={{ ...textButtonStyle, color: COLORS.pinkFluo }}>
-              Effacer
+            <button onClick={clearOrder} aria-label="Effacer la commande" data-testid="biba-round-clear" style={iconButtonStyle}>
+              <NavIcon name="trash" size={20} color={COLORS.pinkFluo} />
             </button>
           </div>
         </div>
