@@ -766,8 +766,8 @@ export function BibaRoundScreen({ onBack }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label={genericOnly ? "Rechercher parmi les génériques" : "Rechercher dans BibAtlas"}
-          placeholder={genericOnly ? "Rechercher parmi les génériques" : "Rechercher dans BibAtlas"}
+          aria-label={genericOnly ? "Rechercher un générique" : "Rechercher dans BibAtlas"}
+          placeholder={genericOnly ? "Rechercher un générique" : "Rechercher dans BibAtlas"}
           style={{ flex: 1, minWidth: 0, border: "none", background: "none", color: COLORS.ink, fontSize: "14px", outline: "none" }}
         />
         <button
