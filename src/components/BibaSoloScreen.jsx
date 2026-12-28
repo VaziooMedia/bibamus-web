@@ -1278,6 +1278,8 @@ const formatSoloEuro = (value) => {
   const rounded = Math.round(value * 100) / 100;
   return Math.abs(rounded) >= 1000 ? formatDecimal(rounded, 2) : rounded.toFixed(2);
 };
+// Le sigle « € » plus petit que le nombre (règle générale des prix), comme dans le bloc « Dépensé » de l'Historique.
+const EURO_SIGN_STYLE = { fontSize: "0.7em", color: COLORS.inkSoft, fontWeight: 600, marginLeft: "3px" };
 
 // Une ligne du journal (produit, volume, prix, lieu, date, croix de suppression) — la même dans la liste de BibaSolo (période en
 // cours et période précédente grisée) et dans l'Historique. Sans `onDelete`, pas de croix de suppression (Historique en lecture seule).
@@ -1381,7 +1383,7 @@ export function SoloCheckinRow({ c, drink, venue, isLast, onOpenDrink, onDelete,
         {c.offeredPrice > 0 && (
           <div data-journal-line="offered" style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "12px", color: COLORS.inkSoft }}>
             <span style={{ fontWeight: 700, color: COLORS.amber, display: "inline-flex", alignItems: "center", gap: "3px" }}>
-              + {c.currency === "jeton" ? <MoneyAmount value={c.offeredPrice} currency="jeton" jetonIcon="pink" jetonIconSize={12} /> : <>{formatSoloEuro(c.offeredPrice)} €</>}
+              + {c.currency === "jeton" ? <MoneyAmount value={c.offeredPrice} currency="jeton" jetonIcon="pink" jetonIconSize={12} /> : <>{formatSoloEuro(c.offeredPrice)}<span style={EURO_SIGN_STYLE}>€</span></>}
             </span>
             offerts
           </div>
@@ -2554,12 +2556,12 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
               ].map(([key, label, value]) => (
                 <div key={key} data-spent-line={key} style={{ display: "flex", justifyContent: "space-between", gap: "10px" }}>
                   <span>{label}</span>
-                  <span style={{ fontWeight: 700, color: COLORS.amber, whiteSpace: "nowrap" }}>{formatSoloEuro(value)} €</span>
+                  <span style={{ fontWeight: 700, color: COLORS.amber, whiteSpace: "nowrap" }}>{formatSoloEuro(value)}<span style={EURO_SIGN_STYLE}>€</span></span>
                 </div>
               ))}
               <div data-spent-line="total" style={{ display: "flex", justifyContent: "space-between", gap: "10px", marginTop: "6px", paddingTop: "6px", borderTop: `1px solid ${COLORS.paperAlt}`, fontWeight: 700 }}>
                 <span>Total</span>
-                <span style={{ color: COLORS.amber, whiteSpace: "nowrap" }}>{formatSoloEuro(totals.price + jetonPurchasesEuro)} €</span>
+                <span style={{ color: COLORS.amber, whiteSpace: "nowrap" }}>{formatSoloEuro(totals.price + jetonPurchasesEuro)}<span style={EURO_SIGN_STYLE}>€</span></span>
               </div>
             </div>
           )}
