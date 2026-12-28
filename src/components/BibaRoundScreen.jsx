@@ -193,7 +193,7 @@ function MenuProductBlock({ variants, lines, currency, onAdd, onRemove }) {
       <EntityAvatar photoUrl={selected.photoUrl} photoEmoji={selected.avatarEmoji} size={44} fallbackIcon="bottle" />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-          <span style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{selected.name}</span>
+          <span data-block-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{selected.name}</span>
           {price != null && (
             <span data-block-price style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", color: COLORS.ink, flexShrink: 0 }}>{formatMoney(price, currency)}</span>
           )}
@@ -759,7 +759,7 @@ export function BibaRoundScreen({ onBack }) {
                 style={{ ...cardStyle, textAlign: "left", color: COLORS.ink, padding: "10px 12px", cursor: "pointer", display: "flex", alignItems: "center", gap: "10px" }}
               >
                 <EntityAvatar photoUrl={d.photoUrl} photoEmoji={d.avatarEmoji} size={36} fallbackIcon="bottle" />
-                <span style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
+                <span data-result-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, flex: 1, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{d.name}</span>
                 <span style={{ fontSize: "12px", color: COLORS.inkSoft, flexShrink: 0 }}>{SUBTYPE_LABELS[d.beverageSubtype] || drinkTypeLabel(d.type)}</span>
               </button>
             ))}
@@ -812,7 +812,7 @@ export function BibaRoundScreen({ onBack }) {
               const isFavorite = favorites.some((f) => f.key === favoriteKeyOfLineKey(l.key));
               return (
                 // Une ligne sur deux rangées, pour qu'un nom long reste lisible : « le nombre ×» forme une colonne fixe (les « × » sont donc alignés, même à deux chiffres),
-                // suivie d'une barre de séparation ; à droite, le nom sur une seule ligne (il défile s'il est trop long) sur la première rangée, puis le volume et le prix, « − » « + » et l'étoile sur la seconde.
+                // suivie d'une barre de séparation ; à droite, sur la première rangée le nom (une seule ligne, qui défile s'il est trop long) puis « − » « + », et sur la seconde le volume et le prix, puis l'étoile.
                 <div
                   key={l.key}
                   data-line={l.key}
@@ -821,26 +821,26 @@ export function BibaRoundScreen({ onBack }) {
                   <span data-qty style={{ gridRow: "1 / span 2", gridColumn: 1, justifySelf: "end", paddingRight: "3px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber }}>{l.qty}</span>
                   <span aria-hidden="true" data-times style={{ gridRow: "1 / span 2", gridColumn: 2, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "16px", color: COLORS.amber }}>×</span>
                   <span aria-hidden="true" data-qty-bar style={{ gridRow: "1 / span 2", gridColumn: 3, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
-                  <span data-line-name style={{ gridRow: 1, gridColumn: 4, minWidth: 0, fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{l.name}</span>
+                  <div style={{ gridRow: 1, gridColumn: 4, display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+                    <span data-line-name style={{ flex: 1, minWidth: 0, fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{l.name}</span>
+                    <Stepper name={l.name} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
+                  </div>
                   <div style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0 }}>
                     <span style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
                       {l.volumeCl != null && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
                       {l.price != null && <span data-line-price>{formatMoney(l.qty * l.price, currency)}</span>}
                     </span>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-                      <Stepper name={l.name} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
-                      {canFavorite(l) && (
-                        <button
-                          onClick={() => toggleFavoriteLine(l)}
-                          aria-label={isFavorite ? `Retirer des favoris : ${l.name}` : `Mettre en favori : ${l.name}`}
-                          aria-pressed={isFavorite}
-                          data-line-star
-                          style={{ background: "none", border: "none", cursor: "pointer", padding: "2px", display: "flex", flexShrink: 0 }}
-                        >
-                          <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
-                        </button>
-                      )}
-                    </div>
+                    {canFavorite(l) && (
+                      <button
+                        onClick={() => toggleFavoriteLine(l)}
+                        aria-label={isFavorite ? `Retirer des favoris : ${l.name}` : `Mettre en favori : ${l.name}`}
+                        aria-pressed={isFavorite}
+                        data-line-star
+                        style={{ background: "none", border: "none", cursor: "pointer", padding: "2px 0", width: "28px", display: "flex", justifyContent: "center", flexShrink: 0 }}
+                      >
+                        <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
