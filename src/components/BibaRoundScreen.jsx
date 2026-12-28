@@ -20,15 +20,14 @@
 // ============================================================
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { COLORS, SUBTYPE_LABELS, MENU_CATEGORIES, SERVING_MODE_LABELS } from "../constants.js";
-import { NavIcon } from "./icons.jsx";
-import { PageHeader, PrimaryButton, EntityAvatar } from "./ui.jsx";
+import { NavIcon, TokenPinkIcon } from "./icons.jsx";
+import { PageHeader, PrimaryButton, EntityAvatar, MoneyAmount } from "./ui.jsx";
 import { CategoryPill } from "./PillTabs.jsx";
 import { NearbyVenueSuggestions } from "./NearbyVenueSuggestions.jsx";
 import {
   drinkTypeLabel,
   volumeUnit,
   formatQuantity,
-  formatMoney,
   flattenMenu,
   resolveMenuItem,
   venueMenuWithFiches,
@@ -116,9 +115,14 @@ const menuLineKey = (d) => {
   return price != null ? `${base}|${price}` : base;
 };
 
-// Retire les prix de toutes les lignes (le lieu est retiré ou change) : deux lignes qui ne se distinguaient que par leur prix n'en font plus qu'une.
+// Retire les prix de la carte des lignes (le lieu est retiré ou change) : deux lignes qui ne se distinguaient que par leur prix n'en font plus qu'une.
 const withoutPrices = (lines) =>
   lines.reduce((acc, l) => {
+    // Un prix tapé à la main appartient à la ligne, pas au lieu : il reste.
+    if (l.manualPrice) {
+      acc.push(l);
+      return acc;
+    }
     const key = l.key.split("|").slice(0, 2).join("|");
     const same = acc.find((x) => x.key === key);
     if (same) same.qty += l.qty;
@@ -126,8 +130,20 @@ const withoutPrices = (lines) =>
     return acc;
   }, []);
 
+// La monnaie d'un prix : « jeton » ou « euro » (tout le reste, y compris pas de monnaie du tout, est l'euro).
+const currencyOf = (c) => (c === "jeton" ? "jeton" : "euro");
+// Un prix saisi (virgule ou point) → nombre positif, ou null si vide ou illisible. Deux décimales en euros, une en jetons.
+const parsePrice = (raw, unit) => {
+  const n = parseFloat(String(raw).replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const r = unit === "jeton" ? Math.round(n * 10) / 10 : Math.round(n * 100) / 100;
+  return r > 0 ? r : null;
+};
+
 const categoryOf = (d) => (MENU_CATEGORIES.includes(d.menuCategory) ? d.menuCategory : MENU_CATEGORIES.includes(d.type) ? d.type : "Non classé");
 
+// Un montant à saisir (volume, prix) : le texte est centré, le champ ne dépasse pas ce qu'il faut pour quelques chiffres.
+const amountInputStyle = { height: "46px", boxSizing: "border-box", padding: "0 8px", textAlign: "center", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, color: COLORS.ink, fontSize: "14px", outline: "none" };
 const fieldLabelStyle = { fontSize: "12px", fontWeight: 600, color: COLORS.inkSoft, display: "block", marginBottom: "6px" };
 const stepButtonStyle = { width: "26px", height: "26px", borderRadius: "7px", border: "none", fontSize: "15px", fontWeight: 700, cursor: "pointer", flexShrink: 0 };
 const textButtonStyle = { background: "none", border: "none", fontSize: "13px", fontWeight: 600, cursor: "pointer", padding: "8px 4px" };
@@ -196,7 +212,7 @@ function MenuProductBlock({ variants, lines, currency, onAdd, onRemove }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
           <span data-block-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{selected.name}</span>
           {price != null && (
-            <span data-block-price style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", color: COLORS.ink, flexShrink: 0 }}>{formatMoney(price, currency)}</span>
+            <span data-block-price style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", color: COLORS.ink, flexShrink: 0 }}><MoneyAmount jetonIcon="pink" value={price} currency={currencyOf(currency)} jetonIconSize={13} /></span>
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginTop: "6px" }}>
@@ -256,6 +272,9 @@ export function BibaRoundScreen({ onBack }) {
   const [searchedFor, setSearchedFor] = useState("");
   const [picked, setPicked] = useState(null);
   const [volume, setVolume] = useState("");
+  // Le prix de l'ajout depuis BibAtlas, facultatif : un montant, en euros ou en jetons.
+  const [priceText, setPriceText] = useState("");
+  const [priceUnit, setPriceUnit] = useState("euro");
   // Le lieu choisi (facultatif) : `venue` = ce qui est gardé et affiché, `venueFull` = le lieu complet, avec sa carte.
   const [venue, setVenue] = useState(loadVenue);
   const [venueFull, setVenueFull] = useState(null);
@@ -416,6 +435,8 @@ export function BibaRoundScreen({ onBack }) {
   const pick = (drink) => {
     setPicked(drink);
     setVolume(defaultVolumeText(drink));
+    setPriceText("");
+    setPriceUnit(currencyOf(venue?.defaultCurrency));
   };
 
   const resetSearch = () => {
@@ -428,11 +449,13 @@ export function BibaRoundScreen({ onBack }) {
   const addPicked = () => {
     if (!picked) return;
     const cl = parseVolume(volume);
-    const key = `${picked.id}|${cl ?? ""}`;
+    // Prix facultatif : saisi, il se tape à la main et reste sur sa ligne (même si le lieu change). La clé le contient (et la monnaie, pour les jetons).
+    const price = parsePrice(priceText, priceUnit);
+    const key = price != null ? `${picked.id}|${cl ?? ""}|${price}${priceUnit === "jeton" ? "|jeton" : ""}` : `${picked.id}|${cl ?? ""}`;
     setLines((prev) => {
       const existing = prev.find((l) => l.key === key);
       if (existing) return prev.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l));
-      return [...prev, { key, drinkId: picked.id, name: picked.name, type: picked.type, volumeCl: cl, price: null, qty: 1, photoUrl: picked.photoUrl || null, avatarEmoji: picked.avatarEmoji || null, generic: !!picked.isGeneric }];
+      return [...prev, { key, drinkId: picked.id, name: picked.name, type: picked.type, volumeCl: cl, price, ...(price != null ? { currency: priceUnit, manualPrice: true } : {}), qty: 1, photoUrl: picked.photoUrl || null, avatarEmoji: picked.avatarEmoji || null, generic: !!picked.isGeneric }];
     });
     resetSearch();
     // Prêt pour la boisson suivante.
@@ -493,7 +516,10 @@ export function BibaRoundScreen({ onBack }) {
   const total = lines.reduce((sum, l) => sum + l.qty, 0);
   // Le total n'est donné que si chaque verre a un prix : un total partiel serait trompeur.
   const everyLinePriced = lines.length > 0 && lines.every((l) => l.price != null);
-  const totalPrice = everyLinePriced ? Math.round(lines.reduce((sum, l) => sum + l.qty * l.price, 0) * 100) / 100 : null;
+  // La monnaie d'une ligne : celle de son prix tapé à la main, sinon celle du lieu. Pas de total si les monnaies se mélangent (euros et jetons).
+  const lineCurrency = (l) => currencyOf(l.currency || currency);
+  const totalCurrency = everyLinePriced && new Set(lines.map(lineCurrency)).size === 1 ? lineCurrency(lines[0]) : null;
+  const totalPrice = totalCurrency ? Math.round(lines.reduce((sum, l) => sum + l.qty * l.price, 0) * 100) / 100 : null;
 
   const copyOrder = async () => {
     const text = lines.map(lineText).join("\n");
@@ -557,7 +583,7 @@ export function BibaRoundScreen({ onBack }) {
             onClick={() => setView("order")}
             style={{ position: "sticky", bottom: "14px", display: "block", margin: "18px auto 0", background: COLORS.amber, color: COLORS.paper, border: "none", borderRadius: "999px", padding: "10px 18px", fontWeight: 700, fontSize: "13.5px", cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.35)" }}
           >
-            Commande ({total}){totalPrice != null ? ` · ${formatMoney(totalPrice, currency)}` : ""}
+            Commande ({total}){totalPrice != null && (<> · <MoneyAmount jetonIcon="pink" value={totalPrice} currency={totalCurrency} jetonIconSize={13} /></>)}
           </button>
         )}
       </div>
@@ -584,6 +610,15 @@ export function BibaRoundScreen({ onBack }) {
                 data-favorite-row={f.key}
                 style={{ background: count > 0 ? COLORS.surfaceAlt : COLORS.paperAlt, border: `2px solid ${count > 0 ? COLORS.amber : "transparent"}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}
               >
+                <EntityAvatar photoUrl={f.photoUrl} photoEmoji={f.avatarEmoji} size={44} fallbackIcon="bottle" />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{f.name}</div>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginTop: "3px", fontSize: "12.5px", color: COLORS.inkSoft }}>
+                    {f.volumeCl != null && <span>{volumeLabel(f.volumeCl, f.type).trim()}</span>}
+                    {price != null && <span data-favorite-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount jetonIcon="pink" value={price} currency={currencyOf(currency)} jetonIconSize={12} /></span>}
+                  </div>
+                </div>
+                <span aria-hidden="true" data-favorite-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
                 <button
                   onClick={() => toggleFavorite(f)}
                   aria-label={isFavorite ? `Retirer des favoris : ${f.name}` : `Remettre en favori : ${f.name}`}
@@ -594,20 +629,14 @@ export function BibaRoundScreen({ onBack }) {
                   <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
                 </button>
                 <span aria-hidden="true" data-favorite-star-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
-                <EntityAvatar photoUrl={f.photoUrl} photoEmoji={f.avatarEmoji} size={44} fallbackIcon="bottle" />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{f.name}</div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "3px", fontSize: "12px", color: COLORS.inkSoft }}>
-                    {f.volumeCl != null && <span>{volumeLabel(f.volumeCl, f.type).trim()}</span>}
-                    {price != null && <span data-favorite-price style={{ fontWeight: 700, color: COLORS.ink }}>{formatMoney(price, currency)}</span>}
-                  </div>
-                </div>
-                <span aria-hidden="true" data-favorite-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
+                {/* Déjà dans la commande : le « + » est grisé (la quantité se règle dans la commande). */}
                 <button
                   onClick={() => addFavorite(f)}
+                  disabled={count > 0}
                   aria-label={`Ajouter un verre : ${f.name}`}
                   data-favorite-add
-                  style={{ width: "32px", height: "32px", borderRadius: "50%", border: "none", background: COLORS.amber, color: COLORS.paper, fontSize: "20px", fontWeight: 700, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0 }}
+                  data-favorite-in-order={count > 0 ? "yes" : "no"}
+                  style={{ width: "32px", height: "32px", borderRadius: "50%", border: "none", background: count > 0 ? COLORS.paperAlt : COLORS.amber, color: count > 0 ? COLORS.inkSoft : COLORS.paper, opacity: count > 0 ? 0.6 : 1, fontSize: "20px", fontWeight: 700, lineHeight: 1, cursor: count > 0 ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0 }}
                 >
                   +
                 </button>
@@ -621,7 +650,7 @@ export function BibaRoundScreen({ onBack }) {
             onClick={() => setView("order")}
             style={{ position: "sticky", bottom: "14px", display: "block", margin: "18px auto 0", background: COLORS.amber, color: COLORS.paper, border: "none", borderRadius: "999px", padding: "10px 18px", fontWeight: 700, fontSize: "13.5px", cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.35)" }}
           >
-            Commande ({total}){totalPrice != null ? ` · ${formatMoney(totalPrice, currency)}` : ""}
+            Commande ({total}){totalPrice != null && (<> · <MoneyAmount jetonIcon="pink" value={totalPrice} currency={totalCurrency} jetonIconSize={13} /></>)}
           </button>
         )}
       </div>
@@ -767,19 +796,56 @@ export function BibaRoundScreen({ onBack }) {
       {picked && (
         <div data-testid="biba-round-picked" style={{ marginTop: "12px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "14px" }}>
           <div style={{ fontWeight: 700, fontSize: "15px", marginBottom: "10px" }}>{picked.name}</div>
-          <div style={{ width: "114px", marginBottom: "12px" }}>
-            <label htmlFor="biba-round-volume" style={fieldLabelStyle}>{picked.type === "Snacks" ? "Poids (g.)" : "Volume (cl.)"}</label>
-            <input
-              id="biba-round-volume"
-              type="text"
-              inputMode="decimal"
-              value={volume}
-              onChange={(e) => setVolume(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") addPicked();
-              }}
-              style={{ width: "100%", height: "46px", boxSizing: "border-box", padding: "0 14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, color: COLORS.ink, fontSize: "14px", outline: "none" }}
-            />
+          <div style={{ display: "flex", alignItems: "flex-end", gap: "12px", marginBottom: "12px" }}>
+            <div style={{ width: "72px" }}>
+              <label htmlFor="biba-round-volume" style={fieldLabelStyle}>{picked.type === "Snacks" ? "Poids (g.)" : "Volume (cl.)"}</label>
+              <input
+                id="biba-round-volume"
+                type="text"
+                inputMode="decimal"
+                value={volume}
+                onChange={(e) => setVolume(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addPicked();
+                }}
+                style={{ ...amountInputStyle, width: "100%" }}
+              />
+            </div>
+            {/* Facultatif : le prix payé, en euros ou en nombre de jetons. */}
+            <div>
+              <label htmlFor="biba-round-price" style={fieldLabelStyle}>{priceUnit === "jeton" ? "Jetons (facultatif)" : "Prix (facultatif)"}</label>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <input
+                  id="biba-round-price"
+                  type="text"
+                  inputMode="decimal"
+                  value={priceText}
+                  onChange={(e) => setPriceText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addPicked();
+                  }}
+                  style={{ ...amountInputStyle, width: "72px" }}
+                />
+                <div role="group" aria-label="Monnaie" style={{ display: "flex", height: "46px", boxSizing: "border-box", border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", overflow: "hidden" }}>
+                  {[["euro", "€"], ["jeton", "Jetons"]].map(([key, label]) => {
+                    const active = priceUnit === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={label}
+                        data-price-unit={key}
+                        onClick={() => setPriceUnit(key)}
+                        style={{ width: "36px", border: "none", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", background: active ? COLORS.amber : COLORS.surface, color: active ? COLORS.paper : COLORS.ink, fontSize: "14px", fontWeight: 700 }}
+                      >
+                        {key === "jeton" ? <TokenPinkIcon size={14} /> : "€"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
           <PrimaryButton onClick={addPicked} style={{ width: "100%", marginBottom: "6px" }}>
             Ajouter
@@ -796,7 +862,7 @@ export function BibaRoundScreen({ onBack }) {
             <span style={{ fontSize: "13px", fontWeight: 700, color: COLORS.inkSoft }}>Commande ({total})</span>
             {totalPrice != null && (
               <span data-testid="biba-round-total" style={{ fontSize: "14px", fontWeight: 700, color: COLORS.ink }}>
-                Total {formatMoney(totalPrice, currency)}
+                Total <MoneyAmount jetonIcon="pink" value={totalPrice} currency={totalCurrency} jetonIconSize={13} />
               </span>
             )}
           </div>
@@ -820,7 +886,7 @@ export function BibaRoundScreen({ onBack }) {
                   </div>
                   <span style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
                     {l.volumeCl != null && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
-                    {l.price != null && <span data-line-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>{formatMoney(l.qty * l.price, currency)}</span>}
+                    {l.price != null && <span data-line-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount jetonIcon="pink" value={l.qty * l.price} currency={lineCurrency(l)} jetonIconSize={12} /></span>}
                   </span>
                   <span aria-hidden="true" data-controls-bar style={{ gridRow: "1 / span 2", gridColumn: 5, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
                   {canFavorite(l) && (
