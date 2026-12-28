@@ -1,7 +1,7 @@
 # BibaRound : prise de commande rapide d'une tournée
 
 > **Statut : première étape EN LIGNE le 2026-12-28** (PR 556 de bibamus-web et PR 137 de Bibamus-Management, déploiements verts). **Seconde étape** (le lien facultatif avec la carte boissons d'un lieu, « 3 oui » de Mehdi le 2026-12-28) : **EN LIGNE le 2026-12-28** (PR 558 de bibamus-web, déploiement vert), validée par Mehdi (« 1 - je valide »). **Retouche du 2026-12-28 à 21:10** (la carte sur sa page, un bloc par produit à pastilles de volumes, les lieux proches) : **EN LIGNE le 2026-12-28** (PR 560 de bibamus-web, déploiement vert), validée par Mehdi (« 1 - je valide »). **Favoris de la soirée et ligne de commande sur deux rangées** (Mehdi, 2026-12-28 à 21:24 et 21:36) : **écrits et simulés en local, pas encore en ligne** (branche `claude/bibaround-favoris` de bibamus-web), à valider par Mehdi.
-> Dernière mise à jour : 2026-12-28 (**favoris de la soirée (étoile sur les lignes de la commande, page « Favoris », effacés à 6 h du matin) et ligne de commande sur deux rangées (nombre et « × » collés et alignés, barre, nom en entier, étoile après « − » « + ») ; écrits et simulés en local, pas encore en ligne**) ; 2026-12-28 (**retouche de la seconde étape : la carte du lieu sur sa propre page, un bloc par produit avec pastilles de volumes, les lieux proches ; EN LIGNE le 2026-12-28, PR 560 de bibamus-web, déploiement vert**) ; 2026-12-28 (**seconde étape : le lieu facultatif et sa carte (volumes, prix, total), « + » pour ajouter un verre ; EN LIGNE le 2026-12-28, PR 558 de bibamus-web, déploiement vert**) ; 2026-12-28 (**création du document** : l'écran `BibaRoundScreen.jsx`, le bouton « Round » de l'accueil, la clé `round` de `HOME_TILE_KEYS`).
+> Dernière mise à jour : 2026-12-28 (**favoris de la soirée (étoile sur les lignes de la commande, page « Favoris », effacés à 6 h du matin) et ligne de commande sur deux rangées (nombre et « × » collés et alignés, barre, nom sur une seule ligne qui défile, étoile après « − » « + ») ; écrits et simulés en local, pas encore en ligne**) ; 2026-12-28 (**retouche de la seconde étape : la carte du lieu sur sa propre page, un bloc par produit avec pastilles de volumes, les lieux proches ; EN LIGNE le 2026-12-28, PR 560 de bibamus-web, déploiement vert**) ; 2026-12-28 (**seconde étape : le lieu facultatif et sa carte (volumes, prix, total), « + » pour ajouter un verre ; EN LIGNE le 2026-12-28, PR 558 de bibamus-web, déploiement vert**) ; 2026-12-28 (**création du document** : l'écran `BibaRoundScreen.jsx`, le bouton « Round » de l'accueil, la clé `round` de `HOME_TILE_KEYS`).
 
 ## La demande
 
@@ -51,7 +51,7 @@ Demande de Mehdi, le 2026-12-28 à 21:24 : « On doit aussi pouvoir mettre un pr
 - **Les favoris ne valent que pour la soirée** : chacun porte sa soirée (`evening`, le jour, qui ne change qu'à **6 h du matin** : à 2 h, on est encore dans la soirée d'hier). À l'ouverture de l'écran, **les favoris d'une soirée passée (ou sans soirée) sont abandonnés**, et la mémoire du téléphone est nettoyée. La commande, elle, n'a pas de date : elle reste jusqu'à « Effacer ». (`EVENING_ENDS_AT_HOUR`, `eveningKey` dans `BibaRoundScreen.jsx`.)
 - **L'étoile (pas un cœur : le cœur est celui des favoris du compte) est sur chaque ligne de la commande**, à droite sous le nom, **après** « − » / « + » : un appui met ce produit, à ce volume, en favori (étoile pleine), un second l'en retire. Pas d'étoile sur un produit générique (même règle que le cœur des fiches produit). Une ligne de la carte d'un lieu (avec prix) et la même ligne prise dans BibAtlas partagent le même favori : la clé du favori est « produit|volume », sans le prix.
 - **Dès qu'il y a un favori, une étoile apparaît à droite du champ de recherche** : elle ouvre la page **« Favoris »** (comme la carte, une page à part, pour ne pas charger la page de commande).
-- La page « Favoris » : un bloc par favori (rond du produit, nom en entier, volume, et **le prix de la carte du lieu quand le lieu choisi a ce produit à ce volume**), l'étoile, puis « − », la quantité commandée et « + ». Le plus récent est en premier. **« + » ajoute un verre à la commande** : au prix de la carte si le lieu a ce verre (la ligne est alors celle de la carte), sinon sans prix ; « − » retire celui que « + » a ajouté. Une étoile retirée sur cette page **ne fait pas disparaître la ligne** (elle reste, étoile vide, jusqu'à la fermeture de la page) : une étoile retirée par erreur se remet. Le bouton rond **« Commande (N) · total »** du bas, et la flèche de retour, ramènent à la commande.
+- La page « Favoris » : un bloc par favori (rond du produit, nom sur **une seule ligne qui défile s'il est trop long**, volume, et **le prix de la carte du lieu quand le lieu choisi a ce produit à ce volume**), puis « − », la quantité commandée, « + » et **l'étoile après eux** (même ordre que sur la commande). Le plus récent est en premier. **« + » ajoute un verre à la commande** : au prix de la carte si le lieu a ce verre (la ligne est alors celle de la carte), sinon sans prix ; « − » retire celui que « + » a ajouté. Une étoile retirée sur cette page **ne fait pas disparaître la ligne** (elle reste, étoile vide, jusqu'à la fermeture de la page) : une étoile retirée par erreur se remet. Le bouton rond **« Commande (N) · total »** du bas, et la flèche de retour, ramènent à la commande.
 - « Effacer » vide la commande **mais garde les favoris** (on enchaîne les tournées de la soirée). Retirer ou changer de lieu ne touche pas aux favoris.
 - Ce ne sont **pas** les favoris du compte (le cœur des fiches produit, liste « Mes Favoris » de Mon Profil) : ils restent **sur le téléphone**, comme la commande (clé `bibamus.bibaRound.favorites.v1`, un favori = identifiant du produit, nom, type, volume, rond du produit, soirée), sans compte ni base de données.
 
@@ -61,10 +61,10 @@ Retouche de Mehdi, le 2026-12-28 à 21:36 : « la ligne est trop chargée. Nombr
 
 Chaque ligne tient maintenant sur **deux rangées**, dans une grille à colonnes fixes :
 - à gauche, sur les deux rangées : **le nombre** (aligné à droite, de quoi écrire deux chiffres) **suivi, collé à lui, de son « × »**, puis **une barre de séparation** fine. Comme ces colonnes sont fixes, **les « × » (et les barres) sont alignés d'une ligne à l'autre**, même à « 10 » ;
-- à droite, première rangée : **le nom en entier** (il passe à la ligne s'il est long, rien n'est coupé) ;
+- à droite, première rangée : **le nom, sur une seule ligne** : s'il est trop long, **il défile** sous le doigt (rien n'est remplacé par « … ») ;
 - seconde rangée, sous le nom : le **volume** et le **prix** de la ligne (quantité × prix, quand il y en a un), puis à droite « − » et « + », **et l'étoile après eux** (c'est le dernier élément de la ligne).
 
-(Retouche de Mehdi, à 21:41 : « Mais les « × » doivent rester avec le nombre. L'étoile doit aller après les boutons +|−. » La barre de séparation vient donc **après « 10 × »**, entre le « × » et le nom ; la première version la plaçait entre le nombre et le « × ».)
+(Réponse de Mehdi, à 21:47 : « si trop long, tu peux les faire défiler. Mais ils doivent rester sur une seule ligne ». Ma première version écrivait le nom sur plusieurs lignes ; elle est remplacée. Retouche de Mehdi, à 21:41 : « Mais les « × » doivent rester avec le nombre. L'étoile doit aller après les boutons +|−. » La barre de séparation vient donc **après « 10 × »**, entre le « × » et le nom ; la première version la plaçait entre le nombre et le « × ».)
 
 ## Où la commande est gardée
 
@@ -108,20 +108,21 @@ Dérivés (Mazout, Tango, Coca…), type de service choisi à la commande, choix
 
 ## Choix de Claude pour les favoris (2026-12-28, 21:24 puis 21:36)
 
-Validé par Mehdi à 21:36 (« 1 - oui, c'est vraiment les favoris d'une commande ») :
-- (r) Des favoris **propres à BibaRound, sur le téléphone** (produit + volume), pas ceux du compte.
+Validés par Mehdi :
+- (r) Des favoris **propres à BibaRound, sur le téléphone** (produit + volume), pas ceux du compte (21:36 : « 1 - oui, c'est vraiment les favoris d'une commande »).
+- (v) **La fin de la soirée est à 6 h du matin** : les favoris s'effacent d'eux-mêmes à ce moment-là, sans rien à faire (21:47 : « 2 - oui »).
+- (x) Sur la page « Favoris », l'étoile vient aussi **après** « − » et « + », comme sur la commande (21:47 : « 1 - oui »).
+- (w) Le nom reste **sur une seule ligne** et défile s'il est trop long, sur la commande et sur la page « Favoris » (21:47 : « si trop long, tu peux les faire défiler. Mais ils doivent rester sur une seule ligne »).
 
 À valider par Mehdi :
 - (s) L'étoile est seulement sur les **lignes de la commande** (pas sur la carte, ni dans le choix du volume) : on ajoute, puis on met en favori ce qu'on reprendra.
 - (t) L'accès aux favoris est une **étoile à droite du champ de recherche**, visible seulement quand il y a des favoris ; la liste a sa page.
 - (u) Une étoile retirée sur la page « Favoris » laisse la ligne à sa place jusqu'à la fermeture de la page.
-- (v) **La fin de la soirée est à 6 h du matin** : les favoris s'effacent d'eux-mêmes à ce moment-là, sans rien à faire.
-- (w) Le nom s'écrit en entier sur plusieurs lignes plutôt que d'être coupé ; la page « Favoris » écrit aussi le nom en entier.
-- (x) Sur la page « Favoris », l'étoile est encore **avant** « − » et « + » : Mehdi a demandé l'ordre « boutons puis étoile » pour la ligne de commande, je n'ai pas changé la page « Favoris » sans son accord.
+- (y) Les noms des produits **de la carte du lieu** (blocs à pastilles de volumes) et ceux de la **liste des résultats de recherche** ne sont pas touchés : ils restent sur une ligne, coupés par « … » s'ils sont trop longs. Question posée à Mehdi : les faire défiler aussi ?
 
 ## Simulation (en local, avec un faux serveur)
 
-**Ligne de la commande et soirée : 18 contrôles** (nombre à deux chiffres, « × » et barres au même endroit d'une ligne à l'autre, ordre nombre, « × » collé, barre, nom ; l'étoile après « − » et « + » ; nom de 70 caractères écrit en entier, étoile et boutons sous le nom, dans la carte ; aucun débordement à 390 et à 340 px ; étoile pleine, aucun cœur restant ; favori daté de sa soirée ; encore là à 5 h 30, abandonné à 6 h 01, le lendemain à midi, ceux d'hier ou sans date abandonnés à l'ouverture ; la commande reste).
+**Ligne de la commande et soirée : 23 contrôles** (nombre à deux chiffres, « × » et barres au même endroit d'une ligne à l'autre, ordre nombre, « × » collé, barre, nom ; l'étoile après « − » et « + » ; nom de 70 caractères sur une seule ligne qui défile (jamais « … »), nom court qui ne défile pas, étoile après « − » et « + », sous le nom, dans la carte ; même contrôle sur la page « Favoris » (une ligne, qui défile, étoile après les boutons) ; aucun débordement à 390 et à 340 px ; étoile pleine, aucun cœur restant ; favori daté de sa soirée ; encore là à 5 h 30, abandonné à 6 h 01, le lendemain à midi, ceux d'hier ou sans date abandonnés à l'ouverture ; la commande reste).
 
 **Favoris : 32 contrôles** (aucune étoile de recherche sans favori ; une étoile par ligne, pas sur un produit générique ; favori gardé sur le téléphone avec sa clé « produit|volume » ; le plus récent en premier ; page « Favoris », « + » et « − », bouton « Commande (N) » ; étoile retirée et remise ; « Effacer » garde les favoris ; avec un lieu, le prix de la carte et la ligne de la carte ; favori hors carte sans prix, donc sans total ; rechargement ; mémoire illisible ; aucun débordement sur 390 px ; aucune erreur) ; les 31 de la première étape et les 43 de la carte sur sa page passent toujours.
 
