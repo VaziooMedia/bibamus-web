@@ -460,6 +460,8 @@ export function BibaRoundScreen({ onBack }) {
     setQuery("");
     setResults([]);
     setSearchedFor("");
+    // Après l'ajout d'un produit, on revient à la commande : le mode « génériques seulement » se désactive (Mehdi, 2026-12-29).
+    setGenericOnly(false);
   };
 
   const addPicked = () => {
