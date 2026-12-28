@@ -1,7 +1,7 @@
 # BibaRound : prise de commande rapide d'une tournée
 
-> **Statut : première étape EN LIGNE le 2026-12-28** (PR 556 de bibamus-web et PR 137 de Bibamus-Management, déploiements verts). **Seconde étape** (le lien facultatif avec la carte boissons d'un lieu, « 3 oui » de Mehdi le 2026-12-28) : **écrite et simulée en local, pas encore en ligne** (branche `claude/bibaround-lieu` de bibamus-web), à valider par Mehdi.
-> Dernière mise à jour : 2026-12-28 (**seconde étape : le lieu facultatif et sa carte (volumes, prix, total), « + » pour ajouter un verre ; écrite et simulée en local, pas encore en ligne**) ; 2026-12-28 (**création du document** : l'écran `BibaRoundScreen.jsx`, le bouton « Round » de l'accueil, la clé `round` de `HOME_TILE_KEYS`).
+> **Statut : première étape EN LIGNE le 2026-12-28** (PR 556 de bibamus-web et PR 137 de Bibamus-Management, déploiements verts). **Seconde étape** (le lien facultatif avec la carte boissons d'un lieu, « 3 oui » de Mehdi le 2026-12-28) : **EN LIGNE le 2026-12-28** (PR 558 de bibamus-web, déploiement vert), validée par Mehdi (« 1 - je valide »).
+> Dernière mise à jour : 2026-12-28 (**seconde étape : le lieu facultatif et sa carte (volumes, prix, total), « + » pour ajouter un verre ; EN LIGNE le 2026-12-28, PR 558 de bibamus-web, déploiement vert**) ; 2026-12-28 (**création du document** : l'écran `BibaRoundScreen.jsx`, le bouton « Round » de l'accueil, la clé `round` de `HOME_TILE_KEYS`).
 
 ## La demande
 
@@ -55,7 +55,7 @@ Dérivés (Mazout, Tango, Coca…), type de service choisi à la commande, choix
 - (d) Un appui sur un résultat ouvre le choix du volume (puis « Ajouter ») plutôt que d'ajouter tout de suite au volume habituel.
 - (e) Boutons « Copier » et « Effacer » en simples textes, « − » et « + » sur chaque ligne ; aucun texte d'explication sur la page.
 
-## Choix de Claude pour la seconde étape, à valider par Mehdi
+## Choix de Claude pour la seconde étape, validés par Mehdi le 2026-12-28 (« 1 - je valide » ; « 2 - oui » pour le bouton flottant)
 
 - (f) Choix du lieu par une recherche simple (nom ou ville), pas par le sélecteur complet des salons.
 - (g) Carte affichée sous le champ avec les pastilles de catégories ; une ligne par volume ; « + » direct (volume et prix de la carte) ; quantité réglable sur la ligne.
