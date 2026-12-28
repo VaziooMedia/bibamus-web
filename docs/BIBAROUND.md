@@ -1,6 +1,6 @@
 # BibaRound : prise de commande rapide d'une tournée
 
-> **Statut : première étape écrite et simulée en local, pas encore en ligne** (branche `claude/bibaround` de bibamus-web ; côté Gestion, branche `claude/round-ecran-existe` de Bibamus-Management). La seconde étape, le lien facultatif avec la carte boissons d'un lieu, n'est pas construite.
+> **Statut : première étape EN LIGNE le 2026-12-28** (PR 556 de bibamus-web et PR 137 de Bibamus-Management, déploiements verts). La seconde étape, le lien facultatif avec la carte boissons d'un lieu, est décidée (« 3 oui » de Mehdi, le 2026-12-28) mais pas encore construite.
 > Dernière mise à jour : 2026-12-28 (**création du document** : l'écran `BibaRoundScreen.jsx`, le bouton « Round » de l'accueil, la clé `round` de `HOME_TILE_KEYS`).
 
 ## La demande
@@ -32,7 +32,7 @@ Puis à 20:41 : « Il n'y a même pas besoin d'écrire les noms des personnes fa
 
 Dérivés (Mazout, Tango, Coca…), type de service, choix Spiritueux / Shot, lecture d'étiquette par IA, ajout d'un produit absent de BibAtlas, prix et total, lien avec un lieu. Chaque point peut venir ensuite si Mehdi le veut.
 
-## Choix de Claude, à valider par Mehdi
+## Choix de Claude, validés par Mehdi le 2026-12-28 (« 1 - oui »)
 
 - (a) « Pourquoi à la carte boissons d'un lieu » est lu comme « pourquoi pas aussi relier à la carte d'un lieu » : c'est la **seconde étape**, facultative (choisir un lieu ; ses boissons et ses prix passent en premier).
 - (b) Mémoire sur le téléphone seulement, pas de base de données ni de statistiques.
