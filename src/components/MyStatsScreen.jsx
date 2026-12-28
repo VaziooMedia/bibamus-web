@@ -104,6 +104,16 @@ const CATEGORIES = [
   { key: "social", label: "Social" },
 ];
 
+// Montant en euros : le sigle « € » est plus petit que le nombre, comme dans les autres blocs de cet écran.
+function EuroAmount({ value }) {
+  return (
+    <>
+      {formatMoney(value, "euro").replace(" €", "")}
+      <span style={{ fontSize: "0.85em", color: COLORS.inkSoft, fontWeight: 700 }}> €</span>
+    </>
+  );
+}
+
 function StatSection({ title, children, arrowColor = COLORS.chalkWhite, showBottomDivider = false }) {
   const [open, setOpen] = useState(true);
   return (
@@ -500,11 +510,11 @@ export function MyStatsContent({ events, bibros, alcoholFreeDays, onToggleAlcoho
   const recordCards = [
     mostVisitedVenue && { icon: "🏆", label: "Le plus visité", value: venueNames[mostVisitedVenue.venueId] || "…", sub: `${mostVisitedVenue.value} visite${mostVisitedVenue.value > 1 ? "s" : ""}` },
     topBibro && { icon: "🍻", label: "Bu le plus de verres avec", value: topBibro.bibro.alias || topBibro.bibro.name, sub: `${topBibro.count} tournée${topBibro.count > 1 ? "s" : ""} commune${topBibro.count > 1 ? "s" : ""}` },
-    mostSpentVenue && { icon: "💶", label: "Le plus dépensé", value: venueNames[mostSpentVenue.venueId] || "…", sub: formatMoney(mostSpentVenue.value, "euro") },
+    mostSpentVenue && { icon: "💶", label: "Le plus dépensé", value: venueNames[mostSpentVenue.venueId] || "…", sub: <EuroAmount value={mostSpentVenue.value} /> },
     extraRecords?.maxDrinksPerOuting && { icon: "🍺", label: "Le plus de boissons en une sortie", value: extraRecords.maxDrinksPerOuting, sub: "verres" },
     extraRecords?.maxDistinctDrinksPerOuting > 1 && { icon: "🎲", label: "Le plus de produits différents en une sortie", value: extraRecords.maxDistinctDrinksPerOuting, sub: "produits" },
     extraRecords?.maxVenuesPerDay > 1 && { icon: "🗺️", label: "Le plus de lieux en une journée", value: extraRecords.maxVenuesPerDay, sub: "lieux" },
-    biggestOutingSpendAllTime > 0 && { icon: "💸", label: "Plus grosse dépense en une sortie", value: formatMoney(biggestOutingSpendAllTime, "euro") },
+    biggestOutingSpendAllTime > 0 && { icon: "💸", label: "Plus grosse dépense en une sortie", value: <EuroAmount value={biggestOutingSpendAllTime} /> },
     longestOutingDurationMin != null && { icon: "⏱️", label: "Sortie la plus longue", value: formatDuration(longestOutingDurationMin) },
     maxBibaxInOneOuting > 1 && { icon: "👥", label: "Le plus de monde réuni en une sortie", value: maxBibaxInOneOuting, sub: "personnes" },
     extraRecords?.bestMonthYear && { icon: "📅", label: "Ton mois le plus actif", value: `${MONTH_NAMES[extraRecords.bestMonthMonth - 1]} ${extraRecords.bestMonthYear}`, sub: `${extraRecords.bestMonthDrinks} verres` },
@@ -808,7 +818,7 @@ export function MyStatsContent({ events, bibros, alcoholFreeDays, onToggleAlcoho
                 {overview.moneyEuro > 0 && (
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px" }}>
                     <span style={{ color: COLORS.inkSoft }}>En euros</span>
-                    <span style={{ fontWeight: 700, fontFamily: "'Urbanist', sans-serif" }}>{formatMoney(overview.moneyEuro, "euro")}</span>
+                    <span style={{ fontWeight: 700, fontFamily: "'Urbanist', sans-serif" }}><EuroAmount value={overview.moneyEuro} /></span>
                   </div>
                 )}
                 {overview.moneyJeton > 0 && (
@@ -1256,7 +1266,7 @@ export function MyStatsContent({ events, bibros, alcoholFreeDays, onToggleAlcoho
                   <div style={{ fontSize: "12.5px", color: COLORS.chalkWhite }}>
                     <span style={{ color: COLORS.amber, fontWeight: 700 }}>{homeStats.visits}</span> session{homeStats.visits > 1 ? "s" : ""}
                   </div>
-                  {homeStats.spendEuro > 0 && <div style={{ fontSize: "11.5px", color: COLORS.inkSoft, marginTop: "2px" }}>{formatMoney(homeStats.spendEuro, "euro")} dépensés</div>}
+                  {homeStats.spendEuro > 0 && <div style={{ fontSize: "11.5px", color: COLORS.inkSoft, marginTop: "2px" }}><EuroAmount value={homeStats.spendEuro} /> dépensés</div>}
                 </div>
               )}
               {eventStats?.visits > 0 && (
@@ -1265,7 +1275,7 @@ export function MyStatsContent({ events, bibros, alcoholFreeDays, onToggleAlcoho
                   <div style={{ fontSize: "12.5px", color: COLORS.chalkWhite }}>
                     <span style={{ color: COLORS.amber, fontWeight: 700 }}>{eventStats.visits}</span> session{eventStats.visits > 1 ? "s" : ""}
                   </div>
-                  {eventStats.spendEuro > 0 && <div style={{ fontSize: "11.5px", color: COLORS.inkSoft, marginTop: "2px" }}>{formatMoney(eventStats.spendEuro, "euro")} dépensés</div>}
+                  {eventStats.spendEuro > 0 && <div style={{ fontSize: "11.5px", color: COLORS.inkSoft, marginTop: "2px" }}><EuroAmount value={eventStats.spendEuro} /> dépensés</div>}
                 </div>
               )}
             </div>
