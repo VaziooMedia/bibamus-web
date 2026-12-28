@@ -11,8 +11,10 @@
 // commande quand tous ses verres ont un prix. Sans lieu, rien ne change. Les prix appartiennent au lieu : retirer ou changer de lieu les enlève de la commande
 // (les verres restent).
 //
-// Les favoris (Mehdi, 2026-12-28 : « On doit aussi pouvoir mettre un produit en favoris pour les prochaines commandes ») : un cœur sur une ligne de la commande garde ce
-// produit à ce volume ; la page « Favoris » (le cœur à droite du champ de recherche) les remet dans la commande d'un appui, au prix de la carte du lieu quand il y en a un.
+// Les favoris (Mehdi, 2026-12-28 : « On doit aussi pouvoir mettre un produit en favoris pour les prochaines commandes » ; « c'est vraiment les favoris d'une commande, pour y
+// avoir accès facilement à la prochaine commande. Après la soirée, ces favoris n'ont plus lieu d'être ») : une étoile sur une ligne de la commande garde ce produit à ce volume
+// pour la soirée ; la page « Favoris » (l'étoile à droite du champ de recherche) les remet dans la commande d'un appui, au prix de la carte du lieu quand il y en a un.
+// Les favoris s'effacent d'eux-mêmes une fois la soirée finie (voir eveningKey).
 //
 // La commande, le lieu et les favoris se gardent sur le téléphone (localStorage) ; rien n'est envoyé à la base de données, rien ne va dans les statistiques.
 // ============================================================
@@ -63,13 +65,21 @@ function loadVenue() {
   }
 }
 
-// Les favoris gardés sur cet appareil : un produit à un volume (clé « produit|volume », comme une ligne de la commande), du plus récent au plus ancien.
-// Une valeur illisible ou absente = aucun favori.
+// La soirée d'un moment : le jour, mais qui ne change qu'à 6 h du matin (à 2 h, on est encore dans la soirée d'hier). Un favori ne vaut que pour la soirée où on l'a mis.
+const EVENING_ENDS_AT_HOUR = 6;
+const eveningKey = (date = new Date()) => {
+  const d = new Date(date.getTime() - EVENING_ENDS_AT_HOUR * 3600 * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+// Les favoris de la soirée gardés sur cet appareil : un produit à un volume (clé « produit|volume », comme une ligne de la commande), du plus récent au plus ancien.
+// Ceux d'une soirée passée sont abandonnés à l'ouverture. Une valeur illisible ou absente = aucun favori.
 function loadFavorites() {
   try {
     const parsed = JSON.parse(localStorage.getItem(FAVORITES_STORAGE_KEY) || "[]");
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((f) => f && typeof f.key === "string" && typeof f.drinkId === "string" && typeof f.name === "string");
+    const tonight = eveningKey();
+    return parsed.filter((f) => f && typeof f.key === "string" && typeof f.drinkId === "string" && typeof f.name === "string" && f.evening === tonight);
   } catch {
     return [];
   }
@@ -77,7 +87,7 @@ function loadFavorites() {
 
 // La clé d'un favori à partir de celle d'une ligne : le produit et le volume, sans le prix de la carte.
 const favoriteKeyOfLineKey = (key) => key.split("|").slice(0, 2).join("|");
-// Un produit du répertoire se met en favori, pas un produit générique (même règle que le cœur des fiches).
+// Un produit du répertoire se met en favori, pas un produit générique (même règle que le cœur des fiches produit).
 const canFavorite = (l) => !!l.drinkId && !l.generic;
 
 const lightVenue = (v) => ({ id: v.id, name: v.name, city: v.city || "", avatarEmoji: v.avatarEmoji || null, profilePhotoUrl: v.profilePhotoUrl || null, defaultCurrency: v.defaultCurrency || null });
@@ -255,7 +265,7 @@ export function BibaRoundScreen({ onBack }) {
   const [activePill, setActivePill] = useState("all");
   // La page affichée : la commande, la carte du lieu ou les favoris (chacune sur sa page, pour ne pas prendre la place de la commande).
   const [view, setView] = useState("order");
-  // Les favoris, et ceux qu'affiche la page « Favoris » : ceux d'à l'ouverture de la page, pour qu'un cœur retiré par erreur se remette sans que la ligne disparaisse.
+  // Les favoris, et ceux qu'affiche la page « Favoris » : ceux d'à l'ouverture de la page, pour qu'une étoile retirée par erreur se remette sans que la ligne disparaisse.
   const [favorites, setFavorites] = useState(loadFavorites);
   const [favoritesShown, setFavoritesShown] = useState([]);
   const rootRef = useRef(null);
@@ -438,16 +448,16 @@ export function BibaRoundScreen({ onBack }) {
     });
   };
 
-  // Le cœur d'une ligne de la commande : met ce produit, à ce volume, en favori, ou l'en retire.
+  // L'étoile d'une ligne de la commande : met ce produit, à ce volume, en favori, ou l'en retire.
   const toggleFavoriteLine = (l) => {
     const key = favoriteKeyOfLineKey(l.key);
     setFavorites((prev) =>
       prev.some((f) => f.key === key)
         ? prev.filter((f) => f.key !== key)
-        : [{ key, drinkId: l.drinkId, name: l.name, type: l.type, volumeCl: l.volumeCl ?? null, photoUrl: l.photoUrl || null, avatarEmoji: l.avatarEmoji || null }, ...prev]
+        : [{ key, drinkId: l.drinkId, name: l.name, type: l.type, volumeCl: l.volumeCl ?? null, photoUrl: l.photoUrl || null, avatarEmoji: l.avatarEmoji || null, evening: eveningKey() }, ...prev]
     );
   };
-  // Le cœur d'une ligne de la page « Favoris » : même bascule.
+  // L'étoile d'une ligne de la page « Favoris » : même bascule.
   const toggleFavorite = (f) => setFavorites((prev) => (prev.some((x) => x.key === f.key) ? prev.filter((x) => x.key !== f.key) : [f, ...prev]));
 
   // Le verre de la carte du lieu qui correspond à un favori (même produit, même volume), s'il y en a un : l'ajouter reprend alors son prix.
@@ -553,7 +563,7 @@ export function BibaRoundScreen({ onBack }) {
     );
   }
 
-  // Les favoris, sur leur page : un bloc par produit et volume, avec son cœur (retiré par erreur, il se remet), « − », la quantité commandée et « + ».
+  // Les favoris, sur leur page : un bloc par produit et volume, avec son étoile (retirée par erreur, elle se remet), « − », la quantité commandée et « + ».
   if (view === "favorites") {
     return (
       <div ref={rootRef} data-testid="biba-round-favorites-page" style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
@@ -575,7 +585,7 @@ export function BibaRoundScreen({ onBack }) {
               >
                 <EntityAvatar photoUrl={f.photoUrl} photoEmoji={f.avatarEmoji} size={44} fallbackIcon="bottle" />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: "14px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</div>
+                  <div style={{ fontWeight: 600, fontSize: "14px", overflowWrap: "anywhere" }}>{f.name}</div>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "3px", fontSize: "12px", color: COLORS.inkSoft }}>
                     {f.volumeCl != null && <span>{volumeLabel(f.volumeCl, f.type).trim()}</span>}
                     {price != null && <span data-favorite-price style={{ fontWeight: 700, color: COLORS.ink }}>{formatMoney(price, currency)}</span>}
@@ -585,10 +595,10 @@ export function BibaRoundScreen({ onBack }) {
                   onClick={() => toggleFavorite(f)}
                   aria-label={isFavorite ? `Retirer des favoris : ${f.name}` : `Remettre en favori : ${f.name}`}
                   aria-pressed={isFavorite}
-                  data-favorite-heart={isFavorite ? "on" : "off"}
+                  data-favorite-star={isFavorite ? "on" : "off"}
                   style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", display: "flex", flexShrink: 0 }}
                 >
-                  <NavIcon name="heart" size={20} color={COLORS.amber} filled={isFavorite} />
+                  <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
                 </button>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
                   <button
@@ -724,7 +734,7 @@ export function BibaRoundScreen({ onBack }) {
         />
         {favorites.length > 0 && (
           <button onClick={openFavorites} aria-label="Favoris" data-testid="biba-round-open-favorites" style={{ background: "none", border: "none", cursor: "pointer", padding: "2px", display: "flex", flexShrink: 0 }}>
-            <NavIcon name="heart" size={20} color={COLORS.amber} />
+            <NavIcon name="star" size={20} color={COLORS.amber} />
           </button>
         )}
       </div>
@@ -798,32 +808,43 @@ export function BibaRoundScreen({ onBack }) {
             )}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            {lines.map((l) => (
-              <div key={l.key} data-line={l.key} style={{ ...cardStyle, padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}>
-                <span data-qty style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber, minWidth: "34px", flexShrink: 0 }}>{l.qty} ×</span>
-                <span style={{ fontSize: "14px", fontWeight: 600, minWidth: 0, flex: 1, display: "flex", alignItems: "baseline", whiteSpace: "pre" }}>
-                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{l.name}</span>
-                  {l.volumeCl != null && <span style={{ color: COLORS.inkSoft, flexShrink: 0 }}>{volumeLabel(l.volumeCl, l.type)}</span>}
-                </span>
-                {l.price != null && (
-                  <span data-line-price style={{ fontSize: "12.5px", color: COLORS.inkSoft, flexShrink: 0 }}>
-                    {formatMoney(l.qty * l.price, currency)}
-                  </span>
-                )}
-                {canFavorite(l) && (
-                  <button
-                    onClick={() => toggleFavoriteLine(l)}
-                    aria-label={favorites.some((f) => f.key === favoriteKeyOfLineKey(l.key)) ? `Retirer des favoris : ${l.name}` : `Mettre en favori : ${l.name}`}
-                    aria-pressed={favorites.some((f) => f.key === favoriteKeyOfLineKey(l.key))}
-                    data-line-heart
-                    style={{ background: "none", border: "none", cursor: "pointer", padding: "2px", display: "flex", flexShrink: 0 }}
-                  >
-                    <NavIcon name="heart" size={18} color={COLORS.amber} filled={favorites.some((f) => f.key === favoriteKeyOfLineKey(l.key))} />
-                  </button>
-                )}
-                <Stepper name={l.name} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
-              </div>
-            ))}
+            {lines.map((l) => {
+              const isFavorite = favorites.some((f) => f.key === favoriteKeyOfLineKey(l.key));
+              return (
+                // Une ligne sur deux rangées, pour qu'un nom long reste lisible : le nombre, une barre et le « × » forment une colonne fixe (les « × » sont donc alignés, même
+                // à deux chiffres) ; à droite, le nom en entier sur la première rangée, puis le volume et le prix, l'étoile et « − » « + » sur la seconde.
+                <div
+                  key={l.key}
+                  data-line={l.key}
+                  style={{ ...cardStyle, padding: "8px 10px", display: "grid", gridTemplateColumns: "28px 2px 12px minmax(0, 1fr)", columnGap: "8px", rowGap: "4px", alignItems: "center" }}
+                >
+                  <span data-qty style={{ gridRow: "1 / span 2", gridColumn: 1, justifySelf: "end", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber }}>{l.qty}</span>
+                  <span aria-hidden="true" data-qty-bar style={{ gridRow: "1 / span 2", gridColumn: 2, alignSelf: "stretch", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
+                  <span aria-hidden="true" data-times style={{ gridRow: 1, gridColumn: 3, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", color: COLORS.amber }}>×</span>
+                  <span data-line-name style={{ gridRow: 1, gridColumn: 4, fontSize: "14px", fontWeight: 600, overflowWrap: "anywhere" }}>{l.name}</span>
+                  <div style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0 }}>
+                    <span style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
+                      {l.volumeCl != null && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
+                      {l.price != null && <span data-line-price>{formatMoney(l.qty * l.price, currency)}</span>}
+                    </span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+                      {canFavorite(l) && (
+                        <button
+                          onClick={() => toggleFavoriteLine(l)}
+                          aria-label={isFavorite ? `Retirer des favoris : ${l.name}` : `Mettre en favori : ${l.name}`}
+                          aria-pressed={isFavorite}
+                          data-line-star
+                          style={{ background: "none", border: "none", cursor: "pointer", padding: "2px", display: "flex", flexShrink: 0 }}
+                        >
+                          <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
+                        </button>
+                      )}
+                      <Stepper name={l.name} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "10px" }}>
             <button onClick={copyOrder} style={{ ...textButtonStyle, color: COLORS.amber }}>
