@@ -584,6 +584,15 @@ export function BibaRoundScreen({ onBack }) {
                 data-favorite-row={f.key}
                 style={{ background: count > 0 ? COLORS.surfaceAlt : COLORS.paperAlt, border: `2px solid ${count > 0 ? COLORS.amber : "transparent"}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}
               >
+                <button
+                  onClick={() => toggleFavorite(f)}
+                  aria-label={isFavorite ? `Retirer des favoris : ${f.name}` : `Remettre en favori : ${f.name}`}
+                  aria-pressed={isFavorite}
+                  data-favorite-star={isFavorite ? "on" : "off"}
+                  style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", display: "flex", flexShrink: 0 }}
+                >
+                  <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
+                </button>
                 <EntityAvatar photoUrl={f.photoUrl} photoEmoji={f.avatarEmoji} size={44} fallbackIcon="bottle" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{f.name}</div>
@@ -600,15 +609,6 @@ export function BibaRoundScreen({ onBack }) {
                   style={{ width: "32px", height: "32px", borderRadius: "50%", border: "none", background: COLORS.amber, color: COLORS.paper, fontSize: "20px", fontWeight: 700, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0 }}
                 >
                   +
-                </button>
-                <button
-                  onClick={() => toggleFavorite(f)}
-                  aria-label={isFavorite ? `Retirer des favoris : ${f.name}` : `Remettre en favori : ${f.name}`}
-                  aria-pressed={isFavorite}
-                  data-favorite-star={isFavorite ? "on" : "off"}
-                  style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", display: "flex", flexShrink: 0 }}
-                >
-                  <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
                 </button>
               </div>
             );
@@ -720,8 +720,8 @@ export function BibaRoundScreen({ onBack }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label={venue ? "Chercher une boisson" : "Rechercher dans BibAtlas"}
-          placeholder={venue ? "Chercher une boisson..." : "Rechercher dans BibAtlas"}
+          aria-label={venue ? "Rechercher sur BibAtlas" : "Rechercher dans BibAtlas"}
+          placeholder={venue ? "Rechercher sur BibAtlas" : "Rechercher dans BibAtlas"}
           style={{ flex: 1, minWidth: 0, border: "none", background: "none", color: COLORS.ink, fontSize: "14px", outline: "none" }}
         />
         {favorites.length > 0 && (
