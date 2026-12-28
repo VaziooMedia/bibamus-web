@@ -811,16 +811,16 @@ export function BibaRoundScreen({ onBack }) {
             {lines.map((l) => {
               const isFavorite = favorites.some((f) => f.key === favoriteKeyOfLineKey(l.key));
               return (
-                // Une ligne sur deux rangées, pour qu'un nom long reste lisible : le nombre, une barre et le « × » forment une colonne fixe (les « × » sont donc alignés, même
-                // à deux chiffres) ; à droite, le nom en entier sur la première rangée, puis le volume et le prix, l'étoile et « − » « + » sur la seconde.
+                // Une ligne sur deux rangées, pour qu'un nom long reste lisible : « le nombre ×» forme une colonne fixe (les « × » sont donc alignés, même à deux chiffres),
+                // suivie d'une barre de séparation ; à droite, le nom en entier sur la première rangée, puis le volume et le prix, « − » « + » et l'étoile sur la seconde.
                 <div
                   key={l.key}
                   data-line={l.key}
-                  style={{ ...cardStyle, padding: "8px 10px", display: "grid", gridTemplateColumns: "28px 2px 12px minmax(0, 1fr)", columnGap: "8px", rowGap: "4px", alignItems: "center" }}
+                  style={{ ...cardStyle, padding: "8px 10px", display: "grid", gridTemplateColumns: "28px 14px 18px minmax(0, 1fr)", columnGap: 0, rowGap: "4px", alignItems: "center" }}
                 >
-                  <span data-qty style={{ gridRow: "1 / span 2", gridColumn: 1, justifySelf: "end", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber }}>{l.qty}</span>
-                  <span aria-hidden="true" data-qty-bar style={{ gridRow: "1 / span 2", gridColumn: 2, alignSelf: "stretch", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
-                  <span aria-hidden="true" data-times style={{ gridRow: 1, gridColumn: 3, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", color: COLORS.amber }}>×</span>
+                  <span data-qty style={{ gridRow: "1 / span 2", gridColumn: 1, justifySelf: "end", paddingRight: "3px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber }}>{l.qty}</span>
+                  <span aria-hidden="true" data-times style={{ gridRow: "1 / span 2", gridColumn: 2, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "16px", color: COLORS.amber }}>×</span>
+                  <span aria-hidden="true" data-qty-bar style={{ gridRow: "1 / span 2", gridColumn: 3, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
                   <span data-line-name style={{ gridRow: 1, gridColumn: 4, fontSize: "14px", fontWeight: 600, overflowWrap: "anywhere" }}>{l.name}</span>
                   <div style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0 }}>
                     <span style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
@@ -828,6 +828,7 @@ export function BibaRoundScreen({ onBack }) {
                       {l.price != null && <span data-line-price>{formatMoney(l.qty * l.price, currency)}</span>}
                     </span>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+                      <Stepper name={l.name} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
                       {canFavorite(l) && (
                         <button
                           onClick={() => toggleFavoriteLine(l)}
@@ -839,7 +840,6 @@ export function BibaRoundScreen({ onBack }) {
                           <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
                         </button>
                       )}
-                      <Stepper name={l.name} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
                     </div>
                   </div>
                 </div>
