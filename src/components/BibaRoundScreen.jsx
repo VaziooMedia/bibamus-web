@@ -5,9 +5,11 @@
 // on règle son volume, on l'ajoute, et la liste dit « 3 × Jupiler 25 cl, 2 × Coca-Cola 33 cl », à lire au comptoir. Au retour avec les verres,
 // chacun reconnaît le sien : il n'y a rien d'autre à noter.
 //
-// Deuxième étape (« 3 oui » de Mehdi, 2026-12-28) : un lieu se choisit, sans y être obligé. Sa carte boissons s'affiche alors (pastilles de catégories,
-// volumes et prix de la carte) : un + ajoute le verre, et le total de la commande apparaît quand tous ses verres ont un prix. Sans lieu, rien ne change.
-// Les prix appartiennent au lieu : retirer ou changer de lieu les enlève de la commande (les verres restent).
+// Deuxième étape (« 3 oui » de Mehdi, 2026-12-28) : un lieu se choisit, sans y être obligé (recherche, ou les lieux proches de soi). Sa carte boissons a SA PAGE
+// (Mehdi, 2026-12-28 : « La carte de l'établissement doit se trouver sur une page. Sinon c'est elle qui prend absolument toute la place de la page de commande ») :
+// pastilles de catégories, un seul bloc par produit avec ses volumes en pastilles (comme dans BibaSolo et BibaRoom), un + qui ajoute le verre, et le total de la
+// commande quand tous ses verres ont un prix. Sans lieu, rien ne change. Les prix appartiennent au lieu : retirer ou changer de lieu les enlève de la commande
+// (les verres restent).
 //
 // La commande et le lieu se gardent sur le téléphone (localStorage) jusqu'à ce qu'on les efface ; rien n'est envoyé à la base de données, rien ne va dans les statistiques.
 // ============================================================
@@ -16,6 +18,7 @@ import { COLORS, SUBTYPE_LABELS, MENU_CATEGORIES, SERVING_MODE_LABELS } from "..
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PrimaryButton, EntityAvatar } from "./ui.jsx";
 import { CategoryPill } from "./PillTabs.jsx";
+import { NearbyVenueSuggestions } from "./NearbyVenueSuggestions.jsx";
 import {
   drinkTypeLabel,
   volumeUnit,
@@ -100,7 +103,107 @@ const textButtonStyle = { background: "none", border: "none", fontSize: "13px", 
 const cardStyle = { background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px" };
 const groupTitleStyle = { fontSize: "13px", fontWeight: 700, color: COLORS.inkSoft, margin: "16px 0 8px", display: "flex", alignItems: "center", gap: "8px" };
 
-// Le - et le + d'une ligne (la commande, et la carte d'un lieu).
+// Les lignes de la carte regroupées par produit : un même produit servi en plusieurs volumes n'occupe qu'un bloc, ses volumes en pastilles, du plus petit au plus
+// grand (volume vide en dernier). Comme dans BibaSolo : par fiche du produit ET par catégorie de la carte (« Gin » en Spiritueux et « Gin » en Shots restent deux blocs).
+function groupMenuItems(items) {
+  const groups = [];
+  const byKey = new Map();
+  for (const item of items) {
+    const key = `${categoryOf(item)}|${item.sourceDrinkId || item.name}`;
+    const existing = byKey.get(key);
+    if (existing) existing.variants.push(item);
+    else {
+      const group = { key, variants: [item] };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+  }
+  const volumeOf = (v) => (v.volumeCl > 0 ? v.volumeCl : null);
+  for (const g of groups) {
+    g.variants.sort((x, y) => {
+      const a = volumeOf(x);
+      const b = volumeOf(y);
+      if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+      return a - b;
+    });
+  }
+  return groups;
+}
+
+// Le bloc d'un produit de la carte, comme dans BibaRoom : le rond, le nom et le prix du volume choisi, puis les volumes en pastilles (une seule, pleine, quand il n'y a
+// qu'un volume), avec « − », la quantité commandée et « + ». Les pastilles ne changent que le volume (et le prix) ; le « + » ajoute un verre de ce volume.
+// Quand deux lignes ont le même volume (un fût et une bouteille), toutes les pastilles du produit disent aussi le mode de service.
+// Définie hors de l'écran : sinon React la remonte à chaque rendu et le volume choisi s'efface.
+function MenuProductBlock({ variants, lines, currency, onAdd, onRemove }) {
+  const [selectedId, setSelectedId] = useState(() => (variants.find((v) => v.isDefault) || variants[0]).id);
+  const selected = variants.find((v) => v.id === selectedId) || variants[0];
+  const key = menuLineKey(selected);
+  const count = lines.find((l) => l.key === key)?.qty || 0;
+  const price = priceOf(selected);
+  const sameVolumeTwice = new Set(variants.map((v) => v.volumeCl ?? "")).size < variants.length;
+  const pillText = (v) => {
+    const volume = v.volumeCl > 0 ? `${formatQuantity(v.volumeCl)} ${volumeUnit(v.type)}` : "–";
+    return sameVolumeTwice && SERVING_MODE_LABELS[v.servingMode] ? `${volume} · ${SERVING_MODE_LABELS[v.servingMode]}` : volume;
+  };
+  const pillStyle = (on) => ({
+    background: on ? COLORS.amber : "transparent",
+    color: on ? COLORS.paper : COLORS.inkSoft,
+    border: `1.5px solid ${on ? COLORS.amber : COLORS.inkSoft}`,
+    borderRadius: "999px",
+    padding: "2px 8px",
+    fontSize: "11.5px",
+    fontWeight: 700,
+  });
+  return (
+    <div
+      data-menu-block
+      style={{ background: count > 0 ? COLORS.surfaceAlt : COLORS.paperAlt, border: `2px solid ${count > 0 ? COLORS.amber : "transparent"}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}
+    >
+      <EntityAvatar photoUrl={selected.photoUrl} photoEmoji={selected.avatarEmoji} size={44} fallbackIcon="bottle" />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+          <span style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{selected.name}</span>
+          {price != null && (
+            <span data-block-price style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", color: COLORS.ink, flexShrink: 0 }}>{formatMoney(price, currency)}</span>
+          )}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginTop: "6px" }}>
+          <div role="group" aria-label="Volume" style={{ display: "flex", alignItems: "center", gap: "5px", flexWrap: "wrap", minWidth: 0 }}>
+            {variants.length > 1 ? (
+              variants.map((v) => (
+                <button key={v.id} type="button" data-volume-pill aria-pressed={v.id === selected.id} onClick={() => setSelectedId(v.id)} style={{ ...pillStyle(v.id === selected.id), cursor: "pointer" }}>
+                  {pillText(v)}
+                </button>
+              ))
+            ) : selected.volumeCl > 0 ? (
+              <span data-volume-pill style={pillStyle(true)}>{pillText(selected)}</span>
+            ) : null}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+            <button
+              onClick={() => onRemove(key)}
+              disabled={count === 0}
+              aria-label={`Retirer un verre : ${selected.name}`}
+              style={{ width: "28px", height: "28px", borderRadius: "8px", border: "none", background: count === 0 ? "transparent" : COLORS.paperAlt, color: COLORS.inkSoft, fontSize: "16px", cursor: count === 0 ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
+            >
+              −
+            </button>
+            <span data-menu-count style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", minWidth: "14px", textAlign: "center" }}>{count}</span>
+            <button
+              onClick={() => onAdd(selected)}
+              aria-label={`Ajouter un verre : ${selected.name}`}
+              style={{ width: "28px", height: "28px", borderRadius: "8px", border: "none", background: COLORS.amber, color: COLORS.paper, fontSize: "16px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
+            >
+              +
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Le - et le + d'une ligne de la commande.
 function Stepper({ name, onMinus, onPlus }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
@@ -129,9 +232,21 @@ export function BibaRoundScreen({ onBack }) {
   const [venueResults, setVenueResults] = useState([]);
   const [venueSearchedFor, setVenueSearchedFor] = useState("");
   const [activePill, setActivePill] = useState("all");
+  // La page affichée : la commande, ou la carte du lieu (sur sa page, pour ne pas prendre la place de la commande).
+  const [view, setView] = useState("order");
+  const rootRef = useRef(null);
+  const firstRender = useRef(true);
   const searchRef = useRef(null);
   const venueSearchRef = useRef(null);
-  const orderRef = useRef(null);
+
+  // Changer de page : on repart du haut.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    rootRef.current?.scrollIntoView({ block: "start" });
+  }, [view]);
 
   useEffect(() => {
     try {
@@ -242,6 +357,7 @@ export function BibaRoundScreen({ onBack }) {
     setVenueFull(null);
     setLines(withoutPrices);
     setActivePill("all");
+    setView("order");
   };
 
   const openVenueSearch = () => {
@@ -314,33 +430,9 @@ export function BibaRoundScreen({ onBack }) {
     if (ok) setLines([]);
   };
 
-  // Une ligne de la carte du lieu : le produit, son volume et son prix ; le + ajoute un verre, et la quantité déjà commandée se règle sur place.
-  const renderMenuRow = (d) => {
-    const key = menuLineKey(d);
-    const line = lines.find((l) => l.key === key);
-    const price = priceOf(d);
-    const detail = [d.volumeCl != null ? `${formatQuantity(d.volumeCl)} ${volumeUnit(d.type)}` : null, SERVING_MODE_LABELS[d.servingMode]].filter(Boolean).join(" · ");
-    return (
-      <div key={d.id} data-menu-item={d.id} style={{ ...cardStyle, padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}>
-        <EntityAvatar photoUrl={d.photoUrl} photoEmoji={d.avatarEmoji} size={36} fallbackIcon="bottle" />
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontWeight: 600, fontSize: "14px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</div>
-          {detail && <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px" }}>{detail}</div>}
-        </div>
-        {price != null && <span style={{ fontSize: "13px", color: COLORS.inkSoft, flexShrink: 0 }}>{formatMoney(price, currency)}</span>}
-        {line ? (
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-            <span data-menu-qty style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "16px", color: COLORS.amber, minWidth: "18px", textAlign: "right" }}>{line.qty}</span>
-            <Stepper name={d.name} onMinus={() => changeQty(key, -1)} onPlus={() => addMenuItem(d)} />
-          </div>
-        ) : (
-          <button onClick={() => addMenuItem(d)} aria-label={`Ajouter un verre : ${d.name}`} style={{ ...stepButtonStyle, background: COLORS.amber, color: COLORS.paper }}>
-            +
-          </button>
-        )}
-      </div>
-    );
-  };
+  // Les blocs produit de la carte : un par produit, ses volumes en pastilles.
+  const renderMenuBlocks = (items) =>
+    groupMenuItems(items).map((g) => <MenuProductBlock key={g.key} variants={g.variants} lines={lines} currency={currency} onAdd={addMenuItem} onRemove={(key) => changeQty(key, -1)} />);
 
   const groupHeader = (label) => (
     <div style={groupTitleStyle}>
@@ -349,11 +441,53 @@ export function BibaRoundScreen({ onBack }) {
     </div>
   );
 
-  const showMenu = !!venueFull && menuItems.length > 0 && !searching && !picked;
   const menuGroups = shownPill === "all" ? categoryPills : [shownPill];
+  const hasMenu = menuItems.length > 0;
+
+  // La carte du lieu, sur sa page : pastilles de catégories, puis un bloc par produit. Le bouton du bas ramène à la commande et en rappelle le total.
+  if (view === "menu" && venue && hasMenu) {
+    return (
+      <div ref={rootRef} data-testid="biba-round-menu-page" style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+        <PageHeader onBack={() => setView("order")} />
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", margin: "4px 0 2px 0", display: "flex", alignItems: "center", gap: "10px" }}>
+          <span style={{ width: "4px", height: "20px", background: COLORS.amber, borderRadius: "2px", display: "inline-block" }} />
+          Carte
+        </h1>
+        <p style={{ fontSize: "13px", color: COLORS.inkSoft, margin: "0 0 16px 0" }}>{venue.name}</p>
+        {categoryPills.length > 1 && (
+          <div style={{ display: "flex", flexWrap: "nowrap", gap: "8px", overflowX: "auto", padding: "2px 0 6px", scrollbarWidth: "none", msOverflowStyle: "none" }}>
+            {["all", ...categoryPills].map((key) => (
+              <CategoryPill key={key} label={key === "all" ? "Tous" : drinkTypeLabel(key)} active={key === shownPill} onClick={() => setActivePill(key)} />
+            ))}
+          </div>
+        )}
+        <div data-testid="biba-round-menu">
+          {menuGroups.map((cat) => (
+            <div key={cat}>
+              {shownPill === "all" && categoryPills.length > 1 && groupHeader(drinkTypeLabel(cat).toUpperCase())}
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: shownPill === "all" && categoryPills.length > 1 ? 0 : "8px" }}>
+                {renderMenuBlocks(menuItems.filter((d) => categoryOf(d) === cat))}
+              </div>
+            </div>
+          ))}
+        </div>
+        {lines.length > 0 && (
+          <button
+            data-testid="biba-round-to-order"
+            onClick={() => setView("order")}
+            style={{ position: "sticky", bottom: "14px", display: "block", margin: "18px auto 0", background: COLORS.amber, color: COLORS.paper, border: "none", borderRadius: "999px", padding: "10px 18px", fontWeight: 700, fontSize: "13.5px", cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.35)" }}
+          >
+            Commande ({total}){totalPrice != null ? ` · ${formatMoney(totalPrice, currency)}` : ""}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const nearbyHidden = venueResults.length > 0 || venueQuery.trim().length >= 2;
 
   return (
-    <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+    <div ref={rootRef} style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
       <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 18px 0" }}>
         <span style={{ width: "4px", height: "22px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
@@ -363,16 +497,22 @@ export function BibaRoundScreen({ onBack }) {
         </h1>
       </div>
 
-      {/* Le lieu, facultatif : un lien discret tant qu'il n'y en a pas, puis le lieu choisi avec sa croix. */}
+      {/* Le lieu, facultatif : un lien discret tant qu'il n'y en a pas, puis le lieu choisi, avec le bouton de sa carte et sa croix. */}
       <div data-testid="biba-round-venue" style={{ marginBottom: "12px" }}>
         {venue ? (
-          <div style={{ ...cardStyle, padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}>
+          <div style={{ ...cardStyle, padding: "8px 6px 8px 10px", display: "flex", alignItems: "center", gap: "10px" }}>
             <EntityAvatar photoUrl={venue.profilePhotoUrl} photoEmoji={venue.avatarEmoji} size={32} />
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontWeight: 700, fontSize: "14px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{venue.name}</div>
               {venue.city && <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "1px" }}>{venue.city}</div>}
             </div>
-            <button onClick={removeVenue} aria-label="Retirer le lieu" style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex" }}>
+            {hasMenu && (
+              <button data-testid="biba-round-open-menu" onClick={() => setView("menu")} style={{ ...textButtonStyle, color: COLORS.amber, display: "flex", alignItems: "center", gap: "2px", padding: "6px 2px", flexShrink: 0 }}>
+                Carte
+                <NavIcon name="chevron-right" size={14} color={COLORS.amber} />
+              </button>
+            )}
+            <button onClick={removeVenue} aria-label="Retirer le lieu" style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", flexShrink: 0 }}>
               <NavIcon name="x" size={16} color={COLORS.inkSoft} />
             </button>
           </div>
@@ -392,6 +532,10 @@ export function BibaRoundScreen({ onBack }) {
               <button onClick={closeVenueSearch} aria-label="Fermer la recherche de lieu" style={{ background: "none", border: "none", cursor: "pointer", padding: "2px", display: "flex" }}>
                 <NavIcon name="x" size={16} color={COLORS.inkSoft} />
               </button>
+            </div>
+            {/* Les lieux proches : la même suggestion que partout dans l'app (la position n'est demandée qu'à l'appui sur le bouton). Cachée, sans être démontée, pendant une recherche. */}
+            <div data-testid="biba-round-nearby" style={{ display: nearbyHidden ? "none" : "block", marginTop: "8px" }}>
+              <NearbyVenueSuggestions onPick={chooseVenue} selectedVenueId={null} />
             </div>
             {venueResults.length > 0 && (
               <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "8px" }}>
@@ -439,11 +583,11 @@ export function BibaRoundScreen({ onBack }) {
         />
       </div>
 
-      {/* Avec un lieu : d'abord les verres de sa carte qui correspondent (avec leur prix), puis ceux de BibAtlas. */}
+      {/* Avec un lieu : d'abord les produits de sa carte qui correspondent (avec leurs volumes et leurs prix), puis ceux de BibAtlas. */}
       {menuMatches.length > 0 && !picked && (
         <div data-testid="biba-round-menu-matches">
           {groupHeader("Carte")}
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>{menuMatches.map(renderMenuRow)}</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>{renderMenuBlocks(menuMatches)}</div>
         </div>
       )}
 
@@ -497,39 +641,8 @@ export function BibaRoundScreen({ onBack }) {
         </div>
       )}
 
-      {/* La carte du lieu, quand rien d'autre n'est en cours : pastilles de catégories, puis les verres. */}
-      {showMenu && (
-        <div data-testid="biba-round-menu" style={{ marginTop: "14px" }}>
-          {categoryPills.length > 1 && (
-            <div style={{ display: "flex", flexWrap: "nowrap", gap: "8px", overflowX: "auto", padding: "2px 0 6px", scrollbarWidth: "none", msOverflowStyle: "none" }}>
-              {["all", ...categoryPills].map((key) => (
-                <CategoryPill key={key} label={key === "all" ? "Tous" : drinkTypeLabel(key)} active={key === shownPill} onClick={() => setActivePill(key)} />
-              ))}
-            </div>
-          )}
-          {menuGroups.map((cat) => (
-            <div key={cat}>
-              {shownPill === "all" && categoryPills.length > 1 && groupHeader(drinkTypeLabel(cat).toUpperCase())}
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: shownPill === "all" && categoryPills.length > 1 ? 0 : "8px" }}>
-                {menuItems.filter((d) => categoryOf(d) === cat).map(renderMenuRow)}
-              </div>
-            </div>
-          ))}
-          {/* Sur une longue carte, la commande est loin en bas : ce raccourci y mène et rappelle le total. */}
-          {lines.length > 0 && (
-            <button
-              data-testid="biba-round-jump"
-              onClick={() => orderRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              style={{ position: "sticky", bottom: "14px", display: "block", margin: "16px auto 0", background: COLORS.amber, color: COLORS.paper, border: "none", borderRadius: "999px", padding: "10px 18px", fontWeight: 700, fontSize: "13.5px", cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.35)" }}
-            >
-              Commande ({total}){totalPrice != null ? ` · ${formatMoney(totalPrice, currency)}` : ""}
-            </button>
-          )}
-        </div>
-      )}
-
       {lines.length > 0 && (
-        <div ref={orderRef} data-testid="biba-round-order" style={{ marginTop: "22px", paddingTop: "14px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
+        <div data-testid="biba-round-order" style={{ marginTop: "22px", paddingTop: "14px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "8px" }}>
             <span style={{ fontSize: "13px", fontWeight: 700, color: COLORS.inkSoft }}>Commande ({total})</span>
             {totalPrice != null && (
