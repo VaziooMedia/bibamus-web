@@ -34,7 +34,8 @@ import {
   makeSearchMatcher,
   entityNames,
 } from "../utils.js";
-import { searchDrinks, searchVenues, loadVenuesByIds } from "../data/sharedDirectories.js";
+import { searchDrinks, searchVenues, loadVenuesByIds, loadGenericDrinks } from "../data/sharedDirectories.js";
+import genericIconUrl from "../assets/brand/generic-icon-green.svg";
 import { useTargetedDrinks } from "../hooks/useTargetedDrinks.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { notify } from "./MessageToast.jsx";
@@ -270,6 +271,9 @@ export function BibaRoundScreen({ onBack }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [searchedFor, setSearchedFor] = useState("");
+  // Mode « produits génériques seulement » : la même barre de recherche ne cherche plus que parmi eux (il n'y en a qu'une poignée, lus une fois).
+  const [genericOnly, setGenericOnly] = useState(false);
+  const [genericDrinks, setGenericDrinks] = useState(null);
   const [picked, setPicked] = useState(null);
   const [volume, setVolume] = useState("");
   // Le prix de l'ajout depuis BibAtlas, facultatif : un montant, en euros ou en jetons.
@@ -344,7 +348,7 @@ export function BibaRoundScreen({ onBack }) {
   // Même recherche que BibAtlas partout dans l'app : 350 ms après la dernière touche, deux lettres au moins.
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 2) {
+    if (q.length < 2 || genericOnly) {
       setResults([]);
       setSearchedFor("");
       return undefined;
@@ -361,7 +365,7 @@ export function BibaRoundScreen({ onBack }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, genericOnly]);
 
   // La recherche d'un lieu : même rythme, mêmes deux lettres.
   useEffect(() => {
@@ -404,6 +408,18 @@ export function BibaRoundScreen({ onBack }) {
   }, [menuItems, query, searching]);
 
   const currency = venue?.defaultCurrency;
+
+  useEffect(() => {
+    if (genericOnly && genericDrinks === null) loadGenericDrinks().then(setGenericDrinks);
+  }, [genericOnly, genericDrinks]);
+  // En mode génériques : la liste complète sans rien taper, puis filtrée au fil de la saisie (même règle de recherche que partout). La carte du lieu est mise de côté.
+  const genericList = useMemo(() => {
+    if (!genericOnly) return [];
+    const matches = makeSearchMatcher(query);
+    return (genericDrinks || []).filter((d) => matches(entityNames(d)));
+  }, [genericOnly, genericDrinks, query]);
+  const shownResults = genericOnly ? genericList : results;
+  const shownMenuMatches = genericOnly ? [] : menuMatches;
 
   const chooseVenue = (v) => {
     setVenue(lightVenue(v));
@@ -750,10 +766,22 @@ export function BibaRoundScreen({ onBack }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Rechercher dans BibAtlas"
-          placeholder="Rechercher dans BibAtlas"
+          aria-label={genericOnly ? "Rechercher parmi les génériques" : "Rechercher dans BibAtlas"}
+          placeholder={genericOnly ? "Rechercher parmi les génériques" : "Rechercher dans BibAtlas"}
           style={{ flex: 1, minWidth: 0, border: "none", background: "none", color: COLORS.ink, fontSize: "14px", outline: "none" }}
         />
+        <button
+          onClick={() => {
+            setGenericOnly((g) => !g);
+            setTimeout(() => searchRef.current?.focus(), 0);
+          }}
+          aria-label="Produits génériques seulement"
+          aria-pressed={genericOnly}
+          data-testid="biba-round-generic-toggle"
+          style={{ background: "none", border: "none", cursor: "pointer", padding: "3px", display: "flex", flexShrink: 0, borderRadius: "8px", boxShadow: genericOnly ? `0 0 0 2px ${COLORS.amber}` : "none", opacity: genericOnly ? 1 : 0.5 }}
+        >
+          <img src={genericIconUrl} alt="" style={{ height: "20px", width: "auto", display: "block" }} />
+        </button>
         {favorites.length > 0 && (
           <button onClick={openFavorites} aria-label="Favoris" data-testid="biba-round-open-favorites" style={{ background: "none", border: "none", cursor: "pointer", padding: "2px", display: "flex", flexShrink: 0 }}>
             <NavIcon name="star" size={20} color={COLORS.amber} filled />
@@ -762,18 +790,18 @@ export function BibaRoundScreen({ onBack }) {
       </div>
 
       {/* Avec un lieu : d'abord les produits de sa carte qui correspondent (avec leurs volumes et leurs prix), puis ceux de BibAtlas. */}
-      {menuMatches.length > 0 && !picked && (
+      {shownMenuMatches.length > 0 && !picked && (
         <div data-testid="biba-round-menu-matches">
           {groupHeader("Carte")}
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>{renderMenuBlocks(menuMatches)}</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>{renderMenuBlocks(shownMenuMatches)}</div>
         </div>
       )}
 
-      {results.length > 0 && !picked && (
+      {shownResults.length > 0 && !picked && (
         <div>
-          {menuMatches.length > 0 && groupHeader("BibAtlas")}
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: menuMatches.length > 0 ? 0 : "8px" }}>
-            {results.map((d) => (
+          {shownMenuMatches.length > 0 && groupHeader("BibAtlas")}
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: shownMenuMatches.length > 0 ? 0 : "8px" }}>
+            {shownResults.map((d) => (
               <button
                 key={d.id}
                 onClick={() => pick(d)}
@@ -789,8 +817,11 @@ export function BibaRoundScreen({ onBack }) {
         </div>
       )}
 
-      {!picked && searchedFor === query.trim() && searching && results.length === 0 && menuMatches.length === 0 && (
+      {!genericOnly && !picked && searchedFor === query.trim() && searching && results.length === 0 && menuMatches.length === 0 && (
         <p data-testid="biba-round-empty" style={{ fontSize: "13px", color: COLORS.inkSoft, margin: "12px 2px 0" }}>Aucune boisson trouvée.</p>
+      )}
+      {genericOnly && !picked && genericDrinks !== null && genericList.length === 0 && (
+        <p data-testid="biba-round-empty" style={{ fontSize: "13px", color: COLORS.inkSoft, margin: "12px 2px 0" }}>Aucun produit générique trouvé.</p>
       )}
 
       {picked && (
