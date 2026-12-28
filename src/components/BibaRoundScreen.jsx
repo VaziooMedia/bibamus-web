@@ -460,6 +460,8 @@ export function BibaRoundScreen({ onBack }) {
     setQuery("");
     setResults([]);
     setSearchedFor("");
+    // Après l'ajout d'un produit, on revient à la commande : le mode « génériques seulement » se désactive (Mehdi, 2026-12-29).
+    setGenericOnly(false);
   };
 
   const addPicked = () => {
@@ -766,8 +768,8 @@ export function BibaRoundScreen({ onBack }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label={genericOnly ? "Rechercher parmi les génériques" : "Rechercher dans BibAtlas"}
-          placeholder={genericOnly ? "Rechercher parmi les génériques" : "Rechercher dans BibAtlas"}
+          aria-label={genericOnly ? "Rechercher un générique" : "Rechercher dans BibAtlas"}
+          placeholder={genericOnly ? "Rechercher un générique" : "Rechercher dans BibAtlas"}
           style={{ flex: 1, minWidth: 0, border: "none", background: "none", color: COLORS.ink, fontSize: "14px", outline: "none" }}
         />
         <button
