@@ -45,6 +45,12 @@ export function usePersistedToggle(eventId, key, defaultValue) {
 import { MoneyAmount, PrimaryButton } from "./ui.jsx";
 import { formatMoney, nextId, genderAgree } from "../utils.js";
 import { loadSalon, saveSalon, generateRoomCode } from "../data/salons.js";
+
+// Montant en euros : le sigle « € » est plus petit que le nombre (règle générale des prix) ; il garde la couleur du texte.
+const euroNumber = (value) => formatMoney(value, "euro").replace(" €", "");
+function SmallEuro() {
+  return <span style={{ fontSize: "0.7em", fontWeight: 600, opacity: 0.8 }}> €</span>;
+}
 import { QRCodeSVG } from "./QRCodeSVG.jsx";
 
 export function PotCard({ event, updateEvent, myName }) {
@@ -102,7 +108,7 @@ export function PotCard({ event, updateEvent, myName }) {
           </span>
         ) : (
           <>
-            {formatMoney(potTotal, unit)} versés · {formatMoney(spent, unit)} dépensés{event.tip > 0 && ` · ${formatMoney(event.tip, unit)} de pourboire`}
+            {euroNumber(potTotal)}<SmallEuro /> versés · {euroNumber(spent)}<SmallEuro /> dépensés{event.tip > 0 && (<> · {euroNumber(event.tip)}<SmallEuro /> de pourboire</>)}
           </>
         )}
       </div>
@@ -1136,8 +1142,8 @@ export function SplitBillCard({ event, updateEvent }) {
                         textAlign: "center",
                       }}
                     >
-                      <div style={{ fontWeight: 700, fontSize: "13.5px" }}>{formatMoney(p.share, "euro")}/pers.</div>
-                      <div style={{ fontSize: "10.5px", opacity: 0.75 }}>+{formatMoney(p.tip, "euro")} au total</div>
+                      <div style={{ fontWeight: 700, fontSize: "13.5px" }}>{euroNumber(p.share)}<SmallEuro />/pers.</div>
+                      <div style={{ fontSize: "10.5px", opacity: 0.75 }}>+{euroNumber(p.tip)}<SmallEuro /> au total</div>
                     </button>
                   );
                 })}

@@ -1019,7 +1019,7 @@ export function EventDashboardScreen({ event, venue, onNewRound, onServeHomeDrin
           <>
           {event.jetonUnitValue > 0 && (
             <div style={{ position: "absolute", bottom: "10px", right: "14px", fontSize: "11px", fontWeight: 700, color: COLORS.inkSoft, fontFamily: "'Urbanist', sans-serif" }}>
-              {formatEuroTrim(event.jetonUnitValue)} / jeton
+              {formatEuroTrim(event.jetonUnitValue).replace(" €", "")}<span style={{ fontSize: "0.7em", fontWeight: 600 }}> €</span> / jeton
             </div>
           )}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", flexWrap: "wrap", marginTop: "10px" }}>
