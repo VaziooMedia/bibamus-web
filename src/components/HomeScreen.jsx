@@ -69,6 +69,7 @@ export function HomeScreen({
   goToBibaClubs,
   goToBibaCal,
   goToBibaFlash,
+  goToBibaRound,
   flashSeenAt,
   flashCategories,
   goToBibaPulse,
@@ -562,6 +563,7 @@ export function HomeScreen({
           { key: "meet", name: "Meet", subtitle: "Découvrir et rencontrer des Bibax", onClick: goToBibaMeet },
           { key: "care", name: "Care", subtitle: "Suivi santé" },
           { key: "flash", name: "Flash", subtitle: "Infos et anecdotes en bref", onClick: goToBibaFlash },
+          { key: "round", name: "Round", subtitle: "Commande rapide d'une tournée", onClick: goToBibaRound },
         ]
           .filter((t) => homeTiles.status[t.key] !== "hidden")
           .sort((a, b) => homeTiles.order.indexOf(a.key) - homeTiles.order.indexOf(b.key));

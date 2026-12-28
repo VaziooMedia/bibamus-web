@@ -9,11 +9,11 @@ import { supabase } from "../supabaseClient.js";
    Tant que la lecture n'a pas répondu, ou si elle échoue (table absente, réseau), l'accueil garde le dernier état connu de cet appareil, sinon
    l'état d'origine ci-dessous (celui d'avant la table) : jamais de message d'erreur pour la personne. */
 
-export const HOME_TILE_KEYS = ["club", "cal", "play", "meet", "care", "flash"];
+export const HOME_TILE_KEYS = ["club", "cal", "play", "meet", "care", "flash", "round"];
 
 // Réglage d'origine (celui de l'accueil avant la table `home_tiles`) : état de chaque bouton, ordre de la grille, aucun sous-titre personnalisé.
 export const HOME_TILE_DEFAULTS = {
-  status: { club: "active", cal: "soon", play: "soon", meet: "soon", care: "soon", flash: "soon" },
+  status: { club: "active", cal: "soon", play: "soon", meet: "soon", care: "soon", flash: "soon", round: "hidden" },
   order: [...HOME_TILE_KEYS],
   subtitles: {},
 };
