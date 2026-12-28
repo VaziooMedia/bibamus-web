@@ -591,6 +591,7 @@ export function BibaRoundScreen({ onBack }) {
                     {price != null && <span data-favorite-price style={{ fontWeight: 700, color: COLORS.ink }}>{formatMoney(price, currency)}</span>}
                   </div>
                 </div>
+                <span aria-hidden="true" data-favorite-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
                   <button
                     onClick={() => changeQty(favoriteLineKey(f), -1)}
