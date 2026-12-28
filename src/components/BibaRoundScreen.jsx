@@ -584,16 +584,6 @@ export function BibaRoundScreen({ onBack }) {
                 data-favorite-row={f.key}
                 style={{ background: count > 0 ? COLORS.surfaceAlt : COLORS.paperAlt, border: `2px solid ${count > 0 ? COLORS.amber : "transparent"}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}
               >
-                <button
-                  onClick={() => toggleFavorite(f)}
-                  aria-label={isFavorite ? `Retirer des favoris : ${f.name}` : `Remettre en favori : ${f.name}`}
-                  aria-pressed={isFavorite}
-                  data-favorite-star={isFavorite ? "on" : "off"}
-                  style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", display: "flex", flexShrink: 0 }}
-                >
-                  <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
-                </button>
-                <span aria-hidden="true" data-favorite-star-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
                 <EntityAvatar photoUrl={f.photoUrl} photoEmoji={f.avatarEmoji} size={44} fallbackIcon="bottle" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{f.name}</div>
@@ -604,10 +594,23 @@ export function BibaRoundScreen({ onBack }) {
                 </div>
                 <span aria-hidden="true" data-favorite-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
                 <button
+                  onClick={() => toggleFavorite(f)}
+                  aria-label={isFavorite ? `Retirer des favoris : ${f.name}` : `Remettre en favori : ${f.name}`}
+                  aria-pressed={isFavorite}
+                  data-favorite-star={isFavorite ? "on" : "off"}
+                  style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", display: "flex", flexShrink: 0 }}
+                >
+                  <NavIcon name="star" size={20} color={COLORS.amber} filled={isFavorite} />
+                </button>
+                <span aria-hidden="true" data-favorite-star-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
+                {/* Déjà dans la commande : le « + » est grisé (la quantité se règle dans la commande). */}
+                <button
                   onClick={() => addFavorite(f)}
+                  disabled={count > 0}
                   aria-label={`Ajouter un verre : ${f.name}`}
                   data-favorite-add
-                  style={{ width: "32px", height: "32px", borderRadius: "50%", border: "none", background: COLORS.amber, color: COLORS.paper, fontSize: "20px", fontWeight: 700, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0 }}
+                  data-favorite-in-order={count > 0 ? "yes" : "no"}
+                  style={{ width: "32px", height: "32px", borderRadius: "50%", border: "none", background: count > 0 ? COLORS.paperAlt : COLORS.amber, color: count > 0 ? COLORS.inkSoft : COLORS.paper, opacity: count > 0 ? 0.6 : 1, fontSize: "20px", fontWeight: 700, lineHeight: 1, cursor: count > 0 ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0 }}
                 >
                   +
                 </button>
