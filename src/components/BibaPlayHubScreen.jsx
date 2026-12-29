@@ -9,8 +9,9 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import bibaplayIconUrl from "../assets/brand/bibaplay.svg";
 import predictIconUrl from "../assets/brand/predict.svg";
+import { CoinFaceDisc } from "./CoinFlipScreen.jsx";
 
-export function BibaPlayHubScreen({ onBack, onSelectPredict }) {
+export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
@@ -54,6 +55,28 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict }) {
         <div>
           <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>Predict</div>
           <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>Pronostics sportifs entre amis, sans argent réel</div>
+        </div>
+      </button>
+
+      <button
+        onClick={onSelectCoin}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          background: COLORS.surface,
+          border: `2px solid ${COLORS.paperAlt}`,
+          borderRadius: "12px",
+          padding: "16px",
+          marginBottom: "12px",
+          cursor: "pointer",
+          textAlign: "left",
+        }}
+      >
+        <CoinFaceDisc side="face" size={24} />
+        <div>
+          <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>Pile ou face</div>
+          <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>Lance une pièce, le hasard décide</div>
         </div>
       </button>
 

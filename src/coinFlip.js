@@ -1,0 +1,32 @@
+// ============================================================
+// Pile ou face (BibaPlay) : le tirage au hasard de la pièce.
+// Le tirage se fait dans le navigateur, avec le générateur sécurisé du système (crypto.getRandomValues)
+// quand il existe, sinon Math.random. Un seul bit, donc pile et face sont exactement équiprobables.
+// Le résultat est décidé AVANT l'animation : l'animation s'arrange pour atterrir sur ce résultat.
+// ============================================================
+
+// « face » : le B de Bibamus (la face visible au repos). « pile » : la bouteille et ses éclats (Mehdi, 2026-12-29, 16:57 : « Face = B »).
+export const COIN_SIDES = ["face", "pile"];
+export const COIN_LABELS = { pile: "Pile", face: "Face" };
+
+export function randomBit() {
+  const c = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+  if (c && typeof c.getRandomValues === "function") {
+    const a = new Uint8Array(1);
+    c.getRandomValues(a);
+    return a[0] & 1;
+  }
+  return Math.random() < 0.5 ? 0 : 1;
+}
+
+export function flipCoin() {
+  return COIN_SIDES[randomBit()];
+}
+
+// Nombre de demi-tours à faire pour partir de la face `from` et atterrir sur la face `to` (toujours un nombre pair pour la même face,
+// impair pour l'autre) : entre `min` et `min + 4`, au hasard (l'aspect seulement ; le résultat est déjà décidé).
+export function halfTurnsFor(from, to, min = 8) {
+  let k = min + Math.floor(Math.random() * 5);
+  if ((k % 2 === 0) !== (from === to)) k += 1;
+  return k;
+}
