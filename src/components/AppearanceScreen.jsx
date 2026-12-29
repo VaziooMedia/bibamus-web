@@ -77,22 +77,17 @@ export function AppearanceScreen({ onBack, goToAppIcon }) {
   );
 }
 
-// Page « Icône de l'app » : les quatre icônes du bureau, le ✓ sur celle choisie ; le choix s'applique tout de suite (pas de bouton « Enregistrer »).
+// Page « Icône de l'app » : les quatre icônes du bureau, sans texte, le ✓ sur celle choisie ; le choix s'applique tout de suite (pas de bouton « Enregistrer »).
 export function AppIconScreen({ onBack }) {
   const [icon, setIcon] = React.useState(getAppIcon);
   return (
     <ChoiceScreen
       icon={<NavIcon name="bibamus-monogram" size={22} color={COLORS.amber} />}
       title="Icône de l'app"
-      description="L'icône de ton bureau change quand tu ajoutes de nouveau Bibamus à ton écran d'accueil."
       options={APP_ICONS.map((o) => ({
         key: o.id,
-        label: (
-          <>
-            <img src={appIconUrl(o.id, 192)} alt="" data-app-icon={o.id} style={{ width: "44px", height: "44px", borderRadius: "8px", boxShadow: `0 0 0 1px ${COLORS.paperAlt}`, display: "block", marginRight: "6px" }} />
-            {o.label}
-          </>
-        ),
+        // Seulement l'icône, sans texte à côté (Mehdi, 2026-12-29, 16:27 : « pas besoin des textes à côté. L'icône suffit ») ; le nom reste dans le texte alternatif de l'image, pour les lecteurs d'écran.
+        label: <img src={appIconUrl(o.id, 192)} alt={o.label} data-app-icon={o.id} style={{ width: "44px", height: "44px", borderRadius: "8px", boxShadow: `0 0 0 1px ${COLORS.paperAlt}`, display: "block" }} />,
       }))}
       value={icon}
       onChange={(id) => {
