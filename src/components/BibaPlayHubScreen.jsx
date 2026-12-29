@@ -73,7 +73,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin }) {
           textAlign: "left",
         }}
       >
-        <CoinFaceDisc side="pile" size={24} />
+        <CoinFaceDisc side="face" size={24} />
         <div>
           <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>Pile ou face</div>
           <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>Lance une pièce, le hasard décide</div>
