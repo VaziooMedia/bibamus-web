@@ -377,10 +377,11 @@ export function BibaRoundScreen({ onBack, bibros = [], onTicketOpenChange = null
   const [activePill, setActivePill] = useState("all");
   // La page affichée : la commande, la carte du lieu, les favoris ou le ticket (chacune sur sa page, pour ne pas prendre la place de la commande).
   const [view, setView] = useState("order");
-  // Sur la page « Ticket », la barre d'accès rapide du bas disparaît (demande de Mehdi, 2026-12-29, 14:46) : on le signale à l'application, et on remet « faux » en quittant la page ou l'écran.
+  // Sur la page « Ticket », la barre d'accès rapide du bas disparaît (demande de Mehdi, 2026-12-29, 14:46), et aussi sur le choix « Envoyer à » ouvert depuis le ticket (« 1 - Oui », 14:56) :
+  // on le signale à l'application, et on remet « faux » en quittant la page ou l'écran.
   useEffect(() => {
     if (!onTicketOpenChange) return undefined;
-    onTicketOpenChange(view === "ticket");
+    onTicketOpenChange(view === "ticket" || view === "send");
     return () => onTicketOpenChange(false);
   }, [view, onTicketOpenChange]);
   // Les favoris, et ceux qu'affiche la page « Favoris » : ceux d'à l'ouverture de la page, pour qu'une étoile retirée par erreur se remette sans que la ligne disparaisse.
