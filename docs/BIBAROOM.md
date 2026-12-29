@@ -166,10 +166,10 @@ Ce que fait le cadre vert « Total comptoir » du ticket (`RoundTicketScreen.jsx
 - **Rien d'autre n'a changé** : titre, « Qui offre cette tournée ? », « Détail par participant », case « Je mets cette tournée sur ma note », pourboire, « TOTAL (note + pourboire) », « Tournée payée », « Retour à la session ».
 
 Choix de Claude, **à valider par Mehdi** :
-- (bb1) **[à valider]** **Ce qui entre dans la bande du bas** : tout le bloc de paiement (le champ du montant et les lignes d'aide y compris), pour qu'il ne soit pas coupé en deux ; la bande est donc plus haute en euros (environ 100 px avec les lignes d'aide) qu'en jetons (environ 52 px).
-- (bb2) **[à valider]** **Même bleu et même découpe que sur BibaRound** (`surfaceAlt`, déjà validé par Mehdi à 15:57 : « 2 - ça me va »).
-- (bb3) **[à valider]** **Les distances autour des produits ne bougent pas** (16 px et 18 px) et **l'espace entre produits reste 5 px** : Mehdi n'a demandé que la bande de couleur.
-- (bb4) **[à valider]** **Rien dans « Détail par participant »** (cadre replié, pas une bande « Total comptoir »).
+- (bb1) **[validé : « 1 - ça me va »]** **Ce qui entre dans la bande du bas** : tout le bloc de paiement (le champ du montant et les lignes d'aide y compris), pour qu'il ne soit pas coupé en deux ; la bande est donc plus haute en euros (environ 100 px avec les lignes d'aide) qu'en jetons (environ 52 px).
+- (bb2) **[non discuté, laissé tel quel]** **Même bleu et même découpe que sur BibaRound** (`surfaceAlt`, déjà validé par Mehdi à 15:57 : « 2 - ça me va »).
+- (bb3) **[non discuté, laissé tel quel]** **Les distances autour des produits ne bougent pas** (16 px et 18 px) et **l'espace entre produits reste 5 px** : Mehdi n'a demandé que la bande de couleur.
+- (bb4) **[non discuté, laissé tel quel]** **Rien dans « Détail par participant »** (cadre replié, pas une bande « Total comptoir »).
 
 **Simulation (2026-12-29, 16:20) : 45 contrôles** (écran de ticket fictif avec le style global de l'app : en euros à 390 px, en 320 px avec des noms longs, avec un prix non défini, avec « Offert par la maison » et en jetons ; bande du haut et bande du bas à (30, 51, 80), pleine largeur du cadre, collées en haut et en bas, produits sur le fond normal à 16 px et 18 px des bandes, 5 px entre produits, coins arrondis de 12 px, aucun débordement, le champ de montant reste dans la bande et accepte une saisie, la flèche du haut ajoute 0,10 et celle du bas le retire ; aucune erreur de page) ; **toutes les anciennes sondes du ticket de BibaRoom (37) et de la barre du bas (18) passent toujours**. **J'ai regardé les captures** (euros, jetons, étroit, prix non défini, offert). Build OK. Pas essayé sur un vrai téléphone.
 
