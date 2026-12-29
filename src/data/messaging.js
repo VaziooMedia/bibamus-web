@@ -274,6 +274,8 @@ function rowToMessage(row) {
     senderId: row.sender_id,
     body: row.body,
     mediaUrl: row.media_url,
+    // Une donnée jointe au message (aujourd'hui : une commande BibaRound), ou null pour un message ordinaire.
+    payload: row.payload || null,
     createdAt: row.created_at,
     deletedAt: row.deleted_at,
   };
@@ -304,7 +306,8 @@ async function notifyNewMessage(conversationId, preview) {
   }
 }
 
-export async function sendMessage(conversationId, body, mediaUrl = null) {
+// `payload` : une donnée jointe au message (la commande BibaRound envoyée à un Bibax). Le texte reste lisible seul : c'est lui que montrent l'aperçu de la liste et la notification.
+export async function sendMessage(conversationId, body, mediaUrl = null, payload = null) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -315,7 +318,7 @@ export async function sendMessage(conversationId, body, mediaUrl = null) {
 
   const { data, error } = await supabase
     .from("messages")
-    .insert({ conversation_id: conversationId, sender_id: user.id, body: text || null, media_url: mediaUrl })
+    .insert({ conversation_id: conversationId, sender_id: user.id, body: text || null, media_url: mediaUrl, ...(payload ? { payload } : {}) })
     .select()
     .single();
 

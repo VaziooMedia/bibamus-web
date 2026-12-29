@@ -1490,6 +1490,12 @@ export default function App() {
       if ("serviceWorker" in navigator) navigator.serviceWorker.removeEventListener("message", onSwMessage);
     };
   }, [pushReady]);
+  // « Ouvrir dans BibaRound » sur une commande reçue dans une conversation de BibaPing : la commande est déjà posée sur le téléphone (voir bibaRoundOrder.js), il reste à ouvrir BibaRound.
+  useEffect(() => {
+    const openBibaRound = () => setScreen("bibaRound");
+    window.addEventListener("biba-round:open", openBibaRound);
+    return () => window.removeEventListener("biba-round:open", openBibaRound);
+  }, []);
   // BibaRoom créé depuis la fiche d'un événement privé (SQL 32, décidé par Mehdi le 2026-12-25) : { eventId, prefill } tant que l'écran de création pré-rempli est ouvert, sinon null.
   const [roomForEvent, setRoomForEvent] = useState(null);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
@@ -3094,7 +3100,7 @@ export default function App() {
                 }}
               />
             )}
-            {screen === "bibaRound" && <BibaRoundScreen onBack={() => setScreen("home")} />}
+            {screen === "bibaRound" && <BibaRoundScreen bibros={bibros} onBack={() => setScreen("home")} />}
             {screen === "bibaFlash" && (
               <BibaFlashScreen
                 seenAt={profile.flashSeenAt}

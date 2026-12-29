@@ -18,7 +18,7 @@ import { makeSearchMatcher } from "../utils.js";
 const fullNameOf = (b) => [b.firstName || b.name, b.lastName].filter(Boolean).join(" ") || "Bibax";
 
 // `onPick(bibax)` renvoie une promesse : null si la discussion s'est ouverte, sinon le texte de l'erreur.
-export function NewConversationScreen({ bibros = [], onPick, onBack }) {
+export function NewConversationScreen({ bibros = [], onPick, onBack, title = "Nouveau message" }) {
   const [query, setQuery] = useState("");
   const [openingCode, setOpeningCode] = useState(null);
   const [error, setError] = useState("");
@@ -44,10 +44,10 @@ export function NewConversationScreen({ bibros = [], onPick, onBack }) {
     setError("");
     setOpeningCode(b.code);
     const failure = await onPick(b);
-    // En cas de succès, BibaPing remplace cet écran : rien d'autre à faire ici.
-    if (failure) {
+    // En cas de succès (null), l'écran qui l'a ouvert le remplace : rien d'autre à faire ici. Un texte = l'erreur à montrer ; « faux » = on a renoncé, le choix reste ouvert.
+    if (failure !== null) {
       setOpeningCode(null);
-      setError(failure);
+      if (failure) setError(failure);
     }
   };
 
@@ -58,7 +58,7 @@ export function NewConversationScreen({ bibros = [], onPick, onBack }) {
       <PageHeader onBack={onBack} />
       <div style={{ display: "flex", alignItems: "center", gap: "8px", margin: "4px 0 18px 0" }}>
         <span style={{ width: "4px", height: "20px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "24px", margin: 0, lineHeight: 1, color: COLORS.ink }}>Nouveau message</h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "24px", margin: 0, lineHeight: 1, color: COLORS.ink }}>{title}</h1>
       </div>
 
       <div
@@ -99,7 +99,7 @@ export function NewConversationScreen({ bibros = [], onPick, onBack }) {
         </button>
       </div>
 
-      {error && <p style={{ fontSize: "12.5px", color: COLORS.wine, textAlign: "center", margin: "0 0 12px" }}>{error}</p>}
+      {error && <p style={{ fontSize: "12.5px", color: COLORS.wine, textAlign: "center", margin: "0 0 12px", whiteSpace: "pre-line" }}>{error}</p>}
 
       {sortedBibros.length === 0 ? (
         <p style={emptyText}>Tu n'as pas encore de Bibax à qui écrire.</p>

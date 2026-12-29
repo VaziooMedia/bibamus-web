@@ -27,6 +27,8 @@ import {
 } from "../data/messaging.js";
 import bibaPingIconUrl from "../assets/brand/bibaping.svg";
 import { notify } from "./MessageToast.jsx";
+import { BibaRoundOrderCard } from "./BibaRoundOrderCard.jsx";
+import { parseOrderPayload, openOrderInBibaRound } from "../bibaRoundOrder.js";
 
 const PAGE_SIZE = 40;
 
@@ -332,6 +334,8 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
               const previous = index > 0 ? visible[index - 1] : null;
               const newDay = !previous || new Date(previous.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
               const sender = profilesById[m.senderId];
+              // Une commande BibaRound (envoyée depuis le ticket) : la bulle montre la commande, pas le texte qui l'accompagne.
+              const order = m.payload ? parseOrderPayload(m.payload) : null;
               const showSender = isGroup && !mine && (!previous || previous.senderId !== m.senderId);
               return (
                 <React.Fragment key={m.id}>
@@ -405,7 +409,7 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
                           }}
                         />
                       )}
-                      {m.body}
+                      {order ? <BibaRoundOrderCard order={order} mine={mine} onOpen={() => openOrderInBibaRound(order)} /> : m.body}
                     </div>
                     {(reactions[m.id] || []).length > 0 && (
                       <span style={{ display: "flex", flexWrap: "wrap", gap: "4px", margin: "3px 4px 0" }}>
