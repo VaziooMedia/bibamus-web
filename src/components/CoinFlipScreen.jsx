@@ -1,5 +1,5 @@
 // ============================================================
-// Pile ou face (BibaPlay) : une pièce que l'on touche pour la lancer.
+// The Coin Flip (BibaPlay ; d'abord nommé « Pile ou face ») : une pièce que l'on touche pour la lancer.
 // Face : le « B » de Bibamus. Pile : la bouteille et ses éclats.
 // Le résultat est tiré au hasard (voir coinFlip.js) puis la pièce, en 3D, s'envole, tourne et retombe sur ce résultat.
 // ============================================================
@@ -168,7 +168,7 @@ export function CoinFlipScreen({ onBack }) {
         >
           <CoinFaceDisc side="face" size={28} />
         </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>Pile ou face</h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>The Coin Flip</h1>
       </div>
 
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "380px" }}>

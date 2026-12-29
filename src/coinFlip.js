@@ -1,5 +1,5 @@
 // ============================================================
-// Pile ou face (BibaPlay) : le tirage au hasard de la pièce.
+// The Coin Flip (BibaPlay) : le tirage au hasard de la pièce.
 // Le tirage se fait dans le navigateur, avec le générateur sécurisé du système (crypto.getRandomValues)
 // quand il existe, sinon Math.random. Un seul bit, donc pile et face sont exactement équiprobables.
 // Le résultat est décidé AVANT l'animation : l'animation s'arrange pour atterrir sur ce résultat.
