@@ -198,15 +198,17 @@ export function RoundTicketScreen({ event, venue = null, draftFriends, draftOrde
           </div>
         )}
 
-          <div style={{ border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "14px 16px", marginBottom: "12px" }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "16px" }}>
+          {/* Les deux bandes sur fond plus clair, comme sur le ticket de BibaRound (Mehdi, 2026-12-29, 16:08 : « appliquer aussi la bande de couleur différente sur le ticket de BibaRoom ») :
+              « TOTAL COMPTOIR × n » en haut, « À payer » (ou « Offert ») en bas ; les produits restent sur le fond normal entre les deux, aux mêmes distances qu'avant (16 px sous la bande du haut, 18 px au-dessus de celle du bas). */}
+          <div data-ticket-frame style={{ border: `2px solid ${COLORS.amber}`, borderRadius: "12px", overflow: "hidden", marginBottom: "12px" }}>
+            <div data-ticket-head style={{ display: "flex", alignItems: "baseline", gap: "8px", padding: "12px 16px", background: COLORS.surfaceAlt }}>
               <div style={{ flex: 1, fontSize: "13px", fontWeight: 700, opacity: 0.8 }}>TOTAL COMPTOIR</div>
               <div style={{ width: "28px", textAlign: "center", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", color: COLORS.amber, flexShrink: 0 }}>
                 × {draftOrders.length}
               </div>
               <div style={{ width: "58px", flexShrink: 0 }} />
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "5px", marginBottom: "18px" }}>
+            <div data-ticket-lines style={{ display: "flex", flexDirection: "column", gap: "5px", padding: "16px 16px 18px" }}>
               {Object.entries(tally).map(([id, n]) => {
                 const undefinedPrice = undefinedDrinkIds.has(id);
                 return (
@@ -235,81 +237,83 @@ export function RoundTicketScreen({ event, venue = null, draftFriends, draftOrde
               })}
             </div>
 
-            {isEuro && (
-              <>
-                {offeredByType ? (
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", color: COLORS.amber }}>Offert</span>
-                    <span style={{ fontSize: "13px", opacity: 0.65 }}>Rien à payer</span>
-                  </div>
-                ) : (
-                  <>
+            <div data-ticket-pay style={{ padding: "10px 16px 12px", background: COLORS.surfaceAlt }}>
+              {isEuro && (
+                <>
+                  {offeredByType ? (
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", color: hasUndefinedPrice ? COLORS.alert : COLORS.amber }}>À payer</span>
-                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.10"
-                          value={amount}
-                          onChange={(e) => setAmount(e.target.value)}
-                          placeholder="0.00"
-                          style={{
-                            width: "95px",
-                            padding: "8px 10px",
-                            borderRadius: "8px",
-                            border: `2px solid ${hasUndefinedPrice ? COLORS.alert : COLORS.chalkWhite + "40"}`,
-                            background: COLORS.chalkBg,
-                            color: hasUndefinedPrice ? COLORS.alert : COLORS.chalkWhite,
-                            fontSize: "18px",
-                            fontFamily: "'Urbanist', sans-serif",
-                            fontWeight: 800,
-                            textAlign: "right",
-                            outline: "none",
-                          }}
-                        />
-                        <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
-                          <button
-                            onClick={() => setAmount(((parseFloat(amount) || 0) + 0.1).toFixed(2))}
-                            style={{ width: "22px", height: "17px", borderRadius: "5px", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
-                          >
-                            <span style={{ display: "inline-flex", transform: "rotate(90deg)" }}>
-                              <NavIcon name="back-triangle" size={9} color={COLORS.paper} />
-                            </span>
-                          </button>
-                          <button
-                            onClick={() => setAmount(Math.max(0, (parseFloat(amount) || 0) - 0.1).toFixed(2))}
-                            style={{ width: "22px", height: "17px", borderRadius: "5px", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
-                          >
-                            <span style={{ display: "inline-flex", transform: "rotate(-90deg)" }}>
-                              <NavIcon name="back-triangle" size={9} color={COLORS.paper} />
-                            </span>
-                          </button>
+                      <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", color: COLORS.amber }}>Offert</span>
+                      <span style={{ fontSize: "13px", opacity: 0.65 }}>Rien à payer</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", color: hasUndefinedPrice ? COLORS.alert : COLORS.amber }}>À payer</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.10"
+                            value={amount}
+                            onChange={(e) => setAmount(e.target.value)}
+                            placeholder="0.00"
+                            style={{
+                              width: "95px",
+                              padding: "8px 10px",
+                              borderRadius: "8px",
+                              border: `2px solid ${hasUndefinedPrice ? COLORS.alert : COLORS.chalkWhite + "40"}`,
+                              background: COLORS.chalkBg,
+                              color: hasUndefinedPrice ? COLORS.alert : COLORS.chalkWhite,
+                              fontSize: "18px",
+                              fontFamily: "'Urbanist', sans-serif",
+                              fontWeight: 800,
+                              textAlign: "right",
+                              outline: "none",
+                            }}
+                          />
+                          <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                            <button
+                              onClick={() => setAmount(((parseFloat(amount) || 0) + 0.1).toFixed(2))}
+                              style={{ width: "22px", height: "17px", borderRadius: "5px", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
+                            >
+                              <span style={{ display: "inline-flex", transform: "rotate(90deg)" }}>
+                                <NavIcon name="back-triangle" size={9} color={COLORS.paper} />
+                              </span>
+                            </button>
+                            <button
+                              onClick={() => setAmount(Math.max(0, (parseFloat(amount) || 0) - 0.1).toFixed(2))}
+                              style={{ width: "22px", height: "17px", borderRadius: "5px", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
+                            >
+                              <span style={{ display: "inline-flex", transform: "rotate(-90deg)" }}>
+                                <NavIcon name="back-triangle" size={9} color={COLORS.paper} />
+                              </span>
+                            </button>
+                          </div>
+                          <span style={{ fontSize: "13px", color: COLORS.chalkWhite, opacity: 0.55 }}>€</span>
                         </div>
-                        <span style={{ fontSize: "13px", color: COLORS.chalkWhite, opacity: 0.55 }}>€</span>
                       </div>
-                    </div>
-                    <div style={{ fontSize: "11px", marginTop: "6px", color: hasUndefinedPrice ? COLORS.alert : COLORS.chalkWhite, opacity: hasUndefinedPrice ? 1 : 0.6, fontWeight: hasUndefinedPrice ? 700 : 400 }}>
-                      {hasUndefinedPrice ? (
-                        "⚠️ Montant incorrect : une ou plusieurs boissons n'ont pas de prix défini ci-dessus. Vérifie le montant réel avant de valider."
-                      ) : (
-                        <>
-                          {estimatedTotal > 0 && <div>- Pré-rempli avec l'estimation du menu.</div>}
-                          <div>- Ajuster avec le montant réel annoncé.</div>
-                        </>
-                      )}
-                    </div>
-                  </>
-                )}
-              </>
-            )}
+                      <div style={{ fontSize: "11px", marginTop: "6px", color: hasUndefinedPrice ? COLORS.alert : COLORS.chalkWhite, opacity: hasUndefinedPrice ? 1 : 0.6, fontWeight: hasUndefinedPrice ? 700 : 400 }}>
+                        {hasUndefinedPrice ? (
+                          "⚠️ Montant incorrect : une ou plusieurs boissons n'ont pas de prix défini ci-dessus. Vérifie le montant réel avant de valider."
+                        ) : (
+                          <>
+                            {estimatedTotal > 0 && <div>- Pré-rempli avec l'estimation du menu.</div>}
+                            <div>- Ajuster avec le montant réel annoncé.</div>
+                          </>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
 
-            {!isEuro && (
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "22px", fontWeight: 700, color: hasUndefinedPrice ? COLORS.alert : COLORS.amber }}>
-                <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px" }}>À payer</span>
-                <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800 }}><MoneyAmount value={estimatedTotal} currency={event.currency} jetonIcon="pink" /></span>
-              </div>
-            )}
+              {!isEuro && (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "22px", fontWeight: 700, color: hasUndefinedPrice ? COLORS.alert : COLORS.amber }}>
+                  <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px" }}>À payer</span>
+                  <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800 }}><MoneyAmount value={estimatedTotal} currency={event.currency} jetonIcon="pink" /></span>
+                </div>
+              )}
+            </div>
           </div>
 
 
