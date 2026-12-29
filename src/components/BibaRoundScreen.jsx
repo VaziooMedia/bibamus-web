@@ -101,6 +101,9 @@ const lightVenue = (v) => ({ id: v.id, name: v.name, city: v.city || "", avatarE
 // une bière peut avoir plusieurs volumes. Ce qui n'est pas le cas pour un vin ou un soft par exemple […] Affiche juste le volume des bières et cidres »).
 const hasVolume = (type) => drinkTypeLabel(type) === "Bières & Cidres";
 const volumeLabel = (cl, type) => (cl != null && hasVolume(type) ? ` ${formatQuantity(cl)} ${volumeUnit(type)}` : "");
+// Le favori d'une ligne : le produit et son volume pour une bière ou un cidre, le produit seul pour le reste (Mehdi, 2026-12-29, 09:49 : le volume n'a pas lieu d'être hors bières,
+// « cela ne change rien au prix » : un favori de soft ou de vin retrouve donc le prix de la carte, que le verre vienne de BibAtlas ou de la carte du lieu).
+const favoriteKeyOfLine = (l) => (hasVolume(l.type) ? favoriteKeyOfLineKey(l.key) : `${l.drinkId}|`);
 const lineText = (l) => `${l.qty} × ${l.name}${volumeLabel(l.volumeCl, l.type)}`;
 
 // Volume saisi (virgule ou point) → nombre de cl, ou null si vide ou illisible.
@@ -512,18 +515,23 @@ export function BibaRoundScreen({ onBack }) {
 
   // L'étoile d'une ligne de la commande : met ce produit, à ce volume, en favori, ou l'en retire.
   const toggleFavoriteLine = (l) => {
-    const key = favoriteKeyOfLineKey(l.key);
+    const key = favoriteKeyOfLine(l);
     setFavorites((prev) =>
       prev.some((f) => f.key === key)
         ? prev.filter((f) => f.key !== key)
-        : [{ key, drinkId: l.drinkId, name: l.name, type: l.type, volumeCl: l.volumeCl ?? null, photoUrl: l.photoUrl || null, avatarEmoji: l.avatarEmoji || null, generic: !!l.generic, evening: eveningKey() }, ...prev]
+        : [{ key, drinkId: l.drinkId, name: l.name, type: l.type, volumeCl: hasVolume(l.type) ? l.volumeCl ?? null : null, photoUrl: l.photoUrl || null, avatarEmoji: l.avatarEmoji || null, generic: !!l.generic, evening: eveningKey() }, ...prev]
     );
   };
   // L'étoile d'une ligne de la page « Favoris » : même bascule.
   const toggleFavorite = (f) => setFavorites((prev) => (prev.some((x) => x.key === f.key) ? prev.filter((x) => x.key !== f.key) : [f, ...prev]));
 
-  // Le verre de la carte du lieu qui correspond à un favori (même produit, même volume), s'il y en a un : l'ajouter reprend alors son prix.
-  const menuItemOfFavorite = (f) => menuItems.find((d) => d.sourceDrinkId === f.drinkId && (d.volumeCl ?? null) === (f.volumeCl ?? null)) || null;
+  // Le verre de la carte du lieu qui correspond à un favori, s'il y en a un : l'ajouter reprend alors son prix. Une bière : même produit, même volume. Le reste : le produit
+  // seul, sans regarder le volume (la variante par défaut de la carte, ou la première), puisque le volume n'y compte pas.
+  const menuItemOfFavorite = (f) => {
+    const same = menuItems.filter((d) => d.sourceDrinkId === f.drinkId);
+    if (hasVolume(f.type)) return same.find((d) => (d.volumeCl ?? null) === (f.volumeCl ?? null)) || null;
+    return same.find((d) => d.isDefault) || same[0] || null;
+  };
   const addFavorite = (f) => {
     const item = menuItemOfFavorite(f);
     if (item) {
@@ -541,7 +549,7 @@ export function BibaRoundScreen({ onBack }) {
     const item = menuItemOfFavorite(f);
     return item ? menuLineKey(item) : f.key;
   };
-  const favoriteCount = (f) => lines.filter((l) => favoriteKeyOfLineKey(l.key) === f.key).reduce((sum, l) => sum + l.qty, 0);
+  const favoriteCount = (f) => lines.filter((l) => favoriteKeyOfLine(l) === f.key).reduce((sum, l) => sum + l.qty, 0);
   const openFavorites = () => {
     setFavoritesShown(favorites);
     setView("favorites");
@@ -1012,7 +1020,7 @@ export function BibaRoundScreen({ onBack }) {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
             {lines.map((l) => {
-              const isFavorite = favorites.some((f) => f.key === favoriteKeyOfLineKey(l.key));
+              const isFavorite = favorites.some((f) => f.key === favoriteKeyOfLine(l));
               return (
                 // Une ligne sur deux rangées, pour qu'un nom long reste lisible : « le nombre ×» forme une colonne fixe (les « × » sont donc alignés, même à deux chiffres),
                 // suivie d'une barre de séparation ; à droite, une colonne pour le nom (une seule ligne qui défile s'il est trop long) puis, sur la seconde rangée, le volume et le prix ; une barre de séparation ; une colonne pour « − » « + » (première rangée) et l'étoile (seconde).
