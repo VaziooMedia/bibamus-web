@@ -11,6 +11,7 @@ export const POINTERS = [
   { id: "bouteille", label: "Bouteille" },
 ];
 export const DEFAULT_POINTER = "fleche";
+export const SPIN_DURATION_MS = 6000;
 const KEY = "bibamus.spinnerPointer.v1";
 
 // Un nombre au hasard dans [0, 1), uniforme (granularité de 2^-32).
@@ -27,14 +28,14 @@ export function randomFraction() {
 // Le plan d'un lancer, depuis l'angle actuel du pointeur (en degrés, sans limite : il grandit à chaque lancer).
 //  - `target` : l'angle d'arrêt, entre 0 et 360, tiré au hasard (le seul vrai tirage) ;
 //  - `to` : l'angle à atteindre (toujours plus grand que `from`, avec 4 à 7 tours pleins en plus du reste du cercle) ;
-//  - `duration` : la durée en millisecondes (l'aspect seulement, plus il y a de tours, plus c'est long).
+//  - `duration` : la durée en millisecondes, toujours 6 secondes (Mehdi, 2026-12-29, 17:12 : « tu peux mettre 6 secondes (+ de suspens) »).
 export function spinPlan(from) {
   const target = randomFraction() * 360;
   const fromMod = ((from % 360) + 360) % 360;
   const rest = (target - fromMod + 360) % 360;
   const turns = 4 + Math.floor(randomFraction() * 4);
   const to = from + turns * 360 + rest;
-  const duration = Math.round(3000 + ((to - from) / 360) * 200);
+  const duration = SPIN_DURATION_MS;
   return { target, to, turns, duration };
 }
 
