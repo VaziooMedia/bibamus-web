@@ -8,7 +8,7 @@ import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { LOGO_BOTTLE } from "./BibamusLogo.jsx";
-import { POINTERS, getPointer, setPointer, spinPlan } from "../spinner.js";
+import { POINTERS, MAX_PLAYERS, getPointer, setPointer, spinPlan, sectorCenter, nextPlayers, prevPlayers } from "../spinner.js";
 
 const NAVY = "#0D1B2A";
 const NAVY_LIGHT = "#16304A";
@@ -33,19 +33,44 @@ export function PointerArt({ id }) {
   );
 }
 
-// Le décor de la roue : les deux anneaux et 24 petits traits régulièrement espacés (sans repère : la roue n'a pas de haut).
-function WheelRings() {
-  const ticks = Array.from({ length: 24 }, (_, i) => i * 15);
+// Le point à l'angle `deg` (en degrés, 0 = en haut, dans le sens des aiguilles d'une montre) et à la distance `r` du centre, sur le carré de 200.
+const pt = (deg, r) => `${(100 + r * Math.sin((deg * Math.PI) / 180)).toFixed(3)} ${(100 - r * Math.cos((deg * Math.PI) / 180)).toFixed(3)}`;
+
+// Le décor de la roue : l'anneau vert fluo et, quand on a choisi un nombre de joueurs, un trait par séparation entre deux portions égales ;
+// la portion désignée (`winner`) s'éclaire à l'arrêt. Une portion est centrée sur le bas, les autres suivent (voir spinner.js).
+function WheelRings({ players, winner }) {
+  const s = players >= 2 ? 360 / players : 0;
+  const wedge = (k) => {
+    const c = sectorCenter(k, players);
+    return `M 100 100 L ${pt(c - s / 2, 96)} A 96 96 0 0 1 ${pt(c + s / 2, 96)} Z`;
+  };
   return (
     <svg viewBox="0 0 200 200" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} aria-hidden="true">
+      {players >= 2 && winner !== null && <path d={wedge(winner)} fill={COLORS.amber} fillOpacity="0.2" data-winner-wedge={winner} style={{ animation: "wheelWedgeIn .35s ease-out both" }} />}
       <circle cx="100" cy="100" r="98" fill="none" stroke={COLORS.amber} strokeWidth="4" />
-      <circle cx="100" cy="100" r="88" fill="none" stroke={COLORS.amber} strokeOpacity="0.3" strokeWidth="1.5" />
-      {ticks.map((a) => (
-        <line key={a} x1="100" y1="10" x2="100" y2="17" stroke={COLORS.amber} strokeOpacity="0.45" strokeWidth="2.2" strokeLinecap="round" transform={`rotate(${a} 100 100)`} />
-      ))}
+      {players >= 2 &&
+        Array.from({ length: players }, (_, k) => {
+          const a = sectorCenter(k, players) + s / 2;
+          return <path key={k} d={`M 100 100 L ${pt(a, 98)}`} stroke={COLORS.amber} strokeOpacity="0.6" strokeWidth="2" strokeLinecap="round" data-sector-line={((a % 360) + 360) % 360} />;
+        })}
     </svg>
   );
 }
+
+// Les petits boutons ronds du nombre de joueurs.
+const roundBtn = (disabled) => ({
+  width: "40px",
+  height: "40px",
+  borderRadius: "50%",
+  background: COLORS.surface,
+  border: `1px solid ${COLORS.paperAlt}`,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 0,
+  cursor: disabled ? "default" : "pointer",
+  opacity: disabled ? 0.35 : 1,
+});
 
 // La roue à plat (sans mouvement), pour les petites vignettes : la liste de BibaPlay et le titre de l'écran.
 export function SpinWheelDisc({ size = 24, pointer = "fleche" }) {
@@ -71,20 +96,24 @@ export function SpinWheelScreen({ onBack }) {
   const [pointer, setPointerState] = useState(getPointer);
   const [phase, setPhase] = useState("idle"); // idle | spinning | landed
   const [stopAt, setStopAt] = useState(null); // l'angle d'arrêt du dernier lancer (en degrés, entre 0 et 360)
+  const [players, setPlayers] = useState(0); // 0 = pas de division ; sinon le nombre de portions égales (2 à 12), une par joueur
+  const [winner, setWinner] = useState(null); // la portion désignée au dernier lancer (null : aucune, ou plus à jour)
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
-  const land = (target) => {
+  const land = (target, sector) => {
     busyRef.current = false;
     setStopAt(target);
+    setWinner(sector);
     setPhase("landed");
   };
 
   const spin = () => {
     if (busyRef.current) return;
     busyRef.current = true;
-    const plan = spinPlan(rotRef.current);
+    const plan = spinPlan(rotRef.current, players);
     rotRef.current = plan.to;
+    setWinner(null);
     setPhase("spinning");
     const el = spinRef.current;
     if (reducedMotion() || !el) {
@@ -92,12 +121,19 @@ export function SpinWheelScreen({ onBack }) {
         el.style.transition = "none";
         el.style.transform = `rotate(${plan.to}deg)`;
       }
-      timerRef.current = setTimeout(() => land(plan.target), 250);
+      timerRef.current = setTimeout(() => land(plan.target, plan.sector), 250);
       return;
     }
     el.style.transition = `transform ${plan.duration}ms cubic-bezier(0.12, 0.62, 0.12, 1)`;
     el.style.transform = `rotate(${plan.to}deg)`;
-    timerRef.current = setTimeout(() => land(plan.target), plan.duration + 30);
+    timerRef.current = setTimeout(() => land(plan.target, plan.sector), plan.duration + 30);
+  };
+
+  // Changer le nombre de joueurs (pas pendant que la roue tourne) : la division change, la portion désignée d'avant s'efface.
+  const setCount = (n) => {
+    if (busyRef.current || n === players) return;
+    setPlayers(n);
+    setWinner(null);
   };
 
   const choose = (id) => {
@@ -115,74 +151,93 @@ export function SpinWheelScreen({ onBack }) {
         <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>Désigner quelqu'un</h1>
       </div>
 
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "380px", gap: "26px" }}>
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={spin}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              spin();
-            }
-          }}
-          aria-label="Faire tourner la roue"
-          data-wheel
-          data-phase={phase}
-          data-stop={stopAt === null ? "" : stopAt.toFixed(3)}
-          style={{
-            position: "relative",
-            width: "100%",
-            maxWidth: "280px",
-            aspectRatio: "1 / 1",
-            borderRadius: "50%",
-            background: `radial-gradient(circle at 50% 42%, ${NAVY_LIGHT} 0%, ${NAVY} 72%)`,
-            cursor: phase === "spinning" ? "default" : "pointer",
-            WebkitTapHighlightColor: "transparent",
-            touchAction: "manipulation",
-          }}
-        >
-          <WheelRings />
-          <div ref={spinRef} data-wheel-pointer={pointer} style={{ position: "absolute", inset: 0, transform: "rotate(0deg)", willChange: "transform" }}>
-            <svg viewBox="0 0 200 200" style={{ width: "100%", height: "100%", display: "block" }} aria-hidden="true">
-              <PointerArt id={pointer} />
-            </svg>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", minHeight: "380px" }}>
+        <div style={{ flex: 1, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: "10px 0" }}>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={spin}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                spin();
+              }
+            }}
+            aria-label="Faire tourner la roue"
+            data-wheel
+            data-phase={phase}
+            data-stop={stopAt === null ? "" : stopAt.toFixed(3)}
+            data-players={players}
+            data-winner={winner === null ? "" : winner}
+            style={{
+              position: "relative",
+              width: "100%",
+              maxWidth: "400px",
+              aspectRatio: "1 / 1",
+              borderRadius: "50%",
+              background: `radial-gradient(circle at 50% 42%, ${NAVY_LIGHT} 0%, ${NAVY} 72%)`,
+              cursor: phase === "spinning" ? "default" : "pointer",
+              WebkitTapHighlightColor: "transparent",
+              touchAction: "manipulation",
+            }}
+          >
+            <WheelRings players={players} winner={winner} />
+            <div ref={spinRef} data-wheel-pointer={pointer} style={{ position: "absolute", inset: 0, transform: "rotate(0deg)", willChange: "transform" }}>
+              <svg viewBox="0 0 200 200" style={{ width: "100%", height: "100%", display: "block" }} aria-hidden="true">
+                <PointerArt id={pointer} />
+              </svg>
+            </div>
           </div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "center", gap: "28px" }}>
-          {POINTERS.map((o) => {
-            const selected = pointer === o.id;
-            return (
-              <button
-                key={o.id}
-                type="button"
-                data-pointer-choice={o.id}
-                aria-label={o.label}
-                aria-pressed={selected}
-                onClick={() => choose(o.id)}
-                style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: "6px" }}
-              >
-                <span
-                  style={{
-                    display: "block",
-                    width: "52px",
-                    height: "52px",
-                    borderRadius: "50%",
-                    background: NAVY,
-                    boxShadow: selected ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
-                  }}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "18px", marginTop: "28px" }}>
+          <div data-players-stepper style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+            <button type="button" data-players-dec aria-label="Moins de joueurs" disabled={players === 0 || phase === "spinning"} onClick={() => setCount(prevPlayers(players))} style={roundBtn(players === 0 || phase === "spinning")}>
+              <NavIcon name="minus" size={18} color={COLORS.amber} />
+            </button>
+            <span data-players-value aria-live="polite" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "24px", color: players ? COLORS.amber : COLORS.inkSoft, minWidth: "40px", textAlign: "center" }}>
+              {players || "–"}
+            </span>
+            <button type="button" data-players-inc aria-label="Plus de joueurs" disabled={players === MAX_PLAYERS || phase === "spinning"} onClick={() => setCount(nextPlayers(players))} style={roundBtn(players === MAX_PLAYERS || phase === "spinning")}>
+              <NavIcon name="plus" size={18} color={COLORS.amber} />
+            </button>
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "center", gap: "28px" }}>
+            {POINTERS.map((o) => {
+              const selected = pointer === o.id;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  data-pointer-choice={o.id}
+                  aria-label={o.label}
+                  aria-pressed={selected}
+                  onClick={() => choose(o.id)}
+                  style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: "6px" }}
                 >
-                  <svg viewBox="0 0 200 200" width="52" height="52" style={{ display: "block" }} aria-hidden="true">
-                    <PointerArt id={o.id} />
-                  </svg>
-                </span>
-                <span style={{ height: "16px", display: "flex", alignItems: "center" }}>{selected && <NavIcon name="check" size={16} color={COLORS.amber} />}</span>
-              </button>
-            );
-          })}
+                  <span
+                    style={{
+                      display: "block",
+                      width: "52px",
+                      height: "52px",
+                      borderRadius: "50%",
+                      background: NAVY,
+                      boxShadow: selected ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
+                    }}
+                  >
+                    <svg viewBox="0 0 200 200" width="52" height="52" style={{ display: "block" }} aria-hidden="true">
+                      <PointerArt id={o.id} />
+                    </svg>
+                  </span>
+                  <span style={{ height: "16px", display: "flex", alignItems: "center" }}>{selected && <NavIcon name="check" size={16} color={COLORS.amber} />}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
+      <style>{`@keyframes wheelWedgeIn { from { opacity: 0; } to { opacity: 1; } }`}</style>
 
       <PageFooterNav onBack={onBack} />
     </div>
