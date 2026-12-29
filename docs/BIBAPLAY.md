@@ -1,9 +1,9 @@
 # BibaPlay : jeux et défis entre amis
 
-> **Statut : « Pile ou face » écrit et simulé en local, pas encore en ligne** (branche `claude/bibaplay-pile-ou-face` de bibamus-web, 2026-12-29). **Predict** est en ligne depuis longtemps (voir plus bas).
-> Dernière mise à jour : 2026-12-29 (**BibaPlay : jeu « Pile ou face », une pièce 3D lancée au hasard ; écrit et simulé en local, pas encore en ligne** : voir « Pile ou face » plus bas).
+> **Statut : « Pile ou face » EN LIGNE le 2026-12-29** (PR 620 de bibamus-web, déploiement vert). **Predict** est en ligne depuis longtemps (voir plus bas).
+> Dernière mise à jour : 2026-12-29 (**BibaPlay : jeu « Pile ou face », une pièce 3D lancée au hasard ; EN LIGNE le 2026-12-29, PR 620, déploiement vert** : voir « Pile ou face » plus bas).
 
-BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, écran `games`, ouvert par la tuile BibaPlay de l'accueil). Elle liste les jeux, chacun avec sa carte : **Predict**, **Pile ou face** (depuis le 2026-12-29, pas encore en ligne), puis la carte grisée « D'autres jeux : Bientôt ».
+BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, écran `games`, ouvert par la tuile BibaPlay de l'accueil). Elle liste les jeux, chacun avec sa carte : **Predict**, **Pile ou face** (depuis le 2026-12-29, en ligne, PR 620), puis la carte grisée « D'autres jeux : Bientôt ».
 
 ## Predict (pronostics sportifs entre amis)
 
@@ -17,7 +17,7 @@ Mehdi, le 2026-12-29 à 16:46 : « Travaillons un peu sur BibaPlay. Es-tu capabl
 
 Réponses de Mehdi aux cinq questions (2026-12-29, 16:57) : « 1 - Face = « B » », « 2 - okay », « 3 - oui », « 4 - oui », « 5 - oui ». **La première réponse a inversé ma proposition** : **Face = le B, Pile = la bouteille et les éclats.**
 
-### Ce qui est construit (écrit et simulé en local, pas encore en ligne)
+### Ce qui est construit (EN LIGNE le 2026-12-29, PR 620, déploiement vert, après « Pousse et fusionne » de Mehdi à 17:01)
 
 - **Où** : BibaPlay > carte **« Pile ou face »** (sous Predict, même taille et même présentation ; petite pièce à l'effigie du B à gauche ; sous-titre « Lance une pièce, le hasard décide »). Elle ouvre l'écran **`coinFlip`** (`CoinFlipScreen.jsx` ; retour vers `games` ; ajouté à la liste des écrans connus de `App.jsx`).
 - **L'écran** : le titre « Pile ou face » (même présentation que Predict : rond de 46 px avec une mini pièce, titre en Urbanist 800 de 26 px) et **la pièce, seule, au milieu**. Aucun autre texte avant le premier lancer, aucun bouton.
