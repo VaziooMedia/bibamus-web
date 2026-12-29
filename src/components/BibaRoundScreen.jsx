@@ -52,7 +52,8 @@ import { notify } from "./MessageToast.jsx";
 import { NewConversationScreen } from "./NewConversationScreen.jsx";
 import { DrinkName } from "./BibaRoundOrderCard.jsx";
 import { openDirectConversation, sendMessage } from "../data/messaging.js";
-import { ORDER_STORAGE_KEY, VENUE_STORAGE_KEY as ORDER_VENUE_STORAGE_KEY, lightVenue, buildOrderPayload, orderMessageBody } from "../bibaRoundOrder.js";
+import { ORDER_STORAGE_KEY, VENUE_STORAGE_KEY as ORDER_VENUE_STORAGE_KEY, lightVenue, buildOrderPayload, orderMessageBody, moveLineTo } from "../bibaRoundOrder.js";
+import { useLongPressReorder } from "../hooks/useLongPressReorder.js";
 import bibaPingIconUrl from "../assets/brand/bibaping.svg";
 
 const STORAGE_KEY = ORDER_STORAGE_KEY;
@@ -667,6 +668,11 @@ export function BibaRoundScreen({ onBack, bibros = [], onTicketOpenChange = null
     setLines((prev) => prev.flatMap((l) => (l.key !== key ? [l] : l.qty + delta > 0 ? [{ ...l, qty: l.qty + delta }] : [])));
   };
 
+  // Trier la commande à la main (Mehdi, 2026-12-29, 15:18 : « on doit pouvoir trier manuellement les produits de la liste (sur la liste, pas le ticket) ») :
+  // appui long sur une ligne puis glissement. Le ticket, l'image partagée et le message suivent l'ordre de la liste.
+  const orderListRef = useRef(null);
+  const { draggingKey, onRowPointerDown } = useLongPressReorder({ listRef: orderListRef, rowAttr: "data-line", onMove: (fromKey, toKey) => setLines((prev) => moveLineTo(prev, fromKey, toKey)) });
+
   const total = lines.reduce((sum, l) => sum + l.qty, 0);
   // Le total n'est donné que si chaque verre a un prix : un total partiel serait trompeur.
   const everyLinePriced = lines.length > 0 && lines.every((l) => l.price != null);
@@ -1235,9 +1241,10 @@ export function BibaRoundScreen({ onBack, bibros = [], onTicketOpenChange = null
               </span>
             )}
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+          <div ref={orderListRef} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
             {lines.map((l) => {
               const isFavorite = favorites.some((f) => f.key === favoriteKeyOfLine(l));
+              const isDragging = draggingKey === l.key;
               // Sans volume ni prix, la seconde rangée est vide : le nom se centre alors sur toute la hauteur de la ligne (Mehdi, 2026-12-29, 10:08 : « Centre le nom verticalement »).
               const hasSecondRow = !!volumeLabel(l.volumeCl, l.type) || l.price != null;
               return (
@@ -1246,7 +1253,23 @@ export function BibaRoundScreen({ onBack, bibros = [], onTicketOpenChange = null
                 <div
                   key={l.key}
                   data-line={l.key}
-                  style={{ ...cardStyle, padding: "8px 10px", display: "grid", gridTemplateColumns: "28px 14px 18px minmax(0, 1fr) 17px auto", columnGap: 0, rowGap: "4px", alignItems: "center" }}
+                  data-dragging={isDragging ? "true" : undefined}
+                  onPointerDown={onRowPointerDown(l.key)}
+                  style={{
+                    ...cardStyle,
+                    padding: "8px 10px",
+                    display: "grid",
+                    gridTemplateColumns: "28px 14px 18px minmax(0, 1fr) 17px auto",
+                    columnGap: 0,
+                    rowGap: "4px",
+                    alignItems: "center",
+                    // Pas de sélection de texte ni de menu du système pendant l'appui long ; la ligne tenue ressort (cadre vert fluo, ombre, un peu plus grande).
+                    userSelect: "none",
+                    WebkitUserSelect: "none",
+                    WebkitTouchCallout: "none",
+                    transition: "transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease",
+                    ...(isDragging ? { border: `2px solid ${COLORS.amber}`, boxShadow: "0 8px 18px rgba(0,0,0,0.5)", transform: "scale(1.02)", position: "relative", zIndex: 1, cursor: "grabbing" } : {}),
+                  }}
                 >
                   <span data-qty style={{ gridRow: "1 / span 2", gridColumn: 1, justifySelf: "end", paddingRight: "3px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber }}>{l.qty}</span>
                   <span aria-hidden="true" data-times style={{ gridRow: "1 / span 2", gridColumn: 2, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "16px", color: COLORS.amber }}>×</span>

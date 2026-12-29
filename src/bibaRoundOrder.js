@@ -40,6 +40,18 @@ const safePhotoUrl = (value) => (typeof value === "string" && value.startsWith(`
 // Le nombre de consommations d'une commande.
 export const orderCount = (lines) => lines.reduce((sum, l) => sum + l.qty, 0);
 
+// Trier la commande à la main (Mehdi, 2026-12-29, 15:18) : la ligne `fromKey` prend la place de la ligne `toKey` (elle passe devant si elle monte, derrière si elle descend).
+// Une clé inconnue, ou la même, rend la liste telle quelle (le même tableau).
+export const moveLineTo = (lines, fromKey, toKey) => {
+  const from = lines.findIndex((l) => l.key === fromKey);
+  const to = lines.findIndex((l) => l.key === toKey);
+  if (from === -1 || to === -1 || from === to) return lines;
+  const next = [...lines];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+};
+
 // Le texte lisible du message : « Commande BibaRound (7 consos) ».
 export const orderMessageBody = (lines) => {
   const n = orderCount(lines);
