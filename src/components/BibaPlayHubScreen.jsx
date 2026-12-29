@@ -16,7 +16,7 @@ import { NumberBallMini } from "./NumberDrawScreen.jsx";
 import { loadPlayGames, getCachedPlayGames, PLAY_GAME_DEFAULTS } from "../data/playGames.js";
 
 export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers }) {
-  // État de chaque jeu (Actif / Grisé / Masqué), leur ordre et leur texte explicatif, réglés depuis la plateforme de gestion (Fonctionnalités → BibaPlay) pour tous les pays :
+  // État de chaque jeu (Actif / Grisé / Masqué), leur ordre, leur nom et leur texte explicatif, réglés depuis la plateforme de gestion (Fonctionnalités → BibaPlay) pour tous les pays :
   // le dernier état connu de cet appareil s'affiche tout de suite, puis la lecture le met à jour ; si elle échoue, rien ne change (et sans rien d'enregistré, c'est l'état d'origine).
   const [playGames, setPlayGames] = useState(() => getCachedPlayGames() || PLAY_GAME_DEFAULTS);
   useEffect(() => {
@@ -60,7 +60,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
       </div>
       <p style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "22px" }}>Jeux et défis autour d'un verre, entre amis.</p>
 
-      {/* Les jeux : leur état (Actif / Grisé « Soon » / Masqué), leur ordre et leur texte explicatif viennent de la plateforme de gestion (Fonctionnalités → BibaPlay). */}
+      {/* Les jeux : leur état (Actif / Grisé « Soon » / Masqué), leur ordre, leur nom et leur texte explicatif viennent de la plateforme de gestion (Fonctionnalités → BibaPlay). */}
       {games.map((g) => {
         const live = playGames.status[g.key] === "active";
         return (
@@ -85,7 +85,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
             >
               {g.icon}
               <div>
-                <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>{g.name}</div>
+                <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>{playGames.names[g.key] || g.name}</div>
                 <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>{playGames.subtitles[g.key] || g.subtitle}</div>
               </div>
             </button>
