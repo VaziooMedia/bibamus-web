@@ -19,7 +19,7 @@
 // Le ticket (Mehdi, 2026-12-29 : « un bouton « générer le ticket ». Lorsque la commande est complète, on doit pouvoir la valider. Attention qu'elle doit rester éditable au cas
 // où qqun se rajoute à la commande en dernière minute. Une fois le ticket validé (la commande reçue), la liste se remet à zéro ») : « Générer le ticket » ouvre une page de
 // récapitulatif, dans l'esprit du ticket d'une tournée de salon (« Modifier » en haut, bloc « Total comptoir »). La commande n'est pas figée : « Modifier » la rouvre telle quelle.
-// « Commande reçue » remet la liste à zéro (le lieu et les favoris restent).
+// « Valider le ticket » (la commande est reçue) remet la liste à zéro, sans confirmation (le lieu et les favoris restent).
 //
 // La commande, le lieu et les favoris se gardent sur le téléphone (localStorage) ; rien n'est envoyé à la base de données, rien ne va dans les statistiques.
 // ============================================================
@@ -676,7 +676,7 @@ export function BibaRoundScreen({ onBack }) {
         </div>
 
         <PrimaryButton onClick={validateTicket} style={{ marginTop: "16px", width: "100%" }} withCheck>
-          Commande reçue
+          Valider le ticket
         </PrimaryButton>
       </div>
     );
