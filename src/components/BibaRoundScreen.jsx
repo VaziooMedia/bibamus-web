@@ -146,6 +146,11 @@ const parsePrice = (raw, unit) => {
   return r > 0 ? r : null;
 };
 
+// La catégorie d'un produit générique (un produit du répertoire BibAtlas) : son type, dans les catégories de la carte.
+const genericCategoryOf = (d) => {
+  const c = drinkTypeLabel(d.type);
+  return MENU_CATEGORIES.includes(c) ? c : "Non classé";
+};
 const categoryOf = (d) => (MENU_CATEGORIES.includes(d.menuCategory) ? d.menuCategory : MENU_CATEGORIES.includes(d.type) ? d.type : "Non classé");
 
 // Un montant à saisir (volume, prix) : le texte est centré, le champ ne dépasse pas ce qu'il faut pour quelques chiffres.
@@ -278,6 +283,7 @@ export function BibaRoundScreen({ onBack }) {
   const [searchedFor, setSearchedFor] = useState("");
   // Mode « produits génériques seulement » : la même barre de recherche ne cherche plus que parmi eux (il n'y en a qu'une poignée, lus une fois).
   const [genericOnly, setGenericOnly] = useState(false);
+  const [genericPill, setGenericPill] = useState("all");
   const [genericDrinks, setGenericDrinks] = useState(null);
   const [picked, setPicked] = useState(null);
   const [volume, setVolume] = useState("");
@@ -421,8 +427,14 @@ export function BibaRoundScreen({ onBack }) {
   const genericList = useMemo(() => {
     if (!genericOnly) return [];
     const matches = makeSearchMatcher(query);
-    return (genericDrinks || []).filter((d) => matches(entityNames(d)));
+    return (genericDrinks || []).filter((d) => matches(entityNames(d))).sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
   }, [genericOnly, genericDrinks, query]);
+  // Par catégorie plutôt que par ordre alphabétique, avec des pastilles de catégories (Mehdi, 2026-12-29) : les catégories qui ont au moins un générique (parmi ceux qui
+  // correspondent à la saisie), dans l'ordre des catégories de la carte ; dans chacune, par nom. Si la pastille choisie disparaît (saisie), on revient sur « Tous ».
+  const genericCategories = [...MENU_CATEGORIES, "Non classé"].filter((c) => genericList.some((d) => genericCategoryOf(d) === c));
+  const shownGenericPill = genericCategories.includes(genericPill) ? genericPill : "all";
+  const genericGroups = (shownGenericPill === "all" ? genericCategories : [shownGenericPill]).map((cat) => ({ cat, items: genericList.filter((d) => genericCategoryOf(d) === cat) }));
+  const genericHeaders = shownGenericPill === "all" && genericCategories.length > 1;
   const shownResults = genericOnly ? genericList : results;
   const shownMenuMatches = genericOnly ? [] : menuMatches;
 
@@ -576,6 +588,20 @@ export function BibaRoundScreen({ onBack }) {
       <span style={{ width: "4px", height: "14px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />
       {label}
     </div>
+  );
+
+  // Une ligne de résultat de BibAtlas (ou un produit générique) : un appui ouvre le choix du volume.
+  const renderResultRow = (d) => (
+    <button
+      key={d.id}
+      onClick={() => pick(d)}
+      data-result={d.id}
+      style={{ ...cardStyle, textAlign: "left", color: COLORS.ink, padding: "10px 12px", cursor: "pointer", display: "flex", alignItems: "center", gap: "10px" }}
+    >
+      <EntityAvatar photoUrl={d.photoUrl} photoEmoji={d.avatarEmoji} size={36} fallbackIcon="bottle" />
+      <span data-result-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, flex: 1, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{d.name}</span>
+      <span style={{ fontSize: "12px", color: COLORS.inkSoft, flexShrink: 0 }}>{SUBTYPE_LABELS[d.beverageSubtype] || drinkTypeLabel(d.type)}</span>
+    </button>
   );
 
   const menuGroups = shownPill === "all" ? categoryPills : [shownPill];
@@ -848,6 +874,7 @@ export function BibaRoundScreen({ onBack }) {
         <button
           onClick={() => {
             setGenericOnly((g) => !g);
+            setGenericPill("all");
             setTimeout(() => searchRef.current?.focus(), 0);
           }}
           aria-label="Produits génériques seulement"
@@ -874,21 +901,28 @@ export function BibaRoundScreen({ onBack }) {
 
       {shownResults.length > 0 && !picked && (
         <div>
-          {shownMenuMatches.length > 0 && groupHeader("BibAtlas")}
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: shownMenuMatches.length > 0 ? 0 : "8px" }}>
-            {shownResults.map((d) => (
-              <button
-                key={d.id}
-                onClick={() => pick(d)}
-                data-result={d.id}
-                style={{ ...cardStyle, textAlign: "left", color: COLORS.ink, padding: "10px 12px", cursor: "pointer", display: "flex", alignItems: "center", gap: "10px" }}
-              >
-                <EntityAvatar photoUrl={d.photoUrl} photoEmoji={d.avatarEmoji} size={36} fallbackIcon="bottle" />
-                <span data-result-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, flex: 1, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{d.name}</span>
-                <span style={{ fontSize: "12px", color: COLORS.inkSoft, flexShrink: 0 }}>{SUBTYPE_LABELS[d.beverageSubtype] || drinkTypeLabel(d.type)}</span>
-              </button>
-            ))}
-          </div>
+          {genericOnly ? (
+            <>
+              {genericCategories.length > 1 && (
+                <div data-testid="biba-round-generic-pills" style={{ display: "flex", flexWrap: "nowrap", gap: "8px", overflowX: "auto", padding: "12px 0 2px", scrollbarWidth: "none", msOverflowStyle: "none" }}>
+                  {["all", ...genericCategories].map((key) => (
+                    <CategoryPill key={key} label={key === "all" ? "Tous" : drinkTypeLabel(key)} active={key === shownGenericPill} onClick={() => setGenericPill(key)} />
+                  ))}
+                </div>
+              )}
+              {genericGroups.map(({ cat, items }) => (
+                <div key={cat} data-generic-group={cat}>
+                  {genericHeaders && groupHeader(drinkTypeLabel(cat).toUpperCase())}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: genericHeaders ? 0 : "8px" }}>{items.map(renderResultRow)}</div>
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              {shownMenuMatches.length > 0 && groupHeader("BibAtlas")}
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: shownMenuMatches.length > 0 ? 0 : "8px" }}>{shownResults.map(renderResultRow)}</div>
+            </>
+          )}
         </div>
       )}
 
