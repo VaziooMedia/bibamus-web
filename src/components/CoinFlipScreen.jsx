@@ -8,6 +8,7 @@ import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { LOGO_B, LOGO_BOTTLE, LOGO_RAYS } from "./BibamusLogo.jsx";
 import { flipCoin, halfTurnsFor, COIN_LABELS, coinLayout } from "../coinFlip.js";
+import { usePlayGameName } from "../data/playGames.js";
 
 const NAVY = "#0D1B2A";
 const NAVY_LIGHT = "#16304A";
@@ -62,6 +63,7 @@ const faceStyle = (z, flip) => ({
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function CoinFlipScreen({ onBack }) {
+  const gameTitle = usePlayGameName("coin"); // le nom réglé depuis la Gestion (Fonctionnalités → BibaPlay), sinon « The Coin Flip »
   const coinRef = useRef(null);
   const tossRef = useRef(null);
   const wobbleRef = useRef(null);
@@ -187,7 +189,7 @@ export function CoinFlipScreen({ onBack }) {
         >
           <CoinFaceDisc side="face" size={28} />
         </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>The Coin Flip</h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
       </div>
 
       <div ref={zoneRef} data-coin-zone style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", minHeight: "380px", position: "relative" }}>

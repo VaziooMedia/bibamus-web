@@ -10,6 +10,7 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { diceLayout } from "../dice.js";
 import { MIN_COUNT, MAX_COUNT, DEFAULT_COUNT, DRAW_TICK_MS, drawNumbers, orderNumbers, drawPlan, effectiveCount, setBound, rangeSize, randomInt } from "../numberDraw.js";
+import { usePlayGameName } from "../data/playGames.js";
 
 const NAVY = "#0D1B2A";
 const MAX_BALL = 190; // le diamètre d'une boule seule, en px
@@ -110,6 +111,7 @@ const boundStyle = (len) => ({
 });
 
 export function NumberDrawScreen({ onBack }) {
+  const gameTitle = usePlayGameName("numbers"); // le nom réglé depuis la Gestion (Fonctionnalités → BibaPlay), sinon « The Number Draw »
   const areaRef = useRef(null);
   const timerRef = useRef(null);
   const tickRef = useRef(null);
@@ -261,7 +263,7 @@ export function NumberDrawScreen({ onBack }) {
         <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
           <NumberBallMini size={28} />
         </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>The Number Draw</h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
       </div>
 
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", minHeight: "380px" }}>

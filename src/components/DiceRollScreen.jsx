@@ -9,6 +9,7 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { MIN_DICE, MAX_DICE, DEFAULT_DICE, PIPS, FACE_PLACE, rollDice, totalOf, nextDice, prevDice, diceLayout, restRot, rotCss, rollPlan, getSound, setSound } from "../dice.js";
 import { playRoll } from "../diceSound.js";
+import { usePlayGameName } from "../data/playGames.js";
 
 const NAVY = "#0D1B2A";
 const FACES = [1, 2, 3, 4, 5, 6];
@@ -79,6 +80,7 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia &
 const norm = (a) => ((((a + 180) % 360) + 360) % 360) - 180; // le même angle ramené entre -180° et 180° (aucun changement visible)
 
 export function DiceRollScreen({ onBack }) {
+  const gameTitle = usePlayGameName("dice"); // le nom réglé depuis la Gestion (Fonctionnalités → BibaPlay), sinon « The Dice Roll »
   const areaRef = useRef(null);
   const cubeEls = useRef([]);
   const hopEls = useRef([]);
@@ -233,7 +235,7 @@ export function DiceRollScreen({ onBack }) {
         <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
           <DiceMiniDisc size={28} />
         </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>The Dice Roll</h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
       </div>
 
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", minHeight: "380px" }}>

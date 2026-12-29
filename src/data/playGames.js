@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { supabase } from "../supabaseClient.js";
 
 /* ---------------- LISTE DES JEUX DE BIBAPLAY (Predict, The Coin Flip, The Lucky Spin, The Dice Roll, The Number Draw) ----------------
@@ -13,6 +14,9 @@ import { supabase } from "../supabaseClient.js";
 
 export const PLAY_GAME_KEYS = ["predict", "coin", "spin", "dice", "numbers"];
 
+// Le nom d'origine de chaque jeu (celui qui s'affiche tant que la table ne dit rien d'autre) : sur la carte de la liste et en titre de l'écran du jeu.
+export const PLAY_GAME_NAMES = { predict: "Predict", coin: "The Coin Flip", spin: "The Lucky Spin", dice: "The Dice Roll", numbers: "The Number Draw" };
+
 // Réglage d'origine (celui de la liste avant la table `play_games`) : tous les jeux actifs, dans cet ordre, aucun texte personnalisé.
 export const PLAY_GAME_DEFAULTS = {
   status: { predict: "active", coin: "active", spin: "active", dice: "active", numbers: "active" },
@@ -25,6 +29,11 @@ const STATUSES = ["active", "soon", "hidden"];
 const NAME_MAX = 30;
 const SUBTITLE_MAX = 60;
 const CACHE_KEY = "bibamus.playGames.v1";
+
+// Dernière lecture réussie de cette session (en mémoire) : les écrans des jeux s'en servent pour leur titre sans relire la table à chaque ouverture.
+let memory = null;
+let memoryAt = 0;
+const FRESH_MS = 60 * 1000;
 
 // Une valeur inconnue ou absente retombe sur le réglage d'origine du jeu. L'ordre suit `sort_order` (entier) ; à égalité, ou sans valeur, l'ordre d'origine.
 function normalize(rows) {
@@ -73,6 +82,8 @@ export async function loadPlayGames() {
     return null;
   }
   const games = normalize(data);
+  memory = games;
+  memoryAt = Date.now();
   try {
     const cache = {};
     (data || []).forEach((row) => {
@@ -83,4 +94,32 @@ export async function loadPlayGames() {
     /* stockage indisponible : sans importance */
   }
   return games;
+}
+
+// Le réglage à utiliser tout de suite : la dernière lecture de cette session, sinon le dernier état connu de cet appareil, sinon l'état d'origine.
+export function getPlayGamesNow() {
+  return memory || getCachedPlayGames() || PLAY_GAME_DEFAULTS;
+}
+
+// Crochet des écrans : le réglage des jeux, déjà là à l'ouverture (mémoire, appareil ou origine), puis mis à jour par une lecture de la table. `maxAgeMs` : âge au-delà
+// duquel on relit (par défaut une minute ; 0 = toujours relire, comme la liste des jeux à chacune de ses ouvertures). Un échec de lecture ne change rien.
+export function usePlayGames(maxAgeMs = FRESH_MS) {
+  const [games, setGames] = useState(getPlayGamesNow);
+  useEffect(() => {
+    if (memory && Date.now() - memoryAt < maxAgeMs) return undefined;
+    let cancelled = false;
+    loadPlayGames().then((result) => {
+      if (!cancelled && result) setGames(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [maxAgeMs]);
+  return games;
+}
+
+// Le nom d'un jeu tel qu'il doit s'écrire en titre de son écran : celui de la table, sinon le nom d'origine.
+export function usePlayGameName(gameKey) {
+  const games = usePlayGames();
+  return games.names[gameKey] || PLAY_GAME_NAMES[gameKey];
 }

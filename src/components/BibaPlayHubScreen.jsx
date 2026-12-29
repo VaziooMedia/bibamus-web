@@ -3,7 +3,7 @@
 // Predict (pronostics sportifs) est le premier jeu ; d'autres
 // arriveront plus tard, chacun avec sa propre fiche ici.
 // ============================================================
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
@@ -13,27 +13,18 @@ import { CoinFaceDisc } from "./CoinFlipScreen.jsx";
 import { SpinWheelDisc } from "./SpinWheelScreen.jsx";
 import { DiceMiniDisc } from "./DiceRollScreen.jsx";
 import { NumberBallMini } from "./NumberDrawScreen.jsx";
-import { loadPlayGames, getCachedPlayGames, PLAY_GAME_DEFAULTS } from "../data/playGames.js";
+import { usePlayGames, PLAY_GAME_NAMES } from "../data/playGames.js";
 
 export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers }) {
   // État de chaque jeu (Actif / Grisé / Masqué), leur ordre, leur nom et leur texte explicatif, réglés depuis la plateforme de gestion (Fonctionnalités → BibaPlay) pour tous les pays :
   // le dernier état connu de cet appareil s'affiche tout de suite, puis la lecture le met à jour ; si elle échoue, rien ne change (et sans rien d'enregistré, c'est l'état d'origine).
-  const [playGames, setPlayGames] = useState(() => getCachedPlayGames() || PLAY_GAME_DEFAULTS);
-  useEffect(() => {
-    let cancelled = false;
-    loadPlayGames().then((result) => {
-      if (!cancelled && result) setPlayGames(result);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const playGames = usePlayGames(0); // 0 : la liste relit la table à chacune de ses ouvertures
   const gameCards = {
-    predict: { name: "Predict", subtitle: "Pronostics sportifs entre amis, sans argent réel", icon: <img src={predictIconUrl} alt="" style={{ width: "24px", height: "24px", display: "block" }} />, onClick: onSelectPredict },
-    coin: { name: "The Coin Flip", subtitle: "Lance une pièce, le hasard décide", icon: <CoinFaceDisc side="face" size={24} />, onClick: onSelectCoin },
-    spin: { name: "The Lucky Spin", subtitle: "La flèche ou la bouteille choisit au hasard", icon: <SpinWheelDisc size={24} />, onClick: onSelectWheel },
-    dice: { name: "The Dice Roll", subtitle: "Lance jusqu'à 9 dés, le total s'affiche", icon: <DiceMiniDisc size={24} />, onClick: onSelectDice },
-    numbers: { name: "The Number Draw", subtitle: "Tire jusqu'à 9 numéros au hasard", icon: <NumberBallMini size={24} />, onClick: onSelectNumbers },
+    predict: { name: PLAY_GAME_NAMES.predict, subtitle: "Pronostics sportifs entre amis, sans argent réel", icon: <img src={predictIconUrl} alt="" style={{ width: "24px", height: "24px", display: "block" }} />, onClick: onSelectPredict },
+    coin: { name: PLAY_GAME_NAMES.coin, subtitle: "Lance une pièce, le hasard décide", icon: <CoinFaceDisc side="face" size={24} />, onClick: onSelectCoin },
+    spin: { name: PLAY_GAME_NAMES.spin, subtitle: "La flèche ou la bouteille choisit au hasard", icon: <SpinWheelDisc size={24} />, onClick: onSelectWheel },
+    dice: { name: PLAY_GAME_NAMES.dice, subtitle: "Lance jusqu'à 9 dés, le total s'affiche", icon: <DiceMiniDisc size={24} />, onClick: onSelectDice },
+    numbers: { name: PLAY_GAME_NAMES.numbers, subtitle: "Tire jusqu'à 9 numéros au hasard", icon: <NumberBallMini size={24} />, onClick: onSelectNumbers },
   };
   const games = playGames.order.filter((k) => playGames.status[k] !== "hidden").map((k) => ({ key: k, ...gameCards[k] }));
   return (
