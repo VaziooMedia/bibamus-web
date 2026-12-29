@@ -49,9 +49,14 @@ import { askConfirm } from "./ConfirmDialog.jsx";
 import { renderTicketImage } from "../ticketImage.js";
 import { canShareImageFile, shareImageFile } from "../shareEntity.js";
 import { notify } from "./MessageToast.jsx";
+import { NewConversationScreen } from "./NewConversationScreen.jsx";
+import { DrinkName } from "./BibaRoundOrderCard.jsx";
+import { openDirectConversation, sendMessage } from "../data/messaging.js";
+import { ORDER_STORAGE_KEY, VENUE_STORAGE_KEY as ORDER_VENUE_STORAGE_KEY, lightVenue, buildOrderPayload, orderMessageBody } from "../bibaRoundOrder.js";
+import bibaPingIconUrl from "../assets/brand/bibaping.svg";
 
-const STORAGE_KEY = "bibamus.bibaRound.v1";
-const VENUE_STORAGE_KEY = "bibamus.bibaRound.venue.v1";
+const STORAGE_KEY = ORDER_STORAGE_KEY;
+const VENUE_STORAGE_KEY = ORDER_VENUE_STORAGE_KEY;
 const FAVORITES_STORAGE_KEY = "bibamus.bibaRound.favorites.v1";
 const LAST_ORDER_STORAGE_KEY = "bibamus.bibaRound.lastOrder.v1";
 
@@ -102,7 +107,6 @@ const favoriteKeyOfLineKey = (key) => key.split("|").slice(0, 2).join("|");
 // Un produit du répertoire se met en favori, un produit générique aussi (Mehdi, 2026-12-29 : « les produits générique ne peuvent pas être mis en Favoris […] Ça devrait être le cas »).
 const canFavorite = (l) => !!l.drinkId;
 
-const lightVenue = (v) => ({ id: v.id, name: v.name, city: v.city || "", avatarEmoji: v.avatarEmoji || null, profilePhotoUrl: v.profilePhotoUrl || null, defaultCurrency: v.defaultCurrency || null });
 
 // Le volume ne se demande et ne s'affiche que pour les Bières & Cidres (Mehdi, 2026-12-29 : « on ne devrait garder le volume que pour la catégorie Bières & Cidres. Dans un lieu,
 // une bière peut avoir plusieurs volumes. Ce qui n'est pas le cas pour un vin ou un soft par exemple […] Affiche juste le volume des bières et cidres »).
@@ -114,18 +118,6 @@ const favoriteKeyOfLine = (l) => (hasVolume(l.type) ? favoriteKeyOfLineKey(l.key
 // Le dérivé (Mazout, Tango, Coca…) d'un produit se glisse dans la partie « produit » de la clé de la ligne : « produit::codeDérivé|volume|prix » (comme l'identifiant d'un verre dans
 // BibaRoom). Les lignes et les favoris d'un même produit à deux dérivés sont donc deux lignes, deux favoris ; sans dérivé, la clé est celle d'avant.
 const variantKeyPart = (id, code) => (code ? `${id}::${code}` : id);
-// « Jupiler · Mazout » à l'écran : le point entre le produit et le dérivé est en vert fluo (Mehdi, 2026-12-29, 12:00). Le texte copié et les libellés d'accessibilité gardent `drinkLabel`.
-function DrinkName({ entry }) {
-  if (!entry?.variantName) return <>{entry?.name}</>;
-  return (
-    <>
-      {entry.name}
-      <span data-variant-dot style={{ color: COLORS.amber }}>{" · "}</span>
-      {entry.variantName}
-    </>
-  );
-}
-
 // Volume saisi (virgule ou point) → nombre de cl, ou null si vide ou illisible.
 const parseVolume = (raw) => {
   const n = parseFloat(String(raw).replace(",", "."));
@@ -359,7 +351,7 @@ function Stepper({ name, onMinus, onPlus }) {
   );
 }
 
-export function BibaRoundScreen({ onBack }) {
+export function BibaRoundScreen({ onBack, bibros = [] }) {
   const [lines, setLines] = useState(loadLines);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -708,10 +700,29 @@ export function BibaRoundScreen({ onBack }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, lines, venue]);
+  // L'icône d'envoi n'apparaît que si on a au moins un Bibax à qui écrire (un Bibax dont on connaît le compte).
+  const canSendToBibax = lines.length > 0 && bibros.some((b) => b.code && b.userId);
   const shareTicket = async () => {
     if (!ticketFile) return;
     const result = await shareImageFile({ file: ticketFile, title: venue ? venue.name : "BibaRound" });
     if (result.error) notify(result.error);
+  };
+
+  // Envoyer la commande à un Bibax (Mehdi, 2026-12-29 : « sur Bibamus (si le tiers a l'app Bibamus) pour qu'il puisse lui aussi avoir la commande […] en mode édition ») : un message dans
+  // votre conversation BibaPing, que le Bibax ouvre dans son BibaRound. Renvoie null quand c'est parti, le texte de l'erreur si ça a échoué, « faux » si on a renoncé (le choix reste ouvert).
+  const sendOrderTo = async (bibax) => {
+    const name = [bibax.firstName || bibax.name, bibax.lastName].filter(Boolean).join(" ") || "ce Bibax";
+    const built = buildOrderPayload(lines, venue);
+    if (built.error) return built.error;
+    const ok = await askConfirm({ title: `Envoyer la commande à ${name}\u00A0?`, confirmLabel: "Envoyer" });
+    if (!ok) return false;
+    const conversation = await openDirectConversation(bibax.userId);
+    if (!conversation || conversation.error) return "Impossible d'ouvrir la conversation pour l'instant.\nRéessaie plus tard.";
+    const sent = await sendMessage(conversation.id, orderMessageBody(lines), null, built.payload);
+    if (sent?.error) return sent.error;
+    notify(`Commande envoyée à ${name}`, "info");
+    setView("ticket");
+    return null;
   };
 
   const clearOrder = async () => {
@@ -799,6 +810,14 @@ export function BibaRoundScreen({ onBack }) {
 
   // Les favoris, sur leur page : un bloc par produit et volume, avec son étoile (retirée par erreur, elle se remet), « − », la quantité commandée et « + ».
   // Le ticket : le récapitulatif de la commande, à lire au comptoir. « Modifier » ramène à la commande, intacte, pour y rajouter quelqu'un à la dernière minute.
+  if (view === "send") {
+    return (
+      <div ref={rootRef} style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+        <NewConversationScreen title="Envoyer à" bibros={bibros} onPick={sendOrderTo} onBack={() => setView("ticket")} />
+      </div>
+    );
+  }
+
   if (view === "ticket") {
     return (
       <div ref={rootRef} data-testid="biba-round-ticket-page" style={{ flex: 1, display: "flex", flexDirection: "column", background: COLORS.chalkBg, color: COLORS.chalkWhite, padding: "24px 20px 20px 20px" }}>
@@ -851,15 +870,22 @@ export function BibaRoundScreen({ onBack }) {
           </div>
         </div>
 
-        {ticketFile && (
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "6px" }}>
-            <button onClick={shareTicket} aria-label="Partager le ticket" data-testid="biba-round-ticket-share" style={iconButtonStyle}>
-              <NavIcon name="share" size={20} color={COLORS.amber} />
-            </button>
+        {(ticketFile || canSendToBibax) && (
+          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "14px", marginTop: "6px" }}>
+            {canSendToBibax && (
+              <button onClick={() => setView("send")} aria-label="Envoyer à un Bibax" data-testid="biba-round-ticket-send" style={iconButtonStyle}>
+                <img src={bibaPingIconUrl} alt="" style={{ height: "20px" }} />
+              </button>
+            )}
+            {ticketFile && (
+              <button onClick={shareTicket} aria-label="Partager le ticket" data-testid="biba-round-ticket-share" style={iconButtonStyle}>
+                <NavIcon name="share" size={20} color={COLORS.amber} />
+              </button>
+            )}
           </div>
         )}
 
-        <PrimaryButton onClick={validateTicket} style={{ marginTop: ticketFile ? "10px" : "16px", width: "100%" }} withCheck>
+        <PrimaryButton onClick={validateTicket} style={{ marginTop: ticketFile || canSendToBibax ? "10px" : "16px", width: "100%" }} withCheck>
           Valider le ticket
         </PrimaryButton>
       </div>
