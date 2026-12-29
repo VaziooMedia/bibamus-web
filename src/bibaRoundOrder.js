@@ -19,7 +19,7 @@ export const ORDER_KIND = "biba_round_order";
 const ORDER_VERSION = 1;
 const MAX_LINES = 40;
 // Plafond de la colonne côté base (voir la requête SQL) : au-delà, le message serait refusé.
-const MAX_PAYLOAD_CHARS = 18000;
+const MAX_PAYLOAD_CHARS = 15000;
 
 // Le lieu tel que BibaRound le garde : de quoi l'afficher et retrouver sa carte.
 export const lightVenue = (v) => ({
