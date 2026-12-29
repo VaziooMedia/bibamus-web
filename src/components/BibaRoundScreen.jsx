@@ -858,7 +858,8 @@ export function BibaRoundScreen({ onBack, bibros = [], onTicketOpenChange = null
               <div data-ticket-total-qty style={{ minWidth: "40px", textAlign: "center", whiteSpace: "nowrap", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", color: COLORS.amber, flexShrink: 0 }}>× {total}</div>
               {anyPrice && <div style={{ minWidth: "58px", flexShrink: 0 }} />}
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "5px", marginBottom: totalPrice != null ? "18px" : 0 }}>
+            {/* Plus d'espace entre les produits (Mehdi, 2026-12-29, 15:06 : « + d'espace entre les produits. On a de la place ») : 12 px (5 px avant). */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: totalPrice != null ? "18px" : 0 }}>
               {lines.map((l) => (
                 <div key={l.key} data-ticket-line={l.key} style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "15px", fontWeight: 700 }}>
                   {/* Un petit point vert fluo devant chaque produit (Mehdi, 2026-12-29, 14:14 : « pour bien voir la ligne. Car en cas de produit sur 2 lignes, on peut croire que c'est un autre produit sur la 2e ligne » ;
