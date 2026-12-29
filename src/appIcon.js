@@ -1,6 +1,7 @@
 // L'icône de l'app sur le bureau du téléphone : quatre choix (Mehdi, 2026-12-29, 16:17), rangés dans Apparence > « Icône de l'app ».
 // Une app web ne peut pas changer son icône une fois posée sur le bureau : l'icône est celle de la page au moment de « Sur l'écran d'accueil ».
-// Le choix est donc gardé sur l'appareil et sert à la balise « apple-touch-icon » de la page, pour le prochain ajout à l'écran d'accueil.
+// Le choix est donc gardé sur l'appareil et sert aux balises de la page, pour le prochain ajout à l'écran d'accueil : « apple-touch-icon » pour l'iPhone,
+// et le manifeste (un fichier par icône, « manifest.json » pour le B vert) pour Android (Mehdi, 2026-12-29, 16:40 : « Faisons ça pour Android »).
 export const APP_ICONS = [
   { id: "b-vert", label: "B vert" },
   { id: "b-rose", label: "B rose" },
@@ -24,16 +25,26 @@ export function getAppIcon() {
   }
 }
 
-// Met la balise de l'icône du bureau de la page sur le choix (sans toucher à la page tant qu'aucun choix n'a été fait).
-function applyAppIcon(id) {
-  if (typeof document === "undefined") return;
-  let link = document.querySelector('link[rel="apple-touch-icon"]');
+// Le manifeste de l'icône : celui d'avant (« manifest.json », B vert, jamais déplacé) pour le B vert, un fichier de « manifests/ » pour les trois autres.
+export function manifestUrl(id) {
+  return !isValid(id) || id === DEFAULT_APP_ICON ? "/manifest.json" : `/manifests/${id}.json`;
+}
+
+function setLink(rel, href) {
+  let link = document.querySelector(`link[rel="${rel}"]`);
   if (!link) {
     link = document.createElement("link");
-    link.rel = "apple-touch-icon";
+    link.rel = rel;
     document.head.appendChild(link);
   }
-  link.href = appIconUrl(id, 180);
+  link.href = href;
+}
+
+// Met les balises de l'icône du bureau de la page (iPhone et Android) sur le choix (sans toucher à la page tant qu'aucun choix n'a été fait).
+function applyAppIcon(id) {
+  if (typeof document === "undefined") return;
+  setLink("apple-touch-icon", appIconUrl(id, 180));
+  setLink("manifest", manifestUrl(id));
 }
 
 export function setAppIcon(id) {
@@ -46,7 +57,7 @@ export function setAppIcon(id) {
   applyAppIcon(id);
 }
 
-// Au démarrage : un lien « …/?icone=logo-rose » (ouvert dans Safari avant d'ajouter l'app à l'écran d'accueil) fixe le choix ; sinon on applique celui gardé.
+// Au démarrage : un lien « …/?icone=logo-rose » (ouvert dans Safari ou Chrome avant d'ajouter l'app à l'écran d'accueil) fixe le choix ; sinon on applique celui gardé.
 export function initAppIcon() {
   if (typeof window === "undefined") return;
   try {
