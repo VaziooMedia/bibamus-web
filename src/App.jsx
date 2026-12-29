@@ -279,6 +279,8 @@ export default function App() {
   const [bibaPulseComposing, setBibaPulseComposing] = useState(false);
   // BibaCal en vue Carte : la barre du bas est masquée (BibaCalScreen le signale ; elle remet « faux » en quittant l'écran).
   const [bibaCalMapOpen, setBibaCalMapOpen] = useState(false);
+  // BibaRound, page « Ticket » : la barre du bas est masquée (BibaRoundScreen le signale ; elle remet « faux » en quittant l'écran). Le ticket de BibaRoom (écran « roundTicket ») la masque d'office (bottomNav.js).
+  const [bibaRoundTicketOpen, setBibaRoundTicketOpen] = useState(false);
 
   // BibaMusic — retour de la connexion Spotify (OAuth PKCE). Le code d'autorisation arrive en
   // paramètre d'URL sur bibamus.app/spotify-callback ; on le conserve ici jusqu'à ce que la
@@ -3101,7 +3103,7 @@ export default function App() {
                 }}
               />
             )}
-            {screen === "bibaRound" && <BibaRoundScreen bibros={bibros} onBack={() => setScreen("home")} />}
+            {screen === "bibaRound" && <BibaRoundScreen bibros={bibros} onTicketOpenChange={setBibaRoundTicketOpen} onBack={() => setScreen("home")} />}
             {screen === "bibaFlash" && (
               <BibaFlashScreen
                 seenAt={profile.flashSeenAt}
@@ -4383,7 +4385,7 @@ export default function App() {
               onGoToSessionHub={() => setScreen("sessionHub")}
               unreadNotifications={unreadNotificationsCount}
               bibaPingVisible={featureFlags.nav_bibaping_visible !== false}
-              hidden={isBottomNavHidden({ hiddenByScroll: bottomNavHidden, bibaPingChatOpen, bibaPulseComposing: screen === "bibaPulse" && bibaPulseComposing, bibaCalMapOpen, screen })}
+              hidden={isBottomNavHidden({ hiddenByScroll: bottomNavHidden, bibaPingChatOpen, bibaPulseComposing: screen === "bibaPulse" && bibaPulseComposing, bibaCalMapOpen, bibaRoundTicketOpen, screen })}
             />
           </div>
         </div>
