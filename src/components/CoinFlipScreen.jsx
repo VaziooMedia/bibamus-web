@@ -1,6 +1,6 @@
 // ============================================================
 // Pile ou face (BibaPlay) : une pièce que l'on touche pour la lancer.
-// Pile : le « B » de Bibamus. Face : la bouteille et ses éclats.
+// Face : le « B » de Bibamus. Pile : la bouteille et ses éclats.
 // Le résultat est tiré au hasard (voir coinFlip.js) puis la pièce, en 3D, s'envole, tourne et retombe sur ce résultat.
 // ============================================================
 import React, { useRef, useState, useEffect } from "react";
@@ -26,7 +26,7 @@ export function CoinFaceArt({ side, size }) {
     <svg viewBox="0 0 200 200" width={size} height={size} style={{ display: "block" }} aria-hidden="true">
       <circle cx="100" cy="100" r="98" fill="none" stroke={COLORS.amber} strokeWidth="4" />
       <circle cx="100" cy="100" r="88" fill="none" stroke={COLORS.amber} strokeOpacity="0.3" strokeWidth="1.5" />
-      {side === "pile" ? (
+      {side === "face" ? (
         <g transform="translate(100 100) scale(0.349) translate(-143 -311.5)" fill={COLORS.amber} fillRule="evenodd">
           <path d={LOGO_B} />
         </g>
@@ -43,7 +43,7 @@ export function CoinFaceArt({ side, size }) {
 }
 
 // Une face à plat (sans 3D), ronde, pour les petites vignettes (liste de BibaPlay, titre de l'écran).
-export function CoinFaceDisc({ side = "pile", size = 24 }) {
+export function CoinFaceDisc({ side = "face", size = 24 }) {
   return (
     <span style={{ display: "block", width: size, height: size, borderRadius: "50%", background: NAVY, flexShrink: 0 }}>
       <CoinFaceArt side={side} size={size} />
@@ -68,7 +68,7 @@ export function CoinFlipScreen({ onBack }) {
   const tossRef = useRef(null);
   const wobbleRef = useRef(null);
   const shadowRef = useRef(null);
-  const rotRef = useRef(0); // rotation actuelle de la pièce, toujours un multiple de 180° (0 = « pile » vers le haut)
+  const rotRef = useRef(0); // rotation actuelle de la pièce, toujours un multiple de 180° (0 = « face », le B, vers le haut)
   const timerRef = useRef(null);
   const flyingRef = useRef(false); // vrai pendant le vol : on ne relance pas la pièce en l'air
   const [phase, setPhase] = useState("idle"); // idle | flying | landed
@@ -88,7 +88,7 @@ export function CoinFlipScreen({ onBack }) {
     if (flyingRef.current) return;
     flyingRef.current = true;
     const side = flipCoin();
-    const from = (rotRef.current / 180) % 2 === 0 ? "pile" : "face";
+    const from = (rotRef.current / 180) % 2 === 0 ? "face" : "pile";
     const to = rotRef.current + halfTurnsFor(from, side) * 180;
     rotRef.current = to;
     setPhase("flying");
@@ -166,7 +166,7 @@ export function CoinFlipScreen({ onBack }) {
             flexShrink: 0,
           }}
         >
-          <CoinFaceDisc side="pile" size={28} />
+          <CoinFaceDisc side="face" size={28} />
         </span>
         <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>Pile ou face</h1>
       </div>
@@ -215,11 +215,11 @@ export function CoinFlipScreen({ onBack }) {
               <div ref={wobbleRef} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d" }}>
                 <div ref={coinRef} data-coin style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", transform: "rotateX(0deg)" }}>
                   {rim}
-                  <div style={faceStyle(COIN_THICKNESS / 2 + 0.5, false)} data-coin-face="pile">
-                    <CoinFaceArt side="pile" size={COIN_SIZE} />
-                  </div>
-                  <div style={faceStyle(COIN_THICKNESS / 2 + 0.5, true)} data-coin-face="face">
+                  <div style={faceStyle(COIN_THICKNESS / 2 + 0.5, false)} data-coin-face="face">
                     <CoinFaceArt side="face" size={COIN_SIZE} />
+                  </div>
+                  <div style={faceStyle(COIN_THICKNESS / 2 + 0.5, true)} data-coin-face="pile">
+                    <CoinFaceArt side="pile" size={COIN_SIZE} />
                   </div>
                 </div>
               </div>

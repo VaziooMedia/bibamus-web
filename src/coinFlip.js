@@ -5,8 +5,8 @@
 // Le résultat est décidé AVANT l'animation : l'animation s'arrange pour atterrir sur ce résultat.
 // ============================================================
 
-// « pile » : le B de Bibamus. « face » : la bouteille et ses éclats.
-export const COIN_SIDES = ["pile", "face"];
+// « face » : le B de Bibamus (la face visible au repos). « pile » : la bouteille et ses éclats (Mehdi, 2026-12-29, 16:57 : « Face = B »).
+export const COIN_SIDES = ["face", "pile"];
 export const COIN_LABELS = { pile: "Pile", face: "Face" };
 
 export function randomBit() {
