@@ -1122,10 +1122,11 @@ export function BibaRoundScreen({ onBack }) {
           <button
             onClick={restoreLastOrder}
             data-testid="biba-round-last-order"
+            aria-label="Dernière commande"
             style={{ ...textButtonStyle, display: "flex", alignItems: "center", gap: "8px", padding: "8px 0", fontSize: "14px", color: COLORS.ink }}
           >
-            <NavIcon name="repeat" size={18} color={COLORS.amber} />
-            Dernière commande ({lastOrder.reduce((sum, l) => sum + l.qty, 0)})
+            {/* Pas de texte : l'icône suffit, seul le nombre de verres reste (Mehdi, 2026-12-29, 12:28). Le nom reste dit aux lecteurs d'écran. */}
+            <NavIcon name="repeat" size={18} color={COLORS.amber} />({lastOrder.reduce((sum, l) => sum + l.qty, 0)})
           </button>
         </div>
       )}
