@@ -2758,6 +2758,7 @@ export default function App() {
             {screen === "roundTicket" && currentEvent && (
               <RoundTicketScreen
                 event={currentEvent}
+                venue={venuesById[currentEvent.venueId] || null}
                 draftFriends={draftFriends}
                 draftOrders={draftOrders}
                 onEdit={() => setScreen("roundCompose")}
