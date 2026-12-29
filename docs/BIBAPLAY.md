@@ -180,11 +180,13 @@ Texte de Mehdi (2026-12-29, 18:33) : « Sur tous les jeux de BibaPlay, tu peux s
 - **Deux noms changés**, sur la carte de la liste BibaPlay et sur le titre de l'écran du jeu : **« Pile ou face » devient « The Coin Flip »** et **« The Spin » devient « The Lucky Spin »**. Les sous-titres, les icônes et le comportement ne changent pas. Les commentaires du code ont suivi.
 - Dans cette doc, les noms actuels remplacent les anciens là où elle décrit l'état du jeu ; les citations datées de Mehdi et les mesures des essais précédents gardent les noms d'alors.
 
-### Choix de Claude, à valider par Mehdi
+### Choix de Claude (réponses de Mehdi à 18:53)
 
-- (bs1) **[à valider]** **Predict (sa liste `predictHub` et sa partie `predictGame`) perd aussi la barre** : Mehdi a écrit « tous les jeux de BibaPlay » et Predict est le premier jeu de la liste. Si Predict doit la garder, il suffit de retirer ces deux écrans de la liste.
-- (bs2) **[à valider]** **La liste des jeux (écran `games`) garde la barre** : ce n'est pas un jeu, c'est le point de départ d'où l'on choisit.
-- (bs3) **[à valider]** **La pièce et la roue gardent leur taille** (pièce 184 px de haut, roue 350 px sur un écran de 390) : leur taille ne dépend pas de la hauteur de l'écran, la place gagnée reste libre autour d'elles. **Seuls les dés en profitent** : la zone passe de 423 à 477 px de haut à 2 dés, et les dés de 97 à 107 px à 9 dés. Rien n'a été agrandi d'office, Mehdi n'ayant demandé que de retirer la barre.
+Réponses de Mehdi (2026-12-29, 18:53) aux trois questions : « 1 - Non », « 2 - Non », « 3 - Une fois la barre d'accès rapide supprimée, je verrai le rendu sur iPhone et on verra bien si on adapte certaine chose. »
+
+- (bs1) **[validé : « 1 - Non », réponse à « Veux-tu qu'il la garde ? »]** **Predict (sa liste `predictHub` et sa partie `predictGame`) perd aussi la barre** : Mehdi a écrit « tous les jeux de BibaPlay » et Predict est le premier jeu de la liste. Si Predict doit la garder, il suffit de retirer ces deux écrans de la liste.
+- (bs2) **[validé : « 2 - Non », réponse à « Veux-tu aussi la retirer ? »]** **La liste des jeux (écran `games`) garde la barre** : ce n'est pas un jeu, c'est le point de départ d'où l'on choisit.
+- (bs3) **[laissé tel quel, à revoir après l'essai de Mehdi sur iPhone : « 3 - Une fois la barre d'accès rapide supprimée, je verrai le rendu sur iPhone et on verra bien si on adapte certaine chose. »]** **La pièce et la roue gardent leur taille** (pièce 184 px de haut, roue 350 px sur un écran de 390) : leur taille ne dépend pas de la hauteur de l'écran, la place gagnée reste libre autour d'elles. **Seuls les dés en profitent** : la zone passe de 423 à 477 px de haut à 2 dés, et les dés de 97 à 107 px à 9 dés. Rien n'a été agrandi d'office, Mehdi n'ayant demandé que de retirer la barre.
 
 ### Simulation (2026-12-29, 18:35 à 18:55)
 
