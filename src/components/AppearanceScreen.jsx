@@ -10,6 +10,8 @@ import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { PageTitleWithBar } from "./AccountScreen.jsx";
+import { ChoiceScreen } from "./PreferencesScreen.jsx";
+import { APP_ICONS, getAppIcon, setAppIcon, appIconUrl } from "../appIcon.js";
 
 // Groupe de réglages « à plat » (convention de DESIGN-SYSTEM.md) : pleine largeur, sans bloc, traits de bord à bord entre les lignes.
 function AppearanceGroup({ title, children }) {
@@ -24,10 +26,13 @@ function AppearanceGroup({ title, children }) {
   );
 }
 
-function AppearanceRow({ icon, title, value, disabled, last }) {
+function AppearanceRow({ icon, title, value, disabled, onClick }) {
+  const Tag = onClick ? "button" : "div";
   return (
-    <div
+    <Tag
+      onClick={onClick}
       style={{
+        ...(onClick ? { background: "none", border: "none", textAlign: "left", cursor: "pointer", color: COLORS.ink } : null),
         display: "flex",
         alignItems: "center",
         gap: "12px",
@@ -42,11 +47,11 @@ function AppearanceRow({ icon, title, value, disabled, last }) {
       <span style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: "14px" }}>{title}</span>
       {value && <span style={{ fontSize: "13px", color: COLORS.inkSoft, marginRight: "2px" }}>{value}</span>}
       <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
-    </div>
+    </Tag>
   );
 }
 
-export function AppearanceScreen({ onBack }) {
+export function AppearanceScreen({ onBack, goToAppIcon }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
@@ -59,10 +64,42 @@ export function AppearanceScreen({ onBack }) {
           value={<span style={{ display: "inline-block", width: "18px", height: "18px", borderRadius: "50%", background: COLORS.amber, border: `2px solid ${COLORS.ink}` }} />}
           disabled
         />
-        <AppearanceRow icon={<NavIcon name="bibamus-monogram" size={17} color={COLORS.amber} />} title="Icône de l'app" disabled last />
+        <AppearanceRow
+          icon={<NavIcon name="bibamus-monogram" size={17} color={COLORS.amber} />}
+          title="Icône de l'app"
+          value={<img src={appIconUrl(getAppIcon(), 192)} alt="" data-testid="appearance-app-icon-value" style={{ width: "26px", height: "26px", borderRadius: "5px", boxShadow: `0 0 0 1px ${COLORS.paperAlt}`, display: "block" }} />}
+          onClick={goToAppIcon}
+        />
       </AppearanceGroup>
 
       <PageFooterNav onBack={onBack} />
     </div>
+  );
+}
+
+// Page « Icône de l'app » : les quatre icônes du bureau, le ✓ sur celle choisie ; le choix s'applique tout de suite (pas de bouton « Enregistrer »).
+export function AppIconScreen({ onBack }) {
+  const [icon, setIcon] = React.useState(getAppIcon);
+  return (
+    <ChoiceScreen
+      icon={<NavIcon name="bibamus-monogram" size={22} color={COLORS.amber} />}
+      title="Icône de l'app"
+      description="L'icône de ton bureau change quand tu ajoutes de nouveau Bibamus à ton écran d'accueil."
+      options={APP_ICONS.map((o) => ({
+        key: o.id,
+        label: (
+          <>
+            <img src={appIconUrl(o.id, 192)} alt="" data-app-icon={o.id} style={{ width: "44px", height: "44px", borderRadius: "8px", boxShadow: `0 0 0 1px ${COLORS.paperAlt}`, display: "block", marginRight: "6px" }} />
+            {o.label}
+          </>
+        ),
+      }))}
+      value={icon}
+      onChange={(id) => {
+        setAppIcon(id);
+        setIcon(id);
+      }}
+      onBack={onBack}
+    />
   );
 }
