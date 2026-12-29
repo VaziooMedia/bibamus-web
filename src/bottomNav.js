@@ -6,9 +6,9 @@
 // BibaCal aussi la cache tant qu'on est en vue Carte (décidé par Mehdi le 2026-12-24) : elle revient en vue Liste.
 // Les pages TICKET (BibaRoom : écran « roundTicket » ; BibaRound : sa page « Ticket ») la cachent en permanence (demande de Mehdi, 2026-12-29, 14:46).
 // Les jeux de BibaPlay la cachent aussi en permanence (demande de Mehdi, 2026-12-29, 18:33 : « Sur tous les jeux de BibaPlay, tu peux supprimer la barre d'accès rapide. Ça agrandira la surface exploitable de l'écran. ») :
-// The Coin Flip, The Lucky Spin, The Dice Roll et Predict (sa liste et sa partie). La liste des jeux (écran « games ») la garde.
+// The Coin Flip, The Lucky Spin, The Dice Roll, The Number Draw et Predict (sa liste et sa partie). La liste des jeux (écran « games ») la garde.
 // ============================================================
-export const SCREENS_WITHOUT_BOTTOM_NAV = ["bibaMap", "roundTicket", "coinFlip", "spinWheel", "diceRoll", "predictHub", "predictGame"];
+export const SCREENS_WITHOUT_BOTTOM_NAV = ["bibaMap", "roundTicket", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "predictHub", "predictGame"];
 
 export const screenHidesBottomNav = (screen) => SCREENS_WITHOUT_BOTTOM_NAV.includes(screen);
 

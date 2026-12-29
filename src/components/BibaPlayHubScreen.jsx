@@ -12,8 +12,9 @@ import predictIconUrl from "../assets/brand/predict.svg";
 import { CoinFaceDisc } from "./CoinFlipScreen.jsx";
 import { SpinWheelDisc } from "./SpinWheelScreen.jsx";
 import { DiceMiniDisc } from "./DiceRollScreen.jsx";
+import { NumberBallMini } from "./NumberDrawScreen.jsx";
 
-export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice }) {
+export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
@@ -123,6 +124,28 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
         <div>
           <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>The Dice Roll</div>
           <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>Lance jusqu'à 9 dés, le total s'affiche</div>
+        </div>
+      </button>
+
+      <button
+        onClick={onSelectNumbers}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          background: COLORS.surface,
+          border: `2px solid ${COLORS.paperAlt}`,
+          borderRadius: "12px",
+          padding: "16px",
+          marginBottom: "12px",
+          cursor: "pointer",
+          textAlign: "left",
+        }}
+      >
+        <NumberBallMini size={24} />
+        <div>
+          <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>The Number Draw</div>
+          <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>Tire jusqu'à 9 numéros au hasard</div>
         </div>
       </button>
 
