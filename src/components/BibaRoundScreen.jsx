@@ -92,8 +92,8 @@ function loadFavorites() {
 
 // La clé d'un favori à partir de celle d'une ligne : le produit et le volume, sans le prix de la carte.
 const favoriteKeyOfLineKey = (key) => key.split("|").slice(0, 2).join("|");
-// Un produit du répertoire se met en favori, pas un produit générique (même règle que le cœur des fiches produit).
-const canFavorite = (l) => !!l.drinkId && !l.generic;
+// Un produit du répertoire se met en favori, un produit générique aussi (Mehdi, 2026-12-29 : « les produits générique ne peuvent pas être mis en Favoris […] Ça devrait être le cas »).
+const canFavorite = (l) => !!l.drinkId;
 
 const lightVenue = (v) => ({ id: v.id, name: v.name, city: v.city || "", avatarEmoji: v.avatarEmoji || null, profilePhotoUrl: v.profilePhotoUrl || null, defaultCurrency: v.defaultCurrency || null });
 
@@ -501,7 +501,7 @@ export function BibaRoundScreen({ onBack }) {
     setFavorites((prev) =>
       prev.some((f) => f.key === key)
         ? prev.filter((f) => f.key !== key)
-        : [{ key, drinkId: l.drinkId, name: l.name, type: l.type, volumeCl: l.volumeCl ?? null, photoUrl: l.photoUrl || null, avatarEmoji: l.avatarEmoji || null, evening: eveningKey() }, ...prev]
+        : [{ key, drinkId: l.drinkId, name: l.name, type: l.type, volumeCl: l.volumeCl ?? null, photoUrl: l.photoUrl || null, avatarEmoji: l.avatarEmoji || null, generic: !!l.generic, evening: eveningKey() }, ...prev]
     );
   };
   // L'étoile d'une ligne de la page « Favoris » : même bascule.
@@ -518,7 +518,7 @@ export function BibaRoundScreen({ onBack }) {
     setLines((prev) => {
       const existing = prev.find((l) => l.key === f.key);
       if (existing) return prev.map((l) => (l.key === f.key ? { ...l, qty: l.qty + 1 } : l));
-      return [...prev, { key: f.key, drinkId: f.drinkId, name: f.name, type: f.type, volumeCl: f.volumeCl ?? null, price: null, qty: 1, photoUrl: f.photoUrl || null, avatarEmoji: f.avatarEmoji || null, generic: false }];
+      return [...prev, { key: f.key, drinkId: f.drinkId, name: f.name, type: f.type, volumeCl: f.volumeCl ?? null, price: null, qty: 1, photoUrl: f.photoUrl || null, avatarEmoji: f.avatarEmoji || null, generic: !!f.generic }];
     });
   };
   // Le verre que « + » ajoute pour un favori est celui que « − » retire : la ligne de la carte (avec prix) si le lieu a ce verre, sinon la ligne sans prix.
