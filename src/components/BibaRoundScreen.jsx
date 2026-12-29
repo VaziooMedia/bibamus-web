@@ -688,6 +688,7 @@ export function BibaRoundScreen({ onBack, bibros = [] }) {
         currency: lineCurrency(l),
       })),
       total: totalPrice != null ? { price: totalPrice, currency: totalCurrency } : null,
+      avatar: venue ? { photoUrl: venue.profilePhotoUrl || null, emoji: venue.avatarEmoji || null } : null,
     })
       .then((blob) => {
         if (!cancelled && blob) setTicketFile(new File([blob], "ticket-biba-round.png", { type: "image/png" }));

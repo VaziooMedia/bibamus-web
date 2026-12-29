@@ -2,9 +2,11 @@
 // Le ticket de BibaRound dessiné en image (PNG), pour le partager par le menu de partage du téléphone
 // (WhatsApp, Messenger…). Une image n'est pas modifiable : c'est voulu (Mehdi, 2026-12-29, 12:09).
 // Dessiné à la main sur un canvas, sans bibliothèque : le ticket est du texte, et c'est le même résultat
-// sur iPhone, Android et ordinateur. La mise en page suit celle de la page du ticket (`BibaRoundScreen.jsx`).
+// sur iPhone, Android et ordinateur. La mise en page suit celle de la page du ticket (`BibaRoundScreen.jsx`) : sans grand cadre autour, le cadre vert pleine largeur,
+// le lieu avec son rond-profil et son nom en blanc (Mehdi, 2026-12-29, 13:27 et 13:36 : « 2 - Oui », l'image suit la nouvelle page).
 // ============================================================
 import { COLORS } from "./constants.js";
+import { BIBAMUS_MONOGRAM_PATH } from "./components/icons.jsx";
 import { formatCount, formatDecimal } from "./utils.js";
 import tokenPinkUrl from "./assets/brand/Bibamus App - Icon UI - Token Pink.svg";
 
@@ -14,6 +16,8 @@ const MARGIN = 20; // la marge de la page du ticket
 const BODY = "'Work Sans', sans-serif";
 const DISPLAY = "'Urbanist', sans-serif";
 
+const AVATAR = 36; // le rond-profil du lieu : 32 + son trait de 2 px de chaque côté, comme sur la page
+const AVATAR_GAP = 10;
 const QTY_W = 40;
 const PRICE_W = 58;
 const COL_GAP = 8;
@@ -25,7 +29,7 @@ async function loadFonts() {
     // Sans réseau, le chargement d'une police peut traîner : on n'attend pas plus de 2 s (le ticket s'écrirait alors dans la police de secours).
     await Promise.race([
       Promise.all([
-        document.fonts.load(`800 27px ${DISPLAY}`),
+        document.fonts.load(`800 19px ${DISPLAY}`),
         document.fonts.load(`600 12px ${DISPLAY}`),
         document.fonts.load(`700 15px ${BODY}`),
         document.fonts.load(`800 13px ${BODY}`),
@@ -45,6 +49,64 @@ async function loadTokenImage() {
     return img;
   } catch {
     return null;
+  }
+}
+
+// La photo du lieu. `crossOrigin` : une photo qui ne l'autorise pas échoue à se charger (au lieu de rendre l'image impossible à fabriquer) ; on retombe alors sur l'émoji ou le monogramme.
+// Pas plus de 2,5 s d'attente.
+function loadPhoto(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    const timer = setTimeout(() => resolve(null), 2500);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+// Le rond-profil du lieu, comme celui de la page : un rond de la couleur du trait, la photo plein cadre dedans, sinon l'émoji du lieu, sinon le monogramme Bibamus.
+function drawAvatar(ctx, x, y, { photo, emoji }) {
+  const r = AVATAR / 2;
+  const cx = x + r;
+  const cy = y + r;
+  ctx.fillStyle = COLORS.paperAlt;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  if (photo) {
+    const inner = r - 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, inner, 0, Math.PI * 2);
+    ctx.clip();
+    const scale = Math.max((inner * 2) / photo.width, (inner * 2) / photo.height);
+    const w = photo.width * scale;
+    const h = photo.height * scale;
+    ctx.drawImage(photo, cx - w / 2, cy - h / 2, w, h);
+    ctx.restore();
+  } else if (emoji) {
+    ctx.font = `${Math.round(32 * 0.42)}px ${BODY}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = COLORS.chalkWhite;
+    ctx.fillText(emoji, cx, cy + 0.5);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+  } else {
+    const size = Math.round(32 * 0.58);
+    ctx.save();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(size / 1254, size / 1254);
+    ctx.fillStyle = COLORS.amber;
+    ctx.fill(new Path2D(BIBAMUS_MONOGRAM_PATH), "evenodd");
+    ctx.restore();
   }
 }
 
@@ -123,10 +185,12 @@ const roundRect = (ctx, x, y, w, h, r) => {
 };
 
 // title : le nom du lieu, ou null pour « BibaRound ».
+// avatar : { photoUrl, emoji } pour le rond-profil du lieu, ou null sans lieu (pas de rond).
 // lines : [{ name, variantName, volumeText, qty, price (le total de la ligne, ou null), currency }].
 // total : { price, currency } ou null.
-export async function renderTicketImage({ title, lines, total }) {
+export async function renderTicketImage({ title, lines, total, avatar = null }) {
   await loadFonts();
+  const photo = avatar?.photoUrl ? await loadPhoto(avatar.photoUrl) : null;
   const anyPrice = lines.some((l) => l.price != null);
   const needsToken = lines.some((l) => l.price != null && l.currency === "jeton") || (total && total.currency === "jeton");
   const tokenImg = needsToken ? await loadTokenImage() : null;
@@ -135,22 +199,22 @@ export async function renderTicketImage({ title, lines, total }) {
   const measureCanvas = document.createElement("canvas");
   const mctx = measureCanvas.getContext("2d");
 
-  // Les largeurs : la carte, puis le cadre vert, puis la colonne du nom.
-  const cardX = MARGIN;
-  const cardW = WIDTH - 2 * MARGIN;
-  const cardPadX = 18;
-  const cardBorder = 3;
-  const contentW = cardW - 2 * (cardBorder + cardPadX);
+  // Les largeurs : le cadre vert prend toute la largeur (plus de grand cadre autour du ticket), puis la colonne du nom.
+  const contentW = WIDTH - 2 * MARGIN;
   const boxBorder = 2;
   const boxPadX = 16;
   const innerW = contentW - 2 * (boxBorder + boxPadX);
   const nameW = innerW - COL_GAP - QTY_W - (anyPrice ? COL_GAP + PRICE_W : 0);
 
-  // Le titre : le nom du lieu (vert fluo), ou « Biba » blanc et « Round » vert fluo.
-  const titleFont = `800 27px ${DISPLAY}`;
-  const titleRuns = title ? [{ text: title, font: titleFont, color: COLORS.amber }] : [{ text: "Biba", font: titleFont, color: COLORS.chalkWhite }, { text: "Round", font: titleFont, color: COLORS.amber }];
-  const titleRows = layoutRuns(mctx, titleRuns, contentW);
-  const titleLineH = 33;
+  // L'en-tête : le rond-profil du lieu (s'il y en a un), puis son nom en blanc (ou « Biba » blanc et « Round » vert fluo) et « N consos » dessous.
+  const avatarSpace = avatar ? AVATAR + AVATAR_GAP : 0;
+  const titleFont = `800 19px ${DISPLAY}`;
+  const titleRuns = title ? [{ text: title, font: titleFont, color: COLORS.chalkWhite }] : [{ text: "Biba", font: titleFont, color: COLORS.chalkWhite }, { text: "Round", font: titleFont, color: COLORS.amber }];
+  const titleRows = layoutRuns(mctx, titleRuns, contentW - avatarSpace);
+  const titleLineH = 22;
+  const countH = 14;
+  const textBlockH = titleRows.length * titleLineH + 2 + countH;
+  const headerH = Math.max(avatar ? AVATAR : 0, textBlockH);
 
   // Les lignes : nom (puis point vert fluo et dérivé), puis le volume en vert fluo.
   const nameFont = `700 15px ${BODY}`;
@@ -168,14 +232,11 @@ export async function renderTicketImage({ title, lines, total }) {
   const linesH = laidLines.reduce((sum, x) => sum + x.height, 0) + Math.max(0, laidLines.length - 1) * 5;
 
   // La hauteur de chaque bloc, de haut en bas.
-  const subtitleH = 14 + 16; // le texte, puis 16 de marge
   const headerRowH = 20 + 16;
   const totalRowH = total ? 18 + 32 : 0;
   const boxPadY = 14;
   const boxH = boxBorder * 2 + boxPadY * 2 + headerRowH + linesH + totalRowH;
-  const cardPadY = 20;
-  const cardH = cardBorder * 2 + cardPadY * 2 + titleRows.length * titleLineH + 2 + subtitleH + boxH;
-  const height = MARGIN * 2 + cardH;
+  const height = MARGIN * 2 + headerH + 14 + boxH;
 
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH * SCALE;
@@ -184,36 +245,31 @@ export async function renderTicketImage({ title, lines, total }) {
   ctx.scale(SCALE, SCALE);
   ctx.textBaseline = "alphabetic";
 
-  // Le fond, la carte et son contour.
+  // Le fond.
   ctx.fillStyle = COLORS.chalkBg;
   ctx.fillRect(0, 0, WIDTH, height);
-  roundRect(ctx, cardX, MARGIN, cardW, cardH, 14);
-  ctx.fillStyle = COLORS.chalkBgAlt;
-  ctx.fill();
-  roundRect(ctx, cardX + cardBorder / 2, MARGIN + cardBorder / 2, cardW - cardBorder, cardH - cardBorder, 12.5);
-  ctx.strokeStyle = `${COLORS.chalkWhite}30`;
-  ctx.lineWidth = cardBorder;
-  ctx.stroke();
 
-  const contentX = cardX + cardBorder + cardPadX;
-  let y = MARGIN + cardBorder + cardPadY;
+  const contentX = MARGIN;
+  let y = MARGIN;
 
-  // Titre et nombre de consos.
+  // Le rond-profil, le nom du lieu et le nombre de consos.
+  if (avatar) drawAvatar(ctx, contentX, y + (headerH - AVATAR) / 2, { photo, emoji: avatar.emoji || null });
+  let ty = y + (headerH - textBlockH) / 2;
   for (const row of titleRows) {
     for (const f of row.fragments) {
       ctx.font = f.font;
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, contentX + f.x, y + 26);
+      ctx.fillText(f.text, contentX + avatarSpace + f.x, ty + 17);
     }
-    y += titleLineH;
+    ty += titleLineH;
   }
-  y += 2;
+  ty += 2;
   ctx.globalAlpha = 0.55;
   ctx.font = `600 12px ${DISPLAY}`;
   ctx.fillStyle = COLORS.chalkWhite;
-  ctx.fillText(`${totalQty} conso${totalQty > 1 ? "s" : ""}`, contentX, y + 11);
+  ctx.fillText(`${totalQty} conso${totalQty > 1 ? "s" : ""}`, contentX + avatarSpace, ty + 11);
   ctx.globalAlpha = 1;
-  y += subtitleH;
+  y += headerH + 14;
 
   // Le cadre vert.
   roundRect(ctx, contentX + boxBorder / 2, y + boxBorder / 2, contentW - boxBorder, boxH - boxBorder, 11);
