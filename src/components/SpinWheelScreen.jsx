@@ -1,5 +1,5 @@
 // ============================================================
-// La roue de BibaPlay : une flèche (ou une bouteille, au choix) qui tourne dans une roue puis s'arrête sur une personne
+// The Lucky Spin (BibaPlay ; d'abord « Désigner quelqu'un », puis « The Spin ») : la roue. Une flèche (ou une bouteille, au choix) qui tourne dans une roue puis s'arrête sur une personne
 // autour du téléphone posé à plat. On touche la roue pour la lancer. L'angle d'arrêt est tiré au hasard (voir spinner.js),
 // puis le pointeur tourne plusieurs tours, ralentit et s'arrête sur cet angle.
 // ============================================================
@@ -148,7 +148,7 @@ export function SpinWheelScreen({ onBack }) {
         <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
           <SpinWheelDisc size={28} pointer={pointer} />
         </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>The Spin</h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>The Lucky Spin</h1>
       </div>
 
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", minHeight: "380px" }}>
