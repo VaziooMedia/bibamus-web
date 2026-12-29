@@ -323,17 +323,17 @@ Texte de Mehdi (2026-12-29, 22:06) : « Autres jeux sur BibaPlay : / Une roulett
 - **Fichiers (app)** : `src/fortuneWheel.js`, `src/data/playWheels.js`, `src/components/FortuneWheelScreen.jsx`, `src/data/playGames.js`, `src/components/BibaPlayHubScreen.jsx`, `src/App.jsx`, `src/bottomNav.js`. **(Gestion)** : `src/components/FortuneWheelsSection.jsx`, `src/data/playWheels.js`, `src/data/fortuneWheelLayout.js`, `src/data/playGames.js`, `src/components/PlayGamesScreen.jsx`.
 - **Script SQL** `bibamus-sql-jeux-2-roulettes.sql` (retour arrière `bibamus-sql-jeux-2-retour-arriere.sql`), tenus de côté, pas dans le dépôt public : **pas encore lancé**. **Ordre à respecter** : lancer le script AVANT de mettre la Gestion en ligne (sinon la section « Roulettes » affiche « Impossible de charger les roulettes » et la liste des jeux signale en rouge la ligne `fortune` introuvable) ; l'app peut passer avant ou après (sans la table, le jeu reste masqué).
 
-### Choix de Claude, à valider par Mehdi
+### Choix de Claude (réponses de Mehdi à 22:42, toutes validées ; pas encore de « Pousse »)
 
-- (fw1) **[à valider]** **Le nom « The Fortune Wheel »** (dans la ligne des autres noms en anglais) et le sous-titre **« Choisis un thème, la roue décide »** ; modifiables dans la Gestion comme ceux des autres jeux.
-- (fw2) **[à valider]** **Le jeu part « Masqué »** : il n'apparaît dans l'app que quand Mehdi le met « Actif » dans la Gestion, après avoir créé au moins une roulette.
-- (fw3) **[à valider]** **L'app propose d'abord la liste des roulettes (titre seul), puis la roue** ; une seule roulette par écran, pas de changement de roulette depuis la roue (retour d'abord).
-- (fw4) **[à valider]** **Lancer = toucher la roue**, durée 6 secondes comme The Lucky Spin, résultat écrit en grand en vert sous la roue, tranche gagnante allumée en vert ; pas de son, pas d'historique des tours.
-- (fw5) **[à valider]** **Le dessin** : bleu nuit en deux tons, anneau vert, pointeur rose fluo en haut ; textes raccourcis par « … » s'ils sont trop longs pour leur tranche (le texte entier reste sous la roue).
-- (fw6) **[à valider]** **Limites** : titre de 30 caractères au plus, de 2 à 24 tranches, 30 caractères au plus par tranche (mêmes limites dans la base, l'app et la Gestion).
-- (fw7) **[à valider]** **Une roulette neuve démarre avec 6 tranches vides**, en tête de page le temps de la saisie, puis en dernière place de la liste, active.
-- (fw8) **[à valider]** **Deux états seulement pour une roulette : Actif ou Masqué** (pas de « Grisé » : une roulette qui ne se joue pas n'a pas de raison d'être montrée) ; mêmes roulettes dans tous les pays.
-- (fw9) **[à valider]** **Les roulettes se gèrent sur la page BibaPlay existante**, sous la liste des jeux (pas de nouvelle entrée de menu).
+- (fw1) **[validé : « 1 - ok »]** **Le nom « The Fortune Wheel »** (dans la ligne des autres noms en anglais) et le sous-titre **« Choisis un thème, la roue décide »** ; modifiables dans la Gestion comme ceux des autres jeux.
+- (fw2) **[validé : « 2 - oui »]** **Le jeu part « Masqué »** : il n'apparaît dans l'app que quand Mehdi le met « Actif » dans la Gestion, après avoir créé au moins une roulette.
+- (fw3) **[validé : « 3 - ok »]** **L'app propose d'abord la liste des roulettes (titre seul), puis la roue** ; une seule roulette par écran, pas de changement de roulette depuis la roue (retour d'abord).
+- (fw4) **[validé en partie : « 7 - oui » pour l'absence de son et d'historique ; lancer en touchant la roue, 6 secondes et résultat sous la roue : montrés sur les captures, non posés à part, laissés tels quels]** **Lancer = toucher la roue**, durée 6 secondes comme The Lucky Spin, résultat écrit en grand en vert sous la roue, tranche gagnante allumée en vert ; pas de son, pas d'historique des tours.
+- (fw5) **[validé : « 4 - ok »]** **Le dessin** : bleu nuit en deux tons, anneau vert, pointeur rose fluo en haut ; textes raccourcis par « … » s'ils sont trop longs pour leur tranche (le texte entier reste sous la roue).
+- (fw6) **[validé : « 5 - ok »]** **Limites** : titre de 30 caractères au plus, de 2 à 24 tranches, 30 caractères au plus par tranche (mêmes limites dans la base, l'app et la Gestion).
+- (fw7) **[validé : « 6 - oui »]** **Une roulette neuve démarre avec 6 tranches vides**, en tête de page le temps de la saisie, puis en dernière place de la liste, active.
+- (fw8) **[validé : « 7 - oui »]** **Deux états seulement pour une roulette : Actif ou Masqué** (pas de « Grisé » : une roulette qui ne se joue pas n'a pas de raison d'être montrée) ; mêmes roulettes dans tous les pays.
+- (fw9) **[validé : « 8 - oui »]** **Les roulettes se gèrent sur la page BibaPlay existante**, sous la liste des jeux (pas de nouvelle entrée de menu).
 - (fw10) **[non discuté, laissé tel quel]** Pas de barre du bas (règle de tous les jeux) ; mouvement réduit sans rotation animée ; la roulette choisie est copiée au moment du choix ; dernière liste gardée sur l'appareil.
 
 ### Simulation (2026-12-29, 22:10 à 23:00)
