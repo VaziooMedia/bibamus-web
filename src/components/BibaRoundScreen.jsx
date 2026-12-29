@@ -46,16 +46,20 @@ import { useBeerDerivatives } from "../hooks/useBeerDerivatives.js";
 import { BeerDerivativePills } from "./BeerDerivativePills.jsx";
 import { drinkLabel, isShotEntry, volumeAfterVariantChange } from "../beerDerivatives.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { renderTicketImage } from "../ticketImage.js";
+import { canShareImageFile, shareImageFile } from "../shareEntity.js";
 import { notify } from "./MessageToast.jsx";
 
 const STORAGE_KEY = "bibamus.bibaRound.v1";
 const VENUE_STORAGE_KEY = "bibamus.bibaRound.venue.v1";
 const FAVORITES_STORAGE_KEY = "bibamus.bibaRound.favorites.v1";
+const LAST_ORDER_STORAGE_KEY = "bibamus.bibaRound.lastOrder.v1";
 
 // La commande gardée sur cet appareil : une ligne par produit et par volume (et par prix quand elle vient d'une carte). Une valeur illisible ou absente = commande vide.
-function loadLines() {
+// La dernière commande (celle du dernier ticket validé) se lit de la même façon, dans sa propre case.
+function loadLines(storageKey = STORAGE_KEY) {
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    const parsed = JSON.parse(localStorage.getItem(storageKey) || "[]");
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((l) => l && typeof l.key === "string" && typeof l.name === "string" && Number.isInteger(l.qty) && l.qty > 0);
   } catch {
@@ -110,7 +114,6 @@ const favoriteKeyOfLine = (l) => (hasVolume(l.type) ? favoriteKeyOfLineKey(l.key
 // Le dérivé (Mazout, Tango, Coca…) d'un produit se glisse dans la partie « produit » de la clé de la ligne : « produit::codeDérivé|volume|prix » (comme l'identifiant d'un verre dans
 // BibaRoom). Les lignes et les favoris d'un même produit à deux dérivés sont donc deux lignes, deux favoris ; sans dérivé, la clé est celle d'avant.
 const variantKeyPart = (id, code) => (code ? `${id}::${code}` : id);
-const lineText = (l) => `${l.qty} × ${drinkLabel(l)}${volumeLabel(l.volumeCl, l.type)}`;
 // « Jupiler · Mazout » à l'écran : le point entre le produit et le dérivé est en vert fluo (Mehdi, 2026-12-29, 12:00). Le texte copié et les libellés d'accessibilité gardent `drinkLabel`.
 function DrinkName({ entry }) {
   if (!entry?.variantName) return <>{entry?.name}</>;
@@ -385,6 +388,8 @@ export function BibaRoundScreen({ onBack }) {
   // Les favoris, et ceux qu'affiche la page « Favoris » : ceux d'à l'ouverture de la page, pour qu'une étoile retirée par erreur se remette sans que la ligne disparaisse.
   const [favorites, setFavorites] = useState(loadFavorites);
   const [favoritesShown, setFavoritesShown] = useState([]);
+  // La dernière commande : celle du dernier ticket validé, gardée jusqu'à la validation suivante, sans limite de temps (Mehdi, 2026-12-29, 12:13 : « Sans limite »).
+  const [lastOrder, setLastOrder] = useState(() => loadLines(LAST_ORDER_STORAGE_KEY));
   const rootRef = useRef(null);
   const firstRender = useRef(true);
   const searchRef = useRef(null);
@@ -406,6 +411,14 @@ export function BibaRoundScreen({ onBack }) {
       // Stockage indisponible : la commande vaut pour cette ouverture seulement.
     }
   }, [lines]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LAST_ORDER_STORAGE_KEY, JSON.stringify(lastOrder));
+    } catch {
+      // Idem : la dernière commande vaut pour cette ouverture seulement.
+    }
+  }, [lastOrder]);
 
   useEffect(() => {
     try {
@@ -664,14 +677,41 @@ export function BibaRoundScreen({ onBack }) {
   const anyPrice = lines.some((l) => l.price != null);
   const totalPrice = totalCurrency ? Math.round(lines.reduce((sum, l) => sum + l.qty * l.price, 0) * 100) / 100 : null;
 
-  const copyOrder = async () => {
-    const text = lines.map(lineText).join("\n");
-    try {
-      await navigator.clipboard.writeText(text);
-      notify("Commande copiée", "info");
-    } catch {
-      notify("Impossible de copier la commande.");
+  // Le ticket en image, prête dès que la page du ticket s'ouvre : le partage doit partir tout de suite à l'appui (Safari refuse si on attend). Seulement sur un appareil qui sait partager un fichier.
+  const [ticketFile, setTicketFile] = useState(null);
+  useEffect(() => {
+    if (view !== "ticket" || !canShareImageFile()) {
+      setTicketFile(null);
+      return undefined;
     }
+    let cancelled = false;
+    renderTicketImage({
+      title: venue ? venue.name : null,
+      lines: lines.map((l) => ({
+        name: l.name,
+        variantName: l.variantName || null,
+        volumeText: volumeLabel(l.volumeCl, l.type).trim() || null,
+        qty: l.qty,
+        price: l.price != null ? l.qty * l.price : null,
+        currency: lineCurrency(l),
+      })),
+      total: totalPrice != null ? { price: totalPrice, currency: totalCurrency } : null,
+    })
+      .then((blob) => {
+        if (!cancelled && blob) setTicketFile(new File([blob], "ticket-biba-round.png", { type: "image/png" }));
+      })
+      .catch(() => {
+        if (!cancelled) setTicketFile(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, lines, venue]);
+  const shareTicket = async () => {
+    if (!ticketFile) return;
+    const result = await shareImageFile({ file: ticketFile, title: venue ? venue.name : "BibaRound" });
+    if (result.error) notify(result.error);
   };
 
   const clearOrder = async () => {
@@ -679,8 +719,12 @@ export function BibaRoundScreen({ onBack }) {
     if (ok) setLines([]);
   };
 
-  // La commande est reçue : le ticket est validé et la liste repart à zéro. Le lieu et les favoris restent (la tournée suivante est souvent au même endroit).
+  // La dernière commande revient telle qu'elle était (produits, volumes, dérivés, prix), modifiable. Elle reste gardée : effacer la liste la laisse disponible.
+  const restoreLastOrder = () => setLines(lastOrder.map((l) => ({ ...l })));
+
+  // La commande est reçue : le ticket est validé, la commande se garde comme « dernière commande » et la liste repart à zéro. Le lieu et les favoris restent (la tournée suivante est souvent au même endroit).
   const validateTicket = () => {
+    if (lines.length > 0) setLastOrder(lines);
     setLines([]);
     setView("order");
     notify("Liste remise à zéro", "info");
@@ -807,7 +851,15 @@ export function BibaRoundScreen({ onBack }) {
           </div>
         </div>
 
-        <PrimaryButton onClick={validateTicket} style={{ marginTop: "16px", width: "100%" }} withCheck>
+        {ticketFile && (
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "6px" }}>
+            <button onClick={shareTicket} aria-label="Partager le ticket" data-testid="biba-round-ticket-share" style={iconButtonStyle}>
+              <NavIcon name="share" size={20} color={COLORS.amber} />
+            </button>
+          </div>
+        )}
+
+        <PrimaryButton onClick={validateTicket} style={{ marginTop: ticketFile ? "10px" : "16px", width: "100%" }} withCheck>
           Valider le ticket
         </PrimaryButton>
       </div>
@@ -1112,6 +1164,20 @@ export function BibaRoundScreen({ onBack }) {
         </div>
       )}
 
+      {lines.length === 0 && lastOrder.length > 0 && !picked && !genericOnly && query.trim() === "" && (
+        <div style={{ marginTop: "22px", paddingTop: "14px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
+          <button
+            onClick={restoreLastOrder}
+            data-testid="biba-round-last-order"
+            aria-label="Dernière commande"
+            style={{ ...textButtonStyle, display: "flex", alignItems: "center", gap: "8px", padding: "8px 0", fontSize: "14px", color: COLORS.ink }}
+          >
+            {/* Pas de texte : l'icône suffit, seul le nombre de verres reste (Mehdi, 2026-12-29, 12:28). Le nom reste dit aux lecteurs d'écran. */}
+            <NavIcon name="repeat" size={18} color={COLORS.amber} />({lastOrder.reduce((sum, l) => sum + l.qty, 0)})
+          </button>
+        </div>
+      )}
+
       {lines.length > 0 && (
         <div data-testid="biba-round-order" style={{ marginTop: "22px", paddingTop: "14px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "8px" }}>
@@ -1164,10 +1230,7 @@ export function BibaRoundScreen({ onBack }) {
               );
             })}
           </div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "10px" }}>
-            <button onClick={copyOrder} aria-label="Copier la commande" data-testid="biba-round-copy" style={iconButtonStyle}>
-              <NavIcon name="copy" size={20} color={COLORS.amber} />
-            </button>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", marginTop: "10px" }}>
             <button onClick={clearOrder} aria-label="Effacer la commande" data-testid="biba-round-clear" style={iconButtonStyle}>
               <NavIcon name="trash" size={20} color={COLORS.pinkFluo} />
             </button>
