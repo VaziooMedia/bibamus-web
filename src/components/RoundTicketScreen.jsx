@@ -6,7 +6,7 @@
 import React, { useState } from "react";
 import { COLORS, VOLUME_DISPLAY_TYPES } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
-import { PrimaryButton, MoneyAmount } from "./ui.jsx";
+import { PrimaryButton, MoneyAmount, EntityAvatar } from "./ui.jsx";
 import { formatMoney, findMenuEntryById, formatCount } from "../utils.js";
 import { loadSalon } from "../data/salons.js";
 import { drinkLabel } from "../beerDerivatives.js";
@@ -18,7 +18,7 @@ function SmallEuro() {
   return <span style={{ fontSize: "0.7em", fontWeight: 600, opacity: 0.8 }}> €</span>;
 }
 
-export function RoundTicketScreen({ event, draftFriends, draftOrders, onEdit, onFinish }) {
+export function RoundTicketScreen({ event, venue = null, draftFriends, draftOrders, onEdit, onFinish }) {
   const [pausedCodes, setPausedCodes] = useState(new Set());
   // Les dérivés (Mazout, Tango…) : leur nom s'affiche dans les lignes du ticket dès que la liste est lue.
   useBeerDerivativeList();
@@ -81,7 +81,7 @@ export function RoundTicketScreen({ event, draftFriends, draftOrders, onEdit, on
   })();
 
   return (
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", background: COLORS.chalkBg, color: COLORS.chalkWhite, padding: "24px 20px 20px 20px" }}>
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", background: COLORS.chalkBg, color: COLORS.chalkWhite, padding: "24px 12px 20px 12px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
         <button onClick={onEdit} style={{ display: "flex", alignItems: "center", gap: "6px", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
           <NavIcon name="back-triangle" size={16} color={COLORS.amber} />
@@ -90,12 +90,19 @@ export function RoundTicketScreen({ event, draftFriends, draftOrders, onEdit, on
         <span style={{ fontFamily: "'Urbanist', sans-serif", fontSize: "20px", fontWeight: 800, color: COLORS.chalkWhite }}>TICKET</span>
       </div>
 
-      <div style={{ border: `3px solid ${COLORS.chalkWhite}30`, borderRadius: "14px", padding: "20px 18px", marginTop: "14px", background: COLORS.chalkBgAlt, flex: 1, display: "flex", flexDirection: "column" }}>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "27px", margin: "0 0 2px 0", color: COLORS.amber }}>{event.name}</h1>
-        <p style={{ fontFamily: "'Urbanist', sans-serif", fontSize: "12px", opacity: 0.55, marginTop: 0, marginBottom: "16px" }}>
-          {draftOrders.length} conso{draftOrders.length > 1 ? "s" : ""} · {draftFriends.filter((f) => ordersForFriend(f.id).length > 0).length} personne
-          {draftFriends.filter((f) => ordersForFriend(f.id).length > 0).length > 1 ? "s" : ""}
-        </p>
+      {/* Mêmes changements que le ticket de BibaRound (Mehdi, 2026-12-29, 14:35 : « On peut appliquer ces changements sur le TICKET de BibaRoom ») :
+          plus de grand cadre autour du ticket, le cadre « Total comptoir » prend toute la largeur ; le titre en blanc et plus petit, avec le rond-profil du lieu. */}
+      <div data-testid="biba-room-ticket" style={{ marginTop: "14px", flex: 1, display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+          {venue && <EntityAvatar photoUrl={venue.profilePhotoUrl} photoEmoji={venue.avatarEmoji} size={32} />}
+          <div style={{ minWidth: 0 }}>
+            <h1 data-testid="biba-room-ticket-title" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", lineHeight: 1.15, margin: "0 0 2px 0", color: COLORS.chalkWhite }}>{event.name}</h1>
+            <p style={{ fontFamily: "'Urbanist', sans-serif", fontSize: "12px", opacity: 0.55, margin: 0 }}>
+              {draftOrders.length} conso{draftOrders.length > 1 ? "s" : ""} · {draftFriends.filter((f) => ordersForFriend(f.id).length > 0).length} personne
+              {draftFriends.filter((f) => ordersForFriend(f.id).length > 0).length > 1 ? "s" : ""}
+            </p>
+          </div>
+        </div>
 
         {!isCagnotte && !isAddition && (
           <div style={{ marginBottom: "18px" }}>
@@ -203,15 +210,19 @@ export function RoundTicketScreen({ event, draftFriends, draftOrders, onEdit, on
               {Object.entries(tally).map(([id, n]) => {
                 const undefinedPrice = undefinedDrinkIds.has(id);
                 return (
-                  <div key={id} style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "15px", fontWeight: 700 }}>
-                    <span style={{ flex: 1 }}>
-                      {drinkName(id)}
-                      {drinkVolume(id) && <span style={{ fontWeight: 800, color: COLORS.amber, fontSize: "13px" }}> {formatCount(drinkVolume(id))}cl.</span>}
-                      {undefinedPrice && (
-                        <span style={{ color: COLORS.alert, fontWeight: 700, fontSize: "11px", marginLeft: "8px", fontFamily: "'Work Sans', sans-serif" }}>
-                          prix non défini
-                        </span>
-                      )}
+                  <div key={id} data-ticket-line={id} style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "15px", fontWeight: 700 }}>
+                    {/* Un petit point vert fluo devant chaque produit, comme sur le ticket de BibaRound (Mehdi, 2026-12-29) : la 2e ligne d'un produit reste alignée sous son nom, pas sous le point. */}
+                    <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", gap: "6px" }}>
+                      <span aria-hidden="true" data-ticket-dot style={{ width: "5px", height: "5px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0, transform: "translateY(-2px)" }} />
+                      <span style={{ minWidth: 0 }}>
+                        {drinkName(id)}
+                        {drinkVolume(id) && <span style={{ fontWeight: 800, color: COLORS.amber, fontSize: "13px" }}> {formatCount(drinkVolume(id))}cl.</span>}
+                        {undefinedPrice && (
+                          <span style={{ color: COLORS.alert, fontWeight: 700, fontSize: "11px", marginLeft: "8px", fontFamily: "'Work Sans', sans-serif" }}>
+                            prix non défini
+                          </span>
+                        )}
+                      </span>
                     </span>
                     <span style={{ width: "28px", textAlign: "center", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, color: COLORS.chalkWhite, opacity: 1, fontSize: "13px", flexShrink: 0 }}>
                       × {n}
