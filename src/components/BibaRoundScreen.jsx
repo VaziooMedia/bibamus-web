@@ -283,7 +283,8 @@ function MenuProductBlock({ variants, lines, currency, onAdd, onRemove, derivati
         {derivatives.length > 0 && (
           <>
             <BeerDerivativePills derivatives={derivatives} activeCode={activeVariant?.code || null} onChange={setVariantCode} style={{ marginTop: "8px" }} />
-            {totalCount > 0 && (
+            {/* Seulement quand un dérivé est dans la commande : avec des verres « nature » seuls, rien (Mehdi, 2026-12-29, 10:33 : « lorsque « nature », ne rien mettre »). */}
+            {countsByChoice.some((c) => c.code && c.n > 0) && (
               <div data-menu-in-order style={{ fontSize: "11.5px", color: COLORS.inkSoft, marginTop: "4px" }}>
                 Dans la commande :{" "}
                 {countsByChoice
