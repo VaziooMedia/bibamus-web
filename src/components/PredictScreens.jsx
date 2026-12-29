@@ -13,6 +13,7 @@ import { PageHeader, PageFooterNav, PrimaryButton } from "./ui.jsx";
 import { SalonQrScannerModal } from "./SalonQrScannerModal.jsx";
 import { QRCodeSVG } from "./QRCodeSVG.jsx";
 import predictIconUrl from "../assets/brand/predict.svg";
+import { usePlayGameName } from "../data/playGames.js";
 
 export const ANSWER_DURATION_SECONDS = 15;
 
@@ -68,6 +69,7 @@ const getQuestionTemplates = (teamA, teamB) => [
 // BibaRoom classique. Atteint soit depuis la liste des jeux BibaPlay (partie indépendante),
 // soit directement depuis un salon déjà ouvert (partie liée à ce salon). ---
 export function PredictHubScreen({ onBack, onCreate, onJoin }) {
+  const gameTitle = usePlayGameName("predict"); // le nom réglé depuis la Gestion (Fonctionnalités → BibaPlay), sinon « Predict »
   const [mode, setMode] = useState(null); // null | "join"
   const [scanning, setScanning] = useState(false);
   const [code, setCode] = useState("");
@@ -123,7 +125,7 @@ export function PredictHubScreen({ onBack, onCreate, onJoin }) {
         >
           <img src={predictIconUrl} alt="" style={{ width: "24px", height: "24px", display: "block" }} />
         </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>Predict</h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
       </div>
       <p style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "22px" }}>Pronostics entre amis, sans argent réel : juste des points et un classement.</p>
 
@@ -260,7 +262,7 @@ export function PredictHubScreen({ onBack, onCreate, onJoin }) {
         <SalonQrScannerModal
           onClose={() => setScanning(false)}
           onScanned={handleScanned}
-          title="Rejoindre une partie Predict"
+          title={`Rejoindre une partie ${gameTitle}`}
           instruction="Vise le QR code affiché par l'hôte de la partie"
         />
       )}
@@ -272,6 +274,7 @@ export function PredictHubScreen({ onBack, onCreate, onJoin }) {
 // et formulaire de démarrage pour l'hôte (noms des deux équipes). Une fois active : classement
 // en direct, et la question en cours (ou le bouton pour en lancer une, côté hôte). ---
 export function PredictGameScreen({ game, myBibroCode, onBack, onStart, onLaunchPrediction, onSubmitAnswer, onResolvePrediction, onBotAnswer, onRemoveParticipant, onLeave }) {
+  const gameTitle = usePlayGameName("predict");
   const [copied, setCopied] = useState(false);
   const [teamAInput, setTeamAInput] = useState("");
   const [teamBInput, setTeamBInput] = useState("");
@@ -331,7 +334,7 @@ export function PredictGameScreen({ game, myBibroCode, onBack, onStart, onLaunch
           >
             <img src={predictIconUrl} alt="" style={{ width: "24px", height: "24px", display: "block" }} />
           </span>
-          <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>Predict</h1>
+          <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
         </div>
 
         {!game.linkedSalonCode && (
@@ -460,7 +463,7 @@ export function PredictGameScreen({ game, myBibroCode, onBack, onStart, onLaunch
         >
           <img src={predictIconUrl} alt="" style={{ width: "24px", height: "24px", display: "block" }} />
         </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>Predict</h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
       </div>
       {(game.teamA || game.teamB) && (
         <p style={{ fontSize: "12.5px", color: COLORS.inkSoft, marginBottom: "18px" }}>
