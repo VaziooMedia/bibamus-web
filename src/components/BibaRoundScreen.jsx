@@ -24,7 +24,7 @@
 // La commande, le lieu et les favoris se gardent sur le téléphone (localStorage) ; rien n'est envoyé à la base de données, rien ne va dans les statistiques.
 // ============================================================
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { COLORS, MENU_CATEGORIES, SERVING_MODE_LABELS } from "../constants.js";
+import { COLORS, MENU_CATEGORIES } from "../constants.js";
 import { NavIcon, TokenPinkIcon } from "./icons.jsx";
 import { PageHeader, PrimaryButton, EntityAvatar, MoneyAmount } from "./ui.jsx";
 import { CategoryPill } from "./PillTabs.jsx";
@@ -203,7 +203,6 @@ function groupMenuItems(items) {
 
 // Le bloc d'un produit de la carte, comme dans BibaRoom : le rond, le nom et le prix du volume choisi, puis les volumes en pastilles (une seule, pleine, quand il n'y a
 // qu'un volume), avec « − », la quantité commandée et « + ». Les pastilles ne changent que le volume (et le prix) ; le « + » ajoute un verre de ce volume.
-// Quand deux lignes ont le même volume (un fût et une bouteille), toutes les pastilles du produit disent aussi le mode de service.
 // Définie hors de l'écran : sinon React la remonte à chaque rendu et le volume choisi s'efface.
 function MenuProductBlock({ variants, lines, currency, onAdd, onRemove, derivativesFor }) {
   const [selectedId, setSelectedId] = useState(() => (variants.find((v) => v.isDefault) || variants[0]).id);
@@ -215,15 +214,14 @@ function MenuProductBlock({ variants, lines, currency, onAdd, onRemove, derivati
   const activeVariant = derivatives.find((d) => d.code === variantCode) || null;
   const key = menuLineKey(selected, activeVariant?.code);
   const count = lines.find((l) => l.key === key)?.qty || 0;
-  // Pour la ligne « Dans la commande » : le produit tel quel (« nature »), puis chaque dérivé.
-  const countsByChoice = derivatives.length > 0 ? [{ code: null, name: "nature" }, ...derivatives].map((c) => ({ ...c, n: lines.find((l) => l.key === menuLineKey(selected, c.code))?.qty || 0 })) : [];
-  const totalCount = derivatives.length > 0 ? countsByChoice.reduce((sum, c) => sum + c.n, 0) : count;
+  // Un bloc par dérivé commandé (Mehdi, 2026-12-29, 10:45 : « une Jupiler nature et 2 Jupiler Mazout : 2 blocs différents »), sous le bloc du produit, qui ne compte que les verres « nature ».
+  const natureCount = lines.find((l) => l.key === menuLineKey(selected, null))?.qty || 0;
+  const derivativeBlocks = derivatives
+    .flatMap((d) => variants.map((v) => ({ item: v, derivative: d, n: lines.find((l) => l.key === menuLineKey(v, d.code))?.qty || 0 })))
+    .filter((b) => b.n > 0);
   const price = priceOf(selected);
-  const sameVolumeTwice = new Set(variants.map((v) => v.volumeCl ?? "")).size < variants.length;
-  const pillText = (v) => {
-    const volume = v.volumeCl > 0 ? `${formatQuantity(v.volumeCl)} ${volumeUnit(v.type)}` : "–";
-    return sameVolumeTwice && SERVING_MODE_LABELS[v.servingMode] ? `${volume} · ${SERVING_MODE_LABELS[v.servingMode]}` : volume;
-  };
+  // Une pastille ne dit que le volume : dans un lieu, un produit est en fût ou en bouteille, pas les deux (Mehdi, 2026-12-29, 10:45).
+  const pillText = (v) => (v.volumeCl > 0 ? `${formatQuantity(v.volumeCl)} ${volumeUnit(v.type)}` : "–");
   const pillStyle = (on) => ({
     background: on ? COLORS.amber : "transparent",
     color: on ? COLORS.paper : COLORS.inkSoft,
@@ -233,10 +231,10 @@ function MenuProductBlock({ variants, lines, currency, onAdd, onRemove, derivati
     fontSize: "11.5px",
     fontWeight: 700,
   });
-  return (
+  const productBlock = (
     <div
       data-menu-block
-      style={{ background: totalCount > 0 ? COLORS.surfaceAlt : COLORS.paperAlt, border: `2px solid ${totalCount > 0 ? COLORS.amber : "transparent"}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}
+      style={{ background: natureCount > 0 ? COLORS.surfaceAlt : COLORS.paperAlt, border: `2px solid ${natureCount > 0 ? COLORS.amber : "transparent"}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}
     >
       <EntityAvatar photoUrl={selected.photoUrl} photoEmoji={selected.avatarEmoji} size={44} fallbackIcon="bottle" />
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -281,26 +279,53 @@ function MenuProductBlock({ variants, lines, currency, onAdd, onRemove, derivati
           </div>
         </div>
         {derivatives.length > 0 && (
-          <>
-            <BeerDerivativePills derivatives={derivatives} activeCode={activeVariant?.code || null} onChange={setVariantCode} style={{ marginTop: "8px" }} />
-            {/* Seulement quand un dérivé est dans la commande : avec des verres « nature » seuls, rien (Mehdi, 2026-12-29, 10:33 : « lorsque « nature », ne rien mettre »). */}
-            {countsByChoice.some((c) => c.code && c.n > 0) && (
-              <div data-menu-in-order style={{ fontSize: "11.5px", color: COLORS.inkSoft, marginTop: "4px" }}>
-                Dans la commande :{" "}
-                {countsByChoice
-                  .filter((c) => c.n > 0)
-                  .map((c, i) => (
-                    <React.Fragment key={c.code || "nature"}>
-                      {i > 0 && " · "}
-                      <strong style={{ color: COLORS.ink }}>
-                        {c.n} {c.name}
-                      </strong>
-                    </React.Fragment>
-                  ))}
-              </div>
-            )}
-          </>
+          <BeerDerivativePills derivatives={derivatives} activeCode={activeVariant?.code || null} onChange={setVariantCode} style={{ marginTop: "8px" }} />
         )}
+      </div>
+    </div>
+  );
+  if (derivativeBlocks.length === 0) return productBlock;
+  return (
+    <>
+      {productBlock}
+      {derivativeBlocks.map((b) => (
+        <MenuDerivativeBlock key={`${b.item.id}-${b.derivative.code}`} item={b.item} derivative={b.derivative} count={b.n} currency={currency} showVolume={variants.length > 1} onAdd={() => onAdd(b.item, b.derivative)} onRemove={() => onRemove(menuLineKey(b.item, b.derivative.code))} />
+      ))}
+    </>
+  );
+}
+
+// Le bloc d'un dérivé commandé (Jupiler · Mazout) : le même bloc que le produit, sans pastilles, avec « − », le nombre de verres et « + ».
+function MenuDerivativeBlock({ item, derivative, count, currency, showVolume, onAdd, onRemove }) {
+  const price = priceOf(item);
+  const label = drinkLabel({ name: item.name, variantName: derivative.name });
+  const volumeText = showVolume && item.volumeCl > 0 && hasVolume(item.type) ? `${formatQuantity(item.volumeCl)} ${volumeUnit(item.type)}` : null;
+  return (
+    <div data-menu-derivative style={{ background: COLORS.surfaceAlt, border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}>
+      <EntityAvatar photoUrl={item.photoUrl} photoEmoji={item.avatarEmoji} size={44} fallbackIcon="bottle" />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+          <span data-block-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{label}</span>
+          {price != null && (
+            <span data-block-price style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", color: COLORS.ink, flexShrink: 0 }}><MoneyAmount jetonIcon="pink" value={price} currency={currencyOf(currency)} jetonIconSize={13} /></span>
+          )}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginTop: "6px" }}>
+          <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
+            {volumeText && (
+              <span data-volume-pill style={{ background: COLORS.amber, color: COLORS.paper, border: `1.5px solid ${COLORS.amber}`, borderRadius: "999px", padding: "2px 8px", fontSize: "11.5px", fontWeight: 700 }}>{volumeText}</span>
+            )}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+            <button onClick={onRemove} aria-label={`Retirer un verre : ${label}`} style={{ width: "28px", height: "28px", borderRadius: "8px", border: "none", background: COLORS.paperAlt, color: COLORS.inkSoft, fontSize: "16px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+              −
+            </button>
+            <span data-menu-count style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", minWidth: "14px", textAlign: "center" }}>{count}</span>
+            <button onClick={onAdd} aria-label={`Ajouter un verre : ${label}`} style={{ width: "28px", height: "28px", borderRadius: "8px", border: "none", background: COLORS.amber, color: COLORS.paper, fontSize: "16px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+              +
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
