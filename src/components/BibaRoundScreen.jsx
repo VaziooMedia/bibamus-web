@@ -24,7 +24,7 @@
 // La commande, le lieu et les favoris se gardent sur le téléphone (localStorage) ; rien n'est envoyé à la base de données, rien ne va dans les statistiques.
 // ============================================================
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { COLORS, SUBTYPE_LABELS, MENU_CATEGORIES, SERVING_MODE_LABELS } from "../constants.js";
+import { COLORS, MENU_CATEGORIES, SERVING_MODE_LABELS } from "../constants.js";
 import { NavIcon, TokenPinkIcon } from "./icons.jsx";
 import { PageHeader, PrimaryButton, EntityAvatar, MoneyAmount } from "./ui.jsx";
 import { CategoryPill } from "./PillTabs.jsx";
@@ -97,7 +97,10 @@ const canFavorite = (l) => !!l.drinkId;
 
 const lightVenue = (v) => ({ id: v.id, name: v.name, city: v.city || "", avatarEmoji: v.avatarEmoji || null, profilePhotoUrl: v.profilePhotoUrl || null, defaultCurrency: v.defaultCurrency || null });
 
-const volumeLabel = (cl, type) => (cl != null ? ` ${formatQuantity(cl)} ${volumeUnit(type)}` : "");
+// Le volume ne se demande et ne s'affiche que pour les Bières & Cidres (Mehdi, 2026-12-29 : « on ne devrait garder le volume que pour la catégorie Bières & Cidres. Dans un lieu,
+// une bière peut avoir plusieurs volumes. Ce qui n'est pas le cas pour un vin ou un soft par exemple […] Affiche juste le volume des bières et cidres »).
+const hasVolume = (type) => drinkTypeLabel(type) === "Bières & Cidres";
+const volumeLabel = (cl, type) => (cl != null && hasVolume(type) ? ` ${formatQuantity(cl)} ${volumeUnit(type)}` : "");
 const lineText = (l) => `${l.qty} × ${l.name}${volumeLabel(l.volumeCl, l.type)}`;
 
 // Volume saisi (virgule ou point) → nombre de cl, ou null si vide ou illisible.
@@ -234,7 +237,7 @@ function MenuProductBlock({ variants, lines, currency, onAdd, onRemove }) {
                   {pillText(v)}
                 </button>
               ))
-            ) : selected.volumeCl > 0 ? (
+            ) : selected.volumeCl > 0 && hasVolume(selected.type) ? (
               <span data-volume-pill style={pillStyle(true)}>{pillText(selected)}</span>
             ) : null}
           </div>
@@ -483,7 +486,7 @@ export function BibaRoundScreen({ onBack }) {
 
   const addPicked = () => {
     if (!picked) return;
-    const cl = parseVolume(volume);
+    const cl = hasVolume(picked.type) ? parseVolume(volume) : null;
     // Prix facultatif : saisi, il se tape à la main et reste sur sa ligne (même si le lieu change). La clé le contient (et la monnaie, pour les jetons).
     const price = parsePrice(priceText, priceUnit);
     const key = price != null ? `${picked.id}|${cl ?? ""}|${price}${priceUnit === "jeton" ? "|jeton" : ""}` : `${picked.id}|${cl ?? ""}`;
@@ -600,7 +603,6 @@ export function BibaRoundScreen({ onBack }) {
     >
       <EntityAvatar photoUrl={d.photoUrl} photoEmoji={d.avatarEmoji} size={36} fallbackIcon="bottle" />
       <span data-result-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, flex: 1, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{d.name}</span>
-      <span style={{ fontSize: "12px", color: COLORS.inkSoft, flexShrink: 0 }}>{SUBTYPE_LABELS[d.beverageSubtype] || drinkTypeLabel(d.type)}</span>
     </button>
   );
 
@@ -679,7 +681,7 @@ export function BibaRoundScreen({ onBack }) {
                 <div key={l.key} data-ticket-line={l.key} style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "15px", fontWeight: 700 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     {l.name}
-                    {l.volumeCl != null && <span style={{ fontWeight: 800, color: COLORS.amber, fontSize: "13px", whiteSpace: "nowrap" }}>{volumeLabel(l.volumeCl, l.type)}</span>}
+                    {volumeLabel(l.volumeCl, l.type) && <span style={{ fontWeight: 800, color: COLORS.amber, fontSize: "13px", whiteSpace: "nowrap" }}>{volumeLabel(l.volumeCl, l.type)}</span>}
                   </span>
                   <span data-ticket-qty style={{ minWidth: "40px", textAlign: "center", whiteSpace: "nowrap", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, color: COLORS.chalkWhite, fontSize: "13px", flexShrink: 0 }}>× {l.qty}</span>
                   {anyPrice && (
@@ -731,7 +733,7 @@ export function BibaRoundScreen({ onBack }) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{f.name}</div>
                   <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginTop: "3px", fontSize: "12.5px", color: COLORS.inkSoft }}>
-                    {f.volumeCl != null && <span>{volumeLabel(f.volumeCl, f.type).trim()}</span>}
+                    {volumeLabel(f.volumeCl, f.type) && <span>{volumeLabel(f.volumeCl, f.type).trim()}</span>}
                     {price != null && <span data-favorite-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount jetonIcon="pink" value={price} currency={currencyOf(currency)} jetonIconSize={12} /></span>}
                   </div>
                 </div>
@@ -937,8 +939,9 @@ export function BibaRoundScreen({ onBack }) {
         <div data-testid="biba-round-picked" style={{ marginTop: "12px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "14px" }}>
           <div style={{ fontWeight: 700, fontSize: "15px", marginBottom: "10px" }}>{picked.name}</div>
           <div style={{ display: "flex", alignItems: "flex-end", gap: "12px", marginBottom: "12px" }}>
+            {hasVolume(picked.type) && (
             <div style={{ width: "72px" }}>
-              <label htmlFor="biba-round-volume" style={fieldLabelStyle}>{picked.type === "Snacks" ? "Poids (g.)" : "Volume (cl.)"}</label>
+              <label htmlFor="biba-round-volume" style={fieldLabelStyle}>Volume (cl.)</label>
               <input
                 id="biba-round-volume"
                 type="text"
@@ -951,6 +954,7 @@ export function BibaRoundScreen({ onBack }) {
                 style={{ ...amountInputStyle, width: "100%" }}
               />
             </div>
+            )}
             {/* Facultatif : le prix payé, en euros ou en nombre de jetons. */}
             <div>
               <label htmlFor="biba-round-price" style={fieldLabelStyle}>{priceUnit === "jeton" ? "Jetons (facultatif)" : "Prix (facultatif)"}</label>
@@ -1025,7 +1029,7 @@ export function BibaRoundScreen({ onBack }) {
                     <Stepper name={l.name} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
                   </div>
                   <span style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
-                    {l.volumeCl != null && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
+                    {volumeLabel(l.volumeCl, l.type) && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
                     {l.price != null && <span data-line-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount jetonIcon="pink" value={l.qty * l.price} currency={lineCurrency(l)} jetonIconSize={12} /></span>}
                   </span>
                   <span aria-hidden="true" data-controls-bar style={{ gridRow: "1 / span 2", gridColumn: 5, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
