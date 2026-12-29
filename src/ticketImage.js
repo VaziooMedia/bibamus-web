@@ -19,7 +19,7 @@ const DISPLAY = "'Urbanist', sans-serif";
 
 const AVATAR = 36; // le rond-profil du lieu : 32 + son trait de 2 px de chaque côté, comme sur la page
 const AVATAR_GAP = 10;
-const LINE_GAP = 12; // l'espace entre deux produits, comme sur la page (12 px ; 5 px avant le 2026-12-29, 15:06)
+const LINE_GAP = 24; // l'espace entre deux produits, comme sur la page (24 px depuis le 2026-12-29, 15:41 ; 18 px de 15:36 à 15:41 ; 12 px de 15:06 à 15:36 ; 5 px avant)
 const DOT_W = 11; // le petit point vert fluo devant chaque produit (5 px) et son espace (6 px), comme sur la page
 const QTY_W = 40;
 const PRICE_W = 58;
@@ -236,10 +236,12 @@ export async function renderTicketImage({ title, lines, total, avatar = null }) 
   const linesH = laidLines.reduce((sum, x) => sum + x.height, 0) + Math.max(0, laidLines.length - 1) * LINE_GAP;
 
   // La hauteur de chaque bloc, de haut en bas.
-  const headerRowH = 20 + 16;
-  const totalRowH = total ? 18 + 32 : 0;
-  const boxPadY = 14;
-  const boxH = boxBorder * 2 + boxPadY * 2 + headerRowH + linesH + totalRowH;
+  // Comme sur la page (Mehdi, 2026-12-29, 15:41 : « 1 - B ») : la bande « TOTAL COMPTOIR × n » en haut et la bande « Total » en bas ont un fond bleu plus clair ;
+  // les produits restent sur le fond normal, entre les deux, avec 20 px d'air en haut et en bas.
+  const headBandH = 41;
+  const totalBandH = total ? 51 : 0;
+  const linesPadY = 20;
+  const boxH = boxBorder * 2 + headBandH + linesPadY * 2 + linesH + totalBandH;
   const height = MARGIN * 2 + headerH + 14 + boxH;
 
   const canvas = document.createElement("canvas");
@@ -275,28 +277,39 @@ export async function renderTicketImage({ title, lines, total, avatar = null }) 
   ctx.globalAlpha = 1;
   y += headerH + 14;
 
+  // Les deux bandes sur fond plus clair, rognées aux coins arrondis du cadre.
+  const boxTop = y;
+  ctx.save();
+  roundRect(ctx, contentX + boxBorder, boxTop + boxBorder, contentW - 2 * boxBorder, boxH - 2 * boxBorder, 10);
+  ctx.clip();
+  ctx.fillStyle = COLORS.surfaceAlt;
+  ctx.fillRect(contentX + boxBorder, boxTop + boxBorder, contentW - 2 * boxBorder, headBandH);
+  if (total) ctx.fillRect(contentX + boxBorder, boxTop + boxH - boxBorder - totalBandH, contentW - 2 * boxBorder, totalBandH);
+  ctx.restore();
+
   // Le cadre vert.
-  roundRect(ctx, contentX + boxBorder / 2, y + boxBorder / 2, contentW - boxBorder, boxH - boxBorder, 11);
+  roundRect(ctx, contentX + boxBorder / 2, boxTop + boxBorder / 2, contentW - boxBorder, boxH - boxBorder, 11);
   ctx.strokeStyle = COLORS.amber;
   ctx.lineWidth = boxBorder;
   ctx.stroke();
   const innerX = contentX + boxBorder + boxPadX;
   const qtyX = innerX + nameColW + COL_GAP;
   const priceRight = innerX + innerW;
-  y += boxBorder + boxPadY;
+  y += boxBorder;
 
-  // « TOTAL COMPTOIR × n ».
+  // « TOTAL COMPTOIR × n », dans la bande du haut.
+  const headTop = y + 12;
   ctx.globalAlpha = 0.8;
   ctx.font = `700 13px ${BODY}`;
   ctx.fillStyle = COLORS.chalkWhite;
-  ctx.fillText("TOTAL COMPTOIR", innerX, y + 14);
+  ctx.fillText("TOTAL COMPTOIR", innerX, headTop + 14);
   ctx.globalAlpha = 1;
   ctx.font = `800 15px ${DISPLAY}`;
   ctx.fillStyle = COLORS.amber;
   ctx.textAlign = "center";
-  ctx.fillText(`× ${totalQty}`, qtyX + QTY_W / 2, y + 15);
+  ctx.fillText(`× ${totalQty}`, qtyX + QTY_W / 2, headTop + 15);
   ctx.textAlign = "left";
-  y += headerRowH;
+  y += headBandH + linesPadY;
 
   // Les lignes de la commande.
   laidLines.forEach((x, index) => {
@@ -326,14 +339,14 @@ export async function renderTicketImage({ title, lines, total, avatar = null }) 
     y += x.height + (index < laidLines.length - 1 ? LINE_GAP : 0);
   });
 
-  // Le total.
+  // Le total, dans la bande du bas.
   if (total) {
-    y += 18;
+    const totalBaseline = boxTop + boxH - boxBorder - totalBandH + 35;
     ctx.font = `800 26px ${DISPLAY}`;
     ctx.fillStyle = COLORS.amber;
-    ctx.fillText("Total", innerX, y + 26);
+    ctx.fillText("Total", innerX, totalBaseline);
     const piece = amountPiece(ctx, total.price, total.currency, 26, tokenImg);
-    piece.draw(priceRight - piece.width, y + 26, COLORS.amber);
+    piece.draw(priceRight - piece.width, totalBaseline, COLORS.amber);
   }
 
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));

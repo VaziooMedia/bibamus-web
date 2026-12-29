@@ -858,14 +858,16 @@ export function BibaRoundScreen({ onBack, bibros = [], onTicketOpenChange = null
             </div>
           </div>
 
-          <div style={{ border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "14px 16px" }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "16px" }}>
+          {/* Le fond du « Total comptoir » (Mehdi, 2026-12-29, 15:36 : « mettre le fond dans une autre couleur pour bien différencier avec les produits » ; 15:41 : « 1 - B ») :
+                les deux bandes « TOTAL COMPTOIR × n » (haut) et « Total » (bas) ont un fond bleu plus clair ; les produits restent sur le fond normal, entre les deux. */}
+          <div data-ticket-frame style={{ border: `2px solid ${COLORS.amber}`, borderRadius: "12px", overflow: "hidden" }}>
+            <div data-ticket-head style={{ display: "flex", alignItems: "baseline", gap: "8px", padding: "12px 16px", background: COLORS.surfaceAlt }}>
               <div style={{ flex: 1, fontSize: "13px", fontWeight: 700, opacity: 0.8 }}>TOTAL COMPTOIR</div>
               <div data-ticket-total-qty style={{ minWidth: "40px", textAlign: "center", whiteSpace: "nowrap", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", color: COLORS.amber, flexShrink: 0 }}>× {total}</div>
               {anyPrice && <div style={{ minWidth: "58px", flexShrink: 0 }} />}
             </div>
-            {/* Plus d'espace entre les produits (Mehdi, 2026-12-29, 15:06 : « + d'espace entre les produits. On a de la place ») : 12 px (5 px avant). */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: totalPrice != null ? "18px" : 0 }}>
+            {/* Plus d'espace entre les produits (Mehdi, 2026-12-29, 15:06 : « + d'espace entre les produits. On a de la place » ; 15:36 : « encore ajouter de l'espace » ; 15:41 : « encore + ») : 24 px (18 px de 15:36 à 15:41, 12 px de 15:06 à 15:36, 5 px avant). */}
+            <div data-ticket-lines style={{ display: "flex", flexDirection: "column", gap: "24px", padding: "20px 16px" }}>
               {lines.map((l) => (
                 <div key={l.key} data-ticket-line={l.key} style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "15px", fontWeight: 700 }}>
                   {/* Un petit point vert fluo devant chaque produit (Mehdi, 2026-12-29, 14:14 : « pour bien voir la ligne. Car en cas de produit sur 2 lignes, on peut croire que c'est un autre produit sur la 2e ligne » ;
@@ -887,7 +889,7 @@ export function BibaRoundScreen({ onBack, bibros = [], onTicketOpenChange = null
               ))}
             </div>
             {totalPrice != null && (
-              <div data-testid="biba-round-ticket-total" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div data-testid="biba-round-ticket-total" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px", background: COLORS.surfaceAlt }}>
                 <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", color: COLORS.amber }}>Total</span>
                 <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", color: COLORS.amber }}>
                   <MoneyAmount jetonIcon="pink" value={totalPrice} currency={totalCurrency} jetonIconSize={22} />
