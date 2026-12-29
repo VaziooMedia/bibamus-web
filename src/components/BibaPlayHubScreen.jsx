@@ -5,7 +5,6 @@
 // ============================================================
 import React from "react";
 import { COLORS } from "../constants.js";
-import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import bibaplayIconUrl from "../assets/brand/bibaplay.svg";
 import predictIconUrl from "../assets/brand/predict.svg";
@@ -86,25 +85,6 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
           </div>
         );
       })}
-
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "12px",
-          background: COLORS.surface,
-          border: `2px solid ${COLORS.paperAlt}`,
-          borderRadius: "12px",
-          padding: "16px",
-          opacity: 0.5,
-        }}
-      >
-        <NavIcon name="activity" size={24} color={COLORS.inkSoft} />
-        <div>
-          <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>D'autres jeux</div>
-          <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>Bientôt</div>
-        </div>
-      </div>
 
       <PageFooterNav onBack={onBack} />
     </div>
