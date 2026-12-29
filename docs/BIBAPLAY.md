@@ -207,12 +207,14 @@ Textes de Mehdi (2026-12-29) : à 19:00, « Sur The Coin Flip, la pièce peut ê
 - **The Coin Flip : le lancer s'adapte.** Il monte de 80 à 177 px selon la place (130 px fixe avant) et la pièce, qui grossit de 18 % en haut, **reste sous le titre et dans la largeur de l'écran** (au plus haut, 28 px sous le titre sur 390 par 780).
 - **The Dice Roll : un peu plus d'espace entre le titre et la première rangée.** **+15 px** pour tous les nombres de dés (la réserve du haut passe de 10 à 34 px, celle du bas de 10 à 4 px) : de 30 à 45 px à 1, 3, 4, 7, 8 et 9 dés, de 91 à 106 px à 5 et 6 dés, de 121 à 136 px à 2 dés. **La taille des dés ne change pas** et **les dés et leur total gardent leur place centrée** (Mehdi avait oublié le total en bas).
 
-### Choix de Claude, à valider par Mehdi
+### Choix de Claude (réponses de Mehdi à 19:54)
 
-- (cg1) **[à valider]** **La pièce est centrée dans la zone entre le titre et les icônes du bas**, pas au centre exact de l'écran : sur un écran de 780 px, son centre est à 393 px, soit 3 px sous le milieu de l'écran (le haut de la page est un peu plus haut que le bas).
-- (cg2) **[à valider]** **Taille de la pièce : 260 px au plus** (257 px sur 390 par 780), choisie parce que la pièce grossit de 18 % en l'air et doit rester sous le titre. Mehdi n'a pas donné de taille.
-- (cg3) **[à valider]** **Le lancer est un peu plus bas qu'avant quand la place est juste** (80 px sur 390 par 780, au lieu de 130) pour que la pièce plus grande ne monte pas sur le titre ; il monte jusqu'à 177 px sur un grand écran.
-- (cg4) **[à valider]** **« Un peu » est lu comme 15 px** d'espace en plus sous le titre des dés, pour tous les nombres de dés.
+Réponses de Mehdi (2026-12-29, 19:54) aux trois questions : « 1 - on essaye comme ça », « 2 - on essaye comme ça », « 3 - on essaye come ça ». C'est donc un essai : Mehdi regardera le rendu sur son iPhone et dira s'il faut changer.
+
+- (cg1) **[validé pour l'essai : « 2 - on essaye comme ça »]** **La pièce est centrée dans la zone entre le titre et les icônes du bas**, pas au centre exact de l'écran : sur un écran de 780 px, son centre est à 393 px, soit 3 px sous le milieu de l'écran (le haut de la page est un peu plus haut que le bas).
+- (cg2) **[validé pour l'essai : « 1 - on essaye comme ça »]** **Taille de la pièce : 260 px au plus** (257 px sur 390 par 780), choisie parce que la pièce grossit de 18 % en l'air et doit rester sous le titre. Mehdi n'a pas donné de taille.
+- (cg3) **[non discuté, laissé tel quel]** **Le lancer est un peu plus bas qu'avant quand la place est juste** (80 px sur 390 par 780, au lieu de 130) pour que la pièce plus grande ne monte pas sur le titre ; il monte jusqu'à 177 px sur un grand écran.
+- (cg4) **[validé pour l'essai : « 3 - on essaye come ça »]** **« Un peu » est lu comme 15 px** d'espace en plus sous le titre des dés, pour tous les nombres de dés.
 
 ### Simulation (2026-12-29, 19:05 à 19:12)
 
