@@ -19,7 +19,7 @@ const DISPLAY = "'Urbanist', sans-serif";
 
 const AVATAR = 36; // le rond-profil du lieu : 32 + son trait de 2 px de chaque côté, comme sur la page
 const AVATAR_GAP = 10;
-const DASH_W = 14; // le tiret vert fluo devant chaque produit (8 px) et son espace (6 px), comme sur la page
+const DOT_W = 11; // le petit point vert fluo devant chaque produit (5 px) et son espace (6 px), comme sur la page
 const QTY_W = 40;
 const PRICE_W = 58;
 const COL_GAP = 8;
@@ -207,7 +207,7 @@ export async function renderTicketImage({ title, lines, total, avatar = null }) 
   const boxPadX = 16;
   const innerW = contentW - 2 * (boxBorder + boxPadX);
   const nameColW = innerW - COL_GAP - QTY_W - (anyPrice ? COL_GAP + PRICE_W : 0);
-  const nameW = nameColW - DASH_W;
+  const nameW = nameColW - DOT_W;
 
   // L'en-tête : le rond-profil du lieu (s'il y en a un), puis son nom en blanc (ou « Biba » blanc et « Round » vert fluo) et « N consos » dessous.
   const avatarSpace = avatar ? AVATAR + AVATAR_GAP : 0;
@@ -304,13 +304,15 @@ export async function renderTicketImage({ title, lines, total, avatar = null }) 
       for (const f of row.fragments) {
         ctx.font = f.font;
         ctx.fillStyle = f.color;
-        ctx.fillText(f.text, innerX + DASH_W + f.x, baseline);
+        ctx.fillText(f.text, innerX + DOT_W + f.x, baseline);
       }
     });
     const firstBaseline = y + 15;
-    // Le tiret vert fluo devant le produit, sur la première ligne.
+    // Le petit point vert fluo devant le produit, sur la première ligne.
     ctx.fillStyle = COLORS.amber;
-    ctx.fillRect(innerX, firstBaseline - 5, 8, 2);
+    ctx.beginPath();
+    ctx.arc(innerX + 2.5, firstBaseline - 4.5, 2.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.font = `800 13px ${DISPLAY}`;
     ctx.fillStyle = COLORS.chalkWhite;
     ctx.textAlign = "center";

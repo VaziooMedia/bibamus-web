@@ -854,10 +854,10 @@ export function BibaRoundScreen({ onBack, bibros = [] }) {
             <div style={{ display: "flex", flexDirection: "column", gap: "5px", marginBottom: totalPrice != null ? "18px" : 0 }}>
               {lines.map((l) => (
                 <div key={l.key} data-ticket-line={l.key} style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "15px", fontWeight: 700 }}>
-                  {/* Un tiret vert fluo devant chaque produit (Mehdi, 2026-12-29, 14:14 : « pour bien voir la ligne. Car en cas de produit sur 2 lignes, on peut croire que c'est un autre produit sur la 2e ligne ») ;
-                      la 2e ligne d'un produit reste alignée sous son nom, pas sous le tiret. */}
+                  {/* Un petit point vert fluo devant chaque produit (Mehdi, 2026-12-29, 14:14 : « pour bien voir la ligne. Car en cas de produit sur 2 lignes, on peut croire que c'est un autre produit sur la 2e ligne » ;
+                      14:23 : « Essaye avec des petits points vert fluo ») ; la 2e ligne d'un produit reste alignée sous son nom, pas sous le point. */}
                   <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", gap: "6px" }}>
-                    <span aria-hidden="true" data-ticket-dash style={{ width: "8px", height: "2px", borderRadius: "1px", background: COLORS.amber, flexShrink: 0, transform: "translateY(-3px)" }} />
+                    <span aria-hidden="true" data-ticket-dot style={{ width: "5px", height: "5px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0, transform: "translateY(-2px)" }} />
                     <span style={{ minWidth: 0 }}>
                       <DrinkName entry={l} />
                       {volumeLabel(l.volumeCl, l.type) && <span style={{ fontWeight: 800, color: COLORS.amber, fontSize: "13px", whiteSpace: "nowrap" }}>{volumeLabel(l.volumeCl, l.type)}</span>}
