@@ -16,6 +16,8 @@ const FACES = [1, 2, 3, 4, 5, 6];
 const START_VALUES = [5, 2, 6, 3, 4, 1, 3, 6, 2];
 const TOTAL_HEIGHT = 72;
 const TOTAL_GAP = 12; // l'espace entre les dés et le total
+const TOP_PAD = 34; // l'espace entre le titre et la première rangée de dés (10 avant le 2026-12-29, 19:01 : « un peu augmenter l'espace entre la première rangée de dés et le titre »)
+const BOTTOM_PAD = 4;
 
 // Une face du dé : un carré arrondi bleu nuit, un fin contour vert fluo et ses points.
 function DieFace({ value, size }) {
@@ -96,7 +98,7 @@ export function DiceRollScreen({ onBack }) {
   useLayoutEffect(() => {
     const el = areaRef.current;
     if (!el) return undefined;
-    const measure = () => setBox({ w: el.clientWidth, h: Math.max(0, el.clientHeight - 20 - TOTAL_HEIGHT - TOTAL_GAP) });
+    const measure = () => setBox({ w: el.clientWidth, h: Math.max(0, el.clientHeight - TOP_PAD - BOTTOM_PAD - TOTAL_HEIGHT - TOTAL_GAP) });
     measure();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     if (ro) ro.observe(el);
@@ -262,7 +264,7 @@ export function DiceRollScreen({ onBack }) {
             touchAction: "manipulation",
           }}
         >
-          <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "10px 0" }}>
+          <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: `${TOP_PAD}px 0 ${BOTTOM_PAD}px` }}>
             <div data-dice-grid style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: `${lay.gap}px` }}>{rows}</div>
             <div data-dice-total aria-live="polite" style={{ marginTop: `${TOTAL_GAP}px`, height: `${TOTAL_HEIGHT}px`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "56px", lineHeight: 1, color: COLORS.amber }}>
               {total !== null && <span key={total + ":" + count} style={{ animation: "diceTotalIn .3s ease-out both" }}>{total}</span>}

@@ -3,21 +3,19 @@
 // Face : le « B » de Bibamus. Pile : la bouteille et ses éclats.
 // Le résultat est tiré au hasard (voir coinFlip.js) puis la pièce, en 3D, s'envole, tourne et retombe sur ce résultat.
 // ============================================================
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useLayoutEffect } from "react";
 import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { LOGO_B, LOGO_BOTTLE, LOGO_RAYS } from "./BibamusLogo.jsx";
-import { flipCoin, halfTurnsFor, COIN_LABELS } from "../coinFlip.js";
+import { flipCoin, halfTurnsFor, COIN_LABELS, coinLayout } from "../coinFlip.js";
 
 const NAVY = "#0D1B2A";
 const NAVY_LIGHT = "#16304A";
 const RAY = "#F2F2E8";
 
-const COIN_SIZE = 190; // diamètre de la pièce, en px
-const COIN_THICKNESS = 14; // épaisseur de la tranche, en px
-const RIM_LAYERS = 15; // nombre de disques empilés qui forment la tranche
 const FLIGHT_MS = 1700; // durée du lancer
-const TOSS_HEIGHT = 130; // hauteur du lancer, en px
+// Le diamètre de la pièce (jusqu'à 260 px, 190 avant le 2026-12-29 à 19:00), l'épaisseur de sa tranche, la hauteur du lancer et la perspective
+// viennent de coinLayout (coinFlip.js), selon la place de la zone entre le titre et le bas de l'écran.
 
 // Le dessin d'une face, sur un carré de 200 : un anneau vert fluo au bord, puis le B ou la bouteille avec ses éclats.
 // Les tailles reprennent celles des icônes de l'app (le logo est plus haut que le B parce qu'il est plus étroit).
@@ -74,8 +72,28 @@ export function CoinFlipScreen({ onBack }) {
   const [phase, setPhase] = useState("idle"); // idle | flying | landed
   const [result, setResult] = useState(null);
   const [count, setCount] = useState(0);
+  const zoneRef = useRef(null);
+  const [geo, setGeo] = useState(() => coinLayout(350, 560));
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  // La place disponible (la zone entre le titre et le bas de l'écran) : la taille de la pièce et de son lancer en découlent.
+  useLayoutEffect(() => {
+    const el = zoneRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const g = coinLayout(el.clientWidth, el.clientHeight);
+      setGeo((prev) => (prev.size === g.size && prev.toss === g.toss ? prev : g));
+    };
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
 
   const land = (side) => {
     flyingRef.current = false;
@@ -104,13 +122,13 @@ export function CoinFlipScreen({ onBack }) {
     }
     coin.style.transition = `transform ${FLIGHT_MS}ms cubic-bezier(0.3, 0.55, 0.4, 1)`;
     coin.style.transform = `rotateX(${to}deg)`;
-    const up = `translateY(${-TOSS_HEIGHT}px) scale(1.18)`;
+    const up = `translateY(${-geo.toss}px) scale(1.18)`;
     tossRef.current.animate(
       [
         { offset: 0, transform: "translateY(0) scale(1)", easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
         { offset: 0.46, transform: up, easing: "cubic-bezier(0.6, 0, 0.8, 0.4)" },
         { offset: 0.88, transform: "translateY(0) scale(1)", easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
-        { offset: 0.94, transform: "translateY(-9px) scale(1.02)", easing: "cubic-bezier(0.6, 0, 0.8, 0.4)" },
+        { offset: 0.94, transform: `translateY(${-geo.bounce}px) scale(1.02)`, easing: "cubic-bezier(0.6, 0, 0.8, 0.4)" },
         { offset: 1, transform: "translateY(0) scale(1)" },
       ],
       { duration: FLIGHT_MS, fill: "none" }
@@ -134,8 +152,9 @@ export function CoinFlipScreen({ onBack }) {
     timerRef.current = setTimeout(() => land(side), FLIGHT_MS + 20);
   };
 
-  const rim = Array.from({ length: RIM_LAYERS }, (_, i) => {
-    const z = -COIN_THICKNESS / 2 + (i * COIN_THICKNESS) / (RIM_LAYERS - 1);
+  const SIZE = geo.size;
+  const rim = Array.from({ length: geo.layers }, (_, i) => {
+    const z = -geo.thickness / 2 + (i * geo.thickness) / (geo.layers - 1);
     return (
       <div
         key={i}
@@ -171,79 +190,85 @@ export function CoinFlipScreen({ onBack }) {
         <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>The Coin Flip</h1>
       </div>
 
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "380px" }}>
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={flip}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              flip();
-            }
-          }}
-          aria-label="Lancer la pièce"
-          data-coin-button
-          data-phase={phase}
-          style={{
-            margin: `${TOSS_HEIGHT + 20}px 0 0 0`,
-            cursor: phase === "flying" ? "default" : "pointer",
-            WebkitTapHighlightColor: "transparent",
-            touchAction: "manipulation",
-            position: "relative",
-            width: COIN_SIZE,
-            height: COIN_SIZE,
-            perspective: "900px",
-          }}
-        >
+      <div ref={zoneRef} data-coin-zone style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", minHeight: "380px", position: "relative" }}>
+        <div data-coin-holder style={{ position: "relative", width: SIZE, height: SIZE, flexShrink: 0 }}>
           <div
-            ref={shadowRef}
-            style={{
-              position: "absolute",
-              left: "50%",
-              bottom: -26,
-              width: COIN_SIZE * 0.8,
-              height: 22,
-              marginLeft: -(COIN_SIZE * 0.8) / 2,
-              borderRadius: "50%",
-              background: "radial-gradient(ellipse at center, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 70%)",
-              opacity: 0.55,
+            role="button"
+            tabIndex={0}
+            onClick={flip}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                flip();
+              }
             }}
-          />
-          <div ref={tossRef} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d" }}>
-            <div style={{ position: "absolute", inset: 0, transform: "rotateX(-14deg)", transformStyle: "preserve-3d" }}>
-              <div ref={wobbleRef} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d" }}>
-                <div ref={coinRef} data-coin style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", transform: "rotateX(0deg)" }}>
-                  {rim}
-                  <div style={faceStyle(COIN_THICKNESS / 2 + 0.5, false)} data-coin-face="face">
-                    <CoinFaceArt side="face" size={COIN_SIZE} />
-                  </div>
-                  <div style={faceStyle(COIN_THICKNESS / 2 + 0.5, true)} data-coin-face="pile">
-                    <CoinFaceArt side="pile" size={COIN_SIZE} />
+            aria-label="Lancer la pièce"
+            data-coin-button
+            data-phase={phase}
+            style={{
+              cursor: phase === "flying" ? "default" : "pointer",
+              WebkitTapHighlightColor: "transparent",
+              touchAction: "manipulation",
+              position: "relative",
+              width: SIZE,
+              height: SIZE,
+              perspective: `${geo.perspective}px`,
+            }}
+          >
+            <div
+              ref={shadowRef}
+              style={{
+                position: "absolute",
+                left: "50%",
+                bottom: -geo.shadowDrop,
+                width: SIZE * 0.8,
+                height: geo.shadowHeight,
+                marginLeft: -(SIZE * 0.8) / 2,
+                borderRadius: "50%",
+                background: "radial-gradient(ellipse at center, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 70%)",
+                opacity: 0.55,
+              }}
+            />
+            <div ref={tossRef} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d" }}>
+              <div style={{ position: "absolute", inset: 0, transform: "rotateX(-14deg)", transformStyle: "preserve-3d" }}>
+                <div ref={wobbleRef} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d" }}>
+                  <div ref={coinRef} data-coin style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", transform: "rotateX(0deg)" }}>
+                    {rim}
+                    <div style={faceStyle(geo.thickness / 2 + 0.5, false)} data-coin-face="face">
+                      <CoinFaceArt side="face" size={SIZE} />
+                    </div>
+                    <div style={faceStyle(geo.thickness / 2 + 0.5, true)} data-coin-face="pile">
+                      <CoinFaceArt side="pile" size={SIZE} />
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div
-          key={count}
-          role="status"
-          aria-live="polite"
-          data-coin-result={result || ""}
-          style={{
-            marginTop: "46px",
-            height: "34px",
-            fontFamily: "'Urbanist', sans-serif",
-            fontWeight: 800,
-            fontSize: "26px",
-            color: COLORS.amber,
-            opacity: result ? 1 : 0,
-            animation: result ? "coinResultIn .3s ease-out both" : "none",
-          }}
-        >
-          {result ? COIN_LABELS[result] : ""}
+          <div
+            key={count}
+            role="status"
+            aria-live="polite"
+            data-coin-result={result || ""}
+            style={{
+              position: "absolute",
+              left: -40,
+              right: -40,
+              top: SIZE + geo.resultGap,
+              height: "34px",
+              textAlign: "center",
+              pointerEvents: "none",
+              fontFamily: "'Urbanist', sans-serif",
+              fontWeight: 800,
+              fontSize: "26px",
+              color: COLORS.amber,
+              opacity: result ? 1 : 0,
+              animation: result ? "coinResultIn .3s ease-out both" : "none",
+            }}
+          >
+            {result ? COIN_LABELS[result] : ""}
+          </div>
         </div>
       </div>
       <style>{`@keyframes coinResultIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }`}</style>
