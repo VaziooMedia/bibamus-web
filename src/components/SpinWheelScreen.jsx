@@ -36,7 +36,7 @@ export function PointerArt({ id }) {
 // Le point à l'angle `deg` (en degrés, 0 = en haut, dans le sens des aiguilles d'une montre) et à la distance `r` du centre, sur le carré de 200.
 const pt = (deg, r) => `${(100 + r * Math.sin((deg * Math.PI) / 180)).toFixed(3)} ${(100 - r * Math.cos((deg * Math.PI) / 180)).toFixed(3)}`;
 
-// Le décor de la roue : l'anneau vert fluo et, quand on a choisi un nombre de joueurs, un trait par séparation entre deux portions égales ;
+// Le décor de la roue : l'anneau vert fluo et, quand on a choisi un nombre de joueurs, un trait fin par séparation entre deux portions égales ;
 // la portion désignée (`winner`) s'éclaire à l'arrêt. Une portion est centrée sur le bas, les autres suivent (voir spinner.js).
 function WheelRings({ players, winner }) {
   const s = players >= 2 ? 360 / players : 0;
@@ -51,7 +51,7 @@ function WheelRings({ players, winner }) {
       {players >= 2 &&
         Array.from({ length: players }, (_, k) => {
           const a = sectorCenter(k, players) + s / 2;
-          return <path key={k} d={`M 100 100 L ${pt(a, 98)}`} stroke={COLORS.amber} strokeOpacity="0.6" strokeWidth="2" strokeLinecap="round" data-sector-line={((a % 360) + 360) % 360} />;
+          return <path key={k} d={`M 100 100 L ${pt(a, 98)}`} stroke={COLORS.amber} strokeOpacity="0.6" strokeWidth="0.8" strokeLinecap="round" data-sector-line={((a % 360) + 360) % 360} />;
         })}
     </svg>
   );
@@ -148,7 +148,7 @@ export function SpinWheelScreen({ onBack }) {
         <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
           <SpinWheelDisc size={28} pointer={pointer} />
         </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>Désigner quelqu'un</h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>The Spin</h1>
       </div>
 
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", minHeight: "380px" }}>
@@ -190,12 +190,12 @@ export function SpinWheelScreen({ onBack }) {
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "18px", marginTop: "28px" }}>
-          <div data-players-stepper style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+        <div data-controls-row style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%", maxWidth: "400px", marginTop: "28px" }}>
+          <div data-players-stepper style={{ display: "flex", alignItems: "center", gap: "10px", height: "52px" }}>
             <button type="button" data-players-dec aria-label="Moins de joueurs" disabled={players === 0 || phase === "spinning"} onClick={() => setCount(prevPlayers(players))} style={roundBtn(players === 0 || phase === "spinning")}>
               <NavIcon name="minus" size={18} color={COLORS.amber} />
             </button>
-            <span data-players-value aria-live="polite" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "24px", color: players ? COLORS.amber : COLORS.inkSoft, minWidth: "40px", textAlign: "center" }}>
+            <span data-players-value aria-live="polite" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "24px", color: players ? COLORS.amber : COLORS.inkSoft, minWidth: "32px", textAlign: "center" }}>
               {players || "–"}
             </span>
             <button type="button" data-players-inc aria-label="Plus de joueurs" disabled={players === MAX_PLAYERS || phase === "spinning"} onClick={() => setCount(nextPlayers(players))} style={roundBtn(players === MAX_PLAYERS || phase === "spinning")}>
@@ -203,7 +203,7 @@ export function SpinWheelScreen({ onBack }) {
             </button>
           </div>
 
-          <div style={{ display: "flex", justifyContent: "center", gap: "28px" }}>
+          <div style={{ display: "flex", gap: "20px" }}>
             {POINTERS.map((o) => {
               const selected = pointer === o.id;
               return (

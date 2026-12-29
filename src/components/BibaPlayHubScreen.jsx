@@ -98,7 +98,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
       >
         <SpinWheelDisc size={24} />
         <div>
-          <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>Désigner quelqu'un</div>
+          <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>The Spin</div>
           <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>La flèche ou la bouteille choisit au hasard</div>
         </div>
       </button>
