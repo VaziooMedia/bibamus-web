@@ -29,3 +29,30 @@ export async function shareEntity({ title, text, url }) {
 export function canShareEntity() {
   return typeof navigator !== "undefined" && typeof navigator.share === "function";
 }
+
+// ------------------------------------------------------------
+// Partager un fichier (une image) par le même menu de partage du système : le ticket de BibaRound.
+// Tous les appareils qui savent partager un lien ne savent pas partager un fichier : on le demande
+// au système (canShare) avant d'afficher le bouton, pour ne jamais en montrer un qui échouerait.
+// ------------------------------------------------------------
+export function canShareImageFile() {
+  try {
+    if (typeof navigator === "undefined" || typeof navigator.share !== "function" || typeof navigator.canShare !== "function") return false;
+    return navigator.canShare({ files: [new File(["x"], "ticket.png", { type: "image/png" })] });
+  } catch {
+    return false;
+  }
+}
+
+// À appeler tout de suite à l'appui, avec une image déjà prête : certains navigateurs (Safari) refusent le partage si on attend trop après l'appui.
+export async function shareImageFile({ file, title }) {
+  try {
+    await navigator.share({ files: [file], title });
+    return { ok: true };
+  } catch (err) {
+    // Menu fermé sans rien choisir : pas une vraie erreur.
+    if (err && err.name === "AbortError") return { ok: true };
+    console.error("shareImageFile:", err);
+    return { error: "Le partage a échoué." };
+  }
+}

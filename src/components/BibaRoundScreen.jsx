@@ -46,6 +46,8 @@ import { useBeerDerivatives } from "../hooks/useBeerDerivatives.js";
 import { BeerDerivativePills } from "./BeerDerivativePills.jsx";
 import { drinkLabel, isShotEntry, volumeAfterVariantChange } from "../beerDerivatives.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { renderTicketImage } from "../ticketImage.js";
+import { canShareImageFile, shareImageFile } from "../shareEntity.js";
 import { notify } from "./MessageToast.jsx";
 
 const STORAGE_KEY = "bibamus.bibaRound.v1";
@@ -675,6 +677,43 @@ export function BibaRoundScreen({ onBack }) {
   const anyPrice = lines.some((l) => l.price != null);
   const totalPrice = totalCurrency ? Math.round(lines.reduce((sum, l) => sum + l.qty * l.price, 0) * 100) / 100 : null;
 
+  // Le ticket en image, prête dès que la page du ticket s'ouvre : le partage doit partir tout de suite à l'appui (Safari refuse si on attend). Seulement sur un appareil qui sait partager un fichier.
+  const [ticketFile, setTicketFile] = useState(null);
+  useEffect(() => {
+    if (view !== "ticket" || !canShareImageFile()) {
+      setTicketFile(null);
+      return undefined;
+    }
+    let cancelled = false;
+    renderTicketImage({
+      title: venue ? venue.name : null,
+      lines: lines.map((l) => ({
+        name: l.name,
+        variantName: l.variantName || null,
+        volumeText: volumeLabel(l.volumeCl, l.type).trim() || null,
+        qty: l.qty,
+        price: l.price != null ? l.qty * l.price : null,
+        currency: lineCurrency(l),
+      })),
+      total: totalPrice != null ? { price: totalPrice, currency: totalCurrency } : null,
+    })
+      .then((blob) => {
+        if (!cancelled && blob) setTicketFile(new File([blob], "ticket-biba-round.png", { type: "image/png" }));
+      })
+      .catch(() => {
+        if (!cancelled) setTicketFile(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, lines, venue]);
+  const shareTicket = async () => {
+    if (!ticketFile) return;
+    const result = await shareImageFile({ file: ticketFile, title: venue ? venue.name : "BibaRound" });
+    if (result.error) notify(result.error);
+  };
+
   const clearOrder = async () => {
     const ok = await askConfirm({ title: "Effacer la commande ?", message: "Toute la liste sera vidée.", confirmLabel: "Effacer", danger: true });
     if (ok) setLines([]);
@@ -812,7 +851,15 @@ export function BibaRoundScreen({ onBack }) {
           </div>
         </div>
 
-        <PrimaryButton onClick={validateTicket} style={{ marginTop: "16px", width: "100%" }} withCheck>
+        {ticketFile && (
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "6px" }}>
+            <button onClick={shareTicket} aria-label="Partager le ticket" data-testid="biba-round-ticket-share" style={iconButtonStyle}>
+              <NavIcon name="share" size={20} color={COLORS.amber} />
+            </button>
+          </div>
+        )}
+
+        <PrimaryButton onClick={validateTicket} style={{ marginTop: ticketFile ? "10px" : "16px", width: "100%" }} withCheck>
           Valider le ticket
         </PrimaryButton>
       </div>
