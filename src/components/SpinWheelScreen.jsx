@@ -9,6 +9,7 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { LOGO_BOTTLE } from "./BibamusLogo.jsx";
 import { POINTERS, MAX_PLAYERS, getPointer, setPointer, spinPlan, sectorCenter, nextPlayers, prevPlayers } from "../spinner.js";
+import { usePlayGameName } from "../data/playGames.js";
 
 const NAVY = "#0D1B2A";
 const NAVY_LIGHT = "#16304A";
@@ -89,6 +90,7 @@ export function SpinWheelDisc({ size = 24, pointer = "fleche" }) {
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function SpinWheelScreen({ onBack }) {
+  const gameTitle = usePlayGameName("spin"); // le nom réglé depuis la Gestion (Fonctionnalités → BibaPlay), sinon « The Lucky Spin »
   const rotRef = useRef(0); // angle actuel du pointeur, en degrés ; il grandit à chaque lancer
   const spinRef = useRef(null);
   const timerRef = useRef(null);
@@ -148,7 +150,7 @@ export function SpinWheelScreen({ onBack }) {
         <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
           <SpinWheelDisc size={28} pointer={pointer} />
         </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>The Lucky Spin</h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
       </div>
 
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", minHeight: "380px" }}>
