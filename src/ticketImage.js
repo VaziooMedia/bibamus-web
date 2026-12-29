@@ -19,6 +19,7 @@ const DISPLAY = "'Urbanist', sans-serif";
 
 const AVATAR = 36; // le rond-profil du lieu : 32 + son trait de 2 px de chaque côté, comme sur la page
 const AVATAR_GAP = 10;
+const LINE_GAP = 12; // l'espace entre deux produits, comme sur la page (12 px ; 5 px avant le 2026-12-29, 15:06)
 const DOT_W = 11; // le petit point vert fluo devant chaque produit (5 px) et son espace (6 px), comme sur la page
 const QTY_W = 40;
 const PRICE_W = 58;
@@ -232,7 +233,7 @@ export async function renderTicketImage({ title, lines, total, avatar = null }) 
     const rows = layoutRuns(mctx, runs, nameW);
     return { line: l, rows, height: rows.length * rowH };
   });
-  const linesH = laidLines.reduce((sum, x) => sum + x.height, 0) + Math.max(0, laidLines.length - 1) * 5;
+  const linesH = laidLines.reduce((sum, x) => sum + x.height, 0) + Math.max(0, laidLines.length - 1) * LINE_GAP;
 
   // La hauteur de chaque bloc, de haut en bas.
   const headerRowH = 20 + 16;
@@ -322,7 +323,7 @@ export async function renderTicketImage({ title, lines, total, avatar = null }) 
       const piece = amountPiece(ctx, x.line.price, x.line.currency, 15, tokenImg);
       piece.draw(priceRight - piece.width, firstBaseline, COLORS.amber);
     }
-    y += x.height + (index < laidLines.length - 1 ? 5 : 0);
+    y += x.height + (index < laidLines.length - 1 ? LINE_GAP : 0);
   });
 
   // Le total.
