@@ -243,13 +243,13 @@ Texte de Mehdi (2026-12-29, 20:09) : « Prochain jeu : / « The Number Draw » /
 
 ### Choix de Claude, à valider par Mehdi
 
-- (nd1) **[à valider]** **Ta demande est lue ainsi** : « Un peu choisir une séquence » = « pouvoir choisir une plage » de numéros (de 1 à 100) et « entre 1 et 9 chiffres » = **de 1 à 9 numéros tirés** (pas des chiffres de 0 à 9 tirés un par un).
-- (nd2) **[à valider]** **Les numéros d'un tirage sont tous différents** (comme un loto) : tu n'as pas dit si un même numéro peut sortir deux fois. Conséquence : le nombre de numéros est limité à la taille de la plage.
-- (nd3) **[à valider]** **La plage se règle dans deux cases à taper**, sous le titre (plutôt que des curseurs), avec les règles de validation ci-dessus (bornes 1 et 100, l'autre borne suit si elles se croisent). Elles sont en haut de l'écran pour que le clavier du téléphone ne les cache pas.
-- (nd4) **[à valider]** **Le tri est un bouton rond à l'icône « flèches haut et bas » de l'app**, éteint au départ (ordre du tirage), qui réordonne sans refaire de tirage. Aucun mot sur le bouton.
-- (nd5) **[à valider]** **Départ à 3 numéros**, non gardé ; changer le nombre ou la plage efface le tirage affiché (les boules redeviennent des « ? »), parce qu'un résultat tiré avec d'autres réglages ne correspond plus à l'écran.
-- (nd6) **[à valider]** **Les boules « ? » avant le premier tirage**, l'animation (chiffres qui défilent puis arrêt de gauche à droite avec un petit rebond), **pas de son** (tu n'en as pas demandé ici).
-- (nd7) **[à valider]** **La carte de la liste** : sous The Dice Roll, sous-titre « Tire jusqu'à 9 numéros au hasard », icône = une boule avec le chiffre 7 (pas d'icône inventée : c'est le contenu du jeu).
+- (nd1) **[validé : « 1 - oui c’est bien ça »]** **Ta demande est lue ainsi** : « Un peu choisir une séquence » = « pouvoir choisir une plage » de numéros (de 1 à 100) et « entre 1 et 9 chiffres » = **de 1 à 9 numéros tirés** (pas des chiffres de 0 à 9 tirés un par un).
+- (nd2) **[validé : « 2 - oui, bien vu »]** **Les numéros d'un tirage sont tous différents** (comme un loto) : tu n'as pas dit si un même numéro peut sortir deux fois. Conséquence : le nombre de numéros est limité à la taille de la plage.
+- (nd3) **[validé : « 3 - oui »]** **La plage se règle dans deux cases à taper**, sous le titre (plutôt que des curseurs), avec les règles de validation ci-dessus (bornes 1 et 100, l'autre borne suit si elles se croisent). Elles sont en haut de l'écran pour que le clavier du téléphone ne les cache pas.
+- (nd4) **[validé : « 4 - oui »]** **Le tri est un bouton rond à l'icône « flèches haut et bas » de l'app**, éteint au départ (ordre du tirage), qui réordonne sans refaire de tirage. Aucun mot sur le bouton.
+- (nd5) **[validé : « 5 - oui »]** **Départ à 3 numéros**, non gardé ; changer le nombre ou la plage efface le tirage affiché (les boules redeviennent des « ? »), parce qu'un résultat tiré avec d'autres réglages ne correspond plus à l'écran.
+- (nd6) **[validé en partie : « 5 - oui » pour les boules « ? » et l'absence de son ; le défilement et l'arrêt de gauche à droite n'ont pas été posés à part, laissés tels quels]** **Les boules « ? » avant le premier tirage**, l'animation (chiffres qui défilent puis arrêt de gauche à droite avec un petit rebond), **pas de son** (tu n'en as pas demandé ici).
+- (nd7) **[validé : « 6 - oui »]** **La carte de la liste** : sous The Dice Roll, sous-titre « Tire jusqu'à 9 numéros au hasard », icône = une boule avec le chiffre 7 (pas d'icône inventée : c'est le contenu du jeu).
 - (nd8) **[non discuté, laissé tel quel]** Pas de barre du bas (règle de tous les jeux, demande de 18:33) ; mouvement réduit sans défilement ; rien n'est gardé.
 
 ### Simulation (2026-12-29, 20:12 à 20:30)
