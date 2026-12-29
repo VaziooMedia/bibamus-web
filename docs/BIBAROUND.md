@@ -268,11 +268,11 @@ Texte de Mehdi (15:36) : « Tu peux encore ajouter de l'espace entre les produit
 
 Choix de Claude, **à valider par Mehdi** :
 - (fb1) **[validé : « 1 - B »]** **Seules les deux bandes changent de fond** (Mehdi a écrit « le Total comptoir » sans dire quelle partie : j'ai montré A et B).
-- (fb2) **[à valider]** **24 px** : Mehdi a dit « encore + » sans donner de valeur ; 24 px est mon choix (le cadre d'un ticket de 4 produits grandit de 18 px de plus qu'à 12 px).
-- (fb3) **[à valider]** **Le bleu des bandes est `surfaceAlt`** (`#1E3350`), sans nouvelle couleur : il se voit bien sans concurrencer le vert fluo.
-- (fb4) **[à valider]** **20 px d'air** autour de la liste des produits, entre les deux bandes.
-- (fb5) **[à valider]** **Pas de bande du bas sans prix.**
-- (fb6) **[à valider]** **Le ticket de BibaRoom ne change pas** (Mehdi a parlé du ticket de BibaRound).
+- (fb2) **[validé : « 1 - oui »]** **24 px** : Mehdi a dit « encore + » sans donner de valeur ; 24 px est mon choix (le cadre d'un ticket de 4 produits grandit de 18 px de plus qu'à 12 px).
+- (fb3) **[validé : « 2 - ça me va »]** **Le bleu des bandes est `surfaceAlt`** (`#1E3350`), sans nouvelle couleur : il se voit bien sans concurrencer le vert fluo.
+- (fb4) **[non discuté, laissé tel quel]** **20 px d'air** autour de la liste des produits, entre les deux bandes.
+- (fb5) **[non discuté, laissé tel quel]** **Pas de bande du bas sans prix.**
+- (fb6) **[non discuté, laissé tel quel]** **Le ticket de BibaRoom ne change pas** (Mehdi a parlé du ticket de BibaRound).
 
 **Simulation (2026-12-29, 15:50) : 37 contrôles** (page en 390 px avec 4 produits dont un nom sur trois lignes, en 320 px, avec un seul produit et sans prix : 24 px exactement entre deux produits, bandes à (30, 51, 80), pleine largeur, collées en haut et en bas, 20 px d'air, coins arrondis ; **image** : colonne de pixels lue dans la marge du cadre = fond, bande, fond, bande, fond (bandes de 41 et 51 px à 1 px près), 390 px de large en 3x ; aucune erreur de page) ; **toutes les anciennes sondes passent toujours** (le seul échec est le cas connu du 320 px avec l'étoile). **J'ai regardé les captures** de la page (390 et 320 px) et de l'image (avec et sans prix). Build OK. Pas essayé sur un vrai téléphone.
 
