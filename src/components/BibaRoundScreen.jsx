@@ -1021,6 +1021,8 @@ export function BibaRoundScreen({ onBack }) {
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
             {lines.map((l) => {
               const isFavorite = favorites.some((f) => f.key === favoriteKeyOfLine(l));
+              // Sans volume ni prix, la seconde rangée est vide : le nom se centre alors sur toute la hauteur de la ligne (Mehdi, 2026-12-29, 10:08 : « Centre le nom verticalement »).
+              const hasSecondRow = !!volumeLabel(l.volumeCl, l.type) || l.price != null;
               return (
                 // Une ligne sur deux rangées, pour qu'un nom long reste lisible : « le nombre ×» forme une colonne fixe (les « × » sont donc alignés, même à deux chiffres),
                 // suivie d'une barre de séparation ; à droite, une colonne pour le nom (une seule ligne qui défile s'il est trop long) puis, sur la seconde rangée, le volume et le prix ; une barre de séparation ; une colonne pour « − » « + » (première rangée) et l'étoile (seconde).
@@ -1032,14 +1034,16 @@ export function BibaRoundScreen({ onBack }) {
                   <span data-qty style={{ gridRow: "1 / span 2", gridColumn: 1, justifySelf: "end", paddingRight: "3px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber }}>{l.qty}</span>
                   <span aria-hidden="true" data-times style={{ gridRow: "1 / span 2", gridColumn: 2, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "16px", color: COLORS.amber }}>×</span>
                   <span aria-hidden="true" data-qty-bar style={{ gridRow: "1 / span 2", gridColumn: 3, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
-                  <span data-line-name style={{ gridRow: 1, gridColumn: 4, minWidth: 0, fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{l.name}</span>
+                  <span data-line-name style={{ gridRow: hasSecondRow ? 1 : "1 / span 2", gridColumn: 4, minWidth: 0, fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{l.name}</span>
                   <div style={{ gridRow: 1, gridColumn: 6, justifySelf: "end" }}>
                     <Stepper name={l.name} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
                   </div>
-                  <span style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
-                    {volumeLabel(l.volumeCl, l.type) && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
-                    {l.price != null && <span data-line-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount jetonIcon="pink" value={l.qty * l.price} currency={lineCurrency(l)} jetonIconSize={12} /></span>}
-                  </span>
+                  {hasSecondRow && (
+                    <span style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
+                      {volumeLabel(l.volumeCl, l.type) && <span>{volumeLabel(l.volumeCl, l.type).trim()}</span>}
+                      {l.price != null && <span data-line-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount jetonIcon="pink" value={l.qty * l.price} currency={lineCurrency(l)} jetonIconSize={12} /></span>}
+                    </span>
+                  )}
                   <span aria-hidden="true" data-controls-bar style={{ gridRow: "1 / span 2", gridColumn: 5, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
                   {canFavorite(l) && (
                     <button
