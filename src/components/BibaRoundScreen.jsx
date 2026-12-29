@@ -24,7 +24,7 @@
 // La commande, le lieu et les favoris se gardent sur le téléphone (localStorage) ; rien n'est envoyé à la base de données, rien ne va dans les statistiques.
 // ============================================================
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { COLORS, MENU_CATEGORIES, SERVING_MODE_LABELS } from "../constants.js";
+import { COLORS, MENU_CATEGORIES } from "../constants.js";
 import { NavIcon, TokenPinkIcon } from "./icons.jsx";
 import { PageHeader, PrimaryButton, EntityAvatar, MoneyAmount } from "./ui.jsx";
 import { CategoryPill } from "./PillTabs.jsx";
@@ -42,6 +42,9 @@ import {
 import { searchDrinks, searchVenues, loadVenuesByIds, loadGenericDrinks } from "../data/sharedDirectories.js";
 import genericIconUrl from "../assets/brand/generic-icon-green.svg";
 import { useTargetedDrinks } from "../hooks/useTargetedDrinks.js";
+import { useBeerDerivatives } from "../hooks/useBeerDerivatives.js";
+import { BeerDerivativePills } from "./BeerDerivativePills.jsx";
+import { drinkLabel, isShotEntry, volumeAfterVariantChange } from "../beerDerivatives.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { notify } from "./MessageToast.jsx";
 
@@ -103,8 +106,11 @@ const hasVolume = (type) => drinkTypeLabel(type) === "Bières & Cidres";
 const volumeLabel = (cl, type) => (cl != null && hasVolume(type) ? ` ${formatQuantity(cl)} ${volumeUnit(type)}` : "");
 // Le favori d'une ligne : le produit et son volume pour une bière ou un cidre, le produit seul pour le reste (Mehdi, 2026-12-29, 09:49 : le volume n'a pas lieu d'être hors bières,
 // « cela ne change rien au prix » : un favori de soft ou de vin retrouve donc le prix de la carte, que le verre vienne de BibAtlas ou de la carte du lieu).
-const favoriteKeyOfLine = (l) => (hasVolume(l.type) ? favoriteKeyOfLineKey(l.key) : `${l.drinkId}|`);
-const lineText = (l) => `${l.qty} × ${l.name}${volumeLabel(l.volumeCl, l.type)}`;
+const favoriteKeyOfLine = (l) => (hasVolume(l.type) ? favoriteKeyOfLineKey(l.key) : `${l.key.split("|")[0]}|`);
+// Le dérivé (Mazout, Tango, Coca…) d'un produit se glisse dans la partie « produit » de la clé de la ligne : « produit::codeDérivé|volume|prix » (comme l'identifiant d'un verre dans
+// BibaRoom). Les lignes et les favoris d'un même produit à deux dérivés sont donc deux lignes, deux favoris ; sans dérivé, la clé est celle d'avant.
+const variantKeyPart = (id, code) => (code ? `${id}::${code}` : id);
+const lineText = (l) => `${l.qty} × ${drinkLabel(l)}${volumeLabel(l.volumeCl, l.type)}`;
 
 // Volume saisi (virgule ou point) → nombre de cl, ou null si vide ou illisible.
 const parseVolume = (raw) => {
@@ -121,8 +127,8 @@ const defaultVolumeText = (drink) => {
 // Une ligne de la commande vient de BibAtlas (clé « produit|volume », sans prix) ou de la carte d'un lieu (clé « produit|volume|prix » : le même produit
 // au même volume mais à un autre prix, un fût et une bouteille par exemple, reste une autre ligne). Un prix de 0 ou absent = prix inconnu.
 const priceOf = (d) => (Number(d?.price) > 0 ? Number(d.price) : null);
-const menuLineKey = (d) => {
-  const base = `${d.sourceDrinkId || d.id}|${d.volumeCl ?? ""}`;
+const menuLineKey = (d, variantCode = null) => {
+  const base = `${variantKeyPart(d.sourceDrinkId || d.id, variantCode)}|${d.volumeCl ?? ""}`;
   const price = priceOf(d);
   return price != null ? `${base}|${price}` : base;
 };
@@ -197,19 +203,25 @@ function groupMenuItems(items) {
 
 // Le bloc d'un produit de la carte, comme dans BibaRoom : le rond, le nom et le prix du volume choisi, puis les volumes en pastilles (une seule, pleine, quand il n'y a
 // qu'un volume), avec « − », la quantité commandée et « + ». Les pastilles ne changent que le volume (et le prix) ; le « + » ajoute un verre de ce volume.
-// Quand deux lignes ont le même volume (un fût et une bouteille), toutes les pastilles du produit disent aussi le mode de service.
 // Définie hors de l'écran : sinon React la remonte à chaque rendu et le volume choisi s'efface.
-function MenuProductBlock({ variants, lines, currency, onAdd, onRemove }) {
+function MenuProductBlock({ variants, lines, currency, onAdd, onRemove, derivativesFor }) {
   const [selectedId, setSelectedId] = useState(() => (variants.find((v) => v.isDefault) || variants[0]).id);
+  const [variantCode, setVariantCode] = useState(null);
   const selected = variants.find((v) => v.id === selectedId) || variants[0];
-  const key = menuLineKey(selected);
+  // Les dérivés (Mazout, Tango… ; Coca, Orange…) que la fiche du produit propose, comme dans BibaRoom : une rangée de pastilles sous les volumes, grises, roses quand active, sans « Nature »
+  // (aucune active = le produit tel quel, un second appui la désactive). « − », le compteur et « + » suivent la pastille active ; elle se désactive après chaque ajout. Jamais pour un shot.
+  const derivatives = derivativesFor && selected.sourceDrinkId && !isShotEntry(selected) ? derivativesFor(selected.sourceDrinkId) : [];
+  const activeVariant = derivatives.find((d) => d.code === variantCode) || null;
+  const key = menuLineKey(selected, activeVariant?.code);
   const count = lines.find((l) => l.key === key)?.qty || 0;
+  // Un bloc par dérivé commandé (Mehdi, 2026-12-29, 10:45 : « une Jupiler nature et 2 Jupiler Mazout : 2 blocs différents »), sous le bloc du produit, qui ne compte que les verres « nature ».
+  const natureCount = lines.find((l) => l.key === menuLineKey(selected, null))?.qty || 0;
+  const derivativeBlocks = derivatives
+    .flatMap((d) => variants.map((v) => ({ item: v, derivative: d, n: lines.find((l) => l.key === menuLineKey(v, d.code))?.qty || 0 })))
+    .filter((b) => b.n > 0);
   const price = priceOf(selected);
-  const sameVolumeTwice = new Set(variants.map((v) => v.volumeCl ?? "")).size < variants.length;
-  const pillText = (v) => {
-    const volume = v.volumeCl > 0 ? `${formatQuantity(v.volumeCl)} ${volumeUnit(v.type)}` : "–";
-    return sameVolumeTwice && SERVING_MODE_LABELS[v.servingMode] ? `${volume} · ${SERVING_MODE_LABELS[v.servingMode]}` : volume;
-  };
+  // Une pastille ne dit que le volume : dans un lieu, un produit est en fût ou en bouteille, pas les deux (Mehdi, 2026-12-29, 10:45).
+  const pillText = (v) => (v.volumeCl > 0 ? `${formatQuantity(v.volumeCl)} ${volumeUnit(v.type)}` : "–");
   const pillStyle = (on) => ({
     background: on ? COLORS.amber : "transparent",
     color: on ? COLORS.paper : COLORS.inkSoft,
@@ -219,10 +231,10 @@ function MenuProductBlock({ variants, lines, currency, onAdd, onRemove }) {
     fontSize: "11.5px",
     fontWeight: 700,
   });
-  return (
+  const productBlock = (
     <div
       data-menu-block
-      style={{ background: count > 0 ? COLORS.surfaceAlt : COLORS.paperAlt, border: `2px solid ${count > 0 ? COLORS.amber : "transparent"}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}
+      style={{ background: natureCount > 0 ? COLORS.surfaceAlt : COLORS.paperAlt, border: `2px solid ${natureCount > 0 ? COLORS.amber : "transparent"}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}
     >
       <EntityAvatar photoUrl={selected.photoUrl} photoEmoji={selected.avatarEmoji} size={44} fallbackIcon="bottle" />
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -255,10 +267,61 @@ function MenuProductBlock({ variants, lines, currency, onAdd, onRemove }) {
             </button>
             <span data-menu-count style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", minWidth: "14px", textAlign: "center" }}>{count}</span>
             <button
-              onClick={() => onAdd(selected)}
+              onClick={() => {
+                onAdd(selected, activeVariant);
+                setVariantCode(null);
+              }}
               aria-label={`Ajouter un verre : ${selected.name}`}
               style={{ width: "28px", height: "28px", borderRadius: "8px", border: "none", background: COLORS.amber, color: COLORS.paper, fontSize: "16px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
             >
+              +
+            </button>
+          </div>
+        </div>
+        {derivatives.length > 0 && (
+          <BeerDerivativePills derivatives={derivatives} activeCode={activeVariant?.code || null} onChange={setVariantCode} style={{ marginTop: "8px" }} />
+        )}
+      </div>
+    </div>
+  );
+  if (derivativeBlocks.length === 0) return productBlock;
+  return (
+    <>
+      {productBlock}
+      {derivativeBlocks.map((b) => (
+        <MenuDerivativeBlock key={`${b.item.id}-${b.derivative.code}`} item={b.item} derivative={b.derivative} count={b.n} currency={currency} showVolume={variants.length > 1} onAdd={() => onAdd(b.item, b.derivative)} onRemove={() => onRemove(menuLineKey(b.item, b.derivative.code))} />
+      ))}
+    </>
+  );
+}
+
+// Le bloc d'un dérivé commandé (Jupiler · Mazout) : le même bloc que le produit, sans pastilles, avec « − », le nombre de verres et « + ».
+function MenuDerivativeBlock({ item, derivative, count, currency, showVolume, onAdd, onRemove }) {
+  const price = priceOf(item);
+  const label = drinkLabel({ name: item.name, variantName: derivative.name });
+  const volumeText = showVolume && item.volumeCl > 0 && hasVolume(item.type) ? `${formatQuantity(item.volumeCl)} ${volumeUnit(item.type)}` : null;
+  return (
+    <div data-menu-derivative style={{ background: COLORS.surfaceAlt, border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "8px 10px", display: "flex", alignItems: "center", gap: "10px" }}>
+      <EntityAvatar photoUrl={item.photoUrl} photoEmoji={item.avatarEmoji} size={44} fallbackIcon="bottle" />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+          <span data-block-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{label}</span>
+          {price != null && (
+            <span data-block-price style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", color: COLORS.ink, flexShrink: 0 }}><MoneyAmount jetonIcon="pink" value={price} currency={currencyOf(currency)} jetonIconSize={13} /></span>
+          )}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginTop: "6px" }}>
+          <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
+            {volumeText && (
+              <span data-volume-pill style={{ background: COLORS.amber, color: COLORS.paper, border: `1.5px solid ${COLORS.amber}`, borderRadius: "999px", padding: "2px 8px", fontSize: "11.5px", fontWeight: 700 }}>{volumeText}</span>
+            )}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+            <button onClick={onRemove} aria-label={`Retirer un verre : ${label}`} style={{ width: "28px", height: "28px", borderRadius: "8px", border: "none", background: COLORS.paperAlt, color: COLORS.inkSoft, fontSize: "16px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+              −
+            </button>
+            <span data-menu-count style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", minWidth: "14px", textAlign: "center" }}>{count}</span>
+            <button onClick={onAdd} aria-label={`Ajouter un verre : ${label}`} style={{ width: "28px", height: "28px", borderRadius: "8px", border: "none", background: COLORS.amber, color: COLORS.paper, fontSize: "16px", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
               +
             </button>
           </div>
@@ -292,6 +355,8 @@ export function BibaRoundScreen({ onBack }) {
   const [genericPill, setGenericPill] = useState("all");
   const [genericDrinks, setGenericDrinks] = useState(null);
   const [picked, setPicked] = useState(null);
+  // Le dérivé choisi pour le produit en cours d'ajout (Mazout, Tango…), ou null : le produit tel quel.
+  const [pickedVariant, setPickedVariant] = useState(null);
   const [volume, setVolume] = useState("");
   // Le prix de l'ajout depuis BibAtlas, facultatif : un montant, en euros ou en jetons.
   const [priceText, setPriceText] = useState("");
@@ -441,6 +506,22 @@ export function BibaRoundScreen({ onBack }) {
   const shownGenericPill = genericCategories.includes(genericPill) ? genericPill : "all";
   const genericGroups = (shownGenericPill === "all" ? genericCategories : [shownGenericPill]).map((cat) => ({ cat, items: genericList.filter((d) => genericCategoryOf(d) === cat) }));
   const genericHeaders = shownGenericPill === "all" && genericCategories.length > 1;
+
+  // Les dérivés (Mazout, Tango… ; Coca, Orange…) : la liste commune est lue une fois par session, puis ceux des produits qu'on voit (produit choisi, carte du lieu, résultats), pour que la
+  // rangée de pastilles soit là dès l'appui. C'est la fiche du produit, côté Gestion, qui décide qui en a ; un produit sans dérivé ne montre aucune pastille.
+  const derivativeIds = useMemo(
+    () => [picked?.id, ...menuItems.map((d) => d.sourceDrinkId), ...results.map((d) => d.id), ...(genericOnly ? genericList.map((d) => d.id) : [])].filter(Boolean),
+    [picked, menuItems, results, genericOnly, genericList]
+  );
+  const { forProduct: derivativesFor } = useBeerDerivatives(derivativeIds);
+  const pickedDerivatives = picked && !isShotEntry(picked) ? derivativesFor(picked.id) : [];
+  // Une pastille de dérivé : un dérivé qui a un volume de verre sur la fiche remplace le volume du champ (d'une bière), et on le retrouve en le quittant (comme dans BibaSolo).
+  const changePickedVariant = (code) => {
+    const previous = pickedDerivatives.find((d) => d.code === pickedVariant) || null;
+    const next = pickedDerivatives.find((d) => d.code === code) || null;
+    setPickedVariant(code);
+    if (hasVolume(picked.type)) setVolume((text) => volumeAfterVariantChange({ currentText: text, previous, next, volumeAvant: defaultVolumeText(picked) }));
+  };
   const shownResults = genericOnly ? genericList : results;
   const shownMenuMatches = genericOnly ? [] : menuMatches;
 
@@ -473,6 +554,7 @@ export function BibaRoundScreen({ onBack }) {
 
   const pick = (drink) => {
     setPicked(drink);
+    setPickedVariant(null);
     setVolume(defaultVolumeText(drink));
     setPriceText("");
     setPriceUnit(currencyOf(venue?.defaultCurrency));
@@ -480,6 +562,7 @@ export function BibaRoundScreen({ onBack }) {
 
   const resetSearch = () => {
     setPicked(null);
+    setPickedVariant(null);
     setQuery("");
     setResults([]);
     setSearchedFor("");
@@ -492,11 +575,13 @@ export function BibaRoundScreen({ onBack }) {
     const cl = hasVolume(picked.type) ? parseVolume(volume) : null;
     // Prix facultatif : saisi, il se tape à la main et reste sur sa ligne (même si le lieu change). La clé le contient (et la monnaie, pour les jetons).
     const price = parsePrice(priceText, priceUnit);
-    const key = price != null ? `${picked.id}|${cl ?? ""}|${price}${priceUnit === "jeton" ? "|jeton" : ""}` : `${picked.id}|${cl ?? ""}`;
+    const variant = pickedDerivatives.find((d) => d.code === pickedVariant) || null;
+    const productKey = variantKeyPart(picked.id, variant?.code);
+    const key = price != null ? `${productKey}|${cl ?? ""}|${price}${priceUnit === "jeton" ? "|jeton" : ""}` : `${productKey}|${cl ?? ""}`;
     setLines((prev) => {
       const existing = prev.find((l) => l.key === key);
       if (existing) return prev.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l));
-      return [...prev, { key, drinkId: picked.id, name: picked.name, type: picked.type, volumeCl: cl, price, ...(price != null ? { currency: priceUnit, manualPrice: true } : {}), qty: 1, photoUrl: picked.photoUrl || null, avatarEmoji: picked.avatarEmoji || null, generic: !!picked.isGeneric }];
+      return [...prev, { key, drinkId: picked.id, name: picked.name, type: picked.type, volumeCl: cl, price, ...(price != null ? { currency: priceUnit, manualPrice: true } : {}), qty: 1, photoUrl: picked.photoUrl || null, avatarEmoji: picked.avatarEmoji || null, generic: !!picked.isGeneric, ...(variant ? { variantCode: variant.code, variantName: variant.name } : {}) }];
     });
     resetSearch();
     // Prêt pour la boisson suivante.
@@ -504,12 +589,12 @@ export function BibaRoundScreen({ onBack }) {
   };
 
   // Un verre de la carte du lieu : volume et prix sont ceux de la carte, rien à régler ; la recherche reste en place pour le verre suivant.
-  const addMenuItem = (d) => {
-    const key = menuLineKey(d);
+  const addMenuItem = (d, variant = null) => {
+    const key = menuLineKey(d, variant?.code);
     setLines((prev) => {
       const existing = prev.find((l) => l.key === key);
       if (existing) return prev.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l));
-      return [...prev, { key, drinkId: d.sourceDrinkId || null, name: d.name, type: d.type, volumeCl: d.volumeCl ?? null, price: priceOf(d), qty: 1, photoUrl: d.photoUrl || null, avatarEmoji: d.avatarEmoji || null, generic: !!d.isGeneric }];
+      return [...prev, { key, drinkId: d.sourceDrinkId || null, name: d.name, type: d.type, volumeCl: d.volumeCl ?? null, price: priceOf(d), qty: 1, photoUrl: d.photoUrl || null, avatarEmoji: d.avatarEmoji || null, generic: !!d.isGeneric, ...(variant ? { variantCode: variant.code, variantName: variant.name } : {}) }];
     });
   };
 
@@ -519,7 +604,7 @@ export function BibaRoundScreen({ onBack }) {
     setFavorites((prev) =>
       prev.some((f) => f.key === key)
         ? prev.filter((f) => f.key !== key)
-        : [{ key, drinkId: l.drinkId, name: l.name, type: l.type, volumeCl: hasVolume(l.type) ? l.volumeCl ?? null : null, photoUrl: l.photoUrl || null, avatarEmoji: l.avatarEmoji || null, generic: !!l.generic, evening: eveningKey() }, ...prev]
+        : [{ key, drinkId: l.drinkId, name: l.name, type: l.type, volumeCl: hasVolume(l.type) ? l.volumeCl ?? null : null, photoUrl: l.photoUrl || null, avatarEmoji: l.avatarEmoji || null, generic: !!l.generic, ...(l.variantCode ? { variantCode: l.variantCode, variantName: l.variantName || null } : {}), evening: eveningKey() }, ...prev]
     );
   };
   // L'étoile d'une ligne de la page « Favoris » : même bascule.
@@ -535,19 +620,19 @@ export function BibaRoundScreen({ onBack }) {
   const addFavorite = (f) => {
     const item = menuItemOfFavorite(f);
     if (item) {
-      addMenuItem(item);
+      addMenuItem(item, f.variantCode ? { code: f.variantCode, name: f.variantName } : null);
       return;
     }
     setLines((prev) => {
       const existing = prev.find((l) => l.key === f.key);
       if (existing) return prev.map((l) => (l.key === f.key ? { ...l, qty: l.qty + 1 } : l));
-      return [...prev, { key: f.key, drinkId: f.drinkId, name: f.name, type: f.type, volumeCl: f.volumeCl ?? null, price: null, qty: 1, photoUrl: f.photoUrl || null, avatarEmoji: f.avatarEmoji || null, generic: !!f.generic }];
+      return [...prev, { key: f.key, drinkId: f.drinkId, name: f.name, type: f.type, volumeCl: f.volumeCl ?? null, price: null, qty: 1, photoUrl: f.photoUrl || null, avatarEmoji: f.avatarEmoji || null, generic: !!f.generic, ...(f.variantCode ? { variantCode: f.variantCode, variantName: f.variantName } : {}) }];
     });
   };
   // Le verre que « + » ajoute pour un favori est celui que « − » retire : la ligne de la carte (avec prix) si le lieu a ce verre, sinon la ligne sans prix.
   const favoriteLineKey = (f) => {
     const item = menuItemOfFavorite(f);
-    return item ? menuLineKey(item) : f.key;
+    return item ? menuLineKey(item, f.variantCode) : f.key;
   };
   const favoriteCount = (f) => lines.filter((l) => favoriteKeyOfLine(l) === f.key).reduce((sum, l) => sum + l.qty, 0);
   const openFavorites = () => {
@@ -592,7 +677,7 @@ export function BibaRoundScreen({ onBack }) {
 
   // Les blocs produit de la carte : un par produit, ses volumes en pastilles.
   const renderMenuBlocks = (items) =>
-    groupMenuItems(items).map((g) => <MenuProductBlock key={g.key} variants={g.variants} lines={lines} currency={currency} onAdd={addMenuItem} onRemove={(key) => changeQty(key, -1)} />);
+    groupMenuItems(items).map((g) => <MenuProductBlock key={g.key} variants={g.variants} lines={lines} currency={currency} onAdd={addMenuItem} onRemove={(key) => changeQty(key, -1)} derivativesFor={derivativesFor} />);
 
   const groupHeader = (label) => (
     <div style={groupTitleStyle}>
@@ -688,7 +773,7 @@ export function BibaRoundScreen({ onBack }) {
               {lines.map((l) => (
                 <div key={l.key} data-ticket-line={l.key} style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "15px", fontWeight: 700 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    {l.name}
+                    {drinkLabel(l)}
                     {volumeLabel(l.volumeCl, l.type) && <span style={{ fontWeight: 800, color: COLORS.amber, fontSize: "13px", whiteSpace: "nowrap" }}>{volumeLabel(l.volumeCl, l.type)}</span>}
                   </span>
                   <span data-ticket-qty style={{ minWidth: "40px", textAlign: "center", whiteSpace: "nowrap", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, color: COLORS.chalkWhite, fontSize: "13px", flexShrink: 0 }}>× {l.qty}</span>
@@ -739,7 +824,7 @@ export function BibaRoundScreen({ onBack }) {
               >
                 <EntityAvatar photoUrl={f.photoUrl} photoEmoji={f.avatarEmoji} size={44} fallbackIcon="bottle" />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{f.name}</div>
+                  <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{drinkLabel(f)}</div>
                   <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginTop: "3px", fontSize: "12.5px", color: COLORS.inkSoft }}>
                     {volumeLabel(f.volumeCl, f.type) && <span>{volumeLabel(f.volumeCl, f.type).trim()}</span>}
                     {price != null && <span data-favorite-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount jetonIcon="pink" value={price} currency={currencyOf(currency)} jetonIconSize={12} /></span>}
@@ -748,7 +833,7 @@ export function BibaRoundScreen({ onBack }) {
                 <span aria-hidden="true" data-favorite-bar style={{ alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px", flexShrink: 0 }} />
                 <button
                   onClick={() => toggleFavorite(f)}
-                  aria-label={isFavorite ? `Retirer des favoris : ${f.name}` : `Remettre en favori : ${f.name}`}
+                  aria-label={isFavorite ? `Retirer des favoris : ${drinkLabel(f)}` : `Remettre en favori : ${drinkLabel(f)}`}
                   aria-pressed={isFavorite}
                   data-favorite-star={isFavorite ? "on" : "off"}
                   style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", display: "flex", flexShrink: 0 }}
@@ -760,7 +845,7 @@ export function BibaRoundScreen({ onBack }) {
                 <button
                   onClick={() => addFavorite(f)}
                   disabled={count > 0}
-                  aria-label={`Ajouter un verre : ${f.name}`}
+                  aria-label={`Ajouter un verre : ${drinkLabel(f)}`}
                   data-favorite-add
                   data-favorite-in-order={count > 0 ? "yes" : "no"}
                   style={{ width: "32px", height: "32px", borderRadius: "50%", border: "none", background: count > 0 ? COLORS.paperAlt : COLORS.amber, color: count > 0 ? COLORS.inkSoft : COLORS.paper, opacity: count > 0 ? 0.6 : 1, fontSize: "20px", fontWeight: 700, lineHeight: 1, cursor: count > 0 ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0 }}
@@ -946,6 +1031,14 @@ export function BibaRoundScreen({ onBack }) {
       {picked && (
         <div data-testid="biba-round-picked" style={{ marginTop: "12px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "14px" }}>
           <div style={{ fontWeight: 700, fontSize: "15px", marginBottom: "10px" }}>{picked.name}</div>
+          {pickedDerivatives.length > 0 && (
+            <BeerDerivativePills
+              derivatives={pickedDerivatives}
+              activeCode={pickedVariant}
+              onChange={changePickedVariant}
+              style={{ marginBottom: "12px" }}
+            />
+          )}
           <div style={{ display: "flex", alignItems: "flex-end", gap: "12px", marginBottom: "12px" }}>
             {hasVolume(picked.type) && (
             <div style={{ width: "72px" }}>
@@ -1034,9 +1127,9 @@ export function BibaRoundScreen({ onBack }) {
                   <span data-qty style={{ gridRow: "1 / span 2", gridColumn: 1, justifySelf: "end", paddingRight: "3px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber }}>{l.qty}</span>
                   <span aria-hidden="true" data-times style={{ gridRow: "1 / span 2", gridColumn: 2, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "16px", color: COLORS.amber }}>×</span>
                   <span aria-hidden="true" data-qty-bar style={{ gridRow: "1 / span 2", gridColumn: 3, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
-                  <span data-line-name style={{ gridRow: hasSecondRow ? 1 : "1 / span 2", gridColumn: 4, minWidth: 0, fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{l.name}</span>
+                  <span data-line-name style={{ gridRow: hasSecondRow ? 1 : "1 / span 2", gridColumn: 4, minWidth: 0, fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{drinkLabel(l)}</span>
                   <div style={{ gridRow: 1, gridColumn: 6, justifySelf: "end" }}>
-                    <Stepper name={l.name} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
+                    <Stepper name={drinkLabel(l)} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
                   </div>
                   {hasSecondRow && (
                     <span style={{ gridRow: 2, gridColumn: 4, display: "flex", alignItems: "baseline", gap: "8px", fontSize: "12.5px", color: COLORS.inkSoft, minWidth: 0 }}>
@@ -1048,7 +1141,7 @@ export function BibaRoundScreen({ onBack }) {
                   {canFavorite(l) && (
                     <button
                       onClick={() => toggleFavoriteLine(l)}
-                      aria-label={isFavorite ? `Retirer des favoris : ${l.name}` : `Mettre en favori : ${l.name}`}
+                      aria-label={isFavorite ? `Retirer des favoris : ${drinkLabel(l)}` : `Mettre en favori : ${drinkLabel(l)}`}
                       aria-pressed={isFavorite}
                       data-line-star
                       style={{ gridRow: 2, gridColumn: 6, justifySelf: "end", background: "none", border: "none", cursor: "pointer", padding: "2px 0", width: "28px", display: "flex", justifyContent: "center" }}
