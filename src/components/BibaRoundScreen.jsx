@@ -16,6 +16,11 @@
 // pour la soirée ; la page « Favoris » (l'étoile à droite du champ de recherche) les remet dans la commande d'un appui, au prix de la carte du lieu quand il y en a un.
 // Les favoris s'effacent d'eux-mêmes une fois la soirée finie (voir eveningKey).
 //
+// Le ticket (Mehdi, 2026-12-29 : « un bouton « générer le ticket ». Lorsque la commande est complète, on doit pouvoir la valider. Attention qu'elle doit rester éditable au cas
+// où qqun se rajoute à la commande en dernière minute. Une fois le ticket validé (la commande reçue), la liste se remet à zéro ») : « Générer le ticket » ouvre une page de
+// récapitulatif, dans l'esprit du ticket d'une tournée de salon (« Modifier » en haut, bloc « Total comptoir »). La commande n'est pas figée : « Modifier » la rouvre telle quelle.
+// « Commande reçue » remet la liste à zéro (le lieu et les favoris restent).
+//
 // La commande, le lieu et les favoris se gardent sur le téléphone (localStorage) ; rien n'est envoyé à la base de données, rien ne va dans les statistiques.
 // ============================================================
 import React, { useState, useEffect, useRef, useMemo } from "react";
@@ -287,7 +292,7 @@ export function BibaRoundScreen({ onBack }) {
   const [venueResults, setVenueResults] = useState([]);
   const [venueSearchedFor, setVenueSearchedFor] = useState("");
   const [activePill, setActivePill] = useState("all");
-  // La page affichée : la commande, la carte du lieu ou les favoris (chacune sur sa page, pour ne pas prendre la place de la commande).
+  // La page affichée : la commande, la carte du lieu, les favoris ou le ticket (chacune sur sa page, pour ne pas prendre la place de la commande).
   const [view, setView] = useState("order");
   // Les favoris, et ceux qu'affiche la page « Favoris » : ceux d'à l'ouverture de la page, pour qu'une étoile retirée par erreur se remette sans que la ligne disparaisse.
   const [favorites, setFavorites] = useState(loadFavorites);
@@ -537,6 +542,7 @@ export function BibaRoundScreen({ onBack }) {
   // La monnaie d'une ligne : celle de son prix tapé à la main, sinon celle du lieu. Pas de total si les monnaies se mélangent (euros et jetons).
   const lineCurrency = (l) => currencyOf(l.currency || currency);
   const totalCurrency = everyLinePriced && new Set(lines.map(lineCurrency)).size === 1 ? lineCurrency(lines[0]) : null;
+  const anyPrice = lines.some((l) => l.price != null);
   const totalPrice = totalCurrency ? Math.round(lines.reduce((sum, l) => sum + l.qty * l.price, 0) * 100) / 100 : null;
 
   const copyOrder = async () => {
@@ -552,6 +558,13 @@ export function BibaRoundScreen({ onBack }) {
   const clearOrder = async () => {
     const ok = await askConfirm({ title: "Effacer la commande ?", message: "Toute la liste sera vidée.", confirmLabel: "Effacer", danger: true });
     if (ok) setLines([]);
+  };
+
+  // La commande est reçue : le ticket est validé et la liste repart à zéro. Le lieu et les favoris restent (la tournée suivante est souvent au même endroit).
+  const validateTicket = () => {
+    setLines([]);
+    setView("order");
+    notify("Liste remise à zéro", "info");
   };
 
   // Les blocs produit de la carte : un par produit, ses volumes en pastilles.
@@ -609,6 +622,66 @@ export function BibaRoundScreen({ onBack }) {
   }
 
   // Les favoris, sur leur page : un bloc par produit et volume, avec son étoile (retirée par erreur, elle se remet), « − », la quantité commandée et « + ».
+  // Le ticket : le récapitulatif de la commande, à lire au comptoir. « Modifier » ramène à la commande, intacte, pour y rajouter quelqu'un à la dernière minute.
+  if (view === "ticket") {
+    return (
+      <div ref={rootRef} data-testid="biba-round-ticket-page" style={{ flex: 1, display: "flex", flexDirection: "column", background: COLORS.chalkBg, color: COLORS.chalkWhite, padding: "24px 20px 20px 20px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+          <button onClick={() => setView("order")} data-testid="biba-round-ticket-edit" style={{ display: "flex", alignItems: "center", gap: "6px", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
+            <NavIcon name="back-triangle" size={16} color={COLORS.amber} />
+            <span style={{ color: COLORS.chalkWhite, fontSize: "14px", fontWeight: 700 }}>Modifier</span>
+          </button>
+          <span style={{ fontFamily: "'Urbanist', sans-serif", fontSize: "20px", fontWeight: 800, color: COLORS.chalkWhite }}>TICKET</span>
+        </div>
+
+        <div data-testid="biba-round-ticket" style={{ border: `3px solid ${COLORS.chalkWhite}30`, borderRadius: "14px", padding: "20px 18px", marginTop: "14px", background: COLORS.chalkBgAlt, display: "flex", flexDirection: "column" }}>
+          <h1 data-testid="biba-round-ticket-title" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "27px", margin: "0 0 2px 0", color: COLORS.amber }}>
+            {venue ? venue.name : (<><span style={{ color: COLORS.chalkWhite }}>Biba</span><span style={{ color: COLORS.amber }}>Round</span></>)}
+          </h1>
+          <p style={{ fontFamily: "'Urbanist', sans-serif", fontSize: "12px", opacity: 0.55, marginTop: 0, marginBottom: "16px" }}>
+            {total} conso{total > 1 ? "s" : ""}
+          </p>
+
+          <div style={{ border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "14px 16px" }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "16px" }}>
+              <div style={{ flex: 1, fontSize: "13px", fontWeight: 700, opacity: 0.8 }}>TOTAL COMPTOIR</div>
+              <div data-ticket-total-qty style={{ minWidth: "40px", textAlign: "center", whiteSpace: "nowrap", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px", color: COLORS.amber, flexShrink: 0 }}>× {total}</div>
+              {anyPrice && <div style={{ minWidth: "58px", flexShrink: 0 }} />}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "5px", marginBottom: totalPrice != null ? "18px" : 0 }}>
+              {lines.map((l) => (
+                <div key={l.key} data-ticket-line={l.key} style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "15px", fontWeight: 700 }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    {l.name}
+                    {l.volumeCl != null && <span style={{ fontWeight: 800, color: COLORS.amber, fontSize: "13px", whiteSpace: "nowrap" }}>{volumeLabel(l.volumeCl, l.type)}</span>}
+                  </span>
+                  <span data-ticket-qty style={{ minWidth: "40px", textAlign: "center", whiteSpace: "nowrap", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, color: COLORS.chalkWhite, fontSize: "13px", flexShrink: 0 }}>× {l.qty}</span>
+                  {anyPrice && (
+                    <span style={{ minWidth: "58px", textAlign: "right", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, color: COLORS.amber, flexShrink: 0, whiteSpace: "nowrap" }}>
+                      {l.price != null && <MoneyAmount jetonIcon="pink" value={l.qty * l.price} currency={lineCurrency(l)} jetonIconSize={13} />}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+            {totalPrice != null && (
+              <div data-testid="biba-round-ticket-total" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", color: COLORS.amber }}>Total</span>
+                <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", color: COLORS.amber }}>
+                  <MoneyAmount jetonIcon="pink" value={totalPrice} currency={totalCurrency} jetonIconSize={22} />
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <PrimaryButton onClick={validateTicket} style={{ marginTop: "16px", width: "100%" }} withCheck>
+          Commande reçue
+        </PrimaryButton>
+      </div>
+    );
+  }
+
   if (view === "favorites") {
     return (
       <div ref={rootRef} data-testid="biba-round-favorites-page" style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
@@ -944,6 +1017,11 @@ export function BibaRoundScreen({ onBack }) {
             <button onClick={clearOrder} aria-label="Effacer la commande" data-testid="biba-round-clear" style={iconButtonStyle}>
               <NavIcon name="trash" size={20} color={COLORS.pinkFluo} />
             </button>
+          </div>
+          <div data-testid="biba-round-generate-ticket">
+            <PrimaryButton onClick={() => setView("ticket")} style={{ marginTop: "16px", width: "100%" }}>
+              Générer le ticket
+            </PrimaryButton>
           </div>
         </div>
       )}
