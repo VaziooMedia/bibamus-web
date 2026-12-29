@@ -111,6 +111,17 @@ const favoriteKeyOfLine = (l) => (hasVolume(l.type) ? favoriteKeyOfLineKey(l.key
 // BibaRoom). Les lignes et les favoris d'un même produit à deux dérivés sont donc deux lignes, deux favoris ; sans dérivé, la clé est celle d'avant.
 const variantKeyPart = (id, code) => (code ? `${id}::${code}` : id);
 const lineText = (l) => `${l.qty} × ${drinkLabel(l)}${volumeLabel(l.volumeCl, l.type)}`;
+// « Jupiler · Mazout » à l'écran : le point entre le produit et le dérivé est en vert fluo (Mehdi, 2026-12-29, 12:00). Le texte copié et les libellés d'accessibilité gardent `drinkLabel`.
+function DrinkName({ entry }) {
+  if (!entry?.variantName) return <>{entry?.name}</>;
+  return (
+    <>
+      {entry.name}
+      <span data-variant-dot style={{ color: COLORS.amber }}>{" · "}</span>
+      {entry.variantName}
+    </>
+  );
+}
 
 // Volume saisi (virgule ou point) → nombre de cl, ou null si vide ou illisible.
 const parseVolume = (raw) => {
@@ -305,7 +316,7 @@ function MenuDerivativeBlock({ item, derivative, count, currency, showVolume, on
       <EntityAvatar photoUrl={item.photoUrl} photoEmoji={item.avatarEmoji} size={44} fallbackIcon="bottle" />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-          <span data-block-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{label}</span>
+          <span data-block-name style={{ fontWeight: 600, fontSize: "14px", minWidth: 0, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}><DrinkName entry={{ name: item.name, variantName: derivative.name }} /></span>
           {price != null && (
             <span data-block-price style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", color: COLORS.ink, flexShrink: 0 }}><MoneyAmount jetonIcon="pink" value={price} currency={currencyOf(currency)} jetonIconSize={13} /></span>
           )}
@@ -773,7 +784,7 @@ export function BibaRoundScreen({ onBack }) {
               {lines.map((l) => (
                 <div key={l.key} data-ticket-line={l.key} style={{ display: "flex", alignItems: "baseline", gap: "8px", fontSize: "15px", fontWeight: 700 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    {drinkLabel(l)}
+                    <DrinkName entry={l} />
                     {volumeLabel(l.volumeCl, l.type) && <span style={{ fontWeight: 800, color: COLORS.amber, fontSize: "13px", whiteSpace: "nowrap" }}>{volumeLabel(l.volumeCl, l.type)}</span>}
                   </span>
                   <span data-ticket-qty style={{ minWidth: "40px", textAlign: "center", whiteSpace: "nowrap", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, color: COLORS.chalkWhite, fontSize: "13px", flexShrink: 0 }}>× {l.qty}</span>
@@ -824,7 +835,7 @@ export function BibaRoundScreen({ onBack }) {
               >
                 <EntityAvatar photoUrl={f.photoUrl} photoEmoji={f.avatarEmoji} size={44} fallbackIcon="bottle" />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{drinkLabel(f)}</div>
+                  <div data-favorite-name style={{ fontWeight: 600, fontSize: "14px", whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}><DrinkName entry={f} /></div>
                   <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginTop: "3px", fontSize: "12.5px", color: COLORS.inkSoft }}>
                     {volumeLabel(f.volumeCl, f.type) && <span>{volumeLabel(f.volumeCl, f.type).trim()}</span>}
                     {price != null && <span data-favorite-price style={{ marginLeft: "auto", whiteSpace: "nowrap" }}><MoneyAmount jetonIcon="pink" value={price} currency={currencyOf(currency)} jetonIconSize={12} /></span>}
@@ -1127,7 +1138,7 @@ export function BibaRoundScreen({ onBack }) {
                   <span data-qty style={{ gridRow: "1 / span 2", gridColumn: 1, justifySelf: "end", paddingRight: "3px", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", color: COLORS.amber }}>{l.qty}</span>
                   <span aria-hidden="true" data-times style={{ gridRow: "1 / span 2", gridColumn: 2, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "16px", color: COLORS.amber }}>×</span>
                   <span aria-hidden="true" data-qty-bar style={{ gridRow: "1 / span 2", gridColumn: 3, justifySelf: "center", alignSelf: "stretch", width: "2px", background: COLORS.inkSoft, opacity: 0.35, borderRadius: "1px" }} />
-                  <span data-line-name style={{ gridRow: hasSecondRow ? 1 : "1 / span 2", gridColumn: 4, minWidth: 0, fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}>{drinkLabel(l)}</span>
+                  <span data-line-name style={{ gridRow: hasSecondRow ? 1 : "1 / span 2", gridColumn: 4, minWidth: 0, fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflowX: "auto", scrollbarWidth: "none", msOverflowStyle: "none" }}><DrinkName entry={l} /></span>
                   <div style={{ gridRow: 1, gridColumn: 6, justifySelf: "end" }}>
                     <Stepper name={drinkLabel(l)} onMinus={() => changeQty(l.key, -1)} onPlus={() => changeQty(l.key, 1)} />
                   </div>
