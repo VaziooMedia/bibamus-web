@@ -688,6 +688,7 @@ export function BibaRoundScreen({ onBack, bibros = [] }) {
         currency: lineCurrency(l),
       })),
       total: totalPrice != null ? { price: totalPrice, currency: totalCurrency } : null,
+      avatar: venue ? { photoUrl: venue.profilePhotoUrl || null, emoji: venue.avatarEmoji || null } : null,
     })
       .then((blob) => {
         if (!cancelled && blob) setTicketFile(new File([blob], "ticket-biba-round.png", { type: "image/png" }));
@@ -829,13 +830,20 @@ export function BibaRoundScreen({ onBack, bibros = [] }) {
           <span style={{ fontFamily: "'Urbanist', sans-serif", fontSize: "20px", fontWeight: 800, color: COLORS.chalkWhite }}>TICKET</span>
         </div>
 
-        <div data-testid="biba-round-ticket" style={{ border: `3px solid ${COLORS.chalkWhite}30`, borderRadius: "14px", padding: "20px 18px", marginTop: "14px", background: COLORS.chalkBgAlt, display: "flex", flexDirection: "column" }}>
-          <h1 data-testid="biba-round-ticket-title" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "27px", margin: "0 0 2px 0", color: COLORS.amber }}>
-            {venue ? venue.name : (<><span style={{ color: COLORS.chalkWhite }}>Biba</span><span style={{ color: COLORS.amber }}>Round</span></>)}
-          </h1>
-          <p style={{ fontFamily: "'Urbanist', sans-serif", fontSize: "12px", opacity: 0.55, marginTop: 0, marginBottom: "16px" }}>
-            {total} conso{total > 1 ? "s" : ""}
-          </p>
+        {/* Plus de grand cadre autour du ticket (Mehdi, 2026-12-29, 13:27 : « Enlever le cadre principal pour gagner de la place. Augmenter la taille du cadre des produits pour gagner de la place ») :
+            le cadre vert des produits prend toute la largeur. Le lieu : son rond-profil, son nom en blanc et plus petit. */}
+        <div data-testid="biba-round-ticket" style={{ marginTop: "14px", display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+            {venue && <EntityAvatar photoUrl={venue.profilePhotoUrl} photoEmoji={venue.avatarEmoji} size={32} />}
+            <div style={{ minWidth: 0 }}>
+              <h1 data-testid="biba-round-ticket-title" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", lineHeight: 1.15, margin: "0 0 2px 0", color: COLORS.chalkWhite }}>
+                {venue ? venue.name : (<><span style={{ color: COLORS.chalkWhite }}>Biba</span><span style={{ color: COLORS.amber }}>Round</span></>)}
+              </h1>
+              <p style={{ fontFamily: "'Urbanist', sans-serif", fontSize: "12px", opacity: 0.55, margin: 0 }}>
+                {total} conso{total > 1 ? "s" : ""}
+              </p>
+            </div>
+          </div>
 
           <div style={{ border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "14px 16px" }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "16px" }}>
