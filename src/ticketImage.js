@@ -12,7 +12,8 @@ import tokenPinkUrl from "./assets/brand/Bibamus App - Icon UI - Token Pink.svg"
 
 const WIDTH = 390; // largeur logique d'un téléphone, comme la page du ticket, dessinée en 3x (1 170 px de large)
 const SCALE = 3;
-const MARGIN = 20; // la marge de la page du ticket
+const MARGIN = 20; // la marge du haut et du bas
+const SIDE = 12; // la marge de côté de la page du ticket (12 px depuis le 2026-12-29, 13:52 : « élargir le cadre du Total comptoir »)
 const BODY = "'Work Sans', sans-serif";
 const DISPLAY = "'Urbanist', sans-serif";
 
@@ -200,7 +201,7 @@ export async function renderTicketImage({ title, lines, total, avatar = null }) 
   const mctx = measureCanvas.getContext("2d");
 
   // Les largeurs : le cadre vert prend toute la largeur (plus de grand cadre autour du ticket), puis la colonne du nom.
-  const contentW = WIDTH - 2 * MARGIN;
+  const contentW = WIDTH - 2 * SIDE;
   const boxBorder = 2;
   const boxPadX = 16;
   const innerW = contentW - 2 * (boxBorder + boxPadX);
@@ -249,7 +250,7 @@ export async function renderTicketImage({ title, lines, total, avatar = null }) 
   ctx.fillStyle = COLORS.chalkBg;
   ctx.fillRect(0, 0, WIDTH, height);
 
-  const contentX = MARGIN;
+  const contentX = SIDE;
   let y = MARGIN;
 
   // Le rond-profil, le nom du lieu et le nombre de consos.

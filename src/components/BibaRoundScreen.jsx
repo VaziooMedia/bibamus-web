@@ -821,7 +821,7 @@ export function BibaRoundScreen({ onBack, bibros = [] }) {
 
   if (view === "ticket") {
     return (
-      <div ref={rootRef} data-testid="biba-round-ticket-page" style={{ flex: 1, display: "flex", flexDirection: "column", background: COLORS.chalkBg, color: COLORS.chalkWhite, padding: "24px 20px 20px 20px" }}>
+      <div ref={rootRef} data-testid="biba-round-ticket-page" style={{ flex: 1, display: "flex", flexDirection: "column", background: COLORS.chalkBg, color: COLORS.chalkWhite, padding: "24px 12px 20px 12px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
           <button onClick={() => setView("order")} data-testid="biba-round-ticket-edit" style={{ display: "flex", alignItems: "center", gap: "6px", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
             <NavIcon name="back-triangle" size={16} color={COLORS.amber} />
@@ -893,7 +893,7 @@ export function BibaRoundScreen({ onBack, bibros = [] }) {
           </div>
         )}
 
-        <PrimaryButton onClick={validateTicket} style={{ marginTop: ticketFile || canSendToBibax ? "10px" : "16px", width: "100%" }} withCheck>
+        <PrimaryButton onClick={validateTicket} style={{ marginTop: ticketFile || canSendToBibax ? "24px" : "16px", width: "100%" }} withCheck>
           Valider le ticket
         </PrimaryButton>
       </div>
