@@ -189,7 +189,7 @@ function BibAI() {
   );
 }
 
-// Le message pendant que BibAI calcule : « BibAI est en train de jouer » suivi de trois points qui s'allument l'un après l'autre, les lettres « AI » (vert fluo) qui pulsent doucement.
+// Le message pendant que BibAI calcule : « BibAI est en train de jouer » suivi de trois points vert fluo qui s'allument l'un après l'autre, les lettres « AI » (vert fluo) qui pulsent doucement.
 // Sans animation si l'appareil demande de réduire les mouvements.
 function BibAIPlaying() {
   return (
@@ -202,7 +202,7 @@ function BibAIPlaying() {
       Bib
       <span data-bibai-pulse style={{ color: COLORS.amber, animationName: "bibaiPulse", animationDuration: "1.2s", animationTimingFunction: "ease-in-out", animationIterationCount: "infinite" }}>AI</span> est en train de jouer
       {[0, 1, 2].map((i) => (
-        <span key={i} data-bibai-dot style={{ animationName: "bibaiDot", animationDuration: "1.2s", animationTimingFunction: "ease-in-out", animationIterationCount: "infinite", animationDelay: `${i * 0.2}s`, animationFillMode: "backwards" }}>.</span>
+        <span key={i} data-bibai-dot style={{ color: COLORS.amber, animationName: "bibaiDot", animationDuration: "1.2s", animationTimingFunction: "ease-in-out", animationIterationCount: "infinite", animationDelay: `${i * 0.2}s`, animationFillMode: "backwards" }}>.</span>
       ))}
     </>
   );
