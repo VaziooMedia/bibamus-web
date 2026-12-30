@@ -63,8 +63,8 @@ export function sliceTone(k, n) {
 }
 
 // Le centre de la roue (un disque qui cache la pointe des tranches) et la zone des textes : du bord du disque (rayon HUB) au bord de la roue (rayon RIM).
-export const HUB_R = 17;
-const TEXT_FROM = 24; // où commence le texte, depuis le centre
+export const HUB_R = 11;
+const TEXT_FROM = 17; // où commence le texte, depuis le centre
 const TEXT_TO = 89; // où il finit, vers le bord
 export const TEXT_LEN = TEXT_TO - TEXT_FROM;
 const CHAR_W = 0.56; // largeur moyenne d'un caractère, en parts de la taille de la police
