@@ -40,7 +40,7 @@ const START_PIECES = countPieces(initialBoard(), WHITE).total; // les pièces de
 const STORAGE_KEYS = { local: "bibamus.checkers.v1", cpu: "bibamus.checkers.cpu.v1" }; // la partie en cours, à deux (local) ou contre l'ordinateur (cpu)
 const SETTINGS_KEY = "bibamus.checkers.settings.v1"; // les réglages (restent d'une partie à l'autre)
 const CPU_SETUP_KEY = "bibamus.checkers.cpu.setup.v1"; // le niveau et le camp choisis la dernière fois contre l'ordinateur
-const CPU_NAME = "Ordinateur";
+const CPU_NAME = "BibAI"; // le nom de l'ordinateur (dans les textes en couleur, les lettres « AI » sont en vert fluo : voir BibAI)
 
 // Le joueur 1 (il commence, ses pièces montent depuis le bas du damier) est le camp WHITE du moteur, le joueur 2 est BLACK ; la couleur de leurs pièces se choisit dans les réglages.
 // Le nom d'un joueur est « Joueur 1 » ou « Joueur 2 » ; quand le jeu en ligne existera, la propriété `players` de l'écran portera leur vrai nom. Le nom d'une couleur ne sert qu'aux libellés d'accessibilité.
@@ -73,7 +73,7 @@ function loadSettings() {
 
 const REASONS = {
   blocked: (winner, name) => `${name(-winner)} ne peut plus jouer`,
-  agreement: (winner, name, cpu) => (cpu ? "L'ordinateur accepte la nulle" : "Les joueurs sont d'accord"),
+  agreement: (winner, name, cpu) => (cpu ? `${CPU_NAME} accepte la nulle` : "Les joueurs sont d'accord"),
   repetition: () => "Même position trois fois",
   kings: () => "25 coups de dames sans prise",
   resign: (winner, name) => `${name(-winner)} abandonne`,
@@ -180,11 +180,20 @@ export function CheckersDisc({ size = 24 }) {
   );
 }
 
+// Le nom de l'ordinateur dans un texte : « Bib » puis « AI » en vert fluo.
+function BibAI() {
+  return (
+    <>
+      Bib<span style={{ color: COLORS.amber }}>AI</span>
+    </>
+  );
+}
+
 // Un petit bouton rond du bas (44 px, anneau discret, icône grise ; verte quand le geste est en cours) avec son titre dessous.
 // `mirror` : l'icône est retournée (la flèche ronde de « Annuler » tourne à l'envers de la flèche de rechargement).
-function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hidden, dataKey }) {
+function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hidden, dataKey, size = 44, labelColor, labelSize = 11 }) {
   return (
-    <div style={{ flex: "1 1 0", minWidth: 0, maxWidth: "70px", display: "flex", flexDirection: "column", alignItems: "center", gap: "5px", visibility: hidden ? "hidden" : "visible" }}>
+    <div style={{ flex: "1 1 0", minWidth: 0, maxWidth: `${Math.max(70, size + 2)}px`, display: "flex", flexDirection: "column", alignItems: "center", gap: "5px", visibility: hidden ? "hidden" : "visible" }}>
       <button
         type="button"
         aria-label={title || label}
@@ -193,8 +202,8 @@ function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hi
         disabled={disabled || hidden}
         data-checkers-button={dataKey}
         style={{
-          width: "44px",
-          height: "44px",
+          width: `${size}px`,
+          height: `${size}px`,
           borderRadius: "50%",
           border: "none",
           padding: 0,
@@ -209,10 +218,10 @@ function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hi
         }}
       >
         <span style={{ display: "flex", transform: mirror ? "scaleX(-1)" : "none" }}>
-          <NavIcon name={icon} size={21} color={active ? COLORS.amber : COLORS.inkSoft} />
+          <NavIcon name={icon} size={Math.round(size * 0.48)} color={active ? COLORS.amber : COLORS.inkSoft} />
         </span>
       </button>
-      <span style={{ fontSize: "11px", lineHeight: 1.15, textAlign: "center", color: disabled ? "rgba(135,146,166,0.5)" : active ? COLORS.amber : COLORS.inkSoft, fontWeight: 600 }}>{label}</span>
+      <span style={{ fontSize: `${labelSize}px`, lineHeight: 1.15, textAlign: "center", color: labelColor || (disabled ? "rgba(135,146,166,0.5)" : active ? COLORS.amber : COLORS.inkSoft), fontWeight: 600 }}>{label}</span>
     </div>
   );
 }
@@ -355,7 +364,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const mustCapture = legal.length > 0 && legal[0].captured.length > 0;
   const colorOf = { [WHITE]: settings.first, [BLACK]: settings.second };
   // Le nom de chaque joueur : « Joueur 1 » et « Joueur 2 » (sur un même téléphone) ; `players` ({ first, second }) y mettra leur vrai nom quand le jeu en ligne existera.
-  // Contre l'ordinateur, le joueur garde « Joueur 1 » ou « Joueur 2 » selon son camp et l'autre camp s'appelle « Ordinateur ».
+  // Contre l'ordinateur, le joueur garde « Joueur 1 » ou « Joueur 2 » selon son camp et l'autre camp s'appelle « BibAI ».
   const names = isCpu
     ? { first: humanSide === WHITE ? "Joueur 1" : CPU_NAME, second: humanSide === BLACK ? "Joueur 2" : CPU_NAME }
     : { first: (players && players.first) || "Joueur 1", second: (players && players.second) || "Joueur 2" };
@@ -484,7 +493,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     if (over) return;
     if (isCpu) {
       if (reason === "agreement") {
-        const proposed = await askConfirm({ title: "Proposer la nulle ?", message: "L'ordinateur accepte ou refuse.", confirmLabel: "Proposer" });
+        const proposed = await askConfirm({ title: "Proposer la nulle ?", message: `${CPU_NAME} accepte ou refuse.`, confirmLabel: "Proposer" });
         const g = gameRef.current;
         if (!proposed || g.result) return;
         if (acceptsDraw(g.board, g.turn, cpuSide, cpu.level)) {
@@ -492,11 +501,11 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
           say("");
           setEnd({ reason });
         } else {
-          say("L'ordinateur refuse la nulle");
+          say(`${CPU_NAME} refuse la nulle`);
         }
         return;
       }
-      const resigned = await askConfirm({ title: `${nameOf(humanSide)} abandonne ?`, message: "L'ordinateur gagne la partie.", confirmLabel: "Abandonner", danger: true });
+      const resigned = await askConfirm({ title: `${nameOf(humanSide)} abandonne ?`, message: `${CPU_NAME} gagne la partie.`, confirmLabel: "Abandonner", danger: true });
       if (!resigned || gameRef.current.result) return;
       setSel([]);
       say("");
@@ -701,7 +710,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
               <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>{resultReason}</div>
             </>
           ) : (
-            <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint || (cpuTurn && slowThink ? "L'ordinateur réfléchit…" : "")}</div>
+            <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint || (cpuTurn && slowThink ? <><BibAI /> est en train de jouer…</> : "")}</div>
           )}
         </div>
 
@@ -749,9 +758,10 @@ function CheckersMenu({ onBack, onLocal, onCpu }) {
       type="button"
       data-checkers-mode={dataKey}
       onClick={onClick}
-      style={{ display: "block", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "18px 16px", marginBottom: "12px", cursor: "pointer", textAlign: "left", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}
+      style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "16px", marginBottom: "12px", cursor: "pointer", textAlign: "left", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}
     >
-      {label}
+      <span aria-hidden="true" style={{ width: "4px", height: "18px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />
+      <span>{label}</span>
     </button>
   );
   return (
@@ -759,8 +769,8 @@ function CheckersMenu({ onBack, onLocal, onCpu }) {
       <PageHeader onBack={onBack} />
       <GameTitle />
       <div style={{ width: "100%", maxWidth: "420px", margin: "0 auto" }}>
-        {row("local", "À deux, même téléphone", onLocal)}
-        {row("cpu", "Contre l'ordinateur", onCpu)}
+        {row("local", <>2 Biba<span style={{ color: COLORS.amber }}>x</span> - 1 seul téléphone</>, onLocal)}
+        {row("cpu", <>vs. <BibAI /></>, onCpu)}
       </div>
       <PageFooterNav onBack={onBack} />
     </div>
@@ -786,14 +796,22 @@ function Pill({ selected, onClick, dataKey, children }) {
 function CheckersSetup({ onBack, onPlay }) {
   const [setup, setSetup] = useState(loadCpuSetup);
   const settings = useMemo(loadSettings, []); // la couleur des pièces des deux camps (elle se règle pendant la partie)
-  const section = { fontSize: "11.5px", fontWeight: 700, color: COLORS.inkSoft, letterSpacing: "0.04em", textTransform: "uppercase", margin: "0 0 10px" };
+  const section = { display: "flex", alignItems: "center", gap: "6px", fontSize: "11.5px", fontWeight: 700, color: COLORS.inkSoft, letterSpacing: "0.04em", textTransform: "uppercase", margin: "0 0 10px" };
+  const triangle = (
+    <span aria-hidden="true" data-checkers-triangle style={{ display: "flex", transform: "scaleX(-1)" }}>
+      <NavIcon name="back-triangle" size={14} color={COLORS.amber} />
+    </span>
+  ); // le triangle de l'app (celui de la flèche de retour), tourné vers la droite, comme les flèches-triangles de la Gestion
   const pills = { display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "26px" };
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1, overflowX: "clip" }}>
       <PageHeader onBack={onBack} />
       <GameTitle />
       <div data-checkers-setup style={{ width: "100%", maxWidth: "420px", margin: "0 auto" }}>
-        <div style={section}>Niveau</div>
+        <div style={section}>
+          {triangle}
+          Niveau
+        </div>
         <div style={pills}>
           {LEVELS.map((k) => (
             <Pill key={k} dataKey={`level:${k}`} selected={setup.level === k} onClick={() => setSetup((v) => ({ ...v, level: k }))}>
@@ -801,7 +819,10 @@ function CheckersSetup({ onBack, onPlay }) {
             </Pill>
           ))}
         </div>
-        <div style={section}>Camp</div>
+        <div style={section}>
+          {triangle}
+          Camp
+        </div>
         <div style={pills}>
           <Pill dataKey="side:first" selected={setup.side === WHITE} onClick={() => setSetup((v) => ({ ...v, side: WHITE }))}>
             <Piece color={settings.first} king={false} size={18} />
@@ -809,11 +830,13 @@ function CheckersSetup({ onBack, onPlay }) {
           </Pill>
           <Pill dataKey="side:second" selected={setup.side === BLACK} onClick={() => setSetup((v) => ({ ...v, side: BLACK }))}>
             <Piece color={settings.second} king={false} size={18} />
-            Tu joues après
+            <span>
+              <BibAI /> commence
+            </span>
           </Pill>
         </div>
         <div style={{ display: "flex", justifyContent: "center", marginTop: "8px" }}>
-          <RoundButton dataKey="play" icon="play" label="Jouer" onClick={() => onPlay(setup)} active />
+          <RoundButton dataKey="play" icon="play" label="Jouer" onClick={() => onPlay(setup)} active size={68} labelSize={13} labelColor={COLORS.ink} />
         </div>
       </div>
       <PageFooterNav onBack={onBack} />
