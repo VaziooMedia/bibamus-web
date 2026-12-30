@@ -9,7 +9,7 @@
 Demande de Mehdi (2026-12-30) : « Il s'agira de la partie santé et bien-être de Bibamus. » Trois blocs prévus : **Pause alcool** et **Pause cigarette** (construites), **Lendemain de sortie** (grisé « Soon »). Plus la section **Jours sans alcool**, déplacée de Mes Statistiques.
 
 Décisions de Mehdi le 2026-12-30 :
-- une page par section, pour garder l'accueil léger ; titres en bandeau avec une jeune pousse (la ligne de pouls du départ est passée à BibaPulse, qui avait déjà cette icône), barre verte devant les titres des quatre blocs ;
+- une page par section, pour garder l'accueil léger ; **bandeau sur l'accueil seulement**, titre sobre pour les sections (`SectionTitle`, comme les jeux de BibaPlay ; Mehdi, 2026-12-31) ; bandeau avec une jeune pousse (la ligne de pouls du départ est passée à BibaPulse, qui avait déjà cette icône), barre verte devant les titres des quatre blocs ;
 - **kcal en simple information, jamais « à brûler »** (pour le futur Lendemain de sortie) ;
 - **tout est privé** ; un partage volontaire à ses Bibax viendra peut-être plus tard ;
 - **une journée va de 6 h à 6 h, la même pour tout le monde, et l'utilisateur doit le savoir** : écrit dans la fenêtre de démarrage, sous le calendrier et dans les Paramètres ;

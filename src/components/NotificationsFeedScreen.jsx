@@ -115,7 +115,7 @@ function timeAgo(iso) {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `Il y a ${hours} h`;
   const days = Math.floor(hours / 24);
-  return `Il y a ${days} j`;
+  return `Il y a ${days} j.`;
 }
 
 export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {

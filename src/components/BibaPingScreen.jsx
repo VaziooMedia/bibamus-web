@@ -39,7 +39,7 @@ function timeAgo(iso) {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours} h`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} j`;
+  if (days < 7) return `${days} j.`;
   return new Intl.DateTimeFormat("fr-BE", { day: "numeric", month: "short" }).format(new Date(iso));
 }
 

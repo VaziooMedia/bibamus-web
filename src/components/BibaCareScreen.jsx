@@ -5,13 +5,13 @@
 //   - `view` "days"  : les Jours sans alcool (série, record, calendrier du mois), déplacés de Mes Statistiques ;
 //   - `view` "tobacco" : la Pause cigarette (2026-12-31) : durée, consommation et prix du paquet, puis l'anneau, l'argent économisé et le calendrier de la pause ;
 //   - `view` "reminder" : l'arrivée depuis le Push du soir, qui mène à la pause dont la journée manque (l'accueil si les deux manquent).
-// Le titre est un bandeau avec une jeune pousse. Un verre alcoolisé encodé dans l'app marque le jour d'une chope et l'emporte sur la coche.
+// Seul l'accueil a le bandeau (jeune pousse) ; les sections ont un titre sobre, comme les jeux de BibaPlay (Mehdi, 2026-12-31). Un verre alcoolisé encodé dans l'app marque le jour d'une chope et l'emporte sur la coche.
 // L'accord (données de santé) est demandé une seule fois, à la première pause ou à la première coche ; la case n'est jamais cochée d'avance.
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
-import { FeatureTitle } from "./FeatureTitle.jsx";
+import { FeatureTitle, SectionTitle } from "./FeatureTitle.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { notify } from "./MessageToast.jsx";
@@ -144,7 +144,7 @@ function PauseChoice({ care, onStart, ready = true, children }) {
       <div role="radiogroup" aria-label="Durée de la pause" style={{ display: "flex", flexWrap: "wrap", gap: "7px", marginBottom: "16px" }}>
         {[...DURATIONS, "free"].map((d) => (
           <button key={d} type="button" role="radio" aria-checked={days === d} onClick={() => setDays(d)} style={{ background: days === d ? COLORS.amber : "transparent", color: days === d ? COLORS.paper : COLORS.ink, border: `2px solid ${days === d ? COLORS.amber : COLORS.paperAlt}`, borderRadius: "999px", padding: "7px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>
-            {d === "free" ? "Libre" : `${d} j`}
+            {d === "free" ? "Libre" : `${d} j.`}
           </button>
         ))}
       </div>
@@ -593,16 +593,16 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
         </FeatureTitle>
       )}
       {view === "pause" && (
-        <FeatureTitle motif="sprout" icon="pause" onClose={pause ? () => closePause(pause, "Tes jours cochés restent.") : undefined} closeLabel={pause?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
+        <SectionTitle icon="pause" onClose={pause ? () => closePause(pause, "Tes jours cochés restent.") : undefined} closeLabel={pause?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
           {pause?.finished ? "Terminée !" : "Pause alcool"}
-        </FeatureTitle>
+        </SectionTitle>
       )}
       {view === "tobacco" && (
-        <FeatureTitle motif="sprout" icon="cigarette-off" iconSize={27} small onClose={tobacco ? () => closePause(tobacco, "Tes économies repartent de zéro.") : undefined} closeLabel={tobacco?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
+        <SectionTitle icon="cigarette-off" iconSize={27} onClose={tobacco ? () => closePause(tobacco, "Tes économies repartent de zéro.") : undefined} closeLabel={tobacco?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
           {tobacco?.finished ? "Terminée !" : "Pause cigarette"}
-        </FeatureTitle>
+        </SectionTitle>
       )}
-      {view === "days" && <FeatureTitle motif="sprout" icon="calendar">Jours sans alcool</FeatureTitle>}
+      {view === "days" && <SectionTitle icon="calendar">Jours sans alcool</SectionTitle>}
 
       {failed && !care && (
         <div data-care-failed style={{ fontSize: "13px", color: COLORS.inkSoft }}>

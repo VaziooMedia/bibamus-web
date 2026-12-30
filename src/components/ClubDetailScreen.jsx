@@ -43,7 +43,7 @@ function timeAgo(iso) {
   if (hours < 1) return "À l'instant";
   if (hours < 24) return `Il y a ${hours} h`;
   const days = Math.floor(hours / 24);
-  return `Il y a ${days} j`;
+  return `Il y a ${days} j.`;
 }
 
 const ROLE_LABEL = { admin: "Admin", moderator: "Modérateur", member: "Membre" };
