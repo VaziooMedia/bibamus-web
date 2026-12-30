@@ -12,6 +12,7 @@ import { usePlayGameName } from "../data/playGames.js";
 import { usePlayWheels } from "../data/playWheels.js";
 import { fortunePlan, spinTickTimes, FORTUNE_EASING, slicePath, sliceTone, labelLayout, labelPlacement, HUB_R } from "../fortuneWheel.js";
 import { playSpin, stopSpin, getFortuneSound, setFortuneSound } from "../fortuneSound.js";
+import { useResultHistory, HistoryToggle, HistorySheet } from "./ResultHistory.jsx";
 
 const NAVY = "#0D1B2A";
 const NAVY_LIGHT = "#16304A";
@@ -106,6 +107,7 @@ function WheelPlay({ wheel }) {
   const [winner, setWinner] = useState(null);
   const [stopAt, setStopAt] = useState(null);
   const [sound, setSoundState] = useState(getFortuneSound); // le bruit de la roue : activé ou coupé, gardé sur l'appareil
+  const hist = useResultHistory("fortune:" + wheel.id, "cette roulette"); // les derniers résultats de cette roulette, gardés sur l'appareil
 
   useEffect(
     () => () => {
@@ -127,10 +129,11 @@ function WheelPlay({ wheel }) {
     setStopAt(target);
     setWinner(index);
     setPhase("landed");
+    hist.add(wheel.slices[index]); // le résultat entre dans l'historique de la roulette
   };
 
   const spin = () => {
-    if (busyRef.current) return;
+    if (busyRef.current || hist.open) return;
     busyRef.current = true;
     const from = rotRef.current;
     const plan = fortunePlan(from, n);
@@ -154,56 +157,62 @@ function WheelPlay({ wheel }) {
 
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", minHeight: "380px" }}>
-      <div style={{ flex: 1, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: "22px 0 10px" }}>
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={spin}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              spin();
-            }
-          }}
-          aria-label="Faire tourner la roue"
-          data-fortune-wheel
-          data-phase={phase}
-          data-slices={n}
-          data-stop={stopAt === null ? "" : stopAt.toFixed(3)}
-          data-winner={winner === null ? "" : winner}
-          style={{
-            position: "relative",
-            width: "100%",
-            maxWidth: "400px",
-            aspectRatio: "1 / 1",
-            borderRadius: "50%",
-            background: `radial-gradient(circle at 50% 42%, ${NAVY_LIGHT} 0%, ${NAVY} 72%)`,
-            cursor: phase === "spinning" ? "default" : "pointer",
-            WebkitTapHighlightColor: "transparent",
-            touchAction: "manipulation",
-          }}
-        >
-          <div ref={spinRef} data-fortune-rotor style={{ position: "absolute", inset: 0, transform: "rotate(0deg)", willChange: "transform" }}>
-            <FortuneWheelFace slices={wheel.slices} winner={winner} textScale={wheel.textScale} />
+      <div data-play-area style={{ position: "relative", flex: 1, width: "100%", display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <div style={{ flex: 1, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: "22px 0 10px" }}>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={spin}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                spin();
+              }
+            }}
+            aria-label="Faire tourner la roue"
+            data-fortune-wheel
+            data-phase={phase}
+            data-slices={n}
+            data-stop={stopAt === null ? "" : stopAt.toFixed(3)}
+            data-winner={winner === null ? "" : winner}
+            style={{
+              position: "relative",
+              width: "100%",
+              maxWidth: "400px",
+              aspectRatio: "1 / 1",
+              borderRadius: "50%",
+              background: `radial-gradient(circle at 50% 42%, ${NAVY_LIGHT} 0%, ${NAVY} 72%)`,
+              cursor: phase === "spinning" ? "default" : "pointer",
+              WebkitTapHighlightColor: "transparent",
+              touchAction: "manipulation",
+            }}
+          >
+            <div ref={spinRef} data-fortune-rotor style={{ position: "absolute", inset: 0, transform: "rotate(0deg)", willChange: "transform" }}>
+              <FortuneWheelFace slices={wheel.slices} winner={winner} textScale={wheel.textScale} />
+            </div>
+            {/* Le pointeur, fixe, en haut : sa pointe entre dans la roue. */}
+            <svg viewBox="0 0 200 200" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }} aria-hidden="true">
+              <path d="M 100 17 L 90 -6 L 110 -6 Z" fill={COLORS.pinkFluo} stroke={COLORS.pinkFluo} strokeWidth="3" strokeLinejoin="round" data-fortune-pointer />
+            </svg>
           </div>
-          {/* Le pointeur, fixe, en haut : sa pointe entre dans la roue. */}
-          <svg viewBox="0 0 200 200" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }} aria-hidden="true">
-            <path d="M 100 17 L 90 -6 L 110 -6 Z" fill={COLORS.pinkFluo} stroke={COLORS.pinkFluo} strokeWidth="3" strokeLinejoin="round" data-fortune-pointer />
-          </svg>
         </div>
-      </div>
 
-      {/* Le résultat : la place est gardée pour que la roue ne bouge pas quand il apparaît. */}
-      <div
-        data-fortune-result
-        aria-live="polite"
-        style={{ minHeight: "84px", width: "100%", maxWidth: "400px", marginTop: "18px", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.2, color: COLORS.amber, overflowWrap: "anywhere" }}
-      >
-        {phase === "landed" && winner !== null ? wheel.slices[winner] : ""}
+        {/* Le résultat : la place est gardée pour que la roue ne bouge pas quand il apparaît. */}
+        <div
+          data-fortune-result
+          aria-live="polite"
+          style={{ minHeight: "84px", width: "100%", maxWidth: "400px", marginTop: "18px", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.2, color: COLORS.amber, overflowWrap: "anywhere" }}
+        >
+          {phase === "landed" && winner !== null ? wheel.slices[winner] : ""}
+        </div>
+
+        {/* L'historique : une feuille qui recouvre la roue et le résultat (la rangée du bas reste visible, l'icône horloge la referme). */}
+        {hist.open && <HistorySheet history={hist.history} onClear={hist.clear} />}
       </div>
 
       {/* Le bouton du son, en bas à droite, à la même place et de la même façon que sur l'écran des dés (activé : anneau doré ; coupé : barré). */}
-      <div data-controls-row style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", width: "100%", maxWidth: "400px", marginTop: "28px" }}>
+      <div data-controls-row style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", width: "100%", maxWidth: "400px", marginTop: "28px" }}>
+        <HistoryToggle open={hist.open} onClick={hist.toggle} />
         <button
           type="button"
           data-sound-toggle
