@@ -186,7 +186,7 @@ function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hi
   );
 }
 
-// La bande d'un camp (au-dessus ou en dessous du damier) : un petit pion, son nom, son nombre de pièces ; quand c'est son tour, le nom (et la petite flèche) prend la couleur de ses pièces.
+// La bande d'un camp (au-dessus ou en dessous du damier) : un petit pion, son nom, son nombre de pièces ; quand c'est son tour, le nom prend la couleur de ses pièces et un petit bonhomme de profil (l'icône `user` de l'app) apparaît juste après.
 function SideStrip({ side, color, name, count, turn, over, place }) {
   const active = turn === side && !over;
   return (
@@ -199,7 +199,11 @@ function SideStrip({ side, color, name, count, turn, over, place }) {
         <Piece color={color} king={false} size={20} />
       </span>
       <span data-side-name style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
-      {active && <span aria-hidden="true" style={{ width: 0, height: 0, borderTop: "5px solid transparent", borderBottom: "5px solid transparent", borderLeft: `7px solid ${PIECE_COLORS[color].text}`, flexShrink: 0 }} />}
+      {active && (
+        <span data-turn-mark aria-hidden="true" style={{ display: "flex", flexShrink: 0 }}>
+          <NavIcon name="user" size={16} color={PIECE_COLORS[color].text} />
+        </span>
+      )}
       <span data-side-count style={{ marginLeft: "auto", fontWeight: 600, color: PIECE_COLORS[color].text, flexShrink: 0 }}>{`${count}/${START_PIECES}`}</span>
     </div>
   );
