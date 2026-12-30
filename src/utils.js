@@ -723,26 +723,6 @@ export const mapsUrlFor = (venue) => {
 };
 
 
-export const buildAlcoholDaysMap = (events, manualAlcoholFreeDays = []) => {
-  const map = {};
-  events.forEach((ev) => {
-    (ev.personalOrders || []).forEach((o) => {
-      const drink = (ev.menu || []).find((d) => d.id === o.drinkId);
-      if (!drink || !o.timestamp) return;
-      const dateKey = new Date(o.timestamp).toISOString().slice(0, 10);
-      if (isAlcoholicDrink(drink)) map[dateKey] = true;
-      else if (!(dateKey in map)) map[dateKey] = false;
-    });
-  });
-  // Manual check-ins fill the real gap: no event that day doesn't mean "unknown", it usually
-  // means "didn't go out" — but only the person can confirm that, and real order data always
-  // wins if the two ever disagree.
-  manualAlcoholFreeDays.forEach((dateKey) => {
-    if (map[dateKey] !== true) map[dateKey] = false;
-  });
-  return map;
-};
-
 export const realMoneySpentFor = (ev) => {
   const eventTip = ev.tip || 0;
   const roundTips = (ev.rounds || []).reduce((s, r) => s + (r.tip || 0), 0);
@@ -790,41 +770,6 @@ export const realMoneySpentSince = (ev, cutoffDate) => {
   }
   const purchased = (ev.ticketPurchases || []).filter((p) => !p.carriedOver && passes(p.timestamp)).reduce((s, p) => s + p.quantity, 0);
   return purchased * (ev.jetonUnitValue || 0) + roundTips + eventTip;
-};
-
-export const computeCurrentStreak = (alcoholDaysMap, wantAlcohol) => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  let streak = 0;
-  for (let i = 0; i < 3650; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    if (alcoholDaysMap[key] === wantAlcohol) streak++;
-    else break;
-  }
-  return streak;
-};
-
-export const computeLongestAlcoholFreeStreak = (alcoholDaysMap) => {
-  const freeDates = Object.keys(alcoholDaysMap)
-    .filter((k) => alcoholDaysMap[k] === false)
-    .sort();
-  let longest = 0;
-  let current = 0;
-  let prevDate = null;
-  freeDates.forEach((key) => {
-    const d = new Date(key + "T00:00:00");
-    if (prevDate) {
-      const dayDiff = Math.round((d - prevDate) / 86400000);
-      current = dayDiff === 1 ? current + 1 : 1;
-    } else {
-      current = 1;
-    }
-    longest = Math.max(longest, current);
-    prevDate = d;
-  });
-  return longest;
 };
 
 export const formatMemberSince = (timestamp) => {

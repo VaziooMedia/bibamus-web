@@ -1,8 +1,8 @@
 // ============================================================
 // Paramètres > Fonctionnalités (Mehdi, 2026-11-19) : une ligne par fonctionnalité de l'app qui a ses propres réglages, chacune ouvrant sa page.
-// Trois : « BibaClubs » (ce que mes Bibax voient de mes clubs), « BibaCal » (les rappels des événements où j'ai répondu « Rappel ») et « BibaFlash » (le Push et les catégories des anecdotes). Mêmes lignes que « Sécurité & confidentialité » (`SecurityRow`).
+// Quatre : « BibaClubs » (ce que mes Bibax voient de mes clubs), « BibaCal » (les rappels des événements où j'ai répondu « Rappel ») « BibaFlash » (le Push et les catégories des anecdotes) et « BibaCare » (le rappel du soir). Mêmes lignes que « Sécurité & confidentialité » (`SecurityRow`).
 // ============================================================
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
@@ -12,6 +12,9 @@ import { REMINDER_DELAYS, REMINDER_STYLES, REMINDER_DEFAULT_HOURS, REMINDER_DEFA
 import { hasActivePushSubscription } from "../data/sharedDirectories.js";
 import { RadiusRange } from "./RadiusRange.jsx";
 import { FLASH_CATEGORIES, FLASH_CATEGORY_KEYS, orderFlashCategories, setFlashSettings } from "../data/bibaFlash.js";
+import { loadMyCare, setCareReminder, deleteMyCare } from "../data/bibaCare.js";
+import { CARE_DAY_RULE } from "./BibaCareScreen.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
 
 export function FeaturesScreen({ onBack, goToSubScreen }) {
   return (
@@ -23,6 +26,7 @@ export function FeaturesScreen({ onBack, goToSubScreen }) {
           <SecurityRow icon={<NavIcon name="crown" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Clubs</span></>} subtitle="Ce que tes Bibax voient de tes clubs" onClick={() => goToSubScreen("clubs")} />
           <SecurityRow icon={<NavIcon name="calendar" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Cal</span></>} subtitle="L'affichage et les rappels" onClick={() => goToSubScreen("bibacal")} />
           <SecurityRow icon={<NavIcon name="flash" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Flash</span></>} subtitle="Le Push et les catégories des anecdotes" onClick={() => goToSubScreen("bibaflash")} />
+          <SecurityRow icon={<NavIcon name="activity" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Care</span></>} subtitle="Le rappel du soir" onClick={() => goToSubScreen("bibacare")} />
         </div>
       </div>
       <PageFooterNav onBack={onBack} />
@@ -340,6 +344,118 @@ export function FeaturesBibaFlashScreen({ profile, onSaveProfile, onBack }) {
       )}
       {error && (
         <p data-flash-error style={{ fontSize: "12px", color: "#FF3B3B", margin: "12px 0 0", whiteSpace: "pre-line" }}>{"Impossible pour le moment.\nRéessaie dans un instant."}</p>
+      )}
+      <PageFooterNav onBack={onBack} />
+    </div>
+  );
+}
+
+// « BibaCare » (décidé par Mehdi le 2026-12-30) : le Push qui rappelle de cocher sa journée pendant une pause (coupé d'avance) et son heure (22 h d'avance, au choix de la personne) ;
+// avant midi, le rappel concerne la veille. Le même interrupteur est dans Paramètres > Notifications (« Rappel BibaCare »). Enregistrés tout de suite par `set_care_reminder`, jamais dans le profil.
+// Dernière ligne, seulement après l'accord : effacer ses données BibaCare (retirer son accord doit être aussi simple que le donner).
+export function FeaturesBibaCareScreen({ profile, onBack }) {
+  const [care, setCare] = useState(null);
+  const [error, setError] = useState(false);
+  const [pushRegistered, setPushRegistered] = useState(null); // null = pas encore vérifié
+  const saved = useRef(null); // le dernier réglage confirmé par le serveur
+  const timer = useRef(null);
+  const load = async () => {
+    const next = await loadMyCare();
+    if (!next) return setError(true);
+    saved.current = { reminderOn: next.reminderOn, reminderTime: next.reminderTime };
+    setCare(next);
+  };
+  useEffect(() => {
+    load();
+    hasActivePushSubscription().then(setPushRegistered);
+  }, []);
+  const pending = useRef(null);
+  const flush = async () => {
+    clearTimeout(timer.current);
+    const next = pending.current;
+    if (!next) return;
+    pending.current = null;
+    const result = await setCareReminder(next.reminderOn, next.reminderTime);
+    if (result.error) {
+      setCare((c) => ({ ...c, ...saved.current }));
+      setError(true);
+      return;
+    }
+    saved.current = next;
+  };
+  // La roue de l'iPhone change la valeur à chaque cran : on n'enregistre qu'après un court arrêt, ou en quittant la page.
+  const change = (patch, delay = 0) => {
+    const next = { reminderOn: care.reminderOn, reminderTime: care.reminderTime, ...patch };
+    setError(false);
+    setCare({ ...care, ...patch });
+    pending.current = next;
+    clearTimeout(timer.current);
+    if (delay) timer.current = setTimeout(flush, delay);
+    else flush();
+  };
+  useEffect(() => () => void flush(), []);
+  const erase = async () => {
+    if (!(await askConfirm({ title: "Effacer tes données BibaCare ?", message: "Tes pauses, tes jours cochés et ton rappel disparaissent. Tes verres encodés restent.", confirmLabel: "Effacer", danger: true }))) return;
+    setError(false);
+    const result = await deleteMyCare();
+    if (result.error) return setError(true);
+    load();
+  };
+  const pushActive = pushRegistered === true && profile.notifEnabled !== false;
+  const on = pushActive && care?.reminderOn === true;
+  const line = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px", fontSize: "14px", color: COLORS.ink };
+  return (
+    <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+      <PageHeader onBack={onBack} />
+      <PageTitleWithBar icon={<NavIcon name="activity" size={22} color={COLORS.amber} />}>
+        <span style={{ color: COLORS.ink }}>Biba</span>
+        <span style={{ color: COLORS.amber }}>Care</span>
+      </PageTitleWithBar>
+      {care && (
+        <div style={{ margin: "0 -20px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
+          <div style={{ padding: "14px", borderBottom: `1px solid ${COLORS.paperAlt}` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+              <span style={{ width: "4px", height: "14px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
+              <span style={{ fontWeight: 700, fontSize: "14px" }}>Rappel pendant une pause</span>
+            </div>
+            <div style={{ marginLeft: "12px" }}>
+              <div style={{ ...line, opacity: pushActive ? 1 : 0.55 }}>
+                <span>Push si ma journée n'est pas cochée</span>
+                <AmberSwitch on={on} onClick={() => change({ reminderOn: !care.reminderOn })} label="Push si ma journée n'est pas cochée" disabled={!pushActive} />
+              </div>
+              {on && (
+                <div style={line}>
+                  <label htmlFor="care-reminder-time">Heure du rappel</label>
+                  <input
+                    id="care-reminder-time"
+                    type="time"
+                    value={care.reminderTime}
+                    onChange={(e) => e.target.value && change({ reminderTime: e.target.value.slice(0, 5) }, 700)}
+                    style={{ background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", padding: "7px 10px", color: COLORS.ink, fontSize: "16px", fontWeight: 600, fontFamily: "inherit", colorScheme: "dark" }}
+                  />
+                </div>
+              )}
+              {on && care.reminderTime < "12:00" && <p data-care-morning style={{ fontSize: "12px", color: COLORS.inkSoft, margin: "4px 0 0" }}>Le matin, il concerne la veille.</p>}
+              <p style={{ fontSize: "12px", lineHeight: 1.5, color: COLORS.inkSoft, whiteSpace: "pre-line", margin: "8px 0 0" }}>{CARE_DAY_RULE}</p>
+            </div>
+          </div>
+          {care.consent && (
+            <button type="button" data-care-erase onClick={erase} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", boxSizing: "border-box", background: "none", border: "none", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "16px 14px 16px 26px", font: "inherit", fontSize: "14px", color: COLORS.ink, textAlign: "left", cursor: "pointer" }}>
+              Effacer mes données BibaCare
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={COLORS.pinkFluo} strokeWidth="2.4" strokeLinecap="round">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
+      {pushRegistered !== null && !pushActive && (
+        <p data-care-push-hint style={{ fontSize: "12px", color: COLORS.inkSoft, margin: "12px 0 0" }}>
+          Active d'abord les notifications push dans Paramètres, Notifications.
+        </p>
+      )}
+      {error && (
+        <p data-care-error style={{ fontSize: "12px", color: "#FF3B3B", margin: "12px 0 0", whiteSpace: "pre-line" }}>{"Impossible pour le moment.\nRéessaie dans un instant."}</p>
       )}
       <PageFooterNav onBack={onBack} />
     </div>
