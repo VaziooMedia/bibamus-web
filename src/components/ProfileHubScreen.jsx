@@ -27,8 +27,6 @@ export function ProfileHubScreen({
   profile,
   bibros,
   events,
-  alcoholFreeDays,
-  onToggleAlcoholFreeDay,
   myUserId,
   myBibroCode,
   initialTab = "infos",
@@ -105,8 +103,6 @@ export function ProfileHubScreen({
         <MyStatsContent
           events={events}
           bibros={bibros}
-          alcoholFreeDays={alcoholFreeDays}
-          onToggleAlcoholFreeDay={onToggleAlcoholFreeDay}
           openVenue={onOpenStatsVenue}
           openDrink={onOpenStatsDrink}
           openBibro={onOpenStatsBibro}

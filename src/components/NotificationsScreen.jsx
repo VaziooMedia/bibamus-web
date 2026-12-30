@@ -11,7 +11,7 @@
 //     ne dépendent d'aucun réglage : ils sont toujours actifs.
 //   - Les réglages ne concernent que l'alerte "push" envoyée sur le téléphone.
 //
-// Aujourd'hui, quatre réglages seulement sont branchés :
+// Aujourd'hui, cinq réglages seulement sont branchés :
 //   - "Notifications push" (bloc "Sur cet appareil") : demande la permission et
 //     enregistre le jeton FCM de l'appareil (voir firebaseClient.js). Sur iPhone,
 //     ne fonctionne que si l'app a été ajoutée à l'écran d'accueil (iOS 16.4+).
@@ -30,6 +30,9 @@
 //     update_private_event / cancel_private_event (alerte quand l'événement est modifié ou annulé).
 //     Enregistré par set_notif_event_invitations (jamais par la sauvegarde générale du profil, qui ne
 //     connaît pas cette colonne). Les notifications du fil (Accepter / Refuser, modifié, annulé) arrivent toujours.
+//   - "Rappel BibaCare" (2026-12-30) : le Push qui rappelle de cocher sa journée pendant une pause ; lu et
+//     enregistré par les fonctions de BibaCare (jamais dans le profil), comme dans Fonctionnalités > BibaCare,
+//     où se choisit aussi son heure. Coupé d'avance.
 // Les alertes par sujet sont grisées tant que le push est coupé.
 // ============================================================
 import React, { useState, useEffect } from "react";
@@ -41,6 +44,7 @@ import { requestNotificationPermissionAndGetToken } from "../firebaseClient.js";
 import { upsertPushSubscription, hasActivePushSubscription, deleteMyPushSubscriptions } from "../data/sharedDirectories.js";
 import { notify } from "./MessageToast.jsx";
 import { setNotifEventInvitations } from "../data/bibaCal.js";
+import { loadMyCare, setCareReminder } from "../data/bibaCare.js";
 
 function NotifRow({ icon, title, subtitle, checked, onChange, disabled, badge }) {
   return (
@@ -136,6 +140,20 @@ export function NotificationsScreen({ profile, onSaveProfile, onBack, goToEmailS
     onSaveProfile({ notifEventInvitations: v });
   };
 
+  // « Rappel BibaCare » : null tant que le réglage n'est pas lu (l'interrupteur reste alors grisé).
+  const [careReminder, setCareReminderState] = useState(null);
+  useEffect(() => {
+    loadMyCare().then((c) => c && setCareReminderState({ on: c.reminderOn, time: c.reminderTime }));
+  }, []);
+  const chooseCareReminder = async (v) => {
+    setCareReminderState((prev) => ({ ...prev, on: v }));
+    const result = await setCareReminder(v, careReminder.time);
+    if (result.error) {
+      setCareReminderState((prev) => ({ ...prev, on: !v }));
+      notify("Impossible pour le moment.\nRéessaie dans un instant.", "error");
+    }
+  };
+
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
@@ -177,7 +195,7 @@ export function NotificationsScreen({ profile, onSaveProfile, onBack, goToEmailS
           <div style={{ fontSize: "12px", color: COLORS.inkSoft, padding: "12px 14px 0" }}>Active d'abord « Notifications push » pour choisir tes alertes.</div>
         )}
         {/* Seuls réglages de cette liste, avec les notifications push, à piloter réellement
-            quelque chose : Messages, Invitations BibaClub et Événements privés (le serveur
+            quelque chose : Messages, Invitations BibaClub, Événements privés et Rappel BibaCare (le serveur
             écarte des destinataires ceux qui les ont désactivés). */}
         <NotifRow
           icon={<NavIcon name="mail" size={17} color={COLORS.amber} />}
@@ -202,6 +220,14 @@ export function NotificationsScreen({ profile, onSaveProfile, onBack, goToEmailS
           checked={pushOn && p.notifEventInvitations !== false}
           disabled={!pushOn}
           onChange={chooseEventInvitations}
+        />
+        <NotifRow
+          icon={<NavIcon name="activity" size={17} color={COLORS.amber} />}
+          title="Rappel BibaCare"
+          subtitle="Pendant une pause, si ta journée n'est pas cochée"
+          checked={pushOn && careReminder?.on === true}
+          disabled={!pushOn || !careReminder}
+          onChange={chooseCareReminder}
         />
         <NotifRow
           icon={<NavIcon name="tag" size={17} color={COLORS.amber} />}
