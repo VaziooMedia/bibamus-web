@@ -14,6 +14,7 @@ export const FORTUNE_MIN_SLICES = 2;
 export const FORTUNE_MAX_SLICES = 24;
 export const FORTUNE_SLICE_MAX_CHARS = 30;
 export const FORTUNE_SPIN_MS = 6000; // comme The Lucky Spin
+export const FORTUNE_EASING = [0.12, 0.62, 0.12, 1]; // la courbe de la rotation (cubic-bezier CSS) : vite au départ, longue fin lente
 export const FORTUNE_MARGIN = 0.12; // la part de la tranche laissée libre près de chaque trait (de chaque côté)
 
 // Les tranches sont dessinées à partir du haut, dans le sens des aiguilles d'une montre : la tranche k occupe [k × s, (k + 1) × s[, avec s = 360 / n.
@@ -40,6 +41,30 @@ export function fortunePlan(from, n) {
   const turns = 4 + Math.floor(randomFraction() * 4);
   const to = from + turns * 360 + rest;
   return { index, target, to, turns, duration: FORTUNE_SPIN_MS };
+}
+
+// Les instants (en millisecondes depuis le début de la rotation) où un trait entre deux tranches passe sous le pointeur, pour une roue de `n` tranches qui tourne de `from` à `to` degrés
+// en `duration` ms sur la courbe FORTUNE_EASING : c'est ce qui sert à faire « tic » au bon moment (fortuneSound.js). Les traits sont aux multiples de 360 / n ; le pointeur est fixe en haut.
+export function spinTickTimes(from, to, n, duration = FORTUNE_SPIN_MS) {
+  const count = Math.max(FORTUNE_MIN_SLICES, Math.min(FORTUNE_MAX_SLICES, Math.floor(n)));
+  const s = 360 / count;
+  const total = to - from;
+  const out = [];
+  if (!(total > 0) || !(duration > 0)) return out;
+  const [x1, y1, x2, y2] = FORTUNE_EASING;
+  const bez = (a, b, u) => 3 * (1 - u) * (1 - u) * u * a + 3 * (1 - u) * u * u * b + u * u * u;
+  for (let j = Math.floor(from / s) + 1; j * s < to; j++) {
+    const progress = (j * s - from) / total; // la part de la rotation faite quand le trait passe
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 50; i++) {
+      const mid = (lo + hi) / 2;
+      if (bez(y1, y2, mid) < progress) lo = mid;
+      else hi = mid;
+    }
+    out.push(bez(x1, x2, (lo + hi) / 2) * duration);
+  }
+  return out;
 }
 
 // Le point à l'angle `deg` (0 = en haut, sens des aiguilles d'une montre) et à la distance `r` du centre, sur un carré de 200 centré en (100, 100).
