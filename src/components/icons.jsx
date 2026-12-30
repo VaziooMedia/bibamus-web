@@ -468,16 +468,24 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M16 7v10M20.6 7v10" strokeWidth="2.6" />
         </svg>
       );
-    case "round1":
+    // Le bloc-note d'une commande (BibaRound, choisi par Mehdi le 2026-12-30) : la version simple du dessin de son bandeau de titre.
+    case "order-pad":
       return (
         <svg {...common}>
           <path d="M6.5 4.5h11A1.5 1.5 0 0 1 19 6v13.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V6a1.5 1.5 0 0 1 1.5-1.5ZM9 3v3M15 3v3M8.3 10.5h.01M11.5 10.5h4.2M8.3 13.7h.01M11.5 13.7h3M8.3 16.9h.01M11.5 16.9h4.2" />
         </svg>
       );
-    case "round2":
+    case "solo1":
       return (
         <svg {...common}>
-          <path d="M2 20h20M4.5 20V9.5h7V20M11.5 12h1a1.8 1.8 0 0 1 1.8 1.8v1.4a1.8 1.8 0 0 1-1.8 1.8h-1M4.5 9.5C3 8 4 5.8 5.8 6c.8-1.9 3.6-1.9 4.4 0C12 5.8 13 8 11.5 9.5M16.3 8.5h5L20.7 20h-3.8z" />
+          <path d="M6 20.5h9.5V10H6zM15.5 12.5h1.7a2.2 2.2 0 0 1 2.2 2.2v1.6a2.2 2.2 0 0 1-2.2 2.2h-1.7M6 10C4 8.3 5 5.5 7.3 5.6c1-2.4 5.9-2.4 6.9 0C16.5 5.5 17.5 8.3 15.5 10M9.2 13.2v4.3M12.3 13.2v4.3" />
+        </svg>
+      );
+    case "solo2":
+      return (
+        <svg {...common}>
+          <circle cx="8.5" cy="7.5" r="3.5" />
+          <path d="M2.5 20.5c0-5 2.2-7.3 6-7.3 2 0 3.4.4 4.6 1.5l3.2-2.6M14.5 20.5v-2.2l4.3-3.3M16 4h5.5l-.8 7.5h-3.9z" />
         </svg>
       );
     case "activity":

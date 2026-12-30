@@ -5,7 +5,8 @@
 //   - "network" : les points reliés (BibaClub) ;
 //   - "calendar" : une ligne qui forme un calendrier (BibaCal) ;
 //   - "flash" : une bulle avec un éclair, posée sur la ligne (BibaFlash) ;
-//   - "playPause" : les boutons Play et Pause, reliés par la ligne (BibaPlay).
+//   - "playPause" : les boutons Play et Pause, reliés par la ligne (BibaPlay) ;
+//   - "order" : une ligne qui forme un bloc-note (BibaRound).
 // `iconSize` : l'icône du rond (22 px d'habitude, un peu plus pour les points reliés et Play / Pause, dessinés plus larges que hauts).
 // `small` : un titre long, un peu plus petit pour laisser sa place au dessin. `onClose` / `closeLabel` : une croix facultative à droite ; `action` : un bouton à droite (le « + » de BibaCal).
 // ============================================================
@@ -36,8 +37,9 @@ const MOTIFS = {
       </>
     ),
   },
-  round1: { strokeWidth: 1.8, draw: <path d="M-200 52H32V15a5 5 0 0 1 5-5h36a5 5 0 0 1 5 5v37H140M43 5v9M55 5v9M67 5v9M41 24h3M50 24h19M41 33h3M50 33h13M41 42h3M50 42h19" /> },
-  round2: { strokeWidth: 1.8, draw: <path d="M-200 51H140M20 51V20h19v31M39 26h4a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-4M20 20c-3-3-1-8 3-8 2-4 8-4 10 0 5-1 8 4 6 8M26 28v15M33 28v15M56 13h15c0 12-1 18-7.5 18S56 25 56 13zM63.5 31v20M57 51h13M80 22h18l-2.5 29h-13zM81 31h16" /> },
+  order: { strokeWidth: 1.8, draw: <path d="M-200 52H32V15a5 5 0 0 1 5-5h36a5 5 0 0 1 5 5v37H140M43 5v9M55 5v9M67 5v9M41 24h3M50 24h19M41 33h3M50 33h13M41 42h3M50 42h19" /> },
+  solo1: { strokeWidth: 1.8, draw: <><path d="M-200 52H140M38 52V21h22v31M60 28h5a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5h-5M38 21c-4-3-2-10 4-10 2-5 12-5 14 0 6 0 8 7 4 10M45 29v15M53 29v15" /><circle cx="90" cy="26" r="10" /><path d="M85.5 26.5l3 3 6-6" /></> },
+  solo2: { strokeWidth: 1.8, draw: <><path d="M-200 52H25c0-14 7-21 18-21 6 0 10 1 14 5l12-9M140 52H61v-6l16-11M70 10h15l-2 18H72zM71 16h13" /><circle cx="43" cy="17" r="8.5" /></> },
   network: {
     strokeWidth: 2,
     draw: (
