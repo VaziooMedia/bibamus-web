@@ -4131,9 +4131,16 @@ export default function App() {
             {screen === "bibaMeet" && (
               <ComingSoonScreen
                 onBack={() => setScreen("home")}
-                title={screen}
-                icon="bibamusic"
-                description="Cette fonctionnalité arrive dans un prochain bloc de la migration."
+                title={
+                  <>
+                    <span style={{ color: COLORS.ink }}>Biba</span>
+                    <span style={{ color: COLORS.amber }}>Meet</span>
+                  </>
+                }
+                icon="meet"
+                iconSize={36}
+                motif="meet"
+                description="Découvre et rencontre d'autres Bibax."
               />
             )}
             {screen === "games" && (

@@ -185,11 +185,16 @@ export function RepertoireHubScreen({ onBack, goToDiscover, goToDrinks, goToMana
   );
 }
 
-export function ComingSoonScreen({ onBack, eyebrow, title, icon, iconSize = 32, emoji, description, ideas }) {
+export function ComingSoonScreen({ onBack, eyebrow, title, icon, iconSize = 32, motif, emoji, description, ideas }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      {icon ? (
+      {motif ? (
+        // Bandeau commun quand la fonctionnalité a son dessin (Mehdi, 2026-12-30, pour BibaMeet).
+        <FeatureTitle icon={icon} iconSize={iconSize} motif={motif}>
+          {title}
+        </FeatureTitle>
+      ) : icon ? (
         <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 10px 0" }}>
           <NavIcon name={icon} size={iconSize} color={COLORS.amber} />
           <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "42px", margin: 0, lineHeight: 1 }}>{title}</h1>
@@ -208,7 +213,7 @@ export function ComingSoonScreen({ onBack, eyebrow, title, icon, iconSize = 32, 
           borderRadius: "14px",
           padding: "16px",
           textAlign: "center",
-          marginTop: emoji ? 0 : "20px",
+          marginTop: emoji || motif ? 0 : "20px",
           marginBottom: "18px",
         }}
       >

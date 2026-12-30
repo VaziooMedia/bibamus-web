@@ -504,6 +504,18 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <circle cx="15.2" cy="7.2" r="1.3" />
         </svg>
       );
+    // Deux profils et une étincelle (Mehdi, 2026-12-30) : l'icône de BibaMeet, la même que le dessin de son bandeau. Plus large que haute.
+    case "meet":
+      return (
+        <svg width={size} height={Math.round((size * 24) / 38)} viewBox="0 0 38 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="9" cy="14.5" r="8" />
+          <circle cx="29" cy="14.5" r="8" />
+          <circle cx="9" cy="12" r="2.6" />
+          <circle cx="29" cy="12" r="2.6" />
+          <path d="M4.2 20.5c.8-2.4 2.7-3.5 4.8-3.5s4 1.1 4.8 3.5M24.2 20.5c.8-2.4 2.7-3.5 4.8-3.5s4 1.1 4.8 3.5M17 14.5h4" />
+          <path d="M19 1.5c.5 2.6 1.5 3.6 4 4.2-2.5.6-3.5 1.6-4 4.2-.5-2.6-1.5-3.6-4-4.2 2.5-.6 3.5-1.6 4-4.2z" fill={color} stroke="none" />
+        </svg>
+      );
     case "activity":
       return (
         <svg {...common}>
