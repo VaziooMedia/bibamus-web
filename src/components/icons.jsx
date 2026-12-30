@@ -495,6 +495,15 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M21 3L3.5 9.4c-.8.3-.8 1.4 0 1.7l7 2.4 2.4 7c.3.8 1.4.8 1.7 0L21 3zM10.5 13.5L14 10" />
         </svg>
       );
+    // Carte dépliée avec un repère (Mehdi, 2026-12-30) : l'icône de BibaMap, qui empruntait jusque-là celle de BibAtlas.
+    case "map-folded":
+      return (
+        <svg {...common} strokeWidth="1.8">
+          <path d="M10.2 8.6L8.5 8l-6.5 2.4v11L8.5 19l6.7 2.5 6.8-2.5V9M8.5 8v11M15.2 18v3.5" />
+          <path d="M15.2 15.5c-1-2.5-4.7-4.7-4.7-8.3a4.7 4.7 0 0 1 9.4 0c0 3.600-3.7 5.8-4.7 8.3z" />
+          <circle cx="15.2" cy="7.2" r="1.3" />
+        </svg>
+      );
     case "activity":
       return (
         <svg {...common}>
