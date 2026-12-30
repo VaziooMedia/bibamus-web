@@ -1,6 +1,7 @@
 // ============================================================
-// The Checkers Game (BibaPlay) : le jeu de dames (internationales, 10 × 10), à deux sur le même téléphone, chacun son tour.
-// Les règles sont dans checkers.js (calcul pur, testé). Ici : le damier, les toucher, les petits boutons, les réglages, la partie gardée sur l'appareil.
+// The Checkers Game (BibaPlay) : le jeu de dames (internationales, 10 × 10), à deux sur le même téléphone ou contre l'ordinateur.
+// Les règles sont dans checkers.js (calcul pur, testé), l'ordinateur dans checkersAI.js. Ici : le choix du mode, le niveau et le camp contre l'ordinateur, le damier,
+// les toucher, les petits boutons, les réglages, la partie gardée sur l'appareil (une partie à deux et une partie contre l'ordinateur, chacune la sienne).
 //
 // Jouer : on touche une pièce (ses coups possibles s'allument), puis la case où elle va. Pour une rafle (plusieurs prises d'affilée), on touche les cases
 // l'une après l'autre : le coup n'est joué que quand la rafle est complète, les pièces déjà sautées sont assombries, elles disparaissent à la fin.
@@ -13,6 +14,8 @@ import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { usePlayGameName } from "../data/playGames.js";
+import { thinkMove } from "../checkersAIClient.js";
+import { acceptsDraw, LEVELS, LEVEL_NAMES } from "../checkersAI.js";
 import {
   WHITE,
   BLACK,
@@ -34,8 +37,10 @@ import {
 
 const NAVY = "#0D1B2A";
 const START_PIECES = countPieces(initialBoard(), WHITE).total; // les pièces de chaque joueur au départ (20) : le « /20 » de « 18/20 »
-const STORAGE_KEY = "bibamus.checkers.v1"; // la partie en cours
+const STORAGE_KEYS = { local: "bibamus.checkers.v1", cpu: "bibamus.checkers.cpu.v1" }; // la partie en cours, à deux (local) ou contre l'ordinateur (cpu)
 const SETTINGS_KEY = "bibamus.checkers.settings.v1"; // les réglages (restent d'une partie à l'autre)
+const CPU_SETUP_KEY = "bibamus.checkers.cpu.setup.v1"; // le niveau et le camp choisis la dernière fois contre l'ordinateur
+const CPU_NAME = "BibAI"; // le nom de l'ordinateur (dans les textes en couleur, les lettres « AI » sont en vert fluo : voir BibAI)
 
 // Le joueur 1 (il commence, ses pièces montent depuis le bas du damier) est le camp WHITE du moteur, le joueur 2 est BLACK ; la couleur de leurs pièces se choisit dans les réglages.
 // Le nom d'un joueur est « Joueur 1 » ou « Joueur 2 » ; quand le jeu en ligne existera, la propriété `players` de l'écran portera leur vrai nom. Le nom d'une couleur ne sert qu'aux libellés d'accessibilité.
@@ -68,14 +73,14 @@ function loadSettings() {
 
 const REASONS = {
   blocked: (winner, name) => `${name(-winner)} ne peut plus jouer`,
-  agreement: () => "Les joueurs sont d'accord",
+  agreement: (winner, name, cpu) => (cpu ? `${CPU_NAME} accepte la nulle` : "Les joueurs sont d'accord"),
   repetition: () => "Même position trois fois",
   kings: () => "25 coups de dames sans prise",
   resign: (winner, name) => `${name(-winner)} abandonne`,
 };
 
 // ---------------------------------------------------------------- La partie, rejouée depuis la liste des coups (cases d'arrivée de chaque coup)
-// `moves` : un tableau de chemins ([départ, atterrissage, …]). `end` : null | { reason: "agreement" | "resign" } (fin décidée par les joueurs).
+// `moves` : un tableau de chemins ([départ, atterrissage, …]). `end` : null | { reason: "agreement" | "resign", loser? } (fin décidée par les joueurs ; `loser` : le camp qui abandonne, quand ce n'est pas celui dont c'est le tour).
 // Les pièces gardent leur identité (`ids`, la case de départ de chaque pièce) pour que le déplacement soit animé.
 function replay(moves, end) {
   let game = newGame();
@@ -95,22 +100,48 @@ function replay(moves, end) {
     });
     game = playMove(game, move);
   }
-  if (end && !game.result) game = endGame(game, end.reason);
+  if (end && !game.result) game = end.reason === "resign" && end.loser ? { ...game, result: { winner: -end.loser, reason: "resign" } } : endGame(game, end.reason);
   return { game, ids };
 }
 
-function loadSaved() {
+function loadSaved(mode) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEYS[mode]);
     if (!raw) return null;
     const data = JSON.parse(raw);
     if (!data || !Array.isArray(data.moves)) return null;
     const moves = data.moves.filter((p) => Array.isArray(p) && p.every((n) => Number.isInteger(n)));
-    const end = data.end && (data.end.reason === "agreement" || data.end.reason === "resign") ? { reason: data.end.reason } : null;
-    return { moves, end, flipped: !!data.flipped };
+    const end = data.end && (data.end.reason === "agreement" || data.end.reason === "resign") ? { reason: data.end.reason, ...(data.end.loser === WHITE || data.end.loser === BLACK ? { loser: data.end.loser } : null) } : null;
+    const saved = { moves, end, flipped: !!data.flipped };
+    if (mode === "cpu") {
+      if (!LEVELS.includes(data.level) || (data.side !== WHITE && data.side !== BLACK)) return null;
+      saved.level = data.level;
+      saved.side = data.side;
+    }
+    return saved;
   } catch {
     return null;
   }
+}
+
+// Le niveau et le camp choisis la dernière fois (Moyen, et Joueur 1 qui commence, la première fois).
+function loadCpuSetup() {
+  const fallback = { level: "medium", side: WHITE };
+  try {
+    const d = JSON.parse(localStorage.getItem(CPU_SETUP_KEY));
+    if (!d) return fallback;
+    return { level: LEVELS.includes(d.level) ? d.level : fallback.level, side: d.side === BLACK ? BLACK : WHITE };
+  } catch {
+    return fallback;
+  }
+}
+
+// Y a-t-il une partie contre l'ordinateur commencée et pas finie ? (Alors « Contre l'ordinateur » la reprend, sinon il demande le niveau et le camp.)
+function cpuGameInProgress() {
+  const saved = loadSaved("cpu");
+  if (!saved) return false;
+  const { game } = replay(saved.moves, saved.end);
+  return !(game.result || drawReason(game, loadSettings()));
 }
 
 // ---------------------------------------------------------------- Dessins
@@ -149,11 +180,51 @@ export function CheckersDisc({ size = 24 }) {
   );
 }
 
+// Le titre d'une section (réglage avant la partie, feuille Réglages) : un triangle vert fluo (celui de l'app, tourné vers la droite, comme les flèches-triangles de la Gestion) puis le titre en majuscules blanches.
+function SectionTitle({ children, margin }) {
+  return (
+    <div data-checkers-section style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11.5px", fontWeight: 700, color: COLORS.ink, letterSpacing: "0.04em", textTransform: "uppercase", margin }}>
+      <span aria-hidden="true" data-checkers-triangle style={{ display: "flex", transform: "scaleX(-1)" }}>
+        <NavIcon name="back-triangle" size={14} color={COLORS.amber} />
+      </span>
+      {children}
+    </div>
+  );
+}
+
+// Le nom de l'ordinateur dans un texte : « Bib » puis « AI » en vert fluo.
+function BibAI() {
+  return (
+    <>
+      Bib<span style={{ color: COLORS.amber }}>AI</span>
+    </>
+  );
+}
+
+// Le message pendant que BibAI calcule : « BibAI est en train de jouer » suivi de trois points vert fluo qui s'allument l'un après l'autre, les lettres « AI » (vert fluo) qui pulsent doucement.
+// Sans animation si l'appareil demande de réduire les mouvements.
+function BibAIPlaying() {
+  return (
+    <>
+      <style>{`
+        @keyframes bibaiDot { 0%, 70%, 100% { opacity: 0.2; } 30% { opacity: 1; } }
+        @keyframes bibaiPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+        @media (prefers-reduced-motion: reduce) { [data-bibai-dot], [data-bibai-pulse] { animation: none !important; } }
+      `}</style>
+      Bib
+      <span data-bibai-pulse style={{ color: COLORS.amber, animationName: "bibaiPulse", animationDuration: "1.2s", animationTimingFunction: "ease-in-out", animationIterationCount: "infinite" }}>AI</span> est en train de jouer
+      {[0, 1, 2].map((i) => (
+        <span key={i} data-bibai-dot style={{ color: COLORS.amber, animationName: "bibaiDot", animationDuration: "1.2s", animationTimingFunction: "ease-in-out", animationIterationCount: "infinite", animationDelay: `${i * 0.2}s`, animationFillMode: "backwards" }}>.</span>
+      ))}
+    </>
+  );
+}
+
 // Un petit bouton rond du bas (44 px, anneau discret, icône grise ; verte quand le geste est en cours) avec son titre dessous.
 // `mirror` : l'icône est retournée (la flèche ronde de « Annuler » tourne à l'envers de la flèche de rechargement).
-function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hidden, dataKey }) {
+function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hidden, dataKey, size = 44, labelColor, labelSize = 11 }) {
   return (
-    <div style={{ flex: "1 1 0", minWidth: 0, maxWidth: "70px", display: "flex", flexDirection: "column", alignItems: "center", gap: "5px", visibility: hidden ? "hidden" : "visible" }}>
+    <div style={{ flex: "1 1 0", minWidth: 0, maxWidth: `${Math.max(70, size + 2)}px`, display: "flex", flexDirection: "column", alignItems: "center", gap: "5px", visibility: hidden ? "hidden" : "visible" }}>
       <button
         type="button"
         aria-label={title || label}
@@ -162,8 +233,8 @@ function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hi
         disabled={disabled || hidden}
         data-checkers-button={dataKey}
         style={{
-          width: "44px",
-          height: "44px",
+          width: `${size}px`,
+          height: `${size}px`,
           borderRadius: "50%",
           border: "none",
           padding: 0,
@@ -178,10 +249,10 @@ function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hi
         }}
       >
         <span style={{ display: "flex", transform: mirror ? "scaleX(-1)" : "none" }}>
-          <NavIcon name={icon} size={21} color={active ? COLORS.amber : COLORS.inkSoft} />
+          <NavIcon name={icon} size={Math.round(size * 0.48)} color={active ? COLORS.amber : COLORS.inkSoft} />
         </span>
       </button>
-      <span style={{ fontSize: "11px", lineHeight: 1.15, textAlign: "center", color: disabled ? "rgba(135,146,166,0.5)" : active ? COLORS.amber : COLORS.inkSoft, fontWeight: 600 }}>{label}</span>
+      <span style={{ fontSize: `${labelSize}px`, lineHeight: 1.15, textAlign: "center", color: labelColor || (disabled ? "rgba(135,146,166,0.5)" : active ? COLORS.amber : COLORS.inkSoft), fontWeight: 600 }}>{label}</span>
     </div>
   );
 }
@@ -226,10 +297,10 @@ function Switch({ on, onClick, label }) {
 }
 
 // La feuille « Réglages » : posée en bas de l'écran (le damier reste visible au-dessus : on voit les couleurs changer).
-function SettingsSheet({ settings, names, onColor, onToggle, onClose }) {
+function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, onLevel }) {
   const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px" };
   const label = { fontSize: "13.5px", fontWeight: 600, color: COLORS.ink };
-  const section = { fontSize: "11.5px", fontWeight: 700, color: COLORS.inkSoft, letterSpacing: "0.04em", textTransform: "uppercase", margin: "10px 0 2px" };
+  const sectionMargin = "10px 0 2px";
   const picker = (which, who) => (
     <div style={row}>
       <span style={{ ...label, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{who}</span>
@@ -269,14 +340,26 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose }) {
           <NavIcon name="x" size={20} color={COLORS.inkSoft} />
         </button>
       </div>
-      <div style={section}>Pièces</div>
+      {cpuLevel && (
+        <>
+          <SectionTitle margin={sectionMargin}>Niveau</SectionTitle>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", margin: "6px 0 8px" }}>
+            {LEVELS.map((k) => (
+              <Pill key={k} dataKey={`level:${k}`} selected={cpuLevel === k} onClick={() => onLevel(k)}>
+                {LEVEL_NAMES[k]}
+              </Pill>
+            ))}
+          </div>
+        </>
+      )}
+      <SectionTitle margin={sectionMargin}>Pièces</SectionTitle>
       {picker("first", names.first)}
       {picker("second", names.second)}
       <div style={row}>
         <span style={label}>Glisser les pièces</span>
         <Switch on={settings.drag} onClick={() => onToggle("drag")} label="Glisser les pièces d'une case à l'autre, en plus de les toucher" />
       </div>
-      <div style={section}>Nulle automatique</div>
+      <SectionTitle margin={sectionMargin}>Nulle automatique</SectionTitle>
       <div style={row}>
         <span style={label}>Même position trois fois</span>
         <Switch on={settings.repetition} onClick={() => onToggle("repetition")} label="Nulle si la même position revient trois fois" />
@@ -291,9 +374,15 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose }) {
 
 // ---------------------------------------------------------------- L'écran
 
-export function CheckersScreen({ onBack, players }) {
-  const gameTitle = usePlayGameName("checkers"); // le nom réglé depuis la Gestion (Fonctionnalités → BibaPlay), sinon « The Checkers Game »
-  const saved = useMemo(loadSaved, []);
+// `mode` : "local" (à deux sur le même téléphone) ou "cpu" (contre l'ordinateur : le niveau et le camp du joueur viennent de la partie gardée, que l'écran de réglage vient d'écrire).
+// `onNewGame` : contre l'ordinateur, « Nouvelle partie » ramène au choix du niveau et du camp.
+function CheckersBoard({ mode, onBack, onNewGame, players }) {
+  const isCpu = mode === "cpu";
+  const saved = useMemo(() => loadSaved(mode), []);
+  const [level, setLevel] = useState(saved && saved.level ? saved.level : "medium"); // le niveau de BibAI : choisi avant la partie, modifiable dans les Réglages
+  const cpu = isCpu ? { level, side: saved ? saved.side : WHITE } : null;
+  const humanSide = cpu ? cpu.side : null;
+  const cpuSide = cpu ? -cpu.side : null;
   const [moves, setMoves] = useState(saved ? saved.moves : []);
   const [end, setEnd] = useState(saved ? saved.end : null);
   const [flipped, setFlipped] = useState(saved ? saved.flipped : false);
@@ -308,24 +397,32 @@ export function CheckersScreen({ onBack, players }) {
   const [drag, setDrag] = useState(null); // la pièce qu'on traîne : { pieceSq, x, y } (son centre, en % du damier)
   const reduceMotion = useMemo(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
 
+  const [slowThink, setSlowThink] = useState(false); // l'ordinateur réfléchit depuis un moment : on le dit
   const { game, ids } = useMemo(() => replay(moves, end), [moves, end]);
+  const gameRef = useRef(game);
+  gameRef.current = game;
   const result = game.result || drawReason(game, settings); // la fin décidée ou constatée, sinon une nulle automatique si les réglages la veulent
   const over = !!result;
+  const cpuTurn = isCpu && !over && game.turn === cpuSide; // c'est à l'ordinateur de jouer : l'écran n'accepte aucun geste du joueur
   const legal = useMemo(() => (over ? [] : legalMoves(game.board, game.turn)), [game, over]);
   const mustCapture = legal.length > 0 && legal[0].captured.length > 0;
   const colorOf = { [WHITE]: settings.first, [BLACK]: settings.second };
   // Le nom de chaque joueur : « Joueur 1 » et « Joueur 2 » (sur un même téléphone) ; `players` ({ first, second }) y mettra leur vrai nom quand le jeu en ligne existera.
-  const names = { first: (players && players.first) || "Joueur 1", second: (players && players.second) || "Joueur 2" };
+  // Contre l'ordinateur, le joueur garde « Joueur 1 » ou « Joueur 2 » selon son camp et l'autre camp s'appelle « BibAI ».
+  const names = isCpu
+    ? { first: humanSide === WHITE ? "Joueur 1" : CPU_NAME, second: humanSide === BLACK ? "Joueur 2" : CPU_NAME }
+    : { first: (players && players.first) || "Joueur 1", second: (players && players.second) || "Joueur 2" };
   const nameOf = (side) => (side === WHITE ? names.first : names.second);
+  const stripName = (side) => (isCpu && side === cpuSide ? `${CPU_NAME} (${LEVEL_NAMES[cpu.level]})` : nameOf(side)); // sur la bande, l'ordinateur dit son niveau
 
   // La partie reste sur l'appareil : on la retrouve en revenant sur l'écran. Les réglages aussi, à part.
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ moves, end, flipped }));
+      localStorage.setItem(STORAGE_KEYS[mode], JSON.stringify(isCpu ? { moves, end, flipped, level: cpu.level, side: cpu.side } : { moves, end, flipped }));
     } catch {
       /* stockage indisponible : sans importance */
     }
-  }, [moves, end, flipped]);
+  }, [moves, end, flipped, level]);
   useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -341,11 +438,51 @@ export function CheckersScreen({ onBack, players }) {
     if (text) hintTimer.current = setTimeout(() => setHint(""), 2600);
   };
 
+  // Le tour de l'ordinateur : après une courte pause il calcule son coup (dans un worker), puis le joue. Une rafle se montre prise après prise, comme quand on la joue soi-même.
+  // Tout s'arrête si le tour change avant la fin (annuler, abandon, quitter l'écran).
+  useEffect(() => {
+    if (!cpuTurn) return undefined;
+    const len = moves.length;
+    const timers = [];
+    const board = game.board;
+    const job = thinkMove({ board, side: cpuSide, level: cpu.level, delay: 350 });
+    timers.push(setTimeout(() => setSlowThink(true), 700));
+    const play = (path) => {
+      setSel([]);
+      setMoves((list) => (list.length === len ? [...list, path] : list));
+    };
+    job.promise.then((move) => {
+      const path = (move || legalMoves(board, cpuSide)[0] || { path: null }).path;
+      if (!path) return;
+      if (path.length <= 2) {
+        play(path);
+        return;
+      }
+      let shown = 2;
+      setSel(path.slice(0, shown));
+      const next = () => {
+        shown++;
+        if (shown < path.length) {
+          setSel(path.slice(0, shown));
+          timers.push(setTimeout(next, 320));
+        } else {
+          play(path);
+        }
+      };
+      timers.push(setTimeout(next, 320));
+    });
+    return () => {
+      job.cancel();
+      timers.forEach(clearTimeout);
+      setSlowThink(false);
+    };
+  }, [cpuTurn, moves.length, level]); // si le niveau change pendant que BibAI réfléchit, il recommence avec le nouveau
+
   // Ce qu'on voit pendant une rafle en cours : la pièce déjà posée sur son dernier atterrissage, les pièces sautées assombries.
   const partial = sel.length > 1 ? movesStartingWith(legal, sel)[0] : null;
   const jumped = partial ? partial.captured.slice(0, sel.length - 1) : [];
-  const steps = sel.length ? nextSteps(legal, sel) : [];
-  const capturers = useMemo(() => (mustCapture ? new Set(legal.map((m) => m.path[0])) : new Set()), [legal, mustCapture]);
+  const steps = sel.length && !cpuTurn ? nextSteps(legal, sel) : [];
+  const capturers = useMemo(() => (mustCapture && !cpuTurn ? new Set(legal.map((m) => m.path[0])) : new Set()), [legal, mustCapture, cpuTurn]);
 
   const commit = (path) => {
     setMoves((list) => [...list, path]);
@@ -354,7 +491,7 @@ export function CheckersScreen({ onBack, players }) {
   };
 
   const tap = (sq) => {
-    if (over) return;
+    if (over || cpuTurn) return;
     const piece = game.board[sq];
     if (sel.length && steps.includes(sq)) {
       const path = [...sel, sq];
@@ -379,16 +516,46 @@ export function CheckersScreen({ onBack, players }) {
     setSel([]);
   };
 
+  // Contre l'ordinateur, « Annuler » revient au dernier moment où c'était au joueur de jouer (son coup et la réponse de l'ordinateur disparaissent ensemble). Renvoie le nombre de coups à garder, ou -1.
+  const undoTarget = () => {
+    for (let k = moves.length - 1; k >= 0; k--) if ((k % 2 === 0 ? WHITE : BLACK) === humanSide) return k;
+    return -1;
+  };
+  const canUndo = !!end || (isCpu ? undoTarget() >= 0 : moves.length > 0);
   const undo = () => {
-    if (!moves.length && !end) return;
+    if (!canUndo) return;
     setSel([]);
     say("");
     if (end) setEnd(null);
-    else setMoves((list) => list.slice(0, -1));
+    else if (isCpu) {
+      const keep = undoTarget();
+      setMoves((list) => list.slice(0, keep));
+    } else setMoves((list) => list.slice(0, -1));
   };
 
   const finishBy = async (reason) => {
     if (over) return;
+    if (isCpu) {
+      if (reason === "agreement") {
+        const proposed = await askConfirm({ title: "Proposer la nulle ?", message: `${CPU_NAME} accepte ou refuse.`, confirmLabel: "Proposer" });
+        const g = gameRef.current;
+        if (!proposed || g.result) return;
+        if (acceptsDraw(g.board, g.turn, cpuSide, cpu.level)) {
+          setSel([]);
+          say("");
+          setEnd({ reason });
+        } else {
+          say(`${CPU_NAME} refuse la nulle`);
+        }
+        return;
+      }
+      const resigned = await askConfirm({ title: `${nameOf(humanSide)} abandonne ?`, message: `${CPU_NAME} gagne la partie.`, confirmLabel: "Abandonner", danger: true });
+      if (!resigned || gameRef.current.result) return;
+      setSel([]);
+      say("");
+      setEnd({ reason, loser: humanSide });
+      return;
+    }
     const ok =
       reason === "agreement"
         ? await askConfirm({ title: "Partie nulle ?", message: "Les deux joueurs sont d'accord pour arrêter la partie sans gagnant.", confirmLabel: "Nulle" })
@@ -400,6 +567,10 @@ export function CheckersScreen({ onBack, players }) {
   };
 
   const restart = async () => {
+    if (isCpu) {
+      onNewGame();
+      return;
+    }
     if (moves.length && !over) {
       const ok = await askConfirm({ title: "Recommencer ?", message: "La partie en cours sera effacée.", confirmLabel: "Recommencer", danger: true });
       if (!ok) return;
@@ -420,6 +591,15 @@ export function CheckersScreen({ onBack, players }) {
     });
   };
   const toggleRule = (key) => setSettings((s) => ({ ...s, [key]: !s[key] }));
+  // Le niveau de BibAI se change en cours de partie (le coup suivant en tient compte) ; le dernier niveau choisi devient celui proposé à la prochaine partie.
+  const changeLevel = (k) => {
+    setLevel(k);
+    try {
+      localStorage.setItem(CPU_SETUP_KEY, JSON.stringify({ ...loadCpuSetup(), level: k }));
+    } catch {
+      /* stockage indisponible : sans importance */
+    }
+  };
 
   // ---- Glisser une pièce (en plus de la toucher) : on la traîne jusqu'à l'une des cases allumées et on la lâche.
   // Lâcher ailleurs ramène la pièce chez elle (elle reste choisie, ses cases restent allumées). Une rafle se joue un glissement par prise, comme au toucher.
@@ -435,7 +615,7 @@ export function CheckersScreen({ onBack, players }) {
     return { x: ((e.clientX - rect.left) / rect.width) * 100, y: ((e.clientY - rect.top) / rect.height) * 100 };
   };
   const pointerDown = (e, sq) => {
-    if (over || settingsOpen || !settings.drag || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (over || cpuTurn || settingsOpen || !settings.drag || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     let pieceSq = null;
     if (sel.length > 1) {
       if (sq === sel[sel.length - 1]) pieceSq = sel[0]; // en pleine rafle, on reprend la pièce là où elle est posée
@@ -502,10 +682,10 @@ export function CheckersScreen({ onBack, players }) {
   const topSide = flipped ? WHITE : BLACK;
   const bottomSide = -topSide;
   const resultTitle = result ? (result.winner === 0 ? "Partie nulle" : `${nameOf(result.winner)} gagne`) : "";
-  const resultReason = result ? REASONS[result.reason](result.winner, nameOf) : "";
+  const resultReason = result ? REASONS[result.reason](result.winner, nameOf, isCpu) : "";
 
   const squares = [];
-  const grabbable = new Set(over || settingsOpen || !settings.drag ? [] : sel.length > 1 ? [sel[sel.length - 1]] : legal.map((m) => m.path[0])); // là où une pièce peut être prise en main
+  const grabbable = new Set(over || cpuTurn || settingsOpen || !settings.drag ? [] : sel.length > 1 ? [sel[sel.length - 1]] : legal.map((m) => m.path[0])); // là où une pièce peut être prise en main
   const dropSq = drag ? squareAt(drag.x, drag.y) : null;
   for (let sq = 0; sq < SIZE * SIZE; sq++) {
     if (!isDark(sq)) continue;
@@ -533,15 +713,10 @@ export function CheckersScreen({ onBack, players }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1, overflowX: "clip" }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "0 0 22px 0" }}>
-        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
-          <CheckersDisc size={28} />
-        </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
-      </div>
+      <GameTitle />
 
       <div style={{ width: "100%", maxWidth: "420px", margin: "0 auto", display: "flex", flexDirection: "column" }}>
-        <SideStrip place="top" side={topSide} color={colorOf[topSide]} name={nameOf(topSide)} count={counts[topSide]} turn={game.turn} over={over} />
+        <SideStrip place="top" side={topSide} color={colorOf[topSide]} name={stripName(topSide)} count={counts[topSide]} turn={game.turn} over={over} />
         <div ref={boardRef} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} data-checkers-board data-flipped={flipped ? "1" : "0"} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", background: BOARD_LIGHT, borderRadius: "6px", overflow: "hidden", boxShadow: `0 0 0 2px ${COLORS.paperAlt}`, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
           {squares}
           {shown.map(({ id, sq, value }) => {
@@ -578,7 +753,7 @@ export function CheckersScreen({ onBack, players }) {
             );
           })}
         </div>
-        <SideStrip place="bottom" side={bottomSide} color={colorOf[bottomSide]} name={nameOf(bottomSide)} count={counts[bottomSide]} turn={game.turn} over={over} />
+        <SideStrip place="bottom" side={bottomSide} color={colorOf[bottomSide]} name={stripName(bottomSide)} count={counts[bottomSide]} turn={game.turn} over={over} />
 
         {/* La ligne d'information : une remarque courte, ou le résultat. Sa place est réservée pour que le damier ne bouge pas. */}
         <div data-checkers-info style={{ minHeight: "58px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", marginTop: "4px" }}>
@@ -588,13 +763,13 @@ export function CheckersScreen({ onBack, players }) {
               <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>{resultReason}</div>
             </>
           ) : (
-            <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint}</div>
+            <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint || (cpuTurn && slowThink ? <BibAIPlaying /> : "")}</div>
           )}
         </div>
 
         {/* Les petits boutons ronds, chacun avec son titre dessous. La partie finie, « Nulle » devient « Nouvelle partie » et « Abandon » disparaît (sa place reste réservée). */}
         <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-start", gap: "6px", marginTop: "6px" }}>
-          <RoundButton dataKey="undo" icon="refresh" mirror label="Annuler" title="Annuler le dernier coup" onClick={undo} disabled={!moves.length && !end} />
+          <RoundButton dataKey="undo" icon="refresh" mirror label="Annuler" title="Annuler le dernier coup" onClick={undo} disabled={!canUndo} />
           <RoundButton dataKey="flip" icon="sort" label="Retourner" title="Retourner le damier" onClick={() => setFlipped((f) => !f)} active={flipped} />
           {over ? (
             <RoundButton dataKey="new" icon="plus" label="Nouvelle partie" onClick={restart} active />
@@ -606,9 +781,126 @@ export function CheckersScreen({ onBack, players }) {
         </div>
       </div>
 
-      {settingsOpen && <SettingsSheet settings={settings} names={names} onColor={pickColor} onToggle={toggleRule} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsSheet settings={settings} names={names} onColor={pickColor} onToggle={toggleRule} onClose={() => setSettingsOpen(false)} cpuLevel={isCpu ? level : null} onLevel={changeLevel} />}
 
       <PageFooterNav onBack={onBack} />
     </div>
   );
+}
+
+// ---------------------------------------------------------------- Le choix du mode, le réglage contre l'ordinateur, et l'écran qui les enchaîne
+
+// Le titre du jeu (le nom réglé depuis la Gestion, Fonctionnalités → BibaPlay, sinon « The Checkers Game »), le même sur tous les écrans du jeu.
+function GameTitle() {
+  const gameTitle = usePlayGameName("checkers");
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "0 0 22px 0" }}>
+      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
+        <CheckersDisc size={28} />
+      </span>
+      <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
+    </div>
+  );
+}
+
+// Le premier écran du jeu : comment jouer. Une ligne par mode (seuls les modes qui existent sont là).
+function CheckersMenu({ onBack, onLocal, onCpu }) {
+  const row = (dataKey, label, onClick) => (
+    <button
+      key={dataKey}
+      type="button"
+      data-checkers-mode={dataKey}
+      onClick={onClick}
+      style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "16px", marginBottom: "12px", cursor: "pointer", textAlign: "left", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}
+    >
+      <span aria-hidden="true" style={{ width: "4px", height: "18px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />
+      <span>{label}</span>
+    </button>
+  );
+  return (
+    <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1, overflowX: "clip" }}>
+      <PageHeader onBack={onBack} />
+      <GameTitle />
+      <div style={{ width: "100%", maxWidth: "420px", margin: "0 auto" }}>
+        {row("local", <>2 Biba<span style={{ color: COLORS.amber }}>x</span> - 1 seul téléphone</>, onLocal)}
+        {row("cpu", <>vs. <BibAI /></>, onCpu)}
+      </div>
+      <PageFooterNav onBack={onBack} />
+    </div>
+  );
+}
+
+// Un petit choix en forme de pastille (niveau, camp) : anneau discret, anneau et texte ambre quand il est choisi.
+function Pill({ selected, onClick, dataKey, children }) {
+  return (
+    <button
+      type="button"
+      data-checkers-pill={dataKey}
+      aria-pressed={selected}
+      onClick={onClick}
+      style={{ display: "flex", alignItems: "center", gap: "8px", height: "32px", boxSizing: "border-box", padding: "0 14px", borderRadius: "999px", border: "none", background: NAVY, boxShadow: selected ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`, color: selected ? COLORS.amber : COLORS.inkSoft, fontSize: "13px", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+    >
+      {children}
+    </button>
+  );
+}
+
+// Avant une partie contre l'ordinateur : son niveau, et le camp du joueur (celui qui commence est le Joueur 1, en bas du damier). « Jouer » lance la partie.
+function CheckersSetup({ onBack, onPlay }) {
+  const [setup, setSetup] = useState(loadCpuSetup);
+  const settings = useMemo(loadSettings, []); // la couleur des pièces des deux camps (elle se règle pendant la partie)
+  const pills = { display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "26px" };
+  return (
+    <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1, overflowX: "clip" }}>
+      <PageHeader onBack={onBack} />
+      <GameTitle />
+      <div data-checkers-setup style={{ width: "100%", maxWidth: "420px", margin: "0 auto" }}>
+        <SectionTitle margin="0 0 10px">Niveau</SectionTitle>
+        <div style={pills}>
+          {LEVELS.map((k) => (
+            <Pill key={k} dataKey={`level:${k}`} selected={setup.level === k} onClick={() => setSetup((v) => ({ ...v, level: k }))}>
+              {LEVEL_NAMES[k]}
+            </Pill>
+          ))}
+        </div>
+        <SectionTitle margin="0 0 10px">Camp</SectionTitle>
+        <div style={pills}>
+          <Pill dataKey="side:first" selected={setup.side === WHITE} onClick={() => setSetup((v) => ({ ...v, side: WHITE }))}>
+            <Piece color={settings.first} king={false} size={18} />
+            Tu commences
+          </Pill>
+          <Pill dataKey="side:second" selected={setup.side === BLACK} onClick={() => setSetup((v) => ({ ...v, side: BLACK }))}>
+            <Piece color={settings.second} king={false} size={18} />
+            <span>
+              <BibAI /> commence
+            </span>
+          </Pill>
+        </div>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "8px" }}>
+          <RoundButton dataKey="play" icon="play" label="Jouer" onClick={() => onPlay(setup)} active size={68} labelSize={13} labelColor={COLORS.ink} />
+        </div>
+      </div>
+      <PageFooterNav onBack={onBack} />
+    </div>
+  );
+}
+
+// L'écran du jeu : d'abord le choix du mode ; « À deux » ouvre la partie gardée (ou une nouvelle) ; « Contre l'ordinateur » reprend la partie en cours, sinon demande le niveau et le camp.
+export function CheckersScreen({ onBack, players }) {
+  const [view, setView] = useState("menu"); // menu | setup | local | cpu
+  const [run, setRun] = useState(0); // change à chaque nouvelle partie contre l'ordinateur (l'écran de la partie repart de zéro)
+  const startCpu = (setup) => {
+    try {
+      localStorage.setItem(CPU_SETUP_KEY, JSON.stringify(setup));
+      localStorage.setItem(STORAGE_KEYS.cpu, JSON.stringify({ moves: [], end: null, flipped: setup.side === BLACK, level: setup.level, side: setup.side })); // sous les pièces du joueur : s'il joue après, le damier est retourné
+    } catch {
+      /* stockage indisponible : la partie démarre quand même (avec le dernier niveau et camp gardés, à défaut Moyen et Joueur 1) */
+    }
+    setRun((n) => n + 1);
+    setView("cpu");
+  };
+  if (view === "local") return <CheckersBoard key="local" mode="local" onBack={onBack} players={players} />;
+  if (view === "cpu") return <CheckersBoard key={`cpu${run}`} mode="cpu" onBack={onBack} onNewGame={() => setView("setup")} />;
+  if (view === "setup") return <CheckersSetup onBack={() => setView("menu")} onPlay={startCpu} />;
+  return <CheckersMenu onBack={onBack} onLocal={() => setView("local")} onCpu={() => setView(cpuGameInProgress() ? "cpu" : "setup")} />;
 }
