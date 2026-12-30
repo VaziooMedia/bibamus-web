@@ -285,7 +285,7 @@ function Switch({ on, onClick, label }) {
 }
 
 // La feuille « Réglages » : posée en bas de l'écran (le damier reste visible au-dessus : on voit les couleurs changer).
-function SettingsSheet({ settings, names, onColor, onToggle, onClose }) {
+function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, onLevel }) {
   const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px" };
   const label = { fontSize: "13.5px", fontWeight: 600, color: COLORS.ink };
   const section = { fontSize: "11.5px", fontWeight: 700, color: COLORS.inkSoft, letterSpacing: "0.04em", textTransform: "uppercase", margin: "10px 0 2px" };
@@ -328,6 +328,18 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose }) {
           <NavIcon name="x" size={20} color={COLORS.inkSoft} />
         </button>
       </div>
+      {cpuLevel && (
+        <>
+          <div style={section}>Niveau</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", margin: "6px 0 8px" }}>
+            {LEVELS.map((k) => (
+              <Pill key={k} dataKey={`level:${k}`} selected={cpuLevel === k} onClick={() => onLevel(k)}>
+                {LEVEL_NAMES[k]}
+              </Pill>
+            ))}
+          </div>
+        </>
+      )}
       <div style={section}>Pièces</div>
       {picker("first", names.first)}
       {picker("second", names.second)}
@@ -355,7 +367,8 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose }) {
 function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const isCpu = mode === "cpu";
   const saved = useMemo(() => loadSaved(mode), []);
-  const cpu = isCpu ? { level: saved ? saved.level : "medium", side: saved ? saved.side : WHITE } : null;
+  const [level, setLevel] = useState(saved && saved.level ? saved.level : "medium"); // le niveau de BibAI : choisi avant la partie, modifiable dans les Réglages
+  const cpu = isCpu ? { level, side: saved ? saved.side : WHITE } : null;
   const humanSide = cpu ? cpu.side : null;
   const cpuSide = cpu ? -cpu.side : null;
   const [moves, setMoves] = useState(saved ? saved.moves : []);
@@ -397,7 +410,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     } catch {
       /* stockage indisponible : sans importance */
     }
-  }, [moves, end, flipped]);
+  }, [moves, end, flipped, level]);
   useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -451,7 +464,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
       timers.forEach(clearTimeout);
       setSlowThink(false);
     };
-  }, [cpuTurn, moves.length]);
+  }, [cpuTurn, moves.length, level]); // si le niveau change pendant que BibAI réfléchit, il recommence avec le nouveau
 
   // Ce qu'on voit pendant une rafle en cours : la pièce déjà posée sur son dernier atterrissage, les pièces sautées assombries.
   const partial = sel.length > 1 ? movesStartingWith(legal, sel)[0] : null;
@@ -566,6 +579,15 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     });
   };
   const toggleRule = (key) => setSettings((s) => ({ ...s, [key]: !s[key] }));
+  // Le niveau de BibAI se change en cours de partie (le coup suivant en tient compte) ; le dernier niveau choisi devient celui proposé à la prochaine partie.
+  const changeLevel = (k) => {
+    setLevel(k);
+    try {
+      localStorage.setItem(CPU_SETUP_KEY, JSON.stringify({ ...loadCpuSetup(), level: k }));
+    } catch {
+      /* stockage indisponible : sans importance */
+    }
+  };
 
   // ---- Glisser une pièce (en plus de la toucher) : on la traîne jusqu'à l'une des cases allumées et on la lâche.
   // Lâcher ailleurs ramène la pièce chez elle (elle reste choisie, ses cases restent allumées). Une rafle se joue un glissement par prise, comme au toucher.
@@ -747,7 +769,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
         </div>
       </div>
 
-      {settingsOpen && <SettingsSheet settings={settings} names={names} onColor={pickColor} onToggle={toggleRule} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsSheet settings={settings} names={names} onColor={pickColor} onToggle={toggleRule} onClose={() => setSettingsOpen(false)} cpuLevel={isCpu ? level : null} onLevel={changeLevel} />}
 
       <PageFooterNav onBack={onBack} />
     </div>
