@@ -12,6 +12,7 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { notify } from "./MessageToast.jsx";
+import { CalendarPanel } from "./DatePicker.jsx";
 import beerIconUrl from "../assets/brand/beer.svg";
 import { loadMyCare, setCareFreeDays, startCarePause, closeCarePause, giveCareConsent, addDays, daysBetween, formatCareDay, isFreeDay, careStreaks, openCarePause } from "../data/bibaCare.js";
 
@@ -138,7 +139,6 @@ function PauseChoice({ care, onStart }) {
   const [end, setEnd] = useState(addDays(care.today, 30));
   const maxEnd = addDays(care.today, 365);
   const endDay = days === "free" ? end : addDays(care.today, days - 1);
-  const valid = !!endDay && endDay >= care.today && endDay <= maxEnd;
   return (
     <div style={cardStyle}>
       <div role="radiogroup" aria-label="Durée de la pause" style={{ display: "flex", flexWrap: "wrap", gap: "7px", marginBottom: "16px" }}>
@@ -149,14 +149,15 @@ function PauseChoice({ care, onStart }) {
         ))}
       </div>
       {days === "free" && (
-        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "16px", fontSize: "14px" }}>
-          <label htmlFor="care-end">Jusqu'au</label>
-          <input id="care-end" type="date" value={end} min={care.today} max={maxEnd} onChange={(e) => setEnd(e.target.value)} style={{ background: COLORS.paper, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", padding: "8px 10px", color: COLORS.ink, fontSize: "16px", fontFamily: "inherit", colorScheme: "dark", minWidth: 0 }} />
-          {valid && <span style={{ color: COLORS.inkSoft }}>{plural(daysBetween(care.today, end) + 1, "jour")}</span>}
+        <div style={{ marginBottom: "16px" }}>
+          <EndDayCalendar today={care.today} value={end} maxDay={maxEnd} onChange={setEnd} />
+          <p data-care-end-text style={{ fontSize: "14px", textAlign: "center", margin: "14px 0 0" }}>
+            Jusqu'au <b>{formatCareDay(end, end.slice(0, 4) !== care.today.slice(0, 4))}</b> <span style={{ color: COLORS.inkSoft }}>({plural(daysBetween(care.today, end) + 1, "jour")})</span>
+          </p>
         </div>
       )}
       <div style={{ textAlign: "center" }}>
-        <PrimaryButton onClick={() => onStart(endDay)} disabled={!valid} style={{ padding: "12px 22px", fontSize: "15px" }}>
+        <PrimaryButton onClick={() => onStart(endDay)} style={{ padding: "12px 22px", fontSize: "15px" }}>
           Commencer
         </PrimaryButton>
       </div>
@@ -240,61 +241,40 @@ const shiftMonth = (month, n) => {
   const [y, m] = month.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
 };
+// Les deux calendriers de BibaCare sont celui de BibaCal (`CalendarPanel`), adapté.
 function Calendar({ care, onToggle }) {
-  const [month, setMonth] = useState(monthOf(care.today));
-  const lastMonth = care.pauses.reduce((max, p) => (monthOf(p.end) > max ? monthOf(p.end) : max), monthOf(care.today));
-  const firstMonth = shiftMonth(monthOf(care.today), -36);
-  const first = `${month}-01`;
-  const count = daysBetween(first, `${shiftMonth(month, 1)}-01`);
-  const days = Array.from({ length: count }, (_, i) => addDays(first, i));
-  const weekday = (d) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7; // lundi = 0
-  const title = new Intl.DateTimeFormat("fr-BE", { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${first}T12:00:00Z`));
-  const arrow = (direction, enabled) => (
-    <button type="button" aria-label={direction < 0 ? "Mois précédent" : "Mois suivant"} disabled={!enabled} onClick={() => setMonth(shiftMonth(month, direction))} style={{ background: "none", border: "none", padding: "8px", margin: "-8px", display: "flex", cursor: enabled ? "pointer" : "default" }}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={enabled ? COLORS.amber : COLORS.paperAlt} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d={direction < 0 ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
-      </svg>
-    </button>
-  );
+  const thisMonth = monthOf(care.today);
   return (
-    <>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" }}>
-        {arrow(-1, month > firstMonth)}
-        <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "15px" }}>{title.charAt(0).toUpperCase() + title.slice(1)}</span>
-        {arrow(1, month < lastMonth)}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", rowGap: "7px", textAlign: "center" }}>
-        {["L", "M", "M", "J", "V", "S", "D"].map((l, i) => (
-          <span key={i} style={{ fontSize: "11px", fontWeight: 700, color: COLORS.inkSoft }}>
-            {l}
-          </span>
-        ))}
-        {days.map((d, i) => {
-          const pause = care.pauses.find((p) => p.kind === "alcohol" && d >= p.start && d <= p.end);
-          const roundLeft = pause && (d === pause.start || weekday(d) === 0 || i === 0) ? 19 : 0;
-          const roundRight = pause && (d === pause.end || weekday(d) === 6 || i === count - 1) ? 19 : 0;
-          const drank = care.alcoholDays.has(d);
-          const free = isFreeDay(care, d);
-          const editable = d <= care.today && !drank;
-          return (
-            <div key={d} style={{ gridColumnStart: i === 0 ? weekday(d) + 1 : "auto", padding: "3px 0", background: pause ? "rgba(57,255,102,0.13)" : "transparent", borderRadius: `${roundLeft}px ${roundRight}px ${roundRight}px ${roundLeft}px` }}>
-              <button
-                type="button"
-                data-care-cell={d}
-                disabled={!editable}
-                aria-pressed={free}
-                aria-label={`${formatCareDay(d)}${drank ? ", avec alcool" : free ? ", sans alcool" : ""}`}
-                onClick={() => onToggle(d)}
-                style={{ width: "32px", height: "32px", boxSizing: "border-box", borderRadius: "50%", margin: "0 auto", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", font: "inherit", fontSize: "12px", fontWeight: d === care.today ? 700 : 400, color: d === care.today ? COLORS.ink : COLORS.inkSoft, background: drank ? "#3D2C14" : free ? "#16301F" : "transparent", border: d === care.today ? `2px solid ${COLORS.amber}` : "none", opacity: d > care.today ? 0.6 : 1, cursor: editable ? "pointer" : "default" }}
-              >
-                {drank ? <Beer /> : free ? <Tick /> : Number(d.slice(8))}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    </>
+    <CalendarPanel
+      bare
+      label="Jours sans alcool"
+      value={null}
+      min={null}
+      today={care.today}
+      firstMonth={shiftMonth(thisMonth, -36)}
+      lastMonth={care.pauses.reduce((max, p) => (monthOf(p.end) > max ? monthOf(p.end) : max), thisMonth)}
+      onPick={onToggle}
+      bandOf={(d) => care.pauses.find((p) => p.kind === "alcohol" && d >= p.start && d <= p.end)}
+      dayLook={(d) => {
+        const drank = care.alcoholDays.has(d);
+        const free = isFreeDay(care, d);
+        const future = d > care.today;
+        return {
+          content: drank ? <Beer size={18} /> : free ? <Tick size={17} /> : undefined,
+          disabled: future || drank,
+          pressed: free,
+          label: drank ? "avec alcool" : free ? "sans alcool" : "",
+          attrs: { "data-care-cell": d },
+          style: { display: "flex", alignItems: "center", justifyContent: "center", ...(drank ? { background: "#3D2C14", opacity: 1, cursor: "default" } : free ? { background: "#16301F" } : null), ...(d === care.today ? { border: `1.5px solid ${COLORS.amber}` } : null) },
+        };
+      }}
+    />
   );
+}
+
+// « Libre » : la date de fin de la pause, touchée dans le calendrier (demandé par Mehdi le 2026-12-30, à la place du sélecteur de date de l'iPhone).
+function EndDayCalendar({ today, value, maxDay, onChange }) {
+  return <CalendarPanel bare label="Fin de la pause" value={value} min={today} max={maxDay} today={today} onPick={onChange} bandOf={(d) => (d >= today && d <= value ? { start: today, end: value } : null)} />;
 }
 
 function DaysView({ care, onToggle }) {

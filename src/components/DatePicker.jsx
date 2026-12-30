@@ -4,6 +4,9 @@
 // Deux pièces : `DateField` (le champ, qui écrit la date « dim. 27/12/2026 ») et `CalendarPanel` (le mois, qui s'ouvre sous la rangée du champ). Les dates se passent et se rendent en « AAAA-MM-JJ » (jour de Bruxelles, sans heure).
 // Le mois s'ouvre sur la date choisie (sinon sur `min`) ; ‹ › changent de mois, mais on ne remonte pas avant le mois de `min`. Un toucher sur un jour le choisit et ferme le calendrier (pas de bouton « OK »).
 // Jour choisi : rond plein ambre ; aujourd'hui : rond contour ambre (sauf s'il est grisé) ; jours avant `min` : grisés, désactivés. La semaine commence le lundi.
+// Le même calendrier sert à BibaCare depuis le 2026-12-30 (demandé par Mehdi : « que ça soit les mêmes, adapté »), avec des options que le formulaire n'utilise pas :
+//   `max` (dernier jour permis), `firstMonth` / `lastMonth` (« AAAA-MM », bornes des flèches quand elles ne suivent pas min / max), `bandOf(jour)` (la période { start, end } à souligner d'une bande verte),
+//   `dayLook(jour)` ({ content, style, disabled, pressed, label, attrs } pour adapter un jour : une coche, une chope), `bare` (sans cadre, quand il est déjà dans une carte).
 // ============================================================
 import React, { useState } from "react";
 import { COLORS } from "../constants.js";
@@ -52,14 +55,17 @@ export function DateField({ id, dataKey, ariaLabel, value, open, onToggle, style
 }
 
 // Le mois. `value` = jour choisi (ou ""), `min` = premier jour permis (ou ""), `today` = aujourd'hui (pour le contour).
-export function CalendarPanel({ label, value, min, today, onPick, style }) {
+export function CalendarPanel({ label, value, min, max, today, onPick, style, firstMonth, lastMonth, bandOf, dayLook, bare = false }) {
   const start = value && (!min || value >= min) ? value : min || today;
   const [view, setView] = useState(() => {
     const { y, m } = parse(start);
     return { y, m };
   });
-  const minMonth = min ? parse(min) : null;
-  const canGoBack = !minMonth || view.y > minMonth.y || (view.y === minMonth.y && view.m > minMonth.m);
+  const viewMonth = `${view.y}-${pad(view.m)}`;
+  const lowest = firstMonth || (min ? min.slice(0, 7) : "");
+  const highest = lastMonth || (max ? max.slice(0, 7) : "");
+  const canGoBack = !lowest || viewMonth > lowest;
+  const canGoOn = !highest || viewMonth < highest;
   const go = (delta) => {
     setView((v) => {
       const idx = v.y * 12 + (v.m - 1) + delta;
@@ -72,18 +78,20 @@ export function CalendarPanel({ label, value, min, today, onPick, style }) {
   for (let i = 0; i < lead; i++) cells.push(<span key={"b" + i} />);
   for (let d = 1; d <= total; d++) {
     const k = toKey(view.y, view.m, d);
-    const disabled = !!min && k < min;
+    const look = dayLook ? dayLook(k) : null;
+    const disabled = look?.disabled ?? ((!!min && k < min) || (!!max && k > max));
     const selected = k === value;
     const isToday = k === today;
-    cells.push(
+    const dayButton = (
       <button
         key={k}
         type="button"
         data-pev-day={k}
         data-pev-datepicker
         disabled={disabled}
-        aria-pressed={selected}
-        aria-label={`${d} ${MONTHS_LOWER[view.m - 1]} ${view.y}`}
+        aria-pressed={look?.pressed ?? selected}
+        aria-label={`${d} ${MONTHS_LOWER[view.m - 1]} ${view.y}${look?.label ? `, ${look.label}` : ""}`}
+        {...look?.attrs}
         onClick={() => onPick(k)}
         style={{
           width: "100%",
@@ -101,15 +109,29 @@ export function CalendarPanel({ label, value, min, today, onPick, style }) {
           fontWeight: selected ? 700 : 500,
           opacity: disabled ? 0.3 : 1,
           cursor: disabled ? "not-allowed" : "pointer",
+          ...look?.style,
         }}
       >
-        {d}
+        {look?.content ?? d}
       </button>
+    );
+    if (!bandOf) {
+      cells.push(dayButton);
+      continue;
+    }
+    const band = bandOf(k);
+    const column = (lead + d - 1) % 7;
+    const left = band && (k === band.start || column === 0 || d === 1) ? "19px" : "0";
+    const right = band && (k === band.end || column === 6 || d === total) ? "19px" : "0";
+    cells.push(
+      <span key={k} data-band={band ? "1" : undefined} style={{ display: "flex", background: band ? "rgba(57,255,102,0.13)" : "none", borderRadius: `${left} ${right} ${right} ${left}` }}>
+        {dayButton}
+      </span>
     );
   }
   const arrow = { background: "none", border: "none", padding: "8px", display: "flex", flexShrink: 0 };
   return (
-    <div role="dialog" aria-label={label} data-pev-calendar data-pev-datepicker style={{ background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "8px 8px 10px", boxSizing: "border-box", ...style }}>
+    <div role={bare ? "group" : "dialog"} aria-label={label} data-pev-calendar data-pev-datepicker style={{ ...(bare ? null : { background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "8px 8px 10px" }), boxSizing: "border-box", ...style }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "4px" }}>
         <button type="button" data-pev-month="prev" data-pev-datepicker aria-label="Mois précédent" disabled={!canGoBack} onClick={() => go(-1)} style={{ ...arrow, opacity: canGoBack ? 1 : 0.3, cursor: canGoBack ? "pointer" : "not-allowed" }}>
           <span style={{ display: "flex", transform: "rotate(180deg)" }}>
@@ -119,11 +141,11 @@ export function CalendarPanel({ label, value, min, today, onPick, style }) {
         <span data-pev-month-title style={{ fontWeight: 700, fontSize: "14px" }}>
           {MONTHS[view.m - 1]} {view.y}
         </span>
-        <button type="button" data-pev-month="next" data-pev-datepicker aria-label="Mois suivant" onClick={() => go(1)} style={{ ...arrow, cursor: "pointer" }}>
+        <button type="button" data-pev-month="next" data-pev-datepicker aria-label="Mois suivant" disabled={!canGoOn} onClick={() => go(1)} style={{ ...arrow, ...(canGoOn ? null : { opacity: 0.3 }), cursor: canGoOn ? "pointer" : "not-allowed" }}>
           <NavIcon name="chevron-right" size={18} color={COLORS.inkSoft} />
         </button>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", rowGap: "2px", textAlign: "center" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", rowGap: bandOf ? "5px" : "2px", textAlign: "center" }}>
         {WEEK_HEAD.map((w) => (
           <span key={w} style={{ fontSize: "11.5px", fontWeight: 600, color: COLORS.inkSoft, padding: "4px 0" }}>
             {w}
