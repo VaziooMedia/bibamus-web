@@ -12,8 +12,7 @@ import { usePlayGameName } from "../data/playGames.js";
 import { usePlayWheels } from "../data/playWheels.js";
 import { fortunePlan, spinTickTimes, FORTUNE_EASING, slicePath, sliceTone, labelLayout, labelPlacement, HUB_R } from "../fortuneWheel.js";
 import { playSpin, stopSpin, getFortuneSound, setFortuneSound } from "../fortuneSound.js";
-import { getHistory, addResult, clearHistory, formatWhen } from "../fortuneHistory.js";
-import { askConfirm } from "./ConfirmDialog.jsx";
+import { useResultHistory, HistoryToggle, HistorySheet } from "./ResultHistory.jsx";
 
 const NAVY = "#0D1B2A";
 const NAVY_LIGHT = "#16304A";
@@ -108,9 +107,7 @@ function WheelPlay({ wheel }) {
   const [winner, setWinner] = useState(null);
   const [stopAt, setStopAt] = useState(null);
   const [sound, setSoundState] = useState(getFortuneSound); // le bruit de la roue : activé ou coupé, gardé sur l'appareil
-  const [history, setHistory] = useState(() => getHistory(wheel.id)); // les derniers résultats de cette roulette, gardés sur l'appareil
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const confirmingRef = useRef(false);
+  const hist = useResultHistory("fortune:" + wheel.id, "cette roulette"); // les derniers résultats de cette roulette, gardés sur l'appareil
 
   useEffect(
     () => () => {
@@ -119,22 +116,6 @@ function WheelPlay({ wheel }) {
     },
     []
   );
-
-  useEffect(() => {
-    if (!historyOpen) return undefined;
-    const onKey = (e) => {
-      if (e.key === "Escape" && !confirmingRef.current) setHistoryOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [historyOpen]);
-
-  const clear = async () => {
-    confirmingRef.current = true;
-    const yes = await askConfirm({ title: "Vider l'historique ?", message: "Les résultats de cette roulette seront effacés de ton téléphone.", confirmLabel: "Vider", danger: true });
-    confirmingRef.current = false;
-    if (yes) setHistory(clearHistory(wheel.id));
-  };
 
   const toggleSound = () => {
     const on = !sound;
@@ -148,11 +129,11 @@ function WheelPlay({ wheel }) {
     setStopAt(target);
     setWinner(index);
     setPhase("landed");
-    setHistory(addResult(wheel.id, wheel.slices[index])); // le résultat entre dans l'historique de la roulette
+    hist.add(wheel.slices[index]); // le résultat entre dans l'historique de la roulette
   };
 
   const spin = () => {
-    if (busyRef.current || historyOpen) return;
+    if (busyRef.current || hist.open) return;
     busyRef.current = true;
     const from = rotRef.current;
     const plan = fortunePlan(from, n);
@@ -226,64 +207,12 @@ function WheelPlay({ wheel }) {
         </div>
 
         {/* L'historique : une feuille qui recouvre la roue et le résultat (la rangée du bas reste visible, l'icône horloge la referme). */}
-        {historyOpen && (
-          <div
-            data-fortune-history
-            role="region"
-            aria-label="Historique des résultats"
-            style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, width: "100%", maxWidth: "400px", margin: "0 auto", zIndex: 2, boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", display: "flex", flexDirection: "column", overflow: "hidden" }}
-          >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", padding: "12px 12px 8px 16px" }}>
-              <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", color: COLORS.ink }}>Historique</div>
-              {history.length > 0 && (
-                <button type="button" data-history-clear aria-label="Vider l'historique" title="Vider l'historique" onClick={clear} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "36px", height: "36px", background: "none", border: "none", padding: 0, cursor: "pointer" }}>
-                  <NavIcon name="x" size={18} color={COLORS.inkSoft} />
-                </button>
-              )}
-            </div>
-            {history.length === 0 ? (
-              <div data-history-empty style={{ padding: "8px 16px", fontSize: "13.5px", color: COLORS.inkSoft }}>
-                Aucun résultat pour le moment.
-              </div>
-            ) : (
-              <ol data-history-list style={{ listStyle: "none", margin: 0, padding: "0 16px 8px", overflowY: "auto", flex: 1, minHeight: 0 }}>
-                {history.map((h, i) => (
-                  <li key={h.at + ":" + i} data-history-item style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "12px", padding: "10px 0", borderTop: i === 0 ? "none" : `1px solid ${COLORS.paperAlt}` }}>
-                    <span style={{ fontSize: "15px", fontWeight: i === 0 ? 800 : 600, color: i === 0 ? COLORS.amber : COLORS.ink, overflowWrap: "anywhere", minWidth: 0 }}>{h.text}</span>
-                    <span style={{ fontSize: "12.5px", color: COLORS.inkSoft, flexShrink: 0 }}>{formatWhen(h.at)}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        )}
+        {hist.open && <HistorySheet history={hist.history} onClear={hist.clear} />}
       </div>
 
       {/* Le bouton du son, en bas à droite, à la même place et de la même façon que sur l'écran des dés (activé : anneau doré ; coupé : barré). */}
       <div data-controls-row style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", width: "100%", maxWidth: "400px", marginTop: "28px" }}>
-        <button
-          type="button"
-          data-history-toggle
-          aria-label="Historique"
-          title="Historique"
-          aria-expanded={historyOpen}
-          onClick={() => setHistoryOpen(!historyOpen)}
-          style={{
-            width: "48px",
-            height: "48px",
-            borderRadius: "50%",
-            border: "none",
-            padding: 0,
-            background: NAVY,
-            boxShadow: historyOpen ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-          }}
-        >
-          <NavIcon name="clock" size={22} color={historyOpen ? COLORS.amber : COLORS.inkSoft} />
-        </button>
+        <HistoryToggle open={hist.open} onClick={hist.toggle} />
         <button
           type="button"
           data-sound-toggle

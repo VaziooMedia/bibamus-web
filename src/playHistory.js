@@ -1,13 +1,13 @@
 // ============================================================
-// The Fortune Wheel (BibaPlay) : l'historique des résultats. Chaque fois que la roue s'arrête, le texte de la tranche gagnante et l'heure sont ajoutés à la liste de la roulette
-// (les plus récents d'abord) ; la liste est gardée sur l'appareil, séparément pour chaque roulette. Rien n'est envoyé nulle part.
-// On garde le TEXTE de la tranche (pas son numéro) : si la roulette est modifiée dans la Gestion, l'historique garde ce qui est vraiment sorti.
+// BibaPlay : l'historique des résultats. Chaque fois qu'un jeu donne un résultat (une roulette de The Fortune Wheel, les dés, ...), son texte et l'heure sont ajoutés à la liste du jeu
+// (les plus récents d'abord) ; les listes sont gardées sur l'appareil, une par jeu, et une par roulette pour The Fortune Wheel (identifiant « fortune:<id de la roulette> »).
+// Rien n'est envoyé nulle part. On garde le TEXTE du résultat (pas son numéro) : si une roulette est modifiée dans la Gestion, l'historique garde ce qui est vraiment sorti.
 // Si le stockage de l'appareil est bloqué, l'historique vit le temps de la séance, sans erreur.
 // ============================================================
 
-export const HISTORY_KEY = "bibamus.fortuneHistory.v1";
-export const HISTORY_MAX = 30; // résultats gardés par roulette
-export const HISTORY_MAX_WHEELS = 40; // roulettes gardées (les plus récemment jouées) : les roulettes supprimées dans la Gestion ne s'accumulent pas
+export const HISTORY_KEY = "bibamus.playHistory.v1";
+export const HISTORY_MAX = 30; // résultats gardés par liste
+export const HISTORY_MAX_LISTS = 40; // listes gardées (les plus récemment jouées) : les roulettes supprimées dans la Gestion ne s'accumulent pas
 const TEXT_MAX = 200;
 
 let mem = {}; // copie de la séance : sert si le stockage est bloqué
@@ -49,30 +49,30 @@ function save(all) {
   }
 }
 
-// Les résultats d'une roulette, du plus récent au plus ancien.
-export function getHistory(wheelId) {
-  return load()[String(wheelId)] || [];
+// Les résultats d'une liste (un jeu, une roulette), du plus récent au plus ancien.
+export function getHistory(listId) {
+  return load()[String(listId)] || [];
 }
 
-// Ajoute un résultat en tête de la liste de la roulette et rend la liste à jour. Un texte vide ou invalide est ignoré.
-export function addResult(wheelId, text, at = Date.now()) {
-  const id = String(wheelId);
+// Ajoute un résultat en tête de la liste et rend la liste à jour. Un texte vide ou invalide est ignoré.
+export function addResult(listId, text, at = Date.now()) {
+  const id = String(listId);
   const all = load();
   if (typeof text !== "string" || text.trim() === "" || !Number.isFinite(at)) return all[id] || [];
   all[id] = [{ text: text.slice(0, TEXT_MAX), at }, ...(all[id] || [])].slice(0, HISTORY_MAX);
   const ids = Object.keys(all);
-  if (ids.length > HISTORY_MAX_WHEELS) {
+  if (ids.length > HISTORY_MAX_LISTS) {
     ids.sort((a, b) => all[b][0].at - all[a][0].at); // les plus récemment jouées d'abord
-    ids.slice(HISTORY_MAX_WHEELS).forEach((k) => delete all[k]);
+    ids.slice(HISTORY_MAX_LISTS).forEach((k) => delete all[k]);
   }
   save(all);
   return all[id] || [];
 }
 
-// Efface la liste d'une roulette.
-export function clearHistory(wheelId) {
+// Efface une liste.
+export function clearHistory(listId) {
   const all = load();
-  delete all[String(wheelId)];
+  delete all[String(listId)];
   save(all);
   return [];
 }
