@@ -14,8 +14,9 @@
 //   - les pièces prises ne sont retirées qu'à la fin de la rafle : on ne peut pas sauter deux fois la même pièce, et une pièce prise bloque le passage jusqu'à la fin ;
 //   - un pion qui arrive sur la dernière ligne devient dame, SEULEMENT s'il s'y arrête ; s'il la traverse en prenant et repart, il reste pion ;
 //   - perd celui qui ne peut plus jouer (plus de pièce, ou pièces bloquées).
-// Nulle : par accord (décidé dans l'écran), par triple répétition de la même position avec le même camp au trait, et après 25 coups de chaque camp joués
-// avec des dames seulement, sans prise ni coup de pion (50 demi-coups d'affilée).
+// Nulle : par accord (décidé dans l'écran) ; et, SI LES JOUEURS LE VEULENT (réglages de l'écran, voir drawReason), par triple répétition de la même position avec le même camp
+// au trait, et après 25 coups de chaque camp joués avec des dames seulement, sans prise ni coup de pion (50 demi-coups d'affilée). Ces deux nulles se calculent sur la position
+// présente (drawReason), pas à chaque coup : on peut les allumer ou les éteindre en cours de partie.
 // ============================================================
 
 export const WHITE = 1;
@@ -200,7 +201,7 @@ export function newGame() {
     kingMoves: 0, // demi-coups d'affilée joués par des dames, sans prise
     seen: { [positionKey(board, WHITE)]: 1 },
     lastMove: null,
-    result: null, // null | { winner: 1 | -1 | 0, reason: "blocked" | "agreement" | "repetition" | "kings" | "resign" }
+    result: null, // null | { winner: 1 | -1 | 0, reason: "blocked" | "agreement" | "resign" } ; les nulles automatiques sont calculées à part (drawReason)
   };
 }
 
@@ -220,10 +221,15 @@ export function playMove(game, move) {
   const kingMoves = kingOnly ? game.kingMoves + 1 : 0;
   const key = positionKey(board, turn);
   const seen = { ...game.seen, [key]: (game.seen[key] || 0) + 1 };
-  let result = outcomeFor(board, turn);
-  if (!result && seen[key] >= REPETITION_LIMIT) result = { winner: 0, reason: "repetition" };
-  if (!result && kingMoves >= KING_MOVES_LIMIT) result = { winner: 0, reason: "kings" };
-  return { board, turn, kingMoves, seen, lastMove: move, result };
+  return { board, turn, kingMoves, seen, lastMove: move, result: outcomeFor(board, turn) };
+}
+
+// Les nulles automatiques, sur la position présente : { winner: 0, reason: "repetition" | "kings" } ou null. `options.repetition` et `options.kings` (vrais d'avance ; `false` les éteint).
+export function drawReason(game, options = {}) {
+  if (game.result) return null;
+  if (options.repetition !== false && (game.seen[positionKey(game.board, game.turn)] || 0) >= REPETITION_LIMIT) return { winner: 0, reason: "repetition" };
+  if (options.kings !== false && game.kingMoves >= KING_MOVES_LIMIT) return { winner: 0, reason: "kings" };
+  return null;
 }
 
 // Fin de partie décidée par les joueurs : nulle par accord, ou abandon du camp qui était au trait.
