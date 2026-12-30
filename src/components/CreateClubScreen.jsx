@@ -4,7 +4,7 @@
 // ============================================================
 import React, { useState, useRef } from "react";
 import { COLORS } from "../constants.js";
-import { FeatureTitle } from "./FeatureTitle.jsx";
+import { SectionTitle } from "./FeatureTitle.jsx";
 import { notify } from "./MessageToast.jsx";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar } from "./ui.jsx";
@@ -94,9 +94,9 @@ export function CreateClubScreen({ myUserId, onBack, onCreated }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <FeatureTitle icon="network" iconSize={32} motif="network" small>
+      <SectionTitle icon="network" iconSize={30}>
         Créer un Biba<span style={{ color: COLORS.amber }}>Club</span>
-      </FeatureTitle>
+      </SectionTitle>
 
       <div style={{ display: "flex", justifyContent: "center", marginBottom: "20px" }}>
         <button onClick={() => fileInputRef.current?.click()} disabled={uploadingPhoto} style={{ background: "none", border: "none", cursor: "pointer", position: "relative" }}>
