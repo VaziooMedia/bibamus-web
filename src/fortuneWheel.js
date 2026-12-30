@@ -89,10 +89,17 @@ function wrap(text, lines) {
 // Plus la roue a de tranches, plus la police maximale est petite : 15 jusqu'à 4 tranches, 12,5 jusqu'à 8, 10,5 au-delà.
 const maxFontFor = (n) => (n <= 4 ? 15 : n <= 8 ? 12.5 : MAX_FONT);
 
+// La taille du texte d'une roulette, réglée dans la Gestion (colonne `text_scale` de `play_wheels`) : un pourcentage de la taille calculée ci-dessous, de 50 à 100 ; 100 = la taille
+// calculée, sans réglage. Elle agit sur tous les textes de la roulette à la fois (courts comme longs) : le texte reste calé sur le bord de la roue.
+export const TEXT_SCALE_MIN = 50;
+export const TEXT_SCALE_MAX = 100;
+
 // Met en place le texte d'une tranche : { lines: [...], fontSize }. Le texte court dans le sens du rayon (du centre vers le bord). Une ligne, ou deux si la roue a
 // peu de tranches (12 au plus) ; la taille de la police est la plus grande qui tienne dans la longueur (TEXT_LEN) et dans la largeur de la tranche ; si même la plus petite
-// ne suffit pas, le texte est coupé avec « … » (le texte entier se lit sous la roue, au résultat).
-export function labelLayout(text, n) {
+// ne suffit pas, le texte est coupé avec « … » (le texte entier se lit sous la roue, au résultat). `scale` : la taille du texte de la roulette en pourcentage (voir TEXT_SCALE_MIN),
+// qui multiplie la taille de police trouvée ; absente ou invalide : 100.
+export function labelLayout(text, n, scale = TEXT_SCALE_MAX) {
+  const k = (Number.isFinite(scale) ? Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_MIN, scale)) : TEXT_SCALE_MAX) / 100;
   const clean = String(text || "").replace(/\s+/g, " ").trim();
   const s = 360 / n;
   const midR = (TEXT_FROM + TEXT_TO) / 2;
@@ -108,12 +115,12 @@ export function labelLayout(text, n) {
     const fontSize = Math.min(maxFontFor(n), byLength, byBand);
     if (!best || fontSize > best.fontSize) best = { lines: parts, fontSize };
   }
-  if (best.fontSize >= MIN_FONT) return { lines: best.lines, fontSize: Number(best.fontSize.toFixed(2)) };
+  if (best.fontSize >= MIN_FONT) return { lines: best.lines, fontSize: Number((best.fontSize * k).toFixed(2)) };
   // Trop long même à la plus petite taille : une seule ligne, coupée pour tenir.
   const fit = Math.max(1, Math.floor(TEXT_LEN / (CHAR_W * MIN_FONT)));
   const cut = clean.length > fit ? `${clean.slice(0, fit - 1).trimEnd()}…` : clean;
   const byBand = band / 1.15;
-  return { lines: [cut], fontSize: Number(Math.max(MIN_FONT * 0.8, Math.min(MIN_FONT, byBand)).toFixed(2)) };
+  return { lines: [cut], fontSize: Number((Math.max(MIN_FONT * 0.8, Math.min(MIN_FONT, byBand)) * k).toFixed(2)) };
 }
 
 // Le placement d'un texte sur la roue : l'angle du milieu de la tranche, et de quel côté le texte se lit (à droite : du centre vers le bord ; à gauche : du bord

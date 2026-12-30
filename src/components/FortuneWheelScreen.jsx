@@ -20,8 +20,8 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia &
 const pt = (deg, r) => `${(100 + r * Math.sin((deg * Math.PI) / 180)).toFixed(3)} ${(100 - r * Math.cos((deg * Math.PI) / 180)).toFixed(3)}`;
 
 // Le texte d'une tranche, posé dans le sens du rayon (voir labelLayout et labelPlacement dans fortuneWheel.js).
-function SliceLabel({ text, k, n, bright }) {
-  const { lines, fontSize } = labelLayout(text, n);
+function SliceLabel({ text, k, n, bright, textScale }) {
+  const { lines, fontSize } = labelLayout(text, n, textScale);
   const p = labelPlacement(k, n);
   const lh = 1.15;
   return (
@@ -45,7 +45,8 @@ function SliceLabel({ text, k, n, bright }) {
 }
 
 // La roue entière : les tranches, leurs traits, leurs textes, l'anneau et le disque du centre. `winner` : la tranche gagnante (elle s'éclaire), ou null.
-export function FortuneWheelFace({ slices, winner = null }) {
+// `textScale` : la taille du texte réglée pour la roulette dans la Gestion (en pourcentage, 100 par défaut).
+export function FortuneWheelFace({ slices, winner = null, textScale = 100 }) {
   const n = slices.length;
   const s = 360 / n;
   return (
@@ -58,7 +59,7 @@ export function FortuneWheelFace({ slices, winner = null }) {
         <path key={`l${k}`} d={`M 100 100 L ${pt(k * s, 98)}`} stroke={COLORS.amber} strokeOpacity="0.55" strokeWidth="0.8" strokeLinecap="round" />
       ))}
       {slices.map((text, k) => (
-        <SliceLabel key={`t${k}`} text={text} k={k} n={n} bright={winner === k} />
+        <SliceLabel key={`t${k}`} text={text} k={k} n={n} bright={winner === k} textScale={textScale} />
       ))}
       <circle cx="100" cy="100" r="98" fill="none" stroke={COLORS.amber} strokeWidth="4" />
       <circle cx="100" cy="100" r={HUB_R} fill={NAVY} stroke={COLORS.amber} strokeWidth="2.5" />
@@ -165,7 +166,7 @@ function WheelPlay({ wheel }) {
           }}
         >
           <div ref={spinRef} data-fortune-rotor style={{ position: "absolute", inset: 0, transform: "rotate(0deg)", willChange: "transform" }}>
-            <FortuneWheelFace slices={wheel.slices} winner={winner} />
+            <FortuneWheelFace slices={wheel.slices} winner={winner} textScale={wheel.textScale} />
           </div>
           {/* Le pointeur, fixe, en haut : sa pointe entre dans la roue. */}
           <svg viewBox="0 0 200 200" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }} aria-hidden="true">
