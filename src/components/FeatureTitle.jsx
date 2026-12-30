@@ -36,6 +36,8 @@ const MOTIFS = {
       </>
     ),
   },
+  round1: { strokeWidth: 1.8, draw: <path d="M-200 52H32V15a5 5 0 0 1 5-5h36a5 5 0 0 1 5 5v37H140M43 5v9M55 5v9M67 5v9M41 24h3M50 24h19M41 33h3M50 33h13M41 42h3M50 42h19" /> },
+  round2: { strokeWidth: 1.8, draw: <path d="M-200 51H140M20 51V20h19v31M39 26h4a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-4M20 20c-3-3-1-8 3-8 2-4 8-4 10 0 5-1 8 4 6 8M26 28v15M33 28v15M56 13h15c0 12-1 18-7.5 18S56 25 56 13zM63.5 31v20M57 51h13M80 22h18l-2.5 29h-13zM81 31h16" /> },
   network: {
     strokeWidth: 2,
     draw: (

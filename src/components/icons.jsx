@@ -468,6 +468,18 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M16 7v10M20.6 7v10" strokeWidth="2.6" />
         </svg>
       );
+    case "round1":
+      return (
+        <svg {...common}>
+          <path d="M6.5 4.5h11A1.5 1.5 0 0 1 19 6v13.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V6a1.5 1.5 0 0 1 1.5-1.5ZM9 3v3M15 3v3M8.3 10.5h.01M11.5 10.5h4.2M8.3 13.7h.01M11.5 13.7h3M8.3 16.9h.01M11.5 16.9h4.2" />
+        </svg>
+      );
+    case "round2":
+      return (
+        <svg {...common}>
+          <path d="M2 20h20M4.5 20V9.5h7V20M11.5 12h1a1.8 1.8 0 0 1 1.8 1.8v1.4a1.8 1.8 0 0 1-1.8 1.8h-1M4.5 9.5C3 8 4 5.8 5.8 6c.8-1.9 3.6-1.9 4.4 0C12 5.8 13 8 11.5 9.5M16.3 8.5h5L20.7 20h-3.8z" />
+        </svg>
+      );
     case "activity":
       return (
         <svg {...common}>
