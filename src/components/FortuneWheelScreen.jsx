@@ -154,39 +154,7 @@ function WheelPlay({ wheel }) {
 
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", minHeight: "380px" }}>
-      <div style={{ position: "relative", flex: 1, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: "22px 0 10px" }}>
-        {/* Le bouton du son, dans le coin libre au-dessus de la roue (comme celui des dés : activé = contour doré, coupé = barré). */}
-        <button
-          type="button"
-          data-sound-toggle
-          aria-label={sound ? "Son activé" : "Son coupé"}
-          aria-pressed={sound}
-          onClick={toggleSound}
-          style={{
-            position: "absolute",
-            top: "2px",
-            right: "2px", // la bague dorée (2 px) déborde du bouton : son bord extérieur s'aligne sur le bord de la roue
-            zIndex: 1,
-            width: "48px",
-            height: "48px",
-            borderRadius: "50%",
-            border: "none",
-            padding: 0,
-            background: NAVY,
-            boxShadow: sound ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-          }}
-        >
-          <NavIcon name="speaker" size={22} color={sound ? COLORS.amber : COLORS.inkSoft} />
-          {!sound && (
-            <svg viewBox="0 0 24 24" width="22" height="22" style={{ position: "absolute", left: "13px", top: "13px" }} aria-hidden="true" data-sound-slash>
-              <path d="M4 4.5L20 20" stroke={COLORS.inkSoft} strokeWidth="1.9" strokeLinecap="round" />
-            </svg>
-          )}
-        </button>
+      <div style={{ flex: 1, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: "22px 0 10px" }}>
         <div
           role="button"
           tabIndex={0}
@@ -232,6 +200,38 @@ function WheelPlay({ wheel }) {
         style={{ minHeight: "84px", width: "100%", maxWidth: "400px", marginTop: "18px", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.2, color: COLORS.amber, overflowWrap: "anywhere" }}
       >
         {phase === "landed" && winner !== null ? wheel.slices[winner] : ""}
+      </div>
+
+      {/* Le bouton du son, en bas à droite, à la même place et de la même façon que sur l'écran des dés (activé : anneau doré ; coupé : barré). */}
+      <div data-controls-row style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", width: "100%", maxWidth: "400px", marginTop: "28px" }}>
+        <button
+          type="button"
+          data-sound-toggle
+          aria-label={sound ? "Son activé" : "Son coupé"}
+          aria-pressed={sound}
+          onClick={toggleSound}
+          style={{
+            position: "relative",
+            width: "48px",
+            height: "48px",
+            borderRadius: "50%",
+            border: "none",
+            padding: 0,
+            background: NAVY,
+            boxShadow: sound ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+          }}
+        >
+          <NavIcon name="speaker" size={22} color={sound ? COLORS.amber : COLORS.inkSoft} />
+          {!sound && (
+            <svg viewBox="0 0 24 24" width="22" height="22" style={{ position: "absolute", left: "13px", top: "13px" }} aria-hidden="true" data-sound-slash>
+              <path d="M4 4.5L20 20" stroke={COLORS.inkSoft} strokeWidth="1.9" strokeLinecap="round" />
+            </svg>
+          )}
+        </button>
       </div>
     </div>
   );
