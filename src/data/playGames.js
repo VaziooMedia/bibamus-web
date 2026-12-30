@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../supabaseClient.js";
 
-/* ---------------- LISTE DES JEUX DE BIBAPLAY (Predict, The Coin Flip, The Lucky Spin, The Dice Roll, The Number Draw, The Fortune Wheel) ----------------
+/* ---------------- LISTE DES JEUX DE BIBAPLAY (Predict, The Coin Flip, The Lucky Spin, The Dice Roll, The Number Draw, The Fortune Wheel, The Checkers Game) ----------------
    Table `play_games` (voir docs/DATABASE.md, « Liste des jeux de BibaPlay ») : une ligne par jeu, réglée depuis la plateforme de gestion
    (Fonctionnalités → BibaPlay) pour tous les pays à la fois :
      - `status`     : "active" (cliquable), "soon" (grisé : assombri, badge « Soon », non cliquable) ou "hidden" (n'apparaît pas) ;
@@ -12,15 +12,16 @@ import { supabase } from "../supabaseClient.js";
    Tant que la lecture n'a pas répondu, ou si elle échoue (table absente, réseau), la liste garde le dernier état connu de cet appareil, sinon
    l'état d'origine ci-dessous (celui d'avant la table) : jamais de message d'erreur pour la personne. */
 
-export const PLAY_GAME_KEYS = ["predict", "coin", "spin", "dice", "numbers", "fortune"];
+export const PLAY_GAME_KEYS = ["predict", "coin", "spin", "dice", "numbers", "fortune", "checkers"];
 
 // Le nom d'origine de chaque jeu (celui qui s'affiche tant que la table ne dit rien d'autre) : sur la carte de la liste et en titre de l'écran du jeu.
-export const PLAY_GAME_NAMES = { predict: "Predict", coin: "The Coin Flip", spin: "The Lucky Spin", dice: "The Dice Roll", numbers: "The Number Draw", fortune: "The Fortune Wheel" };
+export const PLAY_GAME_NAMES = { predict: "Predict", coin: "The Coin Flip", spin: "The Lucky Spin", dice: "The Dice Roll", numbers: "The Number Draw", fortune: "The Fortune Wheel", checkers: "The Checkers Game" };
 
 // Réglage d'origine (celui de la liste avant la table `play_games`) : les cinq premiers jeux actifs, dans cet ordre, aucun texte personnalisé. « The Fortune Wheel » est MASQUÉ tant que la table
-// ne le dit pas actif (il a besoin de roulettes créées dans la Gestion : sans elles, il n'a rien à montrer).
+// ne le dit pas actif (il a besoin de roulettes créées dans la Gestion : sans elles, il n'a rien à montrer). « The Checkers Game » est MASQUÉ lui aussi tant que la table ne le dit pas actif
+// (Mehdi le rend actif depuis la Gestion quand il le décide).
 export const PLAY_GAME_DEFAULTS = {
-  status: { predict: "active", coin: "active", spin: "active", dice: "active", numbers: "active", fortune: "hidden" },
+  status: { predict: "active", coin: "active", spin: "active", dice: "active", numbers: "active", fortune: "hidden", checkers: "hidden" },
   order: [...PLAY_GAME_KEYS],
   names: {},
   subtitles: {},
