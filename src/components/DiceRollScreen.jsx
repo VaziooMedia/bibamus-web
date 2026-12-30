@@ -10,6 +10,7 @@ import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { MIN_DICE, MAX_DICE, DEFAULT_DICE, PIPS, FACE_PLACE, rollDice, totalOf, nextDice, prevDice, diceLayout, restRot, rotCss, rollPlan, getSound, setSound } from "../dice.js";
 import { playRoll } from "../diceSound.js";
 import { usePlayGameName } from "../data/playGames.js";
+import { useResultHistory, HistoryToggle, HistorySheet } from "./ResultHistory.jsx";
 
 const NAVY = "#0D1B2A";
 const FACES = [1, 2, 3, 4, 5, 6];
@@ -89,6 +90,7 @@ export function DiceRollScreen({ onBack }) {
   const busyRef = useRef(false);
   const [count, setCountState] = useState(DEFAULT_DICE);
   const [sound, setSoundState] = useState(getSound);
+  const hist = useResultHistory("dice", "ce jeu"); // les derniers lancers, gardés sur l'appareil
   const [values, setValues] = useState(START_VALUES); // la face visible de chaque dé (neuf cases ; seuls les `count` premiers sont affichés)
   const [phase, setPhase] = useState("idle"); // idle | rolling | landed
   const [total, setTotal] = useState(null);
@@ -129,10 +131,11 @@ export function DiceRollScreen({ onBack }) {
     setValues((prev) => prev.map((v, i) => (i < vals.length ? vals[i] : v)));
     setTotal(totalOf(vals));
     setPhase("landed");
+    hist.add(vals.length > 1 ? `${vals.join(" + ")} = ${totalOf(vals)}` : String(vals[0])); // le lancer entre dans l'historique : « 3 + 5 = 8 » (avec un seul dé : « 4 »)
   };
 
   const roll = () => {
-    if (busyRef.current) return;
+    if (busyRef.current || hist.open) return; // pas de lancer tant que l'historique recouvre les dés
     busyRef.current = true;
     const vals = rollDice(count);
     const plans = vals.map((v, i) => rollPlan(rotRef.current[i], v));
@@ -239,39 +242,43 @@ export function DiceRollScreen({ onBack }) {
       </div>
 
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", minHeight: "380px" }}>
-        <div
-          ref={areaRef}
-          role="button"
-          tabIndex={0}
-          onClick={roll}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              roll();
-            }
-          }}
-          aria-label="Lancer les dés"
-          data-dice-area
-          data-phase={phase}
-          data-count={count}
-          data-values={phase === "landed" ? values.slice(0, count).join(",") : ""}
-          data-total={total === null ? "" : total}
-          style={{
-            position: "relative",
-            flex: 1,
-            minHeight: 0,
-            width: "100%",
-            cursor: rolling ? "default" : "pointer",
-            WebkitTapHighlightColor: "transparent",
-            touchAction: "manipulation",
-          }}
-        >
-          <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: `${TOP_PAD}px 0 ${BOTTOM_PAD}px` }}>
-            <div data-dice-grid style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: `${lay.gap}px` }}>{rows}</div>
-            <div data-dice-total aria-live="polite" style={{ marginTop: `${TOTAL_GAP}px`, height: `${TOTAL_HEIGHT}px`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "56px", lineHeight: 1, color: COLORS.amber }}>
-              {total !== null && <span key={total + ":" + count} style={{ animation: "diceTotalIn .3s ease-out both" }}>{total}</span>}
+        <div data-play-area style={{ position: "relative", flex: 1, minHeight: 0, width: "100%", display: "flex", flexDirection: "column" }}>
+          <div
+            ref={areaRef}
+            role="button"
+            tabIndex={0}
+            onClick={roll}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                roll();
+              }
+            }}
+            aria-label="Lancer les dés"
+            data-dice-area
+            data-phase={phase}
+            data-count={count}
+            data-values={phase === "landed" ? values.slice(0, count).join(",") : ""}
+            data-total={total === null ? "" : total}
+            style={{
+              position: "relative",
+              flex: 1,
+              minHeight: 0,
+              width: "100%",
+              cursor: rolling ? "default" : "pointer",
+              WebkitTapHighlightColor: "transparent",
+              touchAction: "manipulation",
+            }}
+          >
+            <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: `${TOP_PAD}px 0 ${BOTTOM_PAD}px` }}>
+              <div data-dice-grid style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: `${lay.gap}px` }}>{rows}</div>
+              <div data-dice-total aria-live="polite" style={{ marginTop: `${TOTAL_GAP}px`, height: `${TOTAL_HEIGHT}px`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "56px", lineHeight: 1, color: COLORS.amber }}>
+                {total !== null && <span key={total + ":" + count} style={{ animation: "diceTotalIn .3s ease-out both" }}>{total}</span>}
+              </div>
             </div>
           </div>
+          {/* L'historique : une feuille qui recouvre les dés (la rangée du bas reste visible, l'icône horloge la referme). */}
+          {hist.open && <HistorySheet history={hist.history} onClear={hist.clear} />}
         </div>
 
         <div data-controls-row style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", maxWidth: "400px", marginTop: "28px" }}>
@@ -288,34 +295,37 @@ export function DiceRollScreen({ onBack }) {
             </button>
           </div>
 
-          <button
-            type="button"
-            data-sound-toggle
-            aria-label={sound ? "Son activé" : "Son coupé"}
-            aria-pressed={sound}
-            onClick={toggleSound}
-            style={{
-              position: "relative",
-              width: "48px",
-              height: "48px",
-              borderRadius: "50%",
-              border: "none",
-              padding: 0,
-              background: NAVY,
-              boxShadow: sound ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-            }}
-          >
-            <NavIcon name="speaker" size={22} color={sound ? COLORS.amber : COLORS.inkSoft} />
-            {!sound && (
-              <svg viewBox="0 0 24 24" width="22" height="22" style={{ position: "absolute", left: "13px", top: "13px" }} aria-hidden="true" data-sound-slash>
-                <path d="M4 4.5L20 20" stroke={COLORS.inkSoft} strokeWidth="1.9" strokeLinecap="round" />
-              </svg>
-            )}
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <HistoryToggle open={hist.open} onClick={hist.toggle} />
+            <button
+              type="button"
+              data-sound-toggle
+              aria-label={sound ? "Son activé" : "Son coupé"}
+              aria-pressed={sound}
+              onClick={toggleSound}
+              style={{
+                position: "relative",
+                width: "48px",
+                height: "48px",
+                borderRadius: "50%",
+                border: "none",
+                padding: 0,
+                background: NAVY,
+                boxShadow: sound ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+              }}
+            >
+              <NavIcon name="speaker" size={22} color={sound ? COLORS.amber : COLORS.inkSoft} />
+              {!sound && (
+                <svg viewBox="0 0 24 24" width="22" height="22" style={{ position: "absolute", left: "13px", top: "13px" }} aria-hidden="true" data-sound-slash>
+                  <path d="M4 4.5L20 20" stroke={COLORS.inkSoft} strokeWidth="1.9" strokeLinecap="round" />
+                </svg>
+              )}
+            </button>
+          </div>
         </div>
       </div>
       <style>{`@keyframes diceTotalIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }`}</style>
