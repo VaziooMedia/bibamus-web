@@ -22,13 +22,13 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 import { PageHeader, BackFooterLink, EntityAvatar } from "./ui.jsx";
 import { loadMyConversations, loadConversationProfiles, setConversationArchived, clearConversation, openDirectConversation } from "../data/messaging.js";
 import { loadBibroCodes } from "../data/profiles.js";
 import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
 import { ConversationScreen } from "./ConversationScreen.jsx";
 import { NewConversationScreen } from "./NewConversationScreen.jsx";
-import bibaPingIconUrl from "../assets/brand/bibaping.svg";
 
 function timeAgo(iso) {
   if (!iso) return "";
@@ -196,35 +196,46 @@ export function BibaPingScreen({ myUserId, myBibroCode, bibros = [], onBack, onC
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
 
-      <div style={{ display: "flex", alignItems: "center", gap: "8px", margin: "8px 0 18px 0" }}>
-        {/* Rond de fond comme sur les autres écrans ; icône contrainte en hauteur
-            uniquement, pour ne pas déformer un ratio non carré. */}
-        <span
-          style={{
-            width: "38px",
-            height: "38px",
-            borderRadius: "50%",
-            background: COLORS.surface,
-            border: `2px solid ${COLORS.paperAlt}`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <img src={bibaPingIconUrl} alt="" style={{ height: "20px" }} />
-        </span>
-        <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px" }}>
-          <span style={{ color: COLORS.ink }}>Biba</span>
-          <span style={{ color: COLORS.amber }}>Ping</span>
-        </span>
+      {/* Bandeau commun (Mehdi, 2026-12-30) : la flèche du logo ; « Archivées » passe dessous, à droite. */}
+      <FeatureTitle
+        icon="send"
+        iconSize={24}
+        motif="send"
+        action={
+          <button
+            onClick={() => setChoosingRecipient(true)}
+            title="Nouvelle conversation"
+            aria-label="Nouvelle conversation"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "42px",
+              height: "42px",
+              borderRadius: "50%",
+              background: COLORS.amber,
+              border: "none",
+              cursor: "pointer",
+              padding: 0,
+              flexShrink: 0,
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={COLORS.paper} strokeWidth="3" strokeLinecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        }
+      >
+        <span style={{ color: COLORS.ink }}>Biba</span>
+        <span style={{ color: COLORS.amber }}>Ping</span>
+      </FeatureTitle>
+      <div style={{ display: "flex", justifyContent: "flex-end", margin: "-6px 0 14px" }}>
         <button
           onClick={() => {
             setShowArchived((v) => !v);
             setConversations(null);
           }}
           style={{
-            marginLeft: "auto",
             background: "none",
             border: `2px solid ${showArchived ? COLORS.amber : COLORS.paperAlt}`,
             borderRadius: "999px",
@@ -236,27 +247,6 @@ export function BibaPingScreen({ myUserId, myBibroCode, bibros = [], onBack, onC
           }}
         >
           {showArchived ? "Conversations" : "Archivées"}
-        </button>
-        <button
-          onClick={() => setChoosingRecipient(true)}
-          title="Nouvelle conversation"
-          aria-label="Nouvelle conversation"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "32px",
-            height: "32px",
-            borderRadius: "50%",
-            background: "none",
-            border: `2px solid ${COLORS.amber}`,
-            cursor: "pointer",
-            padding: 0,
-          }}
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={COLORS.amber} strokeWidth="3" strokeLinecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
         </button>
       </div>
 

@@ -248,7 +248,7 @@ export function ClubDetailScreen({ clubId, myUserId, myName, onBack, onOpenProfi
             aria-label="Changer la photo du club"
             style={{ position: "relative", width: "64px", height: "64px", padding: 0, border: "none", background: "none", borderRadius: "50%", cursor: uploadingPhoto ? "default" : "pointer", flexShrink: 0 }}
           >
-            <EntityAvatar photoUrl={club.photoUrl} size={64} fallbackIcon="crown" />
+            <EntityAvatar photoUrl={club.photoUrl} size={64} fallbackIcon="network" />
             {uploadingPhoto ? (
               <span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "rgba(13,27,42,0.6)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: 700, color: "#fff" }}>...</span>
             ) : (
@@ -258,7 +258,7 @@ export function ClubDetailScreen({ clubId, myUserId, myName, onBack, onOpenProfi
             )}
           </button>
         ) : (
-          <EntityAvatar photoUrl={club.photoUrl} size={64} fallbackIcon="crown" />
+          <EntityAvatar photoUrl={club.photoUrl} size={64} fallbackIcon="network" />
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", margin: 0 }}>{club.name}</h1>

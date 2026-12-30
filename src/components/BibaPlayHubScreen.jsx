@@ -6,7 +6,7 @@
 import React from "react";
 import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
-import bibaplayIconUrl from "../assets/brand/bibaplay.svg";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 import predictIconUrl from "../assets/brand/predict.svg";
 import { CoinFaceDisc } from "./CoinFlipScreen.jsx";
 import { SpinWheelDisc } from "./SpinWheelScreen.jsx";
@@ -33,26 +33,10 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "0 0 8px 0" }}>
-        <span
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "46px",
-            height: "46px",
-            borderRadius: "50%",
-            background: COLORS.paperAlt,
-            flexShrink: 0,
-          }}
-        >
-          <img src={bibaplayIconUrl} alt="" style={{ width: "24px", height: "24px", display: "block" }} />
-        </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>
-          Biba<span style={{ color: COLORS.amber }}>Play</span>
-        </h1>
-      </div>
-      <p style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "22px" }}>Jeux et défis autour d'un verre, entre amis.</p>
+      <FeatureTitle icon="play-pause" iconSize={26} motif="playPause">
+        Biba<span style={{ color: COLORS.amber }}>Play</span>
+      </FeatureTitle>
+      <p style={{ fontSize: "13px", color: COLORS.inkSoft, margin: "0 0 22px" }}>Jeux et défis autour d'un verre, entre amis.</p>
 
       {/* Les jeux : leur état (Actif / Grisé « Soon » / Masqué), leur ordre, leur nom et leur texte explicatif viennent de la plateforme de gestion (Fonctionnalités → BibaPlay). */}
       {games.map((g) => {
