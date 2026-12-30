@@ -969,7 +969,7 @@ export function BibaRoundScreen({ onBack, bibros = [], onTicketOpenChange = null
                   data-favorite-in-order={count > 0 ? "yes" : "no"}
                   style={{ width: "32px", height: "32px", borderRadius: "50%", border: "none", background: count > 0 ? COLORS.paperAlt : COLORS.amber, color: count > 0 ? COLORS.inkSoft : COLORS.paper, opacity: count > 0 ? 0.6 : 1, fontSize: "20px", fontWeight: 700, lineHeight: 1, cursor: count > 0 ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0 }}
                 >
-                  +
+                  <NavIcon name="plus-bold" size={16} color={count > 0 ? COLORS.inkSoft : COLORS.paper} />
                 </button>
               </div>
             );

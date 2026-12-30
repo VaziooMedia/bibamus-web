@@ -7,6 +7,7 @@
 // ============================================================
 import React, { useState } from "react";
 import { COLORS } from "../constants.js";
+import { NavIcon } from "./icons.jsx";
 
 // Le texte et le « + » sont toujours dans un cadre rose (même boîte rose que les avertissements de doublon : COLORS.surface, bordure pinkFluo de 2 px,
 // 12 px de rayon) — sur tous les écrans qui proposent d'ajouter un produit ou un lieu (décidé par Mehdi, 2026-11-20) : listes Produits et Lieux de BibAtlas,
@@ -93,7 +94,7 @@ export function AddAfterSearch({ query, onAdd, noun, label, tabs, defaultTab }) 
         title={current.label}
         aria-label={current.label}
       >
-        +
+        <NavIcon name="plus-bold" size={26} color={COLORS.paper} />
       </button>
     </div>
   );

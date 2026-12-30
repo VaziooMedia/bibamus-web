@@ -397,6 +397,13 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M12 5v14M5 12h14" />
         </svg>
       );
+    // Le « + » gras des ronds verts (Mehdi, 2026-12-30 : celui de BibaPing, « plus gras », partout).
+    case "plus-bold":
+      return (
+        <svg {...common} strokeWidth="3">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      );
     case "minus":
       return (
         <svg {...common}>
