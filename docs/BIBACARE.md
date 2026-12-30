@@ -1,6 +1,6 @@
 # BibaCare : santé et bien-être
 
-> **Statut (2026-12-30) : première étape écrite et simulée en local, pas encore en ligne.** Base prête : `bibamus-sql-bibacare-1-base.sql` LANCÉ par Mehdi le 2026-12-30 (contrôle collé à 19:14 : quatre `true`). Reste à faire : « Pousse et fusionne » (app et Gestion), passer le bouton Care en « Actif » dans Gestion > Affichage, essai sur l'iPhone (Push compris).
+> **Statut : première étape EN LIGNE le 2026-12-30** (PR 662 de bibamus-web, PR 148 de Bibamus-Management, déploiements verts ; « Pousse et fusionne » de Mehdi à 19:23). Base : `bibamus-sql-bibacare-1-base.sql` LANCÉ par Mehdi le 2026-12-30 (contrôle collé à 19:14 : quatre `true`). Écrans validés par Mehdi sur captures, avec « Hier » et « Effacer mes données BibaCare ». Reste à faire : passer le bouton Care en « Actif » dans Gestion > Fonctionnalités > Affichage, puis l'essai sur l'iPhone (Push compris).
 
 ## Ce que c'est
 
