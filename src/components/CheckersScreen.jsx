@@ -180,6 +180,18 @@ export function CheckersDisc({ size = 24 }) {
   );
 }
 
+// Le titre d'une section (réglage avant la partie, feuille Réglages) : un triangle vert fluo (celui de l'app, tourné vers la droite, comme les flèches-triangles de la Gestion) puis le titre en majuscules blanches.
+function SectionTitle({ children, margin }) {
+  return (
+    <div data-checkers-section style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11.5px", fontWeight: 700, color: COLORS.ink, letterSpacing: "0.04em", textTransform: "uppercase", margin }}>
+      <span aria-hidden="true" data-checkers-triangle style={{ display: "flex", transform: "scaleX(-1)" }}>
+        <NavIcon name="back-triangle" size={14} color={COLORS.amber} />
+      </span>
+      {children}
+    </div>
+  );
+}
+
 // Le nom de l'ordinateur dans un texte : « Bib » puis « AI » en vert fluo.
 function BibAI() {
   return (
@@ -288,7 +300,7 @@ function Switch({ on, onClick, label }) {
 function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, onLevel }) {
   const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px" };
   const label = { fontSize: "13.5px", fontWeight: 600, color: COLORS.ink };
-  const section = { fontSize: "11.5px", fontWeight: 700, color: COLORS.inkSoft, letterSpacing: "0.04em", textTransform: "uppercase", margin: "10px 0 2px" };
+  const sectionMargin = "10px 0 2px";
   const picker = (which, who) => (
     <div style={row}>
       <span style={{ ...label, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{who}</span>
@@ -330,7 +342,7 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, 
       </div>
       {cpuLevel && (
         <>
-          <div style={section}>Niveau</div>
+          <SectionTitle margin={sectionMargin}>Niveau</SectionTitle>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", margin: "6px 0 8px" }}>
             {LEVELS.map((k) => (
               <Pill key={k} dataKey={`level:${k}`} selected={cpuLevel === k} onClick={() => onLevel(k)}>
@@ -340,14 +352,14 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, 
           </div>
         </>
       )}
-      <div style={section}>Pièces</div>
+      <SectionTitle margin={sectionMargin}>Pièces</SectionTitle>
       {picker("first", names.first)}
       {picker("second", names.second)}
       <div style={row}>
         <span style={label}>Glisser les pièces</span>
         <Switch on={settings.drag} onClick={() => onToggle("drag")} label="Glisser les pièces d'une case à l'autre, en plus de les toucher" />
       </div>
-      <div style={section}>Nulle automatique</div>
+      <SectionTitle margin={sectionMargin}>Nulle automatique</SectionTitle>
       <div style={row}>
         <span style={label}>Même position trois fois</span>
         <Switch on={settings.repetition} onClick={() => onToggle("repetition")} label="Nulle si la même position revient trois fois" />
@@ -826,7 +838,7 @@ function Pill({ selected, onClick, dataKey, children }) {
       data-checkers-pill={dataKey}
       aria-pressed={selected}
       onClick={onClick}
-      style={{ display: "flex", alignItems: "center", gap: "8px", height: "40px", boxSizing: "border-box", padding: "0 16px", borderRadius: "999px", border: "none", background: NAVY, boxShadow: selected ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`, color: selected ? COLORS.amber : COLORS.inkSoft, fontSize: "13.5px", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+      style={{ display: "flex", alignItems: "center", gap: "8px", height: "32px", boxSizing: "border-box", padding: "0 14px", borderRadius: "999px", border: "none", background: NAVY, boxShadow: selected ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`, color: selected ? COLORS.amber : COLORS.inkSoft, fontSize: "13px", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
     >
       {children}
     </button>
@@ -837,22 +849,13 @@ function Pill({ selected, onClick, dataKey, children }) {
 function CheckersSetup({ onBack, onPlay }) {
   const [setup, setSetup] = useState(loadCpuSetup);
   const settings = useMemo(loadSettings, []); // la couleur des pièces des deux camps (elle se règle pendant la partie)
-  const section = { display: "flex", alignItems: "center", gap: "6px", fontSize: "11.5px", fontWeight: 700, color: COLORS.ink, letterSpacing: "0.04em", textTransform: "uppercase", margin: "0 0 10px" };
-  const triangle = (
-    <span aria-hidden="true" data-checkers-triangle style={{ display: "flex", transform: "scaleX(-1)" }}>
-      <NavIcon name="back-triangle" size={14} color={COLORS.amber} />
-    </span>
-  ); // le triangle de l'app (celui de la flèche de retour), tourné vers la droite, comme les flèches-triangles de la Gestion
   const pills = { display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "26px" };
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1, overflowX: "clip" }}>
       <PageHeader onBack={onBack} />
       <GameTitle />
       <div data-checkers-setup style={{ width: "100%", maxWidth: "420px", margin: "0 auto" }}>
-        <div style={section}>
-          {triangle}
-          Niveau
-        </div>
+        <SectionTitle margin="0 0 10px">Niveau</SectionTitle>
         <div style={pills}>
           {LEVELS.map((k) => (
             <Pill key={k} dataKey={`level:${k}`} selected={setup.level === k} onClick={() => setSetup((v) => ({ ...v, level: k }))}>
@@ -860,10 +863,7 @@ function CheckersSetup({ onBack, onPlay }) {
             </Pill>
           ))}
         </div>
-        <div style={section}>
-          {triangle}
-          Camp
-        </div>
+        <SectionTitle margin="0 0 10px">Camp</SectionTitle>
         <div style={pills}>
           <Pill dataKey="side:first" selected={setup.side === WHITE} onClick={() => setSetup((v) => ({ ...v, side: WHITE }))}>
             <Piece color={settings.first} king={false} size={18} />
