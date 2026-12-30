@@ -6,10 +6,12 @@
 // ============================================================
 import React, { useRef, useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
+import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { usePlayGameName } from "../data/playGames.js";
 import { usePlayWheels } from "../data/playWheels.js";
-import { fortunePlan, slicePath, sliceTone, labelLayout, labelPlacement, HUB_R } from "../fortuneWheel.js";
+import { fortunePlan, spinTickTimes, FORTUNE_EASING, slicePath, sliceTone, labelLayout, labelPlacement, HUB_R } from "../fortuneWheel.js";
+import { playSpin, stopSpin, getFortuneSound, setFortuneSound } from "../fortuneSound.js";
 
 const NAVY = "#0D1B2A";
 const NAVY_LIGHT = "#16304A";
@@ -103,8 +105,22 @@ function WheelPlay({ wheel }) {
   const [phase, setPhase] = useState("idle"); // idle | spinning | landed
   const [winner, setWinner] = useState(null);
   const [stopAt, setStopAt] = useState(null);
+  const [sound, setSoundState] = useState(getFortuneSound); // le bruit de la roue : activé ou coupé, gardé sur l'appareil
 
-  useEffect(() => () => clearTimeout(timerRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timerRef.current);
+      stopSpin(); // on quitte la roue : plus aucun tic
+    },
+    []
+  );
+
+  const toggleSound = () => {
+    const on = !sound;
+    setFortuneSound(on);
+    setSoundState(on);
+    if (!on) stopSpin(); // couper le son en plein lancer fait taire les tics restants
+  };
 
   const land = (target, index) => {
     busyRef.current = false;
@@ -116,7 +132,8 @@ function WheelPlay({ wheel }) {
   const spin = () => {
     if (busyRef.current) return;
     busyRef.current = true;
-    const plan = fortunePlan(rotRef.current, n);
+    const from = rotRef.current;
+    const plan = fortunePlan(from, n);
     rotRef.current = plan.to;
     setWinner(null);
     setPhase("spinning");
@@ -129,8 +146,9 @@ function WheelPlay({ wheel }) {
       timerRef.current = setTimeout(() => land(plan.target, plan.index), 250);
       return;
     }
-    el.style.transition = `transform ${plan.duration}ms cubic-bezier(0.12, 0.62, 0.12, 1)`;
+    el.style.transition = `transform ${plan.duration}ms cubic-bezier(${FORTUNE_EASING.join(", ")})`;
     el.style.transform = `rotate(${plan.to}deg)`;
+    if (sound) playSpin(spinTickTimes(from, plan.to, n, plan.duration)); // un tic à chaque trait qui passe sous le pointeur, sur la même courbe que l'animation
     timerRef.current = setTimeout(() => land(plan.target, plan.index), plan.duration + 30);
   };
 
@@ -182,6 +200,38 @@ function WheelPlay({ wheel }) {
         style={{ minHeight: "84px", width: "100%", maxWidth: "400px", marginTop: "18px", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.2, color: COLORS.amber, overflowWrap: "anywhere" }}
       >
         {phase === "landed" && winner !== null ? wheel.slices[winner] : ""}
+      </div>
+
+      {/* Le bouton du son, en bas à droite, à la même place et de la même façon que sur l'écran des dés (activé : anneau doré ; coupé : barré). */}
+      <div data-controls-row style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", width: "100%", maxWidth: "400px", marginTop: "28px" }}>
+        <button
+          type="button"
+          data-sound-toggle
+          aria-label={sound ? "Son activé" : "Son coupé"}
+          aria-pressed={sound}
+          onClick={toggleSound}
+          style={{
+            position: "relative",
+            width: "48px",
+            height: "48px",
+            borderRadius: "50%",
+            border: "none",
+            padding: 0,
+            background: NAVY,
+            boxShadow: sound ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+          }}
+        >
+          <NavIcon name="speaker" size={22} color={sound ? COLORS.amber : COLORS.inkSoft} />
+          {!sound && (
+            <svg viewBox="0 0 24 24" width="22" height="22" style={{ position: "absolute", left: "13px", top: "13px" }} aria-hidden="true" data-sound-slash>
+              <path d="M4 4.5L20 20" stroke={COLORS.inkSoft} strokeWidth="1.9" strokeLinecap="round" />
+            </svg>
+          )}
+        </button>
       </div>
     </div>
   );
