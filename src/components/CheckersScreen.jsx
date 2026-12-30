@@ -44,7 +44,7 @@ const PIECE_COLORS = {
   pink: { name: "Roses", fill: "radial-gradient(circle at 38% 32%, #FF6AB0 0%, #EF007C 58%, #A8005A 100%)", rim: "#8C004B", edge: "#FF4FA6", crown: "#FFFFFF" },
 };
 const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
-const DEFAULT_SETTINGS = { first: "ivory", second: "navy", repetition: true, kings: true, drag: true }; // drag : glisser les pièces (en plus de les toucher), réglable
+const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true }; // drag : glisser les pièces (en plus de les toucher), réglable
 const BOARD_DARK = "#33557D"; // les cases où l'on joue
 const BOARD_LIGHT = "#0F1C2E"; // les cases où l'on ne joue pas
 
