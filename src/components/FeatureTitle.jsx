@@ -2,9 +2,10 @@
 // Le bandeau de titre d'une fonctionnalité (choisi par Mehdi pour BibaCare le 2026-12-30, puis étendu aux autres : « le design du titre de BibaCare est vraiment super, il faut adapter les autres »).
 // Même bandeau partout (dégradé vert, icône dans un rond, titre) ; seul le dessin de droite change, un par fonctionnalité, et il reprend l'icône du rond en plus grand :
 //   - "pulse"   : la ligne de pouls (BibaCare) ;
-//   - "network" : les points reliés (BibaClub).
+//   - "network" : les points reliés (BibaClub) ;
+//   - "calendar" : une ligne qui forme un calendrier (BibaCal).
 // `iconSize` : l'icône du rond (22 px d'habitude, 32 px pour les points reliés, plus fins : Mehdi, 2026-12-30).
-// `small` : un titre long, un peu plus petit pour laisser sa place au dessin. `onClose` / `closeLabel` : une croix facultative à droite.
+// `small` : un titre long, un peu plus petit pour laisser sa place au dessin. `onClose` / `closeLabel` : une croix facultative à droite ; `action` : un bouton à droite (le « + » de BibaCal).
 // ============================================================
 import React from "react";
 import { COLORS } from "../constants.js";
@@ -19,15 +20,9 @@ const NODES = [
 ];
 const MOTIFS = {
   pulse: { strokeWidth: 1.6, draw: <path d="M-200 32H18l7-8 8 8h8l6 7 10-32 12 44 8-19h10l7-7 7 7H140" /> },
-  calGrid: {
-    strokeWidth: 1.8,
-    draw: (
-      <>
-        {[0, 1, 2].flatMap((row) => [0, 1, 2, 3, 4].map((col) => <rect key={`${row}${col}`} x={7 + col * 20} y={5 + row * 18} width="14" height="13" rx="3.5" fill={row === 1 && col === 3 ? COLORS.amber : "none"} />))}
-      </>
-    ),
-  },
-  calLine: { strokeWidth: 1.8, draw: <path d="M-200 48H36a5 5 0 0 1-5-5V17a5 5 0 0 1 5-5h38a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5H140M31 23h48M43 7v9M67 7v9M48 35l5 5 10-10" /> },
+  calendar: { strokeWidth: 1.8, draw: <path d="M-200 48H36a5 5 0 0 1-5-5V17a5 5 0 0 1 5-5h38a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5H140M31 23h48M43 7v9M67 7v9M48 35l5 5 10-10" /> },
+  flashA: { strokeWidth: 1.8, draw: <path d="M-200 35H39L63 4 58 25H72L48 56 53 35H39M72 25H140" /> },
+  flashB: { strokeWidth: 1.8, draw: <path d="M-200 52H40l-1-9h-3a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6h40a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H51L40 52H140M59 11L48 26h7l-3 11 12-15h-7z" /> },
   network: {
     strokeWidth: 2,
     draw: (
