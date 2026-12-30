@@ -97,3 +97,19 @@ export function FeatureTitle({ icon, iconSize = 22, motif, small = false, childr
     </div>
   );
 }
+
+// Le rond vert « + » d'un bandeau : le même partout (BibaCal, BibaPulse, BibaPing), choisi par Mehdi le 2026-12-30.
+export function TitlePlusButton({ onClick, label, ...rest }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "42px", height: "42px", flexShrink: 0, padding: 0, borderRadius: "50%", border: "none", background: COLORS.amber, cursor: "pointer" }}
+      {...rest}
+    >
+      <NavIcon name="plus-bold" size={20} color={COLORS.paper} />
+    </button>
+  );
+}

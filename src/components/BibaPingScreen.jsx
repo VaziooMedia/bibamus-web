@@ -22,7 +22,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
-import { FeatureTitle } from "./FeatureTitle.jsx";
+import { FeatureTitle, TitlePlusButton } from "./FeatureTitle.jsx";
 import { PageHeader, BackFooterLink, EntityAvatar } from "./ui.jsx";
 import { loadMyConversations, loadConversationProfiles, setConversationArchived, clearConversation, openDirectConversation } from "../data/messaging.js";
 import { loadBibroCodes } from "../data/profiles.js";
@@ -201,30 +201,7 @@ export function BibaPingScreen({ myUserId, myBibroCode, bibros = [], onBack, onC
         icon="send"
         iconSize={24}
         motif="send"
-        action={
-          <button
-            onClick={() => setChoosingRecipient(true)}
-            title="Nouvelle conversation"
-            aria-label="Nouvelle conversation"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: "42px",
-              height: "42px",
-              borderRadius: "50%",
-              background: COLORS.amber,
-              border: "none",
-              cursor: "pointer",
-              padding: 0,
-              flexShrink: 0,
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={COLORS.paper} strokeWidth="3" strokeLinecap="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
-        }
+        action={<TitlePlusButton onClick={() => setChoosingRecipient(true)} label="Nouvelle conversation" />}
       >
         <span style={{ color: COLORS.ink }}>Biba</span>
         <span style={{ color: COLORS.amber }}>Ping</span>

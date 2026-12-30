@@ -25,7 +25,7 @@ export function SessionHubScreen({ onBack, goToNewSalon, goToJoinSalon, goToBibA
               onClick={onShowTour}
               title="Revoir la visite de BibaGo"
               aria-label="Revoir la visite de BibaGo"
-              style={{ width: "34px", height: "34px", flexShrink: 0, borderRadius: "50%", border: `2px solid ${COLORS.paperAlt}`, background: "none", color: COLORS.amber, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", lineHeight: 1, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
+              style={{ width: "34px", height: "34px", flexShrink: 0, borderRadius: "50%", border: `2px solid ${COLORS.amber}`, background: "none", color: COLORS.amber, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", lineHeight: 1, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
             >
               ?
             </button>

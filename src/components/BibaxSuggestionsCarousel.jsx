@@ -54,7 +54,7 @@ export function BibaxSuggestionsCarousel({ suggestions, onOpen, onAdd, onDismiss
                 }}
                 style={{ position: "absolute", right: "-4px", bottom: "-2px", width: "28px", height: "28px", borderRadius: "50%", background: COLORS.amber, border: `3px solid ${COLORS.surface}`, display: "inline-flex", alignItems: "center", justifyContent: "center", opacity: busyCode === s.bibroCode ? 0.5 : 1, cursor: "pointer", boxSizing: "content-box" }}
               >
-                <NavIcon name="plus" size={16} color={COLORS.paper} />
+                <NavIcon name="plus-bold" size={14} color={COLORS.paper} />
               </span>
             </span>
 

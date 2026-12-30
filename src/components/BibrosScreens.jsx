@@ -265,7 +265,7 @@ function BibaxSuggestionsPanel({ suggestions, busyCode, onOpenProfile, onAdd, on
               aria-label="Ajouter"
               style={{ display: "flex", alignItems: "center", justifyContent: "center", background: COLORS.amber, border: "none", borderRadius: "50%", width: "34px", height: "34px", cursor: "pointer", flexShrink: 0, opacity: busyCode === s.bibroCode ? 0.5 : 1 }}
             >
-              <NavIcon name="plus" size={18} color={COLORS.paper} />
+              <NavIcon name="plus-bold" size={16} color={COLORS.paper} />
             </button>
             <button
               onClick={(e) => {
@@ -436,7 +436,7 @@ export function BibrosListScreen({ myName, profile, checkIns, myBibroCode, bibro
             marginRight: "8px",
           }}
         >
-          +
+          <NavIcon name="plus-bold" size={16} color={COLORS.paper} />
         </button>
         <span
           style={{
@@ -1722,7 +1722,7 @@ export function AddBibroScreen({ onAdd, onLookup, onCancel, myBibroCode, bibros 
                 justifyContent: "center",
               }}
             >
-              +
+              <NavIcon name="plus-bold" size={16} color={COLORS.paper} />
             </button>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>

@@ -2421,7 +2421,7 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
               lineHeight: 1,
             }}
           >
-            +
+            <NavIcon name="plus-bold" size={20} color={COLORS.paper} />
           </button>
         </div>
       </div>

@@ -5,7 +5,7 @@ import { PLACE_INTERACTIONS } from "../placeInteractions.js";
 import { PhotoLightbox } from "./PhotoLightbox.jsx";
 import { PulseInteractionPill } from "./PulseInteractionPill.jsx";
 import { NavIcon, CheersIcon } from "./icons.jsx";
-import { FeatureTitle } from "./FeatureTitle.jsx";
+import { FeatureTitle, TitlePlusButton } from "./FeatureTitle.jsx";
 import { PageHeader, EntityAvatar, ScrollToTopButton } from "./ui.jsx";
 import { loadPulseFeed, attachPulseAuthorLines, togglePulseBix, togglePulseIncoming, toggleSanteReaction, loadPulseReactors, loadPulseComments, postPulseComment, deleteMyPulsePost, previewMyPulseCheckDeletion, deleteMyPulseCheck, loadDrinksByIds, loadVenuesByIds, getSession, pulseClubName } from "../data/sharedDirectories.js";
 import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
@@ -1271,31 +1271,7 @@ export function BibaPulseScreen({
         icon="activity"
         iconSize={24}
         motif="pulse"
-        action={
-          <button
-            onClick={() => setComposing(true)}
-            title="Nouvelle publication"
-            aria-label="Nouvelle publication"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: "42px",
-              height: "42px",
-              borderRadius: "50%",
-              background: COLORS.amber,
-              border: "none",
-              cursor: "pointer",
-              padding: 0,
-              flexShrink: 0,
-            }}
-          >
-            {/* Bouton « + » (publication libre) : rempli en vert fluo (`COLORS.amber`), « + » sombre (`COLORS.paper`), plus gros (32 → 42 px) — Mehdi, 2026-11-19. */}
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={COLORS.paper} strokeWidth="3" strokeLinecap="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
-        }
+        action={<TitlePlusButton onClick={() => setComposing(true)} label="Nouvelle publication" />}
       >
         <span style={{ color: COLORS.ink }}>Biba</span>
         <span style={{ color: COLORS.amber }}>Pulse</span>
