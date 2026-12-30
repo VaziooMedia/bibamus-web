@@ -15,7 +15,7 @@ Décisions de Mehdi le 2026-12-30 :
 
 ## Règles
 
-- **Durée** : 7, 14, 30 jours, ou « Libre » (une date de fin, 366 jours au plus, touchée dans un **calendrier Bibamus** et non dans le sélecteur de l'iPhone : décidé par Mehdi le 2026-12-30). L'heure du rappel garde la roue de l'iPhone. Le jour du démarrage compte.
+- **Durée** : 7, 14, 30 jours, ou « Libre » (une date de fin, 366 jours au plus, touchée dans un calendrier Bibamus et non dans le sélecteur de l'iPhone : décidé par Mehdi le 2026-12-30). L'heure du rappel garde la roue de l'iPhone. Le jour du démarrage compte.
 - **Une seule pause ouverte.** La croix arrête une pause en cours (confirmation) : elle est effacée, les jours cochés restent. Terminée, la croix ou « Nouvelle pause » la range ; elle reste visible au calendrier.
 - **Un verre alcoolisé encodé l'emporte sur la coche** (BibaSolo, BibaRoom, DrinkChecks ; plus de 0,5 % ABV, sans degré connu selon la catégorie). La pause continue. Le verre supprimé, la coche revient.
 - **Un soft ne coche plus la journée tout seul** (l'ancien bloc le faisait).
@@ -27,6 +27,7 @@ Décisions de Mehdi le 2026-12-30 :
 ## Code
 
 - `src/components/BibaCareScreen.jsx` : les trois pages (`bibaCare`, `bibaCarePause`, `bibaCareDays` dans `App.jsx`, un seul composant).
+- Les deux calendriers (Jours sans alcool, « Libre ») sont **celui de BibaCal** (`CalendarPanel` de `DatePicker.jsx`), avec des options en plus : bande de la pause, coche, chope, dernier jour permis (Mehdi, 2026-12-30 : « que ça soit les mêmes, adapté »).
 - `src/data/bibaCare.js` : lecture, écritures et calculs (séries, pause). Au premier accord, reprend les jours de l'ancien bloc gardés sur le téléphone (`bibamus-alcohol-free-days`).
 - `FeaturesBibaCareScreen` (`FeaturesScreens.jsx`) et la ligne « Rappel BibaCare » de `NotificationsScreen.jsx`.
 - `public/firebase-messaging-sw.js` : destination du Push « BibaCare ».
