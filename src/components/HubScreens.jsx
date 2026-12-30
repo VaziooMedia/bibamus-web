@@ -120,26 +120,10 @@ export function RepertoireHubScreen({ onBack, goToDiscover, goToDrinks, goToMana
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 18px 0" }}>
-        <span
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "46px",
-            height: "46px",
-            borderRadius: "50%",
-            background: COLORS.paperAlt,
-            flexShrink: 0,
-          }}
-        >
-          <NavIcon name="map" size={22} color={COLORS.amber} />
-        </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", margin: 0, lineHeight: 1 }}>
-          <span style={{ color: COLORS.ink }}>Bib</span>
-          <span style={{ color: COLORS.amber }}>Atlas</span>
-        </h1>
-      </div>
+      <FeatureTitle icon="map" iconSize={28} motif="atlas">
+        <span style={{ color: COLORS.ink }}>Bib</span>
+        <span style={{ color: COLORS.amber }}>Atlas</span>
+      </FeatureTitle>
 
       <button
         onClick={goToSearch}

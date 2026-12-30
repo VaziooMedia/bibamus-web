@@ -11,6 +11,7 @@
 //   - "send" : la flèche du logo, avec sa trajectoire en pointillés (BibaPing) ;
 //   - "notices" : deux notifications empilées (Notifications ; seul cas où le rond garde une autre icône, la cloche) ;
 //   - "go" : le logo « GO » avec sa flèche et son « + », traversé par la ligne (BibaGo) ;
+//   - "atlas" : le globe du logo, avec son anneau et le repère à bouteille (BibAtlas) ;
 //   - "solo" : une personne avec un « + », comme le logo de BibaSolo.
 // `iconSize` : l'icône du rond (22 px d'habitude, un peu plus pour les points reliés et Play / Pause, dessinés plus larges que hauts).
 // `small` : un titre long, un peu plus petit pour laisser sa place au dessin. `onClose` / `closeLabel` : une croix facultative à droite ; `action` : un bouton à droite (le « + » de BibaCal).
@@ -56,6 +57,7 @@ const MOTIFS = {
   send: { strokeWidth: 1.8, draw: <><path d="M-200 50H22c20 0 32-5 42-17" strokeDasharray="7 6" /><g transform="translate(44 1) scale(2.1)" strokeWidth="0.86"><path d="M21 3L3.5 9.4c-.8.3-.8 1.4 0 1.7l7 2.4 2.4 7c.3.8 1.4.8 1.7 0L21 3zM10.5 13.5L14 10" /></g></> },
   notices: { strokeWidth: 1.8, draw: <><path d="M-200 43H24M88 43H140M44 17H78M44 43H70" /><rect x="24" y="7" width="64" height="20" rx="6" /><rect x="24" y="33" width="64" height="20" rx="6" /><circle cx="34" cy="17" r="3" fill={COLORS.amber} /><circle cx="34" cy="43" r="3" fill={COLORS.amber} /></> },
   go: { strokeWidth: 1.8, draw: <path d="M-200 32H19M48 20a17 17 0 1 0 5 12M89 32a17 17 0 1 1-34 0 17 17 0 0 1 34 0M40 32H79M72 25l7 7-7 7M89 32H140M96 6v12M90 12h12" /> },
+  atlas: { strokeWidth: 1.6, draw: <><circle cx="52" cy="37" r="16" /><path d="M-200 43H22M82 31H140M36 37h32M39 28h26M39 46h26M52 21c5 4 7.5 10 7.5 16s-2.5 12-7.5 16c-5-4-7.5-10-7.5-16s2.5-12 7.5-16zM47 13l-2-6M40 16l-4-5M34 22l-5-3" /><path d="M61.5 23.5c-1-3-6-6-6-12a8.5 8.5 0 0 1 17 0c0 6-8 8-11 12z" /><path d="M63.2 5.5h1.8v3l1.6 2v6h-5v-6l1.6-2z" strokeWidth="1.2" /><path d="M-17-3c-10 2-13 5-13 7 0 5 14 8 30 8s30-3 30-8c0-2-3-5-13-7" transform="translate(52 37) rotate(-12)" /></> },
   network: {
     strokeWidth: 2,
     draw: (
