@@ -300,7 +300,7 @@ function Switch({ on, onClick, label }) {
 function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, onLevel }) {
   const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px" };
   const label = { fontSize: "13.5px", fontWeight: 600, color: COLORS.ink };
-  const sectionMargin = "10px 0 2px";
+  const sectionMargin = "22px 0 10px"; // plus d'air au-dessus d'un titre qu'entre le titre et son contenu : le titre reste groupé avec ce qu'il annonce
   const picker = (which, who) => (
     <div style={row}>
       <span style={{ ...label, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{who}</span>
@@ -343,9 +343,9 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, 
       {cpuLevel && (
         <>
           <SectionTitle margin={sectionMargin}>Niveau</SectionTitle>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", margin: "6px 0 8px" }}>
+          <div data-checkers-pills style={{ display: "grid", gridTemplateColumns: `repeat(${LEVELS.length}, 1fr)`, width: "max-content", maxWidth: "100%", gap: "8px" }}>
             {LEVELS.map((k) => (
-              <Pill key={k} dataKey={`level:${k}`} selected={cpuLevel === k} onClick={() => onLevel(k)}>
+              <Pill key={k} dataKey={`level:${k}`} height={26} selected={cpuLevel === k} onClick={() => onLevel(k)}>
                 {LEVEL_NAMES[k]}
               </Pill>
             ))}
@@ -831,14 +831,14 @@ function CheckersMenu({ onBack, onLocal, onCpu }) {
 }
 
 // Un petit choix en forme de pastille (niveau, camp) : anneau discret, anneau et texte ambre quand il est choisi.
-function Pill({ selected, onClick, dataKey, children }) {
+function Pill({ selected, onClick, dataKey, children, height = 32 }) {
   return (
     <button
       type="button"
       data-checkers-pill={dataKey}
       aria-pressed={selected}
       onClick={onClick}
-      style={{ display: "flex", alignItems: "center", gap: "8px", height: "32px", boxSizing: "border-box", padding: "0 14px", borderRadius: "999px", border: "none", background: NAVY, boxShadow: selected ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`, color: selected ? COLORS.amber : COLORS.inkSoft, fontSize: "13px", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+      style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", height: `${height}px`, boxSizing: "border-box", padding: "0 14px", borderRadius: "999px", border: "none", background: NAVY, boxShadow: selected ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`, color: selected ? COLORS.amber : COLORS.inkSoft, fontSize: "13px", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
     >
       {children}
     </button>
