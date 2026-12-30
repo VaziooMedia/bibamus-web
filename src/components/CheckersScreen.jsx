@@ -830,10 +830,10 @@ function CheckersMenu({ onBack, onLocal, onCpu }) {
   );
 }
 
-// Une rangée de pastilles de même largeur (celle de la plus large), alignées à gauche. Avec `stack`, elles passent l'une sous l'autre quand l'écran est trop étroit pour les mettre côte à côte (la règle est dans le style de l'écran de réglage).
-function PillGroup({ count, stack, children }) {
+// Une rangée de pastilles de même largeur (celle de la plus large), alignées à gauche.
+function PillGroup({ count, children }) {
   return (
-    <div data-checkers-pills data-pills-stack={stack ? "" : undefined} style={{ display: "grid", gridTemplateColumns: `repeat(${count}, 1fr)`, width: "max-content", maxWidth: "100%", gap: "8px" }}>
+    <div data-checkers-pills style={{ display: "grid", gridTemplateColumns: `repeat(${count}, 1fr)`, width: "max-content", maxWidth: "100%", gap: "8px" }}>
       {children}
     </div>
   );
@@ -862,8 +862,7 @@ function CheckersSetup({ onBack, onPlay }) {
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1, overflowX: "clip" }}>
       <PageHeader onBack={onBack} />
       <GameTitle />
-      <div data-checkers-setup style={{ width: "100%", maxWidth: "420px", margin: "0 auto", containerType: "inline-size", containerName: "ckSetup" }}>
-        <style>{`@container ckSetup (max-width: 329px) { [data-pills-stack] { grid-template-columns: 1fr !important; } }`}</style>
+      <div data-checkers-setup style={{ width: "100%", maxWidth: "420px", margin: "0 auto" }}>
         <SectionTitle margin="0 0 10px">Niveau</SectionTitle>
         <PillGroup count={LEVELS.length}>
           {LEVELS.map((k) => (
@@ -872,16 +871,16 @@ function CheckersSetup({ onBack, onPlay }) {
             </Pill>
           ))}
         </PillGroup>
-        <SectionTitle margin="22px 0 10px">Camp</SectionTitle>
-        <PillGroup count={2} stack>
+        <SectionTitle margin="22px 0 10px">Qui commence ?</SectionTitle>
+        <PillGroup count={2}>
           <Pill dataKey="side:first" selected={setup.side === WHITE} onClick={() => setSetup((v) => ({ ...v, side: WHITE }))}>
             <Piece color={settings.first} king={false} size={16} />
-            Tu commences
+            Moi
           </Pill>
           <Pill dataKey="side:second" selected={setup.side === BLACK} onClick={() => setSetup((v) => ({ ...v, side: BLACK }))}>
             <Piece color={settings.second} king={false} size={16} />
             <span>
-              <BibAI /> commence
+              <BibAI />
             </span>
           </Pill>
         </PillGroup>
