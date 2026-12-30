@@ -9,6 +9,7 @@ import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { LOGO_B, LOGO_BOTTLE, LOGO_RAYS } from "./BibamusLogo.jsx";
 import { flipCoin, halfTurnsFor, COIN_LABELS, coinLayout } from "../coinFlip.js";
 import { usePlayGameName } from "../data/playGames.js";
+import { useResultHistory, HistoryToggle, HistorySheet } from "./ResultHistory.jsx";
 
 const NAVY = "#0D1B2A";
 const NAVY_LIGHT = "#16304A";
@@ -74,6 +75,7 @@ export function CoinFlipScreen({ onBack }) {
   const [phase, setPhase] = useState("idle"); // idle | flying | landed
   const [result, setResult] = useState(null);
   const [count, setCount] = useState(0);
+  const hist = useResultHistory("coin", "ce jeu"); // les derniers lancers, gardés sur l'appareil
   const zoneRef = useRef(null);
   const [geo, setGeo] = useState(() => coinLayout(350, 560));
 
@@ -102,10 +104,11 @@ export function CoinFlipScreen({ onBack }) {
     setResult(side);
     setPhase("landed");
     setCount((c) => c + 1);
+    hist.add(COIN_LABELS[side]); // le lancer entre dans l'historique : « Pile » ou « Face »
   };
 
   const flip = () => {
-    if (flyingRef.current) return;
+    if (flyingRef.current || hist.open) return; // pas de lancer en l'air, ni tant que l'historique recouvre la pièce
     flyingRef.current = true;
     const side = flipCoin();
     const from = (rotRef.current / 180) % 2 === 0 ? "face" : "pile";
@@ -192,8 +195,8 @@ export function CoinFlipScreen({ onBack }) {
         <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
       </div>
 
-      <div ref={zoneRef} data-coin-zone style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", minHeight: "380px", position: "relative" }}>
-        <div data-coin-holder style={{ position: "relative", width: SIZE, height: SIZE, flexShrink: 0 }}>
+      <div ref={zoneRef} data-coin-zone data-play-area style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", minHeight: "380px", position: "relative" }}>
+        <div data-coin-holder style={{ position: "relative", width: SIZE, height: SIZE, flexShrink: 0, visibility: hist.open ? "hidden" : "visible" }}>
           <div
             role="button"
             tabIndex={0}
@@ -271,6 +274,13 @@ export function CoinFlipScreen({ onBack }) {
           >
             {result ? COIN_LABELS[result] : ""}
           </div>
+        </div>
+        {hist.open && <HistorySheet history={hist.history} onClear={hist.clear} bottom={76} />}
+        {/* L'icône horloge : posée sur le bas de la zone, à la place exacte de celle des autres jeux (la pièce n'a pas de bouton son, elle est donc tout à droite) ; la zone et la taille de la pièce ne changent pas. */}
+        <div data-controls-row style={{ position: "absolute", left: 0, right: 0, bottom: 0, margin: "0 auto", width: "100%", maxWidth: "400px", display: "flex", justifyContent: "flex-end", alignItems: "center", zIndex: 3, pointerEvents: "none" }}>
+          <span style={{ display: "flex", pointerEvents: "auto" }}>
+            <HistoryToggle open={hist.open} onClick={hist.toggle} />
+          </span>
         </div>
       </div>
       <style>{`@keyframes coinResultIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }`}</style>
