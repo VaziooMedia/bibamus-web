@@ -551,11 +551,11 @@ Réponse de Mehdi (2026-12-30, 09:33 et 10:01) : « 1 - oui » à l'extension de
 - **Gardé sur l'appareil** avec les autres historiques (`bibamus.playHistory.v1`) : **la liste de The Lucky Spin est séparée des autres** (vider l'une ne touche pas les autres).
 - **Fichiers** : `src/components/SpinWheelScreen.jsx` seul (le texte du tirage, la feuille, l'icône) ; `src/playHistory.js` et `src/components/ResultHistory.jsx` ne changent pas. **Aucun changement du tirage, de l'animation ni du pointeur** ; ni de la Gestion, ni de la base : aucun script SQL.
 
-#### Choix de Claude, à valider par Mehdi
+#### Choix de Claude (réponse de Mehdi à 10:15 : « 1 - oui », « 2 - oui », « 3 - oui »)
 
-- (sh1) **[à valider]** **L'icône est posée sur le bas de la zone de la roue, tout à droite**, au-dessus des deux pointeurs (la rangée du bas est pleine). Les autres choix : l'insérer dans la rangée du bas (trop large à 360 px, il faudrait réorganiser la rangée) ou la mettre à droite du titre.
-- (sh2) **[à valider]** **Le texte d'une ligne : « Joueur 3 sur 8 »**, avec **1 = celui qui tient le téléphone** (la portion du bas), puis dans le sens des aiguilles d'une montre. **Ce numéro n'est écrit nulle part ailleurs** (dj5 : pas de numéros dans les portions, inchangé) : il faut donc connaître la règle. L'autre choix : « Portion 3 sur 8 ».
-- (sh3) **[à valider]** **Sans portions, rien n'est gardé** (le pointeur ne désigne personne en particulier, il n'y a rien à retenir). Les autres choix : garder une ligne « Sans portions », ou ne rien changer au comportement actuel de l'écran.
+- (sh1) **[validé : « 1 - oui »]** **L'icône est posée sur le bas de la zone de la roue, tout à droite**, au-dessus des deux pointeurs (la rangée du bas est pleine). Les autres choix : l'insérer dans la rangée du bas (trop large à 360 px, il faudrait réorganiser la rangée) ou la mettre à droite du titre.
+- (sh2) **[validé : « 2 - oui »]** **Le texte d'une ligne : « Joueur 3 sur 8 »**, avec **1 = celui qui tient le téléphone** (la portion du bas), puis dans le sens des aiguilles d'une montre. **Ce numéro n'est écrit nulle part ailleurs** (dj5 : pas de numéros dans les portions, inchangé) : il faut donc connaître la règle. L'autre choix : « Portion 3 sur 8 ».
+- (sh3) **[validé : « 3 - oui »]** **Sans portions, rien n'est gardé** (le pointeur ne désigne personne en particulier, il n'y a rien à retenir). Les autres choix : garder une ligne « Sans portions », ou ne rien changer au comportement actuel de l'écran.
 - (sh4) **[non discuté, laissé tel quel]** **Une seule liste** pour tous les tirages, quel que soit le nombre de joueurs ou le pointeur ; **la roue est masquée sous la feuille** (`visibility: hidden`, comme la pièce) pour qu'aucun morceau du cercle ne dépasse sous la feuille ; le reste comme sur la roue de fortune (30 tirages, gardés sur le téléphone, vidage confirmé).
 
 #### Simulation (2026-12-30, 10:01 à 10:10)
