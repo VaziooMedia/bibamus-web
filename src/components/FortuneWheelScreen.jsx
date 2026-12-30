@@ -3,13 +3,13 @@
 // plateforme de gestion (Fonctionnalités → BibaPlay → Roulettes, table `play_wheels`) ; ici la personne choisit une roulette dans la liste, puis touche la roue pour la lancer.
 // La tranche gagnante est tirée au hasard avant l'animation (voir fortuneWheel.js), la roue tourne 6 secondes et s'arrête sous le pointeur ; le texte gagnant s'écrit sous la roue.
 // Retour : depuis la roue on revient à la liste des roulettes, depuis la liste à la liste des jeux.
-// Choix des tranches : une icône (œil barré, rangée du bas) permet de retirer des tranches de la roue (par exemple une tranche déjà sortie). Icône activée : la roue est entière, on touche une tranche pour la griser (on la retouche pour la reprendre) et la roue ne tourne pas ;
+// Choix des tranches : une icône (une main qui touche, rangée du bas) permet de retirer des tranches de la roue (par exemple une tranche déjà sortie). Icône activée : la roue est entière, on touche une tranche pour la griser (on la retouche pour la reprendre) et la roue ne tourne pas ;
 // icône désactivée : les tranches grisées ont disparu de la roue, qui ne tourne plus que sur les autres (il en reste 2 au moins). Rien n'est enregistré : en quittant la roulette, toutes les tranches reviennent.
 // Une petite main qui « touche » la roue (TapHint) montre, en entrant dans le choix, qu'on peut toucher les tranches ; elle disparaît dès qu'on en touche une.
 // ============================================================
 import React, { useRef, useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
-import { NavIcon } from "./icons.jsx";
+import { NavIcon, HAND_POINTER_PATH } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { usePlayGameName } from "../data/playGames.js";
 import { usePlayWheels } from "../data/playWheels.js";
@@ -104,7 +104,7 @@ function TitleRow({ title }) {
 
 // La petite main qui montre qu'on peut toucher les tranches : une main qui appuie, avec un rond vert qui s'élargit sous le bout du doigt.
 // Elle est posée sur la roue (en bas, le bout du doigt sur une tranche, le reste de la main hors des textes) et ne capte aucun toucher. Le dessin est tracé deux fois : un trait sombre épais dessous, un trait clair dessus, pour rester lisible sur toutes les tranches.
-const HAND_PATH = "M9.5 13V4.2a1.6 1.6 0 0 1 3.2 0V10.5 M12.7 10.2a1.5 1.5 0 0 1 3 0 M15.7 10.8a1.5 1.5 0 0 1 3 0 M18.7 11.8a1.5 1.5 0 0 1 3 0V16a6.5 6.5 0 0 1-6.5 6.5h-1.6c-2.4 0-4-.8-5.4-2.2l-3.4-3.5a1.7 1.7 0 0 1 2.4-2.4L9.5 15.6";
+const HAND_PATH = HAND_POINTER_PATH; // le même dessin que l'icône du bouton (NavIcon « hand-pointer »)
 const HAND_SIZE = 44; // en pixels
 const HAND_TIP = [11.1 / 24, 3.2 / 24]; // le bout du doigt, dans le dessin (part de la largeur et de la hauteur)
 function TapHint() {
@@ -294,7 +294,7 @@ function WheelPlay({ wheel }) {
         {hist.open && <HistorySheet history={hist.history} onClear={hist.clear} />}
       </div>
 
-      {/* La rangée du bas, à droite : le choix des tranches (œil barré ; activé : anneau doré), l'historique (horloge), puis le bouton du son, à la même place et de la même façon que sur l'écran des dés (activé : anneau doré ; coupé : barré). */}
+      {/* La rangée du bas, à droite : le choix des tranches (la main ; activé : anneau doré), l'historique (horloge), puis le bouton du son, à la même place et de la même façon que sur l'écran des dés (activé : anneau doré ; coupé : barré). */}
       <div data-controls-row style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", width: "100%", maxWidth: "400px", marginTop: "28px" }}>
         {canChoose && (
           <button
@@ -321,7 +321,7 @@ function WheelPlay({ wheel }) {
               flexShrink: 0,
             }}
           >
-            <NavIcon name="eye-off" size={22} color={editing ? COLORS.amber : COLORS.inkSoft} />
+            <NavIcon name="hand-pointer" size={22} color={editing ? COLORS.amber : COLORS.inkSoft} />
           </button>
         )}
         <HistoryToggle open={hist.open} onClick={hist.toggle} />
