@@ -11,6 +11,7 @@ import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { diceLayout } from "../dice.js";
 import { MIN_COUNT, MAX_COUNT, DEFAULT_COUNT, DRAW_TICK_MS, drawNumbers, orderNumbers, drawPlan, effectiveCount, setBound, rangeSize, randomInt } from "../numberDraw.js";
 import { usePlayGameName } from "../data/playGames.js";
+import { useResultHistory, HistoryToggle, HistorySheet } from "./ResultHistory.jsx";
 
 const NAVY = "#0D1B2A";
 const MAX_BALL = 190; // le diamètre d'une boule seule, en px
@@ -126,6 +127,7 @@ export function NumberDrawScreen({ onBack }) {
   const [drawId, setDrawId] = useState(0);
   const [anim, setAnim] = useState({ t: 0, vals: [] });
   const [box, setBox] = useState({ w: 350, h: 300 });
+  const hist = useResultHistory("numbers", "ce jeu"); // les derniers tirages, gardés sur l'appareil
 
   const n = effectiveCount(count, range.min, range.max);
   const size = rangeSize(range.min, range.max);
@@ -191,26 +193,28 @@ export function NumberDrawScreen({ onBack }) {
     [which === "min" ? "data-range-min" : "data-range-max"]: "",
   });
 
-  const land = () => {
+  const land = (text) => {
     busyRef.current = false;
     clearInterval(tickRef.current);
     setPhase("landed");
+    hist.add(text); // le tirage entre dans l'historique, tel qu'il est montré : « 12, 47, 83 »
   };
 
   const draw = () => {
-    if (busyRef.current) return;
+    if (busyRef.current || hist.open) return; // pas de tirage en cours, ni tant que l'historique recouvre les boules
     if (document.activeElement && document.activeElement.tagName === "INPUT") {
       document.activeElement.blur(); // la case est validée d'abord ; le tirage se fait au toucher suivant
       return;
     }
     busyRef.current = true;
     const result = drawNumbers(range.min, range.max, n);
+    const text = orderNumbers(result, ascending).join(", "); // l'ordre des boules à cet instant (le bouton d'ordre est éteint pendant le tirage)
     setDrawn(result);
     setDrawId((i) => i + 1);
     setPhase("drawing");
     if (reducedMotion()) {
       setAnim({ t: 0, vals: [] });
-      timerRef.current = setTimeout(land, 250);
+      timerRef.current = setTimeout(() => land(text), 250);
       return;
     }
     const plan = drawPlan(result.length);
@@ -222,7 +226,7 @@ export function NumberDrawScreen({ onBack }) {
     tickRef.current = setInterval(() => {
       const t = performance.now() - t0;
       if (t >= plan.end) {
-        land();
+        land(text);
         return;
       }
       setAnim({ t, vals: randomVals() });
@@ -275,44 +279,47 @@ export function NumberDrawScreen({ onBack }) {
           <input {...boundProps("max")} />
         </div>
 
-        <div
-          ref={areaRef}
-          role="button"
-          tabIndex={0}
-          onClick={draw}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              draw();
-            }
-          }}
-          aria-label="Tirer les numéros"
-          data-draw-area
-          data-phase={phase}
-          data-count={n}
-          data-values={phase === "landed" && shown ? shown.join(",") : ""}
-          style={{
-            position: "relative",
-            flex: 1,
-            minHeight: 0,
-            width: "100%",
-            cursor: drawing ? "default" : "pointer",
-            WebkitTapHighlightColor: "transparent",
-            touchAction: "manipulation",
-          }}
-        >
-          <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "10px 0" }}>
-            <div data-ball-grid style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: `${lay.gap}px` }}>
-              {rows}
-            </div>
-          </div>
-          <span
-            role="status"
-            aria-live="polite"
-            style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}
+        <div data-play-area style={{ position: "relative", flex: 1, minHeight: 0, width: "100%", display: "flex", flexDirection: "column" }}>
+          <div
+            ref={areaRef}
+            role="button"
+            tabIndex={0}
+            onClick={draw}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                draw();
+              }
+            }}
+            aria-label="Tirer les numéros"
+            data-draw-area
+            data-phase={phase}
+            data-count={n}
+            data-values={phase === "landed" && shown ? shown.join(",") : ""}
+            style={{
+              position: "relative",
+              flex: 1,
+              minHeight: 0,
+              width: "100%",
+              cursor: drawing ? "default" : "pointer",
+              WebkitTapHighlightColor: "transparent",
+              touchAction: "manipulation",
+            }}
           >
-            {phase === "landed" && shown ? `Numéros tirés : ${shown.join(", ")}` : ""}
-          </span>
+            <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "10px 0" }}>
+              <div data-ball-grid style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: `${lay.gap}px` }}>
+                {rows}
+              </div>
+            </div>
+            <span
+              role="status"
+              aria-live="polite"
+              style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}
+            >
+              {phase === "landed" && shown ? `Numéros tirés : ${shown.join(", ")}` : ""}
+            </span>
+          </div>
+          {hist.open && <HistorySheet history={hist.history} onClear={hist.clear} top={10} />}
         </div>
 
         <div data-controls-row style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", maxWidth: "400px", marginTop: "28px" }}>
@@ -328,31 +335,34 @@ export function NumberDrawScreen({ onBack }) {
             </button>
           </div>
 
-          <button
-            type="button"
-            data-sort-toggle
-            aria-label={ascending ? "Ordre croissant" : "Ordre du tirage"}
-            aria-pressed={ascending}
-            disabled={drawing}
-            onClick={() => setAscending((a) => !a)}
-            style={{
-              position: "relative",
-              width: "48px",
-              height: "48px",
-              borderRadius: "50%",
-              border: "none",
-              padding: 0,
-              background: NAVY,
-              boxShadow: ascending ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: drawing ? "default" : "pointer",
-              opacity: drawing ? 0.5 : 1,
-            }}
-          >
-            <NavIcon name="sort" size={22} color={ascending ? COLORS.amber : COLORS.inkSoft} />
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <HistoryToggle open={hist.open} onClick={hist.toggle} />
+            <button
+              type="button"
+              data-sort-toggle
+              aria-label={ascending ? "Ordre croissant" : "Ordre du tirage"}
+              aria-pressed={ascending}
+              disabled={drawing}
+              onClick={() => setAscending((a) => !a)}
+              style={{
+                position: "relative",
+                width: "48px",
+                height: "48px",
+                borderRadius: "50%",
+                border: "none",
+                padding: 0,
+                background: NAVY,
+                boxShadow: ascending ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: drawing ? "default" : "pointer",
+                opacity: drawing ? 0.5 : 1,
+              }}
+            >
+              <NavIcon name="sort" size={22} color={ascending ? COLORS.amber : COLORS.inkSoft} />
+            </button>
+          </div>
         </div>
       </div>
       <style>{`@keyframes ballPop { 0% { transform: scale(1); } 40% { transform: scale(1.14); } 100% { transform: scale(1); } }`}</style>
