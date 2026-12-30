@@ -35,8 +35,8 @@ const NAVY = "#0D1B2A";
 const STORAGE_KEY = "bibamus.checkers.v1"; // la partie en cours
 const SETTINGS_KEY = "bibamus.checkers.settings.v1"; // les réglages (restent d'une partie à l'autre)
 
-// Le premier joueur (il commence, ses pièces montent depuis le bas du damier) est le camp WHITE du moteur, le second est BLACK ; leur couleur de pièces se choisit dans les réglages.
-// Le nom d'un camp est celui de sa couleur (« Blancs », « Noirs », « Verts », « Roses »).
+// Le joueur 1 (il commence, ses pièces montent depuis le bas du damier) est le camp WHITE du moteur, le joueur 2 est BLACK ; la couleur de leurs pièces se choisit dans les réglages.
+// Le nom d'un joueur est « Joueur 1 » ou « Joueur 2 » ; quand le jeu en ligne existera, la propriété `players` de l'écran portera leur vrai nom. Le nom d'une couleur ne sert qu'aux libellés d'accessibilité.
 const PIECE_COLORS = {
   ivory: { name: "Blancs", fill: "radial-gradient(circle at 38% 32%, #FFFFFF 0%, #F2F2E8 55%, #CFCFC2 100%)", rim: "#9AA0A8", edge: "#E7E7DC", crown: COLORS.amber },
   navy: { name: "Noirs", fill: "radial-gradient(circle at 38% 32%, #2A3C52 0%, #0A121C 62%, #05090F 100%)", rim: "#5C6F88", edge: "#1B2A3C", crown: COLORS.amber },
@@ -63,11 +63,11 @@ function loadSettings() {
 }
 
 const REASONS = {
-  blocked: (winner, name) => `Les ${name(-winner)} ne peuvent plus jouer`,
+  blocked: (winner, name) => `${name(-winner)} ne peut plus jouer`,
   agreement: () => "Les joueurs sont d'accord",
   repetition: () => "Même position trois fois",
   kings: () => "25 coups de dames sans prise",
-  resign: (winner, name) => `Les ${name(-winner)} abandonnent`,
+  resign: (winner, name) => `${name(-winner)} abandonne`,
 };
 
 // ---------------------------------------------------------------- La partie, rejouée depuis la liste des coups (cases d'arrivée de chaque coup)
@@ -183,7 +183,7 @@ function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hi
 }
 
 // La bande d'un camp (au-dessus ou en dessous du damier) : un petit pion, son nom, son nombre de pièces ; en vert quand c'est son tour.
-function SideStrip({ side, color, count, turn, over }) {
+function SideStrip({ side, color, name, count, turn, over }) {
   const active = turn === side && !over;
   return (
     <div
@@ -192,9 +192,9 @@ function SideStrip({ side, color, count, turn, over }) {
       style={{ display: "flex", alignItems: "center", gap: "8px", height: "30px", color: active ? COLORS.amber : COLORS.inkSoft, fontSize: "14px", fontWeight: 700, fontFamily: "'Urbanist', sans-serif" }}
     >
       <Piece color={color} king={false} size={20} />
-      <span>{PIECE_COLORS[color].name}</span>
-      <span style={{ fontWeight: 600, opacity: 0.8 }}>{count}</span>
-      {active && <span aria-hidden="true" style={{ width: 0, height: 0, borderTop: "5px solid transparent", borderBottom: "5px solid transparent", borderLeft: `7px solid ${COLORS.amber}` }} />}
+      <span data-side-name style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+      <span style={{ fontWeight: 600, opacity: 0.8, flexShrink: 0 }}>{count}</span>
+      {active && <span aria-hidden="true" style={{ width: 0, height: 0, borderTop: "5px solid transparent", borderBottom: "5px solid transparent", borderLeft: `7px solid ${COLORS.amber}`, flexShrink: 0 }} />}
     </div>
   );
 }
@@ -216,14 +216,14 @@ function Switch({ on, onClick, label }) {
 }
 
 // La feuille « Réglages » : posée en bas de l'écran (le damier reste visible au-dessus : on voit les couleurs changer).
-function SettingsSheet({ settings, onColor, onToggle, onClose }) {
+function SettingsSheet({ settings, names, onColor, onToggle, onClose }) {
   const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px" };
   const label = { fontSize: "13.5px", fontWeight: 600, color: COLORS.ink };
   const section = { fontSize: "11.5px", fontWeight: 700, color: COLORS.inkSoft, letterSpacing: "0.04em", textTransform: "uppercase", margin: "10px 0 2px" };
   const picker = (which, who) => (
     <div style={row}>
-      <span style={label}>{who}</span>
-      <div style={{ display: "flex", gap: "12px" }}>
+      <span style={{ ...label, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{who}</span>
+      <div style={{ display: "flex", gap: "12px", flexShrink: 0 }}>
         {COLOR_KEYS.map((k) => {
           const selected = settings[which] === k;
           return (
@@ -260,8 +260,8 @@ function SettingsSheet({ settings, onColor, onToggle, onClose }) {
         </button>
       </div>
       <div style={section}>Pièces</div>
-      {picker("first", "Premier joueur")}
-      {picker("second", "Deuxième joueur")}
+      {picker("first", names.first)}
+      {picker("second", names.second)}
       <div style={section}>Nulle automatique</div>
       <div style={row}>
         <span style={label}>Même position trois fois</span>
@@ -277,7 +277,7 @@ function SettingsSheet({ settings, onColor, onToggle, onClose }) {
 
 // ---------------------------------------------------------------- L'écran
 
-export function CheckersScreen({ onBack }) {
+export function CheckersScreen({ onBack, players }) {
   const gameTitle = usePlayGameName("checkers"); // le nom réglé depuis la Gestion (Fonctionnalités → BibaPlay), sinon « The Checkers Game »
   const saved = useMemo(loadSaved, []);
   const [moves, setMoves] = useState(saved ? saved.moves : []);
@@ -296,7 +296,9 @@ export function CheckersScreen({ onBack }) {
   const legal = useMemo(() => (over ? [] : legalMoves(game.board, game.turn)), [game, over]);
   const mustCapture = legal.length > 0 && legal[0].captured.length > 0;
   const colorOf = { [WHITE]: settings.first, [BLACK]: settings.second };
-  const nameOf = (side) => PIECE_COLORS[colorOf[side]].name;
+  // Le nom de chaque joueur : « Joueur 1 » et « Joueur 2 » (sur un même téléphone) ; `players` ({ first, second }) y mettra leur vrai nom quand le jeu en ligne existera.
+  const names = { first: (players && players.first) || "Joueur 1", second: (players && players.second) || "Joueur 2" };
+  const nameOf = (side) => (side === WHITE ? names.first : names.second);
 
   // La partie reste sur l'appareil : on la retrouve en revenant sur l'écran. Les réglages aussi, à part.
   useEffect(() => {
@@ -372,7 +374,7 @@ export function CheckersScreen({ onBack }) {
     const ok =
       reason === "agreement"
         ? await askConfirm({ title: "Partie nulle ?", message: "Les deux joueurs sont d'accord pour arrêter la partie sans gagnant.", confirmLabel: "Nulle" })
-        : await askConfirm({ title: `Les ${nameOf(game.turn)} abandonnent ?`, message: `Les ${nameOf(-game.turn)} gagnent la partie.`, confirmLabel: "Abandonner", danger: true });
+        : await askConfirm({ title: `${nameOf(game.turn)} abandonne ?`, message: `${nameOf(-game.turn)} gagne la partie.`, confirmLabel: "Abandonner", danger: true });
     if (!ok) return;
     setSel([]);
     say("");
@@ -420,7 +422,7 @@ export function CheckersScreen({ onBack }) {
   const counts = { [WHITE]: countPieces(game.board, WHITE).total, [BLACK]: countPieces(game.board, BLACK).total };
   const topSide = flipped ? WHITE : BLACK;
   const bottomSide = -topSide;
-  const resultTitle = result ? (result.winner === 0 ? "Partie nulle" : `Les ${nameOf(result.winner)} gagnent`) : "";
+  const resultTitle = result ? (result.winner === 0 ? "Partie nulle" : `${nameOf(result.winner)} gagne`) : "";
   const resultReason = result ? REASONS[result.reason](result.winner, nameOf) : "";
 
   const squares = [];
@@ -454,7 +456,7 @@ export function CheckersScreen({ onBack }) {
       </div>
 
       <div style={{ width: "100%", maxWidth: "420px", margin: "0 auto", display: "flex", flexDirection: "column" }}>
-        <SideStrip side={topSide} color={colorOf[topSide]} count={counts[topSide]} turn={game.turn} over={over} />
+        <SideStrip side={topSide} color={colorOf[topSide]} name={nameOf(topSide)} count={counts[topSide]} turn={game.turn} over={over} />
         <div data-checkers-board data-flipped={flipped ? "1" : "0"} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", background: BOARD_LIGHT, borderRadius: "6px", overflow: "hidden", boxShadow: `0 0 0 2px ${COLORS.paperAlt}`, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none" }}>
           {squares}
           {shown.map(({ id, sq, value }) => {
@@ -489,7 +491,7 @@ export function CheckersScreen({ onBack }) {
             );
           })}
         </div>
-        <SideStrip side={bottomSide} color={colorOf[bottomSide]} count={counts[bottomSide]} turn={game.turn} over={over} />
+        <SideStrip side={bottomSide} color={colorOf[bottomSide]} name={nameOf(bottomSide)} count={counts[bottomSide]} turn={game.turn} over={over} />
 
         {/* La ligne d'information : une remarque courte, ou le résultat. Sa place est réservée pour que le damier ne bouge pas. */}
         <div data-checkers-info style={{ minHeight: "58px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", marginTop: "4px" }}>
@@ -513,11 +515,11 @@ export function CheckersScreen({ onBack }) {
             <RoundButton dataKey="draw" icon="peace" label="Nulle" title="Proposer la nulle" onClick={() => finishBy("agreement")} />
           )}
           <RoundButton dataKey="resign" icon="x" label="Abandon" title="Abandonner" onClick={() => finishBy("resign")} hidden={over} />
-          <RoundButton dataKey="settings" icon="settings" label="Réglages" onClick={() => setSettingsOpen(true)} active={settingsOpen} />
+          <RoundButton dataKey="settings" icon="sliders" label="Réglages" onClick={() => setSettingsOpen(true)} active={settingsOpen} />
         </div>
       </div>
 
-      {settingsOpen && <SettingsSheet settings={settings} onColor={pickColor} onToggle={toggleRule} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsSheet settings={settings} names={names} onColor={pickColor} onToggle={toggleRule} onClose={() => setSettingsOpen(false)} />}
 
       <PageFooterNav onBack={onBack} />
     </div>
