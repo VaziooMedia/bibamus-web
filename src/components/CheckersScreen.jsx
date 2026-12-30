@@ -796,7 +796,7 @@ function Pill({ selected, onClick, dataKey, children }) {
 function CheckersSetup({ onBack, onPlay }) {
   const [setup, setSetup] = useState(loadCpuSetup);
   const settings = useMemo(loadSettings, []); // la couleur des pièces des deux camps (elle se règle pendant la partie)
-  const section = { display: "flex", alignItems: "center", gap: "6px", fontSize: "11.5px", fontWeight: 700, color: COLORS.inkSoft, letterSpacing: "0.04em", textTransform: "uppercase", margin: "0 0 10px" };
+  const section = { display: "flex", alignItems: "center", gap: "6px", fontSize: "11.5px", fontWeight: 700, color: COLORS.ink, letterSpacing: "0.04em", textTransform: "uppercase", margin: "0 0 10px" };
   const triangle = (
     <span aria-hidden="true" data-checkers-triangle style={{ display: "flex", transform: "scaleX(-1)" }}>
       <NavIcon name="back-triangle" size={14} color={COLORS.amber} />
