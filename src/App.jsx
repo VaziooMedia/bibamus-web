@@ -50,6 +50,7 @@ import { SpinWheelScreen } from "./components/SpinWheelScreen.jsx";
 import { DiceRollScreen } from "./components/DiceRollScreen.jsx";
 import { NumberDrawScreen } from "./components/NumberDrawScreen.jsx";
 import { FortuneWheelScreen } from "./components/FortuneWheelScreen.jsx";
+import { CheckersScreen } from "./components/CheckersScreen.jsx";
 import { BibaRoundScreen } from "./components/BibaRoundScreen.jsx";
 import { PredictHubScreen, PredictGameScreen, ANSWER_DURATION_SECONDS } from "./components/PredictScreens.jsx";
 import { MenuSetupScreen } from "./components/MenuSetupScreen.jsx";
@@ -65,6 +66,7 @@ import { BibaClubsListScreen } from "./components/BibaClubsListScreen.jsx";
 import { BibaCalScreen } from "./components/BibaCalScreen.jsx";
 import { setBibaCalDefaultRadius, setBibaCalDefaultView, loadPrivateEventGuests, setPrivateEventRoom } from "./data/bibaCal.js";
 import { BibaFlashScreen } from "./components/BibaFlashScreen.jsx";
+import { BibaCareScreen } from "./components/BibaCareScreen.jsx";
 import { CreateClubScreen } from "./components/CreateClubScreen.jsx";
 import { ClubDetailScreen } from "./components/ClubDetailScreen.jsx";
 import { MyPhotosScreen } from "./components/MyPhotosScreen.jsx";
@@ -74,7 +76,7 @@ import { MyProductsHubScreen, MyProductsListScreen } from "./components/MyProduc
 import { MyDrinkChecksScreen } from "./components/MyDrinkChecksScreen.jsx";
 import { AccountScreen, FieldEditScreen, GenderEditScreen, EmailViewScreen, UsernameEditScreen, PhoneEditScreen, LocationEditScreen, PhotoEditScreen, DeactivateAccountScreen, SettingsComingSoonScreen, PublicProfileScreen, SocialLinkEditScreen } from "./components/AccountScreen.jsx";
 import { consumePushDestination, parsePrivateEventPush, findPrivateEventIdForPush } from "./data/pushDestination.js";
-import { FeaturesScreen, FeaturesClubsScreen, FeaturesBibaCalScreen, FeaturesBibaFlashScreen } from "./components/FeaturesScreens.jsx";
+import { FeaturesScreen, FeaturesClubsScreen, FeaturesBibaCalScreen, FeaturesBibaFlashScreen, FeaturesBibaCareScreen } from "./components/FeaturesScreens.jsx";
 import { SecurityScreen, PasswordChangeScreen, EmailVerifyScreen, ResetSessionsScreen, DataExportScreen, BlockedUsersScreen, PermissionsScreen, MyStatsPrivacyScreen, StoryTagsPrivacyScreen } from "./components/SecurityScreen.jsx";
 import { NotificationsScreen } from "./components/NotificationsScreen.jsx";
 import { PreferencesScreen, StorySettingsScreen, ChoiceScreen, VolumeWeightScreen } from "./components/PreferencesScreen.jsx";
@@ -221,6 +223,11 @@ const MIN_SPLASH_MS = 2000;
 const OPEN_NOTIFICATIONS_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "notifications";
 // Même chose pour un Push « BibaFlash » (une nouvelle anecdote) : le service worker ouvre /?ouvrir=flash, et l'app arrive directement sur l'écran BibaFlash.
 const OPEN_BIBAFLASH_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "flash";
+// Et pour le rappel du soir « BibaCare » : /?ouvrir=care, la page de la Pause alcool.
+const OPEN_BIBACARE_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "care";
+// Les trois pages de BibaCare : un seul composant, gardé monté de l'une à l'autre.
+const CARE_VIEWS = { bibaCare: "hub", bibaCarePause: "pause", bibaCareDays: "days" };
+const CARE_SCREENS = { hub: "bibaCare", pause: "bibaCarePause", days: "bibaCareDays" };
 
 export default function App() {
   // Permet d'accéder directement à la suppression de compte via l'URL bibamus.app/delete-account
@@ -235,11 +242,12 @@ export default function App() {
     }
     if (OPEN_NOTIFICATIONS_AT_START) return "notificationsFeed";
     if (OPEN_BIBAFLASH_AT_START) return "bibaFlash";
+    if (OPEN_BIBACARE_AT_START) return "bibaCarePause";
     return "home";
   });
   // Après avoir lu l'adresse (une seule fois, plus haut), on la nettoie : un rechargement ne ramènera pas sur les notifications.
   useEffect(() => {
-    if (OPEN_NOTIFICATIONS_AT_START || OPEN_BIBAFLASH_AT_START) window.history.replaceState(null, "", "/");
+    if (OPEN_NOTIFICATIONS_AT_START || OPEN_BIBAFLASH_AT_START || OPEN_BIBACARE_AT_START) window.history.replaceState(null, "", "/");
   }, []);
 
   // Changer d'écran ne recharge jamais vraiment la page (tout reste dans le même conteneur
@@ -1460,10 +1468,15 @@ export default function App() {
         if (!dest) {
           if (fallbackType === "open-notifications-feed") setScreen("notificationsFeed");
           if (fallbackType === "open-bibaflash") setScreen("bibaFlash");
+          if (fallbackType === "open-bibacare") setScreen("bibaCarePause");
           return;
         }
         if (dest.kind === "bibaflash") {
           setScreen("bibaFlash");
+          return;
+        }
+        if (dest.kind === "bibacare") {
+          setScreen("bibaCarePause");
           return;
         }
         const parsed = parsePrivateEventPush(dest.body);
@@ -1556,13 +1569,6 @@ export default function App() {
   }, [screen, session?.user?.id]);
   const [checkIns] = useState([]);
   const [checkedInVenueId, setCheckedInVenueId] = useState(null);
-  const [alcoholFreeDays, setAlcoholFreeDays] = useState(() => loadLocal("bibamus-alcohol-free-days", []));
-
-  useEffect(() => saveLocal("bibamus-alcohol-free-days", alcoholFreeDays), [alcoholFreeDays]);
-
-  const toggleAlcoholFreeDay = (dateKey) => {
-    setAlcoholFreeDays((prev) => (prev.includes(dateKey) ? prev.filter((d) => d !== dateKey) : [...prev, dateKey]));
-  };
 
   const [tastedDrinkIds, setTastedDrinkIds] = useState([]);
   // Liste « À goûter » (bouton de la fiche d'un produit) : dans le compte dès que la base répond (wishlistSynced), sinon, en attendant, une copie du navigateur.
@@ -2495,6 +2501,7 @@ export default function App() {
                 goToBibaClubs={() => setScreen("bibaClubsList")}
                 goToBibaCal={() => setScreen("bibaCal")}
                 goToBibaFlash={() => setScreen("bibaFlash")}
+                goToBibaCare={() => setScreen("bibaCare")}
                 goToBibaRound={() => setScreen("bibaRound")}
                 flashSeenAt={profile.flashSeenAt}
                 flashCategories={profile.flashCategories}
@@ -2999,8 +3006,6 @@ export default function App() {
                 profile={profile}
                 bibros={bibros}
                 events={events}
-                alcoholFreeDays={alcoholFreeDays}
-                onToggleAlcoholFreeDay={toggleAlcoholFreeDay}
                 myUserId={session.user.id}
                 myBibroCode={profile.myBibroCode}
                 initialTab={profileReturnTab || "infos"}
@@ -3109,6 +3114,7 @@ export default function App() {
               />
             )}
             {screen === "bibaRound" && <BibaRoundScreen bibros={bibros} onTicketOpenChange={setBibaRoundTicketOpen} onBack={() => setScreen("home")} />}
+            {CARE_VIEWS[screen] && <BibaCareScreen view={CARE_VIEWS[screen]} onNavigate={(view) => setScreen(CARE_SCREENS[view])} onBack={() => setScreen("home")} />}
             {screen === "bibaFlash" && (
               <BibaFlashScreen
                 seenAt={profile.flashSeenAt}
@@ -3216,7 +3222,7 @@ export default function App() {
                 }}
               />
             )}
-            {screen === "features" && <FeaturesScreen onBack={() => setScreen("settings")} goToSubScreen={(key) => setScreen(key === "clubs" ? "featuresClubs" : key === "bibacal" ? "featuresBibaCal" : key === "bibaflash" ? "featuresBibaFlash" : "features")} />}
+            {screen === "features" && <FeaturesScreen onBack={() => setScreen("settings")} goToSubScreen={(key) => setScreen(key === "clubs" ? "featuresClubs" : key === "bibacal" ? "featuresBibaCal" : key === "bibaflash" ? "featuresBibaFlash" : key === "bibacare" ? "featuresBibaCare" : "features")} />}
             {screen === "featuresClubs" && (
               <FeaturesClubsScreen profile={profile} onSaveProfile={(patch) => setProfile((p) => ({ ...p, ...patch }))} onBack={() => setScreen("features")} />
             )}
@@ -3226,6 +3232,7 @@ export default function App() {
             {screen === "featuresBibaFlash" && (
               <FeaturesBibaFlashScreen profile={profile} onSaveProfile={(patch) => setProfile((p) => ({ ...p, ...patch }))} onBack={() => setScreen("features")} />
             )}
+            {screen === "featuresBibaCare" && <FeaturesBibaCareScreen profile={profile} onBack={() => setScreen("features")} />}
             {screen === "notifications" && (
               <NotificationsScreen
                 profile={profile}
@@ -4138,6 +4145,7 @@ export default function App() {
                 onSelectDice={() => setScreen("diceRoll")}
                 onSelectNumbers={() => setScreen("numberDraw")}
                 onSelectFortune={() => setScreen("fortuneWheel")}
+                onSelectCheckers={() => setScreen("checkers")}
               />
             )}
             {screen === "coinFlip" && <CoinFlipScreen onBack={() => setScreen("games")} />}
@@ -4145,6 +4153,7 @@ export default function App() {
             {screen === "diceRoll" && <DiceRollScreen onBack={() => setScreen("games")} />}
             {screen === "numberDraw" && <NumberDrawScreen onBack={() => setScreen("games")} />}
             {screen === "fortuneWheel" && <FortuneWheelScreen onBack={() => setScreen("games")} />}
+            {screen === "checkers" && <CheckersScreen onBack={() => setScreen("games")} />}
             {screen === "predictHub" && (
               <PredictHubScreen
                 onBack={() => setScreen("games")}
@@ -4385,7 +4394,7 @@ export default function App() {
                 }}
               />
             )}
-            {!["home", "sessionHub", "repertoireHub", "venueDirectory", "bibaMap", "breweryDirectory", "brandDirectory", "shopDirectory", "shopDetail", "bibaPulse", "bibaPing", "bibaxProfilePreview", "storyCreate", "games", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "fortuneWheel", "predictHub", "predictGame", "bibaMeet", "newSalonEvent", "joinSalon", "eventDashboard", "drinkCheck", "bibaMusic", "roundCompose", "roundTicket", "menuSetup", "drinksDirectory", "submitVenue", "submitDrink", "venueDetail", "venueMenuCategories", "venueCategoryDrinks", "drinkDetail", "drinkBibaxChecks", "profile", "myPhotos", "bibaxPhotos", "myStatsWrapped", "settings", "settingsCategory", "features", "featuresClubs", "featuresBibaCal", "featuresBibaFlash", "bibaFlash", "bibaRound", "notifications", "notificationsEmailSummary", "appearance", "appIcon", "connect", "connectSpotify", "help", "helpContact", "helpReport", "helpAbout", "search", "atlasSearch", "bibaxDirectory", "notificationsFeed", "bibaSolo", "bibaClubsList", "bibaCal", "createClub", "clubDetail", "preferences", "preferencesStorySettings", "preferencesVolumeWeight", "preferencesChoice", "account", "accountField", "accountLocation", "accountEmail", "accountUsername", "accountPhone", "accountSocial", "accountPhoto", "accountDeactivate", "security", "securityPassword", "securityEmailVerify", "securityResetSessions", "securityDataExport", "securityMyStats", "securityPublicProfile", "securityStoryTagsPrivacy", "securityBlockedUsers", "securityPermissions", "securityComingSoon", "eventHistory", "eventHistoryDetail", "myProducts", "myFavorites", "myFavoritesVenues", "myFavoritesDrinks", "myFavoritesBrands", "myFavoritesProducers", "myFavoritesShops", "myFavoritesBibax", "myProductsToTry", "myProductsTasted", "myProductsRated", "myPlaceChecks", "myDrinkChecks", "eventSettings", "waterAlertSettings", "bibrosList", "bibroDetail", "bibroClub", "mutualBibax", "bibroBibaxList", "bibroDrinkChecks", "bibroPlaceChecks", "addBibro", "deleteAccount", "breweryDetail", "brandDetail"].includes(screen) && (
+            {!["home", "sessionHub", "repertoireHub", "venueDirectory", "bibaMap", "breweryDirectory", "brandDirectory", "shopDirectory", "shopDetail", "bibaPulse", "bibaPing", "bibaxProfilePreview", "storyCreate", "games", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "fortuneWheel", "checkers", "predictHub", "predictGame", "bibaMeet", "newSalonEvent", "joinSalon", "eventDashboard", "drinkCheck", "bibaMusic", "roundCompose", "roundTicket", "menuSetup", "drinksDirectory", "submitVenue", "submitDrink", "venueDetail", "venueMenuCategories", "venueCategoryDrinks", "drinkDetail", "drinkBibaxChecks", "profile", "myPhotos", "bibaxPhotos", "myStatsWrapped", "settings", "settingsCategory", "features", "featuresClubs", "featuresBibaCal", "featuresBibaFlash", "featuresBibaCare", "bibaFlash", "bibaCare", "bibaCarePause", "bibaCareDays", "bibaRound", "notifications", "notificationsEmailSummary", "appearance", "appIcon", "connect", "connectSpotify", "help", "helpContact", "helpReport", "helpAbout", "search", "atlasSearch", "bibaxDirectory", "notificationsFeed", "bibaSolo", "bibaClubsList", "bibaCal", "createClub", "clubDetail", "preferences", "preferencesStorySettings", "preferencesVolumeWeight", "preferencesChoice", "account", "accountField", "accountLocation", "accountEmail", "accountUsername", "accountPhone", "accountSocial", "accountPhoto", "accountDeactivate", "security", "securityPassword", "securityEmailVerify", "securityResetSessions", "securityDataExport", "securityMyStats", "securityPublicProfile", "securityStoryTagsPrivacy", "securityBlockedUsers", "securityPermissions", "securityComingSoon", "eventHistory", "eventHistoryDetail", "myProducts", "myFavorites", "myFavoritesVenues", "myFavoritesDrinks", "myFavoritesBrands", "myFavoritesProducers", "myFavoritesShops", "myFavoritesBibax", "myProductsToTry", "myProductsTasted", "myProductsRated", "myPlaceChecks", "myDrinkChecks", "eventSettings", "waterAlertSettings", "bibrosList", "bibroDetail", "bibroClub", "mutualBibax", "bibroBibaxList", "bibroDrinkChecks", "bibroPlaceChecks", "addBibro", "deleteAccount", "breweryDetail", "brandDetail"].includes(screen) && (
               <div style={{ padding: "40px 20px", textAlign: "center", color: "#8792A6" }}>
                 Écran "{screen}" à venir dans un prochain bloc.
                 <br />

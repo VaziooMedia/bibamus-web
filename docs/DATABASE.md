@@ -229,6 +229,7 @@ Conséquence à garder en tête : **ajouter une ligne dans une de ces tables = c
 | Jeux | `predict_games` | pronostics de BibaPlay (une ligne par partie, code à 6 caractères, tout le jeu dans un bloc JSON synchronisé en temps réel, comme les salons) ; l'app n'y accède plus directement : lecture par `get_predict_game(code)`, création et mise à jour par `save_predict_game(code, data, salon lié)` (`src/data/predictGames.js`) ; seule l'écoute en direct reste branchée sur la table. La table est fermée **(base)** : lecture directe réservée aux joueurs, à l'hôte, aux membres du salon lié et aux administrateurs, écriture directe réservée aux administrateurs, rien pour les visiteurs (vérifié le 2026-10-12 ; voir `SECURITY.md`) |
 | Contribution et modération | `data_contributions`, `entity_reports`, `entity_claims`, `ai_proposals` | `ai_proposals` : propositions de l'IA de la plateforme de gestion, jamais écrites automatiquement dans les fiches (validation manuelle d'un administrateur) |
 | Pilotage | `feature_flags`, `feature_flag_overrides`, `market_config`, `analytics_events`, `crash_reports`, `support_messages` | |
+| BibaCare | `care_settings`, `care_free_days`, `care_pauses` (fermées) | voir `BIBACARE.md` |
 | Compte | — | suppression du compte : fonction Edge `delete-my-account` |
 
 ## Noms d'utilisateur (@nom)

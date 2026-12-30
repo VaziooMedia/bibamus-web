@@ -69,6 +69,7 @@ export function HomeScreen({
   goToBibaClubs,
   goToBibaCal,
   goToBibaFlash,
+  goToBibaCare,
   goToBibaRound,
   flashSeenAt,
   flashCategories,
@@ -561,7 +562,7 @@ export function HomeScreen({
           { key: "cal", name: "Cal", subtitle: "Agenda des events autour de toi", onClick: goToBibaCal },
           { key: "play", name: "Play", subtitle: "Jeux et défis autour d'un verre", onClick: goToGames },
           { key: "meet", name: "Meet", subtitle: "Découvrir et rencontrer des Bibax", onClick: goToBibaMeet },
-          { key: "care", name: "Care", subtitle: "Suivi santé" },
+          { key: "care", name: "Care", subtitle: "Suivi santé", onClick: goToBibaCare },
           { key: "flash", name: "Flash", subtitle: "Infos et anecdotes en bref", onClick: goToBibaFlash },
           { key: "round", name: "Round", subtitle: "Commande rapide d'une tournée", onClick: goToBibaRound },
         ]

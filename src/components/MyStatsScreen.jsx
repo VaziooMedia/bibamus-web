@@ -8,7 +8,6 @@
 // ============================================================
 import React, { useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
-import { WeekTracker } from "./ProfileParts.jsx";
 import { STATS_PILL } from "./PillTabs.jsx";
 import {
   loadMyStatsOverview,
@@ -36,7 +35,7 @@ import {
   loadMyMonthlySpending,
   loadMyExtraRecords,
 } from "../data/sharedDirectories.js";
-import { formatMoney, buildAlcoholDaysMap, formatCount } from "../utils.js";
+import { formatMoney, formatCount } from "../utils.js";
 
 export const PERIODS = [
   { key: "all", label: "Toujours", since: null, prevSince: null },
@@ -144,7 +143,7 @@ export function clearMyStatsMemory() {
   statsMemory = { periodKey: "all", category: "apercu" };
 }
 
-export function MyStatsContent({ events, bibros, alcoholFreeDays, onToggleAlcoholFreeDay, openVenue, openBibro, openDrink, onOpenWrapped }) {
+export function MyStatsContent({ events, bibros, openVenue, openBibro, openDrink, onOpenWrapped }) {
   const [periodKey, setPeriodKeyState] = useState(statsMemory.periodKey);
   const setPeriodKey = (key) => {
     statsMemory.periodKey = key;
@@ -930,8 +929,6 @@ export function MyStatsContent({ events, bibros, alcoholFreeDays, onToggleAlcoho
               </div>
             </StatSection>
           )}
-
-          {activeCategory === "apercu" && <WeekTracker alcoholDaysMap={buildAlcoholDaysMap(events, alcoholFreeDays)} onToggleDay={onToggleAlcoholFreeDay} />}
 
           {activeCategory === "records" && recordCards.length > 0 && (
             <StatSection title="Tes records" arrowColor={COLORS.amber}>
