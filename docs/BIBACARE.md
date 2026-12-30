@@ -1,6 +1,6 @@
 # BibaCare : santé et bien-être
 
-> **Statut : première étape EN LIGNE le 2026-12-30** (PR 662 de bibamus-web, PR 148 de Bibamus-Management, déploiements verts ; « Pousse et fusionne » de Mehdi à 19:23). Base : `bibamus-sql-bibacare-1-base.sql` LANCÉ par Mehdi le 2026-12-30 (contrôle collé à 19:14 : quatre `true`). Écrans validés par Mehdi sur captures, avec « Hier » et « Effacer mes données BibaCare ». Reste à faire : passer le bouton Care en « Actif » dans Gestion > Fonctionnalités > Affichage, puis l'essai sur l'iPhone (Push compris).
+> **Statut : première étape EN LIGNE le 2026-12-30** (PR 662 de bibamus-web, PR 148 de Bibamus-Management, déploiements verts ; « Pousse et fusionne » de Mehdi à 19:23). Base : `bibamus-sql-bibacare-1-base.sql` LANCÉ par Mehdi le 2026-12-30 (contrôle collé à 19:14 : quatre `true`). Écrans validés par Mehdi sur captures, avec « Hier » et « Effacer mes données BibaCare ». **Calendrier de BibaCal repris dans BibaCare : EN LIGNE le 2026-12-30** (PR 663 de bibamus-web, déploiement vert). Premier essai sur l'iPhone : « ça a l'air de marcher » (Mehdi, 19:58). **Reste à essayer** : le vrai Push et l'écran qu'il ouvre (Mehdi le fait le soir du 2026-12-30).
 
 ## Ce que c'est
 
