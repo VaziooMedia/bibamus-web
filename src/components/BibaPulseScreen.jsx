@@ -53,7 +53,7 @@ function timeAgo(iso) {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `Il y a ${hours} h`;
   const days = Math.floor(hours / 24);
-  return `Il y a ${days} j`;
+  return `Il y a ${days} j.`;
 }
 
 // Petite liste de personnes (utilisée pour les Bix et les "J'arrive") — nom + avatar.

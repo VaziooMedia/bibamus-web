@@ -4,7 +4,7 @@
 // ============================================================
 import React, { useState, useRef } from "react";
 import { COLORS } from "../constants.js";
-import { FeatureTitle } from "./FeatureTitle.jsx";
+import { SectionTitle } from "./FeatureTitle.jsx";
 import { notify } from "./MessageToast.jsx";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar } from "./ui.jsx";
@@ -12,6 +12,18 @@ import { uploadClubPhoto, createClub } from "../data/sharedDirectories.js";
 import { PhotoCropModal } from "./PhotoCropModal.jsx";
 
 const CATEGORIES = ["Sport", "Amis", "Travail", "Famille", "Étudiants", "Autre"];
+
+// Pas d'exemple grisé dans les champs : le nombre de caractères et le maximum, à droite du libellé (Mehdi, 2026-12-31). Mêmes limites que le nom d'un compte (40) et un texte de BibaPulse (280).
+const NAME_MAX = 40;
+const DESCRIPTION_MAX = 280;
+function FieldLabel({ id, count, max, children }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "6px", fontSize: "12px", color: COLORS.inkSoft }}>
+      <label htmlFor={id} style={{ fontWeight: 600 }}>{children}</label>
+      <span data-field-count={id}>{count}/{max}</span>
+    </div>
+  );
+}
 
 export function CreateClubScreen({ myUserId, onBack, onCreated }) {
   const [name, setName] = useState("");
@@ -94,9 +106,9 @@ export function CreateClubScreen({ myUserId, onBack, onCreated }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <FeatureTitle icon="network" iconSize={32} motif="network" small>
+      <SectionTitle icon="network" iconSize={30}>
         Créer un Biba<span style={{ color: COLORS.amber }}>Club</span>
-      </FeatureTitle>
+      </SectionTitle>
 
       <div style={{ display: "flex", justifyContent: "center", marginBottom: "20px" }}>
         <button onClick={() => fileInputRef.current?.click()} disabled={uploadingPhoto} style={{ background: "none", border: "none", cursor: "pointer", position: "relative" }}>
@@ -122,20 +134,22 @@ export function CreateClubScreen({ myUserId, onBack, onCreated }) {
         <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoChange} style={{ display: "none" }} />
       </div>
 
-      <label style={{ fontSize: "12px", fontWeight: 600, color: COLORS.inkSoft, marginBottom: "6px", display: "block" }}>Nom du club</label>
+      <FieldLabel id="club-name" count={name.length} max={NAME_MAX}>Nom du club</FieldLabel>
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="Ex. Équipe Handball"
+        id="club-name"
+        maxLength={NAME_MAX}
         style={{ width: "100%", boxSizing: "border-box", padding: "12px 14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, color: COLORS.ink, fontSize: "14px", marginBottom: "16px" }}
       />
 
-      <label style={{ fontSize: "12px", fontWeight: 600, color: COLORS.inkSoft, marginBottom: "6px", display: "block" }}>Description (optionnelle)</label>
+      <FieldLabel id="club-description" count={description.length} max={DESCRIPTION_MAX}>Description (optionnelle)</FieldLabel>
       <textarea
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         rows={3}
-        placeholder="Quelques mots sur le club..."
+        id="club-description"
+        maxLength={DESCRIPTION_MAX}
         style={{ width: "100%", boxSizing: "border-box", padding: "12px 14px", borderRadius: "12px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.surface, color: COLORS.ink, fontSize: "14px", marginBottom: "16px", resize: "vertical", fontFamily: "inherit" }}
       />
 
