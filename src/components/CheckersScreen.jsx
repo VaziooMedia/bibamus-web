@@ -189,6 +189,25 @@ function BibAI() {
   );
 }
 
+// Le message pendant que BibAI calcule : « BibAI est en train de jouer » suivi de trois points qui s'allument l'un après l'autre, les lettres « AI » (vert fluo) qui pulsent doucement.
+// Sans animation si l'appareil demande de réduire les mouvements.
+function BibAIPlaying() {
+  return (
+    <>
+      <style>{`
+        @keyframes bibaiDot { 0%, 70%, 100% { opacity: 0.2; } 30% { opacity: 1; } }
+        @keyframes bibaiPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+        @media (prefers-reduced-motion: reduce) { [data-bibai-dot], [data-bibai-pulse] { animation: none !important; } }
+      `}</style>
+      Bib
+      <span data-bibai-pulse style={{ color: COLORS.amber, animationName: "bibaiPulse", animationDuration: "1.2s", animationTimingFunction: "ease-in-out", animationIterationCount: "infinite" }}>AI</span> est en train de jouer
+      {[0, 1, 2].map((i) => (
+        <span key={i} data-bibai-dot style={{ animationName: "bibaiDot", animationDuration: "1.2s", animationTimingFunction: "ease-in-out", animationIterationCount: "infinite", animationDelay: `${i * 0.2}s`, animationFillMode: "backwards" }}>.</span>
+      ))}
+    </>
+  );
+}
+
 // Un petit bouton rond du bas (44 px, anneau discret, icône grise ; verte quand le geste est en cours) avec son titre dessous.
 // `mirror` : l'icône est retournée (la flèche ronde de « Annuler » tourne à l'envers de la flèche de rechargement).
 function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hidden, dataKey, size = 44, labelColor, labelSize = 11 }) {
@@ -710,7 +729,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
               <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>{resultReason}</div>
             </>
           ) : (
-            <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint || (cpuTurn && slowThink ? <><BibAI /> est en train de jouer…</> : "")}</div>
+            <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint || (cpuTurn && slowThink ? <BibAIPlaying /> : "")}</div>
           )}
         </div>
 
