@@ -475,17 +475,12 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M6.5 4.5h11A1.5 1.5 0 0 1 19 6v13.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V6a1.5 1.5 0 0 1 1.5-1.5ZM9 3v3M15 3v3M8.3 10.5h.01M11.5 10.5h4.2M8.3 13.7h.01M11.5 13.7h3M8.3 16.9h.01M11.5 16.9h4.2" />
         </svg>
       );
-    case "solo1":
+    // La personne avec un « + » : le logo de BibaSolo, redessiné en traits pour son bandeau de titre (Mehdi, 2026-12-30 : « garder le même que l'ancien »).
+    case "solo":
       return (
         <svg {...common}>
-          <path d="M6 20.5h9.5V10H6zM15.5 12.5h1.7a2.2 2.2 0 0 1 2.2 2.2v1.6a2.2 2.2 0 0 1-2.2 2.2h-1.7M6 10C4 8.3 5 5.5 7.3 5.6c1-2.4 5.9-2.4 6.9 0C16.5 5.5 17.5 8.3 15.5 10M9.2 13.2v4.3M12.3 13.2v4.3" />
-        </svg>
-      );
-    case "solo2":
-      return (
-        <svg {...common}>
-          <circle cx="8.5" cy="7.5" r="3.5" />
-          <path d="M2.5 20.5c0-5 2.2-7.3 6-7.3 2 0 3.4.4 4.6 1.5l3.2-2.6M14.5 20.5v-2.2l4.3-3.3M16 4h5.5l-.8 7.5h-3.9z" />
+          <circle cx="10" cy="7.5" r="4" />
+          <path d="M4.5 20.5A1.5 1.5 0 0 1 3 19c0-3.6 2.6-5 7-5s7 1.4 7 5a1.5 1.5 0 0 1-1.5 1.5ZM19.5 3v6M16.5 6h6" />
         </svg>
       );
     case "activity":
