@@ -180,10 +180,10 @@ export function CheckersDisc({ size = 24 }) {
   );
 }
 
-// Le titre d'une section (réglage avant la partie, feuille Réglages) : un triangle vert fluo (celui de l'app, tourné vers la droite, comme les flèches-triangles de la Gestion) puis le titre en majuscules blanches.
+// Le titre d'une section (réglage avant la partie, feuille Réglages) : un triangle vert fluo (celui de l'app, tourné vers la droite, comme les flèches-triangles de la Gestion) puis le titre en majuscules blanches, surligné d'une bande vert fluo discrète (la couleur de l'app à 14 %) sur toute la largeur.
 function SectionTitle({ children, margin }) {
   return (
-    <div data-checkers-section style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11.5px", fontWeight: 700, color: COLORS.ink, letterSpacing: "0.04em", textTransform: "uppercase", margin }}>
+    <div data-checkers-section style={{ display: "flex", alignItems: "center", gap: "6px", boxSizing: "border-box", padding: "4px 10px 4px 6px", borderRadius: "6px", background: "rgba(57, 255, 102, 0.14)", fontSize: "11.5px", fontWeight: 700, color: COLORS.ink, letterSpacing: "0.04em", textTransform: "uppercase", margin }}>
       <span aria-hidden="true" data-checkers-triangle style={{ display: "flex", transform: "scaleX(-1)" }}>
         <NavIcon name="back-triangle" size={14} color={COLORS.amber} />
       </span>
@@ -343,13 +343,13 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, 
       {cpuLevel && (
         <>
           <SectionTitle margin={sectionMargin}>Niveau</SectionTitle>
-          <div data-checkers-pills style={{ display: "grid", gridTemplateColumns: `repeat(${LEVELS.length}, 1fr)`, width: "max-content", maxWidth: "100%", gap: "8px" }}>
+          <PillGroup count={LEVELS.length}>
             {LEVELS.map((k) => (
-              <Pill key={k} dataKey={`level:${k}`} height={26} selected={cpuLevel === k} onClick={() => onLevel(k)}>
+              <Pill key={k} dataKey={`level:${k}`} selected={cpuLevel === k} onClick={() => onLevel(k)}>
                 {LEVEL_NAMES[k]}
               </Pill>
             ))}
-          </div>
+          </PillGroup>
         </>
       )}
       <SectionTitle margin={sectionMargin}>Pièces</SectionTitle>
@@ -830,15 +830,24 @@ function CheckersMenu({ onBack, onLocal, onCpu }) {
   );
 }
 
+// Une rangée de pastilles de même largeur (celle de la plus large), alignées à gauche. Avec `stack`, elles passent l'une sous l'autre quand l'écran est trop étroit pour les mettre côte à côte (la règle est dans le style de l'écran de réglage).
+function PillGroup({ count, stack, children }) {
+  return (
+    <div data-checkers-pills data-pills-stack={stack ? "" : undefined} style={{ display: "grid", gridTemplateColumns: `repeat(${count}, 1fr)`, width: "max-content", maxWidth: "100%", gap: "8px" }}>
+      {children}
+    </div>
+  );
+}
+
 // Un petit choix en forme de pastille (niveau, camp) : anneau discret, anneau et texte ambre quand il est choisi.
-function Pill({ selected, onClick, dataKey, children, height = 32 }) {
+function Pill({ selected, onClick, dataKey, children }) {
   return (
     <button
       type="button"
       data-checkers-pill={dataKey}
       aria-pressed={selected}
       onClick={onClick}
-      style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", height: `${height}px`, boxSizing: "border-box", padding: "0 14px", borderRadius: "999px", border: "none", background: NAVY, boxShadow: selected ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`, color: selected ? COLORS.amber : COLORS.inkSoft, fontSize: "13px", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+      style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", height: "26px", boxSizing: "border-box", padding: "0 14px", borderRadius: "999px", border: "none", background: NAVY, boxShadow: selected ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`, color: selected ? COLORS.amber : COLORS.inkSoft, fontSize: "13px", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
     >
       {children}
     </button>
@@ -849,34 +858,34 @@ function Pill({ selected, onClick, dataKey, children, height = 32 }) {
 function CheckersSetup({ onBack, onPlay }) {
   const [setup, setSetup] = useState(loadCpuSetup);
   const settings = useMemo(loadSettings, []); // la couleur des pièces des deux camps (elle se règle pendant la partie)
-  const pills = { display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "26px" };
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1, overflowX: "clip" }}>
       <PageHeader onBack={onBack} />
       <GameTitle />
-      <div data-checkers-setup style={{ width: "100%", maxWidth: "420px", margin: "0 auto" }}>
+      <div data-checkers-setup style={{ width: "100%", maxWidth: "420px", margin: "0 auto", containerType: "inline-size", containerName: "ckSetup" }}>
+        <style>{`@container ckSetup (max-width: 329px) { [data-pills-stack] { grid-template-columns: 1fr !important; } }`}</style>
         <SectionTitle margin="0 0 10px">Niveau</SectionTitle>
-        <div style={pills}>
+        <PillGroup count={LEVELS.length}>
           {LEVELS.map((k) => (
             <Pill key={k} dataKey={`level:${k}`} selected={setup.level === k} onClick={() => setSetup((v) => ({ ...v, level: k }))}>
               {LEVEL_NAMES[k]}
             </Pill>
           ))}
-        </div>
-        <SectionTitle margin="0 0 10px">Camp</SectionTitle>
-        <div style={pills}>
+        </PillGroup>
+        <SectionTitle margin="22px 0 10px">Camp</SectionTitle>
+        <PillGroup count={2} stack>
           <Pill dataKey="side:first" selected={setup.side === WHITE} onClick={() => setSetup((v) => ({ ...v, side: WHITE }))}>
-            <Piece color={settings.first} king={false} size={18} />
+            <Piece color={settings.first} king={false} size={16} />
             Tu commences
           </Pill>
           <Pill dataKey="side:second" selected={setup.side === BLACK} onClick={() => setSetup((v) => ({ ...v, side: BLACK }))}>
-            <Piece color={settings.second} king={false} size={18} />
+            <Piece color={settings.second} king={false} size={16} />
             <span>
               <BibAI /> commence
             </span>
           </Pill>
-        </div>
-        <div style={{ display: "flex", justifyContent: "center", marginTop: "8px" }}>
+        </PillGroup>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "26px" }}>
           <RoundButton dataKey="play" icon="play" label="Jouer" onClick={() => onPlay(setup)} active size={68} labelSize={13} labelColor={COLORS.ink} />
         </div>
       </div>
