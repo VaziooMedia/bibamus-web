@@ -223,11 +223,11 @@ const MIN_SPLASH_MS = 2000;
 const OPEN_NOTIFICATIONS_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "notifications";
 // Même chose pour un Push « BibaFlash » (une nouvelle anecdote) : le service worker ouvre /?ouvrir=flash, et l'app arrive directement sur l'écran BibaFlash.
 const OPEN_BIBAFLASH_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "flash";
-// Et pour le rappel du soir « BibaCare » : /?ouvrir=care, la page de la Pause alcool.
+// Et pour le rappel du soir « BibaCare » : /?ouvrir=care, la page de la pause à remplir.
 const OPEN_BIBACARE_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "care";
-// Les trois pages de BibaCare : un seul composant, gardé monté de l'une à l'autre.
-const CARE_VIEWS = { bibaCare: "hub", bibaCarePause: "pause", bibaCareDays: "days" };
-const CARE_SCREENS = { hub: "bibaCare", pause: "bibaCarePause", days: "bibaCareDays" };
+// Les pages de BibaCare : un seul composant, gardé monté de l'une à l'autre. "reminder" : l'arrivée depuis le Push du soir, qui mène à la pause à remplir.
+const CARE_VIEWS = { bibaCare: "hub", bibaCarePause: "pause", bibaCareDays: "days", bibaCareTobacco: "tobacco", bibaCareReminder: "reminder" };
+const CARE_SCREENS = { hub: "bibaCare", pause: "bibaCarePause", days: "bibaCareDays", tobacco: "bibaCareTobacco" };
 
 export default function App() {
   // Permet d'accéder directement à la suppression de compte via l'URL bibamus.app/delete-account
@@ -242,7 +242,7 @@ export default function App() {
     }
     if (OPEN_NOTIFICATIONS_AT_START) return "notificationsFeed";
     if (OPEN_BIBAFLASH_AT_START) return "bibaFlash";
-    if (OPEN_BIBACARE_AT_START) return "bibaCarePause";
+    if (OPEN_BIBACARE_AT_START) return "bibaCareReminder";
     return "home";
   });
   // Après avoir lu l'adresse (une seule fois, plus haut), on la nettoie : un rechargement ne ramènera pas sur les notifications.
@@ -1468,7 +1468,7 @@ export default function App() {
         if (!dest) {
           if (fallbackType === "open-notifications-feed") setScreen("notificationsFeed");
           if (fallbackType === "open-bibaflash") setScreen("bibaFlash");
-          if (fallbackType === "open-bibacare") setScreen("bibaCarePause");
+          if (fallbackType === "open-bibacare") setScreen("bibaCareReminder");
           return;
         }
         if (dest.kind === "bibaflash") {
@@ -1476,7 +1476,7 @@ export default function App() {
           return;
         }
         if (dest.kind === "bibacare") {
-          setScreen("bibaCarePause");
+          setScreen("bibaCareReminder");
           return;
         }
         const parsed = parsePrivateEventPush(dest.body);
@@ -4401,7 +4401,7 @@ export default function App() {
                 }}
               />
             )}
-            {!["home", "sessionHub", "repertoireHub", "venueDirectory", "bibaMap", "breweryDirectory", "brandDirectory", "shopDirectory", "shopDetail", "bibaPulse", "bibaPing", "bibaxProfilePreview", "storyCreate", "games", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "fortuneWheel", "checkers", "predictHub", "predictGame", "bibaMeet", "newSalonEvent", "joinSalon", "eventDashboard", "drinkCheck", "bibaMusic", "roundCompose", "roundTicket", "menuSetup", "drinksDirectory", "submitVenue", "submitDrink", "venueDetail", "venueMenuCategories", "venueCategoryDrinks", "drinkDetail", "drinkBibaxChecks", "profile", "myPhotos", "bibaxPhotos", "myStatsWrapped", "settings", "settingsCategory", "features", "featuresClubs", "featuresBibaCal", "featuresBibaFlash", "featuresBibaCare", "bibaFlash", "bibaCare", "bibaCarePause", "bibaCareDays", "bibaRound", "notifications", "notificationsEmailSummary", "appearance", "appIcon", "connect", "connectSpotify", "help", "helpContact", "helpReport", "helpAbout", "search", "atlasSearch", "bibaxDirectory", "notificationsFeed", "bibaSolo", "bibaClubsList", "bibaCal", "createClub", "clubDetail", "preferences", "preferencesStorySettings", "preferencesVolumeWeight", "preferencesChoice", "account", "accountField", "accountLocation", "accountEmail", "accountUsername", "accountPhone", "accountSocial", "accountPhoto", "accountDeactivate", "security", "securityPassword", "securityEmailVerify", "securityResetSessions", "securityDataExport", "securityMyStats", "securityPublicProfile", "securityStoryTagsPrivacy", "securityBlockedUsers", "securityPermissions", "securityComingSoon", "eventHistory", "eventHistoryDetail", "myProducts", "myFavorites", "myFavoritesVenues", "myFavoritesDrinks", "myFavoritesBrands", "myFavoritesProducers", "myFavoritesShops", "myFavoritesBibax", "myProductsToTry", "myProductsTasted", "myProductsRated", "myPlaceChecks", "myDrinkChecks", "eventSettings", "waterAlertSettings", "bibrosList", "bibroDetail", "bibroClub", "mutualBibax", "bibroBibaxList", "bibroDrinkChecks", "bibroPlaceChecks", "addBibro", "deleteAccount", "breweryDetail", "brandDetail"].includes(screen) && (
+            {!["home", "sessionHub", "repertoireHub", "venueDirectory", "bibaMap", "breweryDirectory", "brandDirectory", "shopDirectory", "shopDetail", "bibaPulse", "bibaPing", "bibaxProfilePreview", "storyCreate", "games", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "fortuneWheel", "checkers", "predictHub", "predictGame", "bibaMeet", "newSalonEvent", "joinSalon", "eventDashboard", "drinkCheck", "bibaMusic", "roundCompose", "roundTicket", "menuSetup", "drinksDirectory", "submitVenue", "submitDrink", "venueDetail", "venueMenuCategories", "venueCategoryDrinks", "drinkDetail", "drinkBibaxChecks", "profile", "myPhotos", "bibaxPhotos", "myStatsWrapped", "settings", "settingsCategory", "features", "featuresClubs", "featuresBibaCal", "featuresBibaFlash", "featuresBibaCare", "bibaFlash", "bibaCare", "bibaCarePause", "bibaCareDays", "bibaCareTobacco", "bibaCareReminder", "bibaRound", "notifications", "notificationsEmailSummary", "appearance", "appIcon", "connect", "connectSpotify", "help", "helpContact", "helpReport", "helpAbout", "search", "atlasSearch", "bibaxDirectory", "notificationsFeed", "bibaSolo", "bibaClubsList", "bibaCal", "createClub", "clubDetail", "preferences", "preferencesStorySettings", "preferencesVolumeWeight", "preferencesChoice", "account", "accountField", "accountLocation", "accountEmail", "accountUsername", "accountPhone", "accountSocial", "accountPhoto", "accountDeactivate", "security", "securityPassword", "securityEmailVerify", "securityResetSessions", "securityDataExport", "securityMyStats", "securityPublicProfile", "securityStoryTagsPrivacy", "securityBlockedUsers", "securityPermissions", "securityComingSoon", "eventHistory", "eventHistoryDetail", "myProducts", "myFavorites", "myFavoritesVenues", "myFavoritesDrinks", "myFavoritesBrands", "myFavoritesProducers", "myFavoritesShops", "myFavoritesBibax", "myProductsToTry", "myProductsTasted", "myProductsRated", "myPlaceChecks", "myDrinkChecks", "eventSettings", "waterAlertSettings", "bibrosList", "bibroDetail", "bibroClub", "mutualBibax", "bibroBibaxList", "bibroDrinkChecks", "bibroPlaceChecks", "addBibro", "deleteAccount", "breweryDetail", "brandDetail"].includes(screen) && (
               <div style={{ padding: "40px 20px", textAlign: "center", color: "#8792A6" }}>
                 Écran "{screen}" à venir dans un prochain bloc.
                 <br />
