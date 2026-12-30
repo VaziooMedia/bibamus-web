@@ -40,10 +40,10 @@ const SETTINGS_KEY = "bibamus.checkers.settings.v1"; // les réglages (restent d
 // Le joueur 1 (il commence, ses pièces montent depuis le bas du damier) est le camp WHITE du moteur, le joueur 2 est BLACK ; la couleur de leurs pièces se choisit dans les réglages.
 // Le nom d'un joueur est « Joueur 1 » ou « Joueur 2 » ; quand le jeu en ligne existera, la propriété `players` de l'écran portera leur vrai nom. Le nom d'une couleur ne sert qu'aux libellés d'accessibilité.
 const PIECE_COLORS = {
-  ivory: { name: "Blancs", fill: "radial-gradient(circle at 38% 32%, #FFFFFF 0%, #F2F2E8 55%, #CFCFC2 100%)", rim: "#9AA0A8", edge: "#E7E7DC", crown: COLORS.amber },
-  navy: { name: "Noirs", fill: "radial-gradient(circle at 38% 32%, #2A3C52 0%, #0A121C 62%, #05090F 100%)", rim: "#5C6F88", edge: "#1B2A3C", crown: COLORS.amber },
-  green: { name: "Verts", fill: "radial-gradient(circle at 38% 32%, #9CFFB4 0%, #39FF66 55%, #1FC24A 100%)", rim: "#17A03D", edge: "#6BFF8F", crown: NAVY },
-  pink: { name: "Roses", fill: "radial-gradient(circle at 38% 32%, #FF6AB0 0%, #EF007C 58%, #A8005A 100%)", rim: "#8C004B", edge: "#FF4FA6", crown: "#FFFFFF" },
+  ivory: { name: "Blancs", text: "#F2F2E8", fill: "radial-gradient(circle at 38% 32%, #FFFFFF 0%, #F2F2E8 55%, #CFCFC2 100%)", rim: "#9AA0A8", edge: "#E7E7DC", crown: COLORS.amber },
+  navy: { name: "Noirs", text: "#7C8FAB", fill: "radial-gradient(circle at 38% 32%, #2A3C52 0%, #0A121C 62%, #05090F 100%)", rim: "#5C6F88", edge: "#1B2A3C", crown: COLORS.amber },
+  green: { name: "Verts", text: "#39FF66", fill: "radial-gradient(circle at 38% 32%, #9CFFB4 0%, #39FF66 55%, #1FC24A 100%)", rim: "#17A03D", edge: "#6BFF8F", crown: NAVY },
+  pink: { name: "Roses", text: "#EF007C", fill: "radial-gradient(circle at 38% 32%, #FF6AB0 0%, #EF007C 58%, #A8005A 100%)", rim: "#8C004B", edge: "#FF4FA6", crown: "#FFFFFF" },
 };
 const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
 const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true }; // drag : glisser les pièces (en plus de les toucher), réglable
@@ -200,7 +200,7 @@ function SideStrip({ side, color, name, count, turn, over, place }) {
       </span>
       <span data-side-name style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
       {active && <span aria-hidden="true" style={{ width: 0, height: 0, borderTop: "5px solid transparent", borderBottom: "5px solid transparent", borderLeft: `7px solid ${COLORS.amber}`, flexShrink: 0 }} />}
-      <span data-side-count style={{ marginLeft: "auto", fontWeight: 600, opacity: 0.8, flexShrink: 0 }}>{`${count}/${START_PIECES}`}</span>
+      <span data-side-count style={{ marginLeft: "auto", fontWeight: 600, color: PIECE_COLORS[color].text, flexShrink: 0 }}>{`${count}/${START_PIECES}`}</span>
     </div>
   );
 }
