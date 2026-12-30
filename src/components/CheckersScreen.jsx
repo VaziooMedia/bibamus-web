@@ -44,9 +44,11 @@ const PIECE_COLORS = {
   pink: { name: "Roses", fill: "radial-gradient(circle at 38% 32%, #FF6AB0 0%, #EF007C 58%, #A8005A 100%)", rim: "#8C004B", edge: "#FF4FA6", crown: "#FFFFFF" },
 };
 const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
-const DEFAULT_SETTINGS = { first: "ivory", second: "navy", repetition: true, kings: true };
+const DEFAULT_SETTINGS = { first: "ivory", second: "navy", repetition: true, kings: true, drag: true }; // drag : glisser les pièces (en plus de les toucher), réglable
 const BOARD_DARK = "#33557D"; // les cases où l'on joue
 const BOARD_LIGHT = "#0F1C2E"; // les cases où l'on ne joue pas
+
+const DRAG_LIFT = 8; // au doigt, la pièce traînée est montrée un peu au-dessus (en % du damier) pour que le doigt ne la cache pas
 
 function loadSettings() {
   try {
@@ -56,7 +58,7 @@ function loadSettings() {
     const first = COLOR_KEYS.includes(d.first) ? d.first : DEFAULT_SETTINGS.first;
     let second = COLOR_KEYS.includes(d.second) ? d.second : DEFAULT_SETTINGS.second;
     if (second === first) second = COLOR_KEYS.find((k) => k !== first);
-    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false };
+    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -262,6 +264,10 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose }) {
       <div style={section}>Pièces</div>
       {picker("first", names.first)}
       {picker("second", names.second)}
+      <div style={row}>
+        <span style={label}>Glisser les pièces</span>
+        <Switch on={settings.drag} onClick={() => onToggle("drag")} label="Glisser les pièces d'une case à l'autre, en plus de les toucher" />
+      </div>
       <div style={section}>Nulle automatique</div>
       <div style={row}>
         <span style={label}>Même position trois fois</span>
@@ -288,6 +294,10 @@ export function CheckersScreen({ onBack, players }) {
   const [sel, setSel] = useState([]); // le chemin en cours : [case de la pièce, atterrissages déjà choisis…]
   const [hint, setHint] = useState("");
   const hintTimer = useRef(null);
+  const boardRef = useRef(null);
+  const dragRef = useRef(null); // le glissement en cours : { pointerId, pieceSq, startX, startY, moved, lift }
+  const ignoreClickUntil = useRef(0); // juste après un glissement, le « clic » qui suit ne compte pas
+  const [drag, setDrag] = useState(null); // la pièce qu'on traîne : { pieceSq, x, y } (son centre, en % du damier)
   const reduceMotion = useMemo(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
 
   const { game, ids } = useMemo(() => replay(moves, end), [moves, end]);
@@ -403,6 +413,67 @@ export function CheckersScreen({ onBack, players }) {
   };
   const toggleRule = (key) => setSettings((s) => ({ ...s, [key]: !s[key] }));
 
+  // ---- Glisser une pièce (en plus de la toucher) : on la traîne jusqu'à l'une des cases allumées et on la lâche.
+  // Lâcher ailleurs ramène la pièce chez elle (elle reste choisie, ses cases restent allumées). Une rafle se joue un glissement par prise, comme au toucher.
+  const squareAt = (x, y) => {
+    const c = Math.floor(x / 10);
+    const r = Math.floor(y / 10);
+    if (c < 0 || c >= SIZE || r < 0 || r >= SIZE) return null;
+    const sq = (flipped ? SIZE - 1 - r : r) * SIZE + (flipped ? SIZE - 1 - c : c);
+    return isDark(sq) ? sq : null;
+  };
+  const pointOnBoard = (e) => {
+    const rect = boardRef.current.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * 100, y: ((e.clientY - rect.top) / rect.height) * 100 };
+  };
+  const pointerDown = (e, sq) => {
+    if (over || settingsOpen || !settings.drag || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    let pieceSq = null;
+    if (sel.length > 1) {
+      if (sq === sel[sel.length - 1]) pieceSq = sel[0]; // en pleine rafle, on reprend la pièce là où elle est posée
+    } else if (Math.sign(game.board[sq]) === game.turn && movesStartingWith(legal, [sq]).length) {
+      pieceSq = sq;
+    }
+    if (pieceSq === null) return;
+    dragRef.current = { pointerId: e.pointerId, pieceSq, startX: e.clientX, startY: e.clientY, moved: false, lift: e.pointerType === "mouse" ? 0 : DRAG_LIFT };
+  };
+  const pointerMove = (e) => {
+    const d = dragRef.current;
+    if (!d || e.pointerId !== d.pointerId) return;
+    if (!d.moved) {
+      if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 6) return; // en dessous : c'est un simple toucher
+      d.moved = true;
+      try {
+        boardRef.current.setPointerCapture(e.pointerId);
+      } catch {
+        /* sans importance */
+      }
+      if (sel.length <= 1) setSel([d.pieceSq]);
+      say("");
+    }
+    const pt = pointOnBoard(e);
+    setDrag({ pieceSq: d.pieceSq, x: pt.x, y: pt.y - d.lift });
+  };
+  const pointerEnd = (e) => {
+    const d = dragRef.current;
+    if (!d || e.pointerId !== d.pointerId) return;
+    dragRef.current = null;
+    if (!d.moved) return;
+    ignoreClickUntil.current = Date.now() + 400;
+    setDrag(null);
+    if (e.type === "pointercancel") return;
+    const pt = pointOnBoard(e);
+    const target = squareAt(pt.x, pt.y - d.lift);
+    const base = sel.length > 1 ? sel : [d.pieceSq];
+    if (target !== null && nextSteps(legal, base).includes(target)) {
+      const path = [...base, target];
+      if (completedMove(legal, path)) commit(path);
+      else setSel(path);
+    } else if (sel.length > 1 && target === sel[0]) {
+      setSel([]); // lâchée sur la case de départ de la rafle : retour au départ
+    }
+  };
+
   // ---- Le damier : cases dessinées en pourcentage (le damier prend la largeur disponible, jusqu'à 420 px)
   const place = (sq) => {
     const r = flipped ? SIZE - 1 - rowOf(sq) : rowOf(sq);
@@ -426,18 +497,24 @@ export function CheckersScreen({ onBack, players }) {
   const resultReason = result ? REASONS[result.reason](result.winner, nameOf) : "";
 
   const squares = [];
+  const grabbable = new Set(over || settingsOpen || !settings.drag ? [] : sel.length > 1 ? [sel[sel.length - 1]] : legal.map((m) => m.path[0])); // là où une pièce peut être prise en main
+  const dropSq = drag ? squareAt(drag.x, drag.y) : null;
   for (let sq = 0; sq < SIZE * SIZE; sq++) {
     if (!isDark(sq)) continue;
     const isStep = steps.includes(sq);
-    const isSel = sel.length === 1 && sel[0] === sq;
+    const isSel = (sel.length === 1 && sel[0] === sq) || (drag && dropSq === sq && isStep);
     const isLast = (sq === lastFrom || sq === lastTo) && !sel.length;
     squares.push(
       <div
         key={sq}
         data-sq={sq}
         data-step={isStep ? "1" : undefined}
-        onClick={() => tap(sq)}
-        style={{ position: "absolute", width: "10%", height: "10%", ...place(sq), background: isLast ? "#2B5A5E" : BOARD_DARK, cursor: over ? "default" : "pointer", boxShadow: isSel ? `inset 0 0 0 2px ${COLORS.amber}` : "none" }}
+        onClick={() => {
+          if (Date.now() < ignoreClickUntil.current) return;
+          tap(sq);
+        }}
+        onPointerDown={(e) => pointerDown(e, sq)}
+        style={{ position: "absolute", width: "10%", height: "10%", ...place(sq), background: isLast ? "#2B5A5E" : BOARD_DARK, cursor: over ? "default" : grabbable.has(sq) ? "grab" : "pointer", touchAction: grabbable.has(sq) ? "none" : undefined, boxShadow: isSel ? `inset 0 0 0 2px ${COLORS.amber}` : "none" }}
       >
         {isStep && <span style={{ position: "absolute", left: "34%", top: "34%", width: "32%", height: "32%", borderRadius: "50%", background: COLORS.amber, opacity: 0.9 }} />}
         {moving === sq && <span style={{ position: "absolute", left: "11%", top: "11%", width: "78%", height: "78%", borderRadius: "50%", boxSizing: "border-box", border: `2px dashed ${COLORS.inkSoft}` }} />}
@@ -457,13 +534,14 @@ export function CheckersScreen({ onBack, players }) {
 
       <div style={{ width: "100%", maxWidth: "420px", margin: "0 auto", display: "flex", flexDirection: "column" }}>
         <SideStrip side={topSide} color={colorOf[topSide]} name={nameOf(topSide)} count={counts[topSide]} turn={game.turn} over={over} />
-        <div data-checkers-board data-flipped={flipped ? "1" : "0"} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", background: BOARD_LIGHT, borderRadius: "6px", overflow: "hidden", boxShadow: `0 0 0 2px ${COLORS.paperAlt}`, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none" }}>
+        <div ref={boardRef} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} data-checkers-board data-flipped={flipped ? "1" : "0"} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", background: BOARD_LIGHT, borderRadius: "6px", overflow: "hidden", boxShadow: `0 0 0 2px ${COLORS.paperAlt}`, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
           {squares}
           {shown.map(({ id, sq, value }) => {
             const at = moving === sq ? movingTo : sq;
             const side = Math.sign(value);
             const dim = jumped.includes(sq);
             const canCapture = !sel.length && capturers.has(sq);
+            const dragged = !!drag && drag.pieceSq === sq;
             return (
               <div
                 key={id}
@@ -476,12 +554,13 @@ export function CheckersScreen({ onBack, players }) {
                   width: "10%",
                   height: "10%",
                   ...place(at),
+                  ...(dragged ? { left: `${drag.x - 5}%`, top: `${drag.y - 5}%`, zIndex: 5, transform: "scale(1.15)", filter: "drop-shadow(0 3px 4px rgba(0,0,0,.55))" } : null),
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   pointerEvents: "none",
                   opacity: dim ? 0.3 : 1,
-                  transition: reduceMotion ? "none" : "left .2s ease, top .2s ease, opacity .2s ease",
+                  transition: reduceMotion || dragged ? "none" : "left .2s ease, top .2s ease, opacity .2s ease, transform .2s ease",
                 }}
               >
                 <span style={{ display: "block", width: "80%", height: "80%", borderRadius: "50%", boxShadow: canCapture ? `0 0 0 1.5px ${NAVY}, 0 0 0 3.5px ${COLORS.amber}` : "none" }}>
