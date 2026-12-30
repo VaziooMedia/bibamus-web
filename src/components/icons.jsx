@@ -460,14 +460,12 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <circle cx="20.2" cy="7.4" r="2.1" />
         </svg>
       );
-    // La manette (BibaPlay, demandée par Mehdi le 2026-12-30) : la version simple du dessin de son bandeau de titre.
-    case "gamepad":
+    // Play et Pause côte à côte (BibaPlay, demandés par Mehdi le 2026-12-30) : la version simple du dessin de son bandeau de titre.
+    case "play-pause":
       return (
-        <svg {...common}>
-          <path d="M7.5 6h9c1.9 0 3.2 1 3.7 2.8l1.6 6c.5 1.9-.4 3.7-2.1 3.7-1.1 0-1.9-.7-2.6-1.9l-.9-1.6H7.8l-.9 1.6c-.7 1.2-1.5 1.9-2.6 1.9-1.7 0-2.6-1.8-2.1-3.7l1.6-6C4.3 7 5.6 6 7.5 6Z" />
-          <path d="M8.2 8.7v3.6M6.4 10.5H10" />
-          <circle cx="14.5" cy="11.6" r="0.9" fill={color} stroke="none" />
-          <circle cx="16.9" cy="9.4" r="0.9" fill={color} stroke="none" />
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3.4 6.8l8 5.2-8 5.2z" fill={color} strokeWidth="1.6" />
+          <path d="M16 7v10M20.6 7v10" strokeWidth="2.6" />
         </svg>
       );
     case "activity":

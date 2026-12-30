@@ -33,7 +33,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <FeatureTitle icon="gamepad" iconSize={30} motif="gamepad">
+      <FeatureTitle icon="play-pause" iconSize={26} motif="playPause">
         Biba<span style={{ color: COLORS.amber }}>Play</span>
       </FeatureTitle>
       <p style={{ fontSize: "13px", color: COLORS.inkSoft, margin: "0 0 22px" }}>Jeux et défis autour d'un verre, entre amis.</p>

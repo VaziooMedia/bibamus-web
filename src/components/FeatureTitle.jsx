@@ -5,8 +5,8 @@
 //   - "network" : les points reliés (BibaClub) ;
 //   - "calendar" : une ligne qui forme un calendrier (BibaCal) ;
 //   - "flash" : une bulle avec un éclair, posée sur la ligne (BibaFlash) ;
-//   - "gamepad" : une ligne qui forme une manette de jeu (BibaPlay).
-// `iconSize` : l'icône du rond (22 px d'habitude, un peu plus pour les points reliés et la manette, dessinés plus larges que hauts).
+//   - "playPause" : les boutons Play et Pause, reliés par la ligne (BibaPlay).
+// `iconSize` : l'icône du rond (22 px d'habitude, un peu plus pour les points reliés et Play / Pause, dessinés plus larges que hauts).
 // `small` : un titre long, un peu plus petit pour laisser sa place au dessin. `onClose` / `closeLabel` : une croix facultative à droite ; `action` : un bouton à droite (le « + » de BibaCal).
 // ============================================================
 import React from "react";
@@ -24,13 +24,15 @@ const MOTIFS = {
   pulse: { strokeWidth: 1.6, draw: <path d="M-200 32H18l7-8 8 8h8l6 7 10-32 12 44 8-19h10l7-7 7 7H140" /> },
   calendar: { strokeWidth: 1.8, draw: <path d="M-200 48H36a5 5 0 0 1-5-5V17a5 5 0 0 1 5-5h38a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5H140M31 23h48M43 7v9M67 7v9M48 35l5 5 10-10" /> },
   flash: { strokeWidth: 1.8, draw: <path d="M-200 52H40l-1-9h-3a6 6 0 0 1-6-6V11a6 6 0 0 1 6-6h40a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H51L40 52H140M59 11L48 26h7l-3 11 12-15h-7z" /> },
-  gamepad: {
+  playPause: {
     strokeWidth: 1.8,
     draw: (
       <>
-        <path d="M-200 50H27c-6-1-8-7-6-14l5-18c1-6 5-9 10-9h38c5 0 9 3 10 9l5 18c2 7 0 13-6 14-4 0-7-3-10-8l-3-5H40l-3 5c-3 5-6 8-10 8M83 50H140M40 17v12M34 23h12" />
-        <circle cx="65" cy="27" r="2.6" />
-        <circle cx="74" cy="19" r="2.6" />
+        <path d="M-200 30H12M52 30H60M100 30H140" />
+        <circle cx="32" cy="30" r="20" />
+        <circle cx="80" cy="30" r="20" />
+        <path d="M27 21l14 9-14 9z" fill={COLORS.amber} />
+        <path d="M75 22v16M85 22v16" strokeWidth="4.5" />
       </>
     ),
   },
