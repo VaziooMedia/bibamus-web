@@ -166,6 +166,23 @@ function PauseChoice({ care, onStart, ready = true, children }) {
   );
 }
 
+// En bas à droite : mettre en pause (ou reprendre) et arrêter. La croix n'est plus dans le titre, où elle semblait fermer l'écran (Mehdi, 2026-12-31).
+function CareActions({ suspended, onSuspend, onStop }) {
+  const round = (color) => ({ width: "46px", height: "46px", boxSizing: "border-box", padding: 0, borderRadius: "50%", border: `2px solid ${color}`, background: COLORS.surface, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" });
+  return (
+    <div data-care-actions style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "auto", paddingTop: "20px" }}>
+      {onSuspend && !suspended && (
+        <button type="button" onClick={onSuspend} title="Mettre en pause" aria-label="Mettre en pause" style={round(COLORS.amber)}>
+          <NavIcon name="pause" size={18} color={COLORS.amber} />
+        </button>
+      )}
+      <button type="button" onClick={onStop} title="Arrêter la pause" aria-label="Arrêter la pause" style={round(COLORS.pinkFluo)}>
+        <NavIcon name="x" size={20} color={COLORS.pinkFluo} />
+      </button>
+    </div>
+  );
+}
+
 function Ring({ value, total }) {
   const r = 50;
   const length = 2 * Math.PI * r;
@@ -593,12 +610,12 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
         </FeatureTitle>
       )}
       {view === "pause" && (
-        <SectionTitle icon="pause" onClose={pause ? () => closePause(pause, "Tes jours cochés restent.") : undefined} closeLabel={pause?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
+        <SectionTitle icon="pause">
           {pause?.finished ? "Terminée !" : "Pause alcool"}
         </SectionTitle>
       )}
       {view === "tobacco" && (
-        <SectionTitle icon="cigarette-off" iconSize={27} onClose={tobacco ? () => closePause(tobacco, "Tes économies repartent de zéro.") : undefined} closeLabel={tobacco?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
+        <SectionTitle icon="cigarette-off" iconSize={27}>
           {tobacco?.finished ? "Terminée !" : "Pause cigarette"}
         </SectionTitle>
       )}
@@ -627,6 +644,8 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
       ) : (
         <TobaccoChoice care={care} onStart={(endDay, plan) => setSheet({ endDay, plan })} />
       ))}
+      {view === "pause" && pause && !pause.finished && <CareActions onStop={() => closePause(pause, "Tes jours cochés restent.")} />}
+      {view === "tobacco" && tobacco && !tobacco.finished && <CareActions onStop={() => closePause(tobacco, "Tes économies repartent de zéro.")} />}
       {view === "days" && care && <DaysView care={care} onToggle={toggleDay} />}
 
       {sheet && care && <StartSheet care={care} endDay={sheet.endDay} plan={sheet.plan} busy={busy} onConfirm={confirmSheet} onCancel={cancelSheet} />}
