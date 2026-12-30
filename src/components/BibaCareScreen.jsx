@@ -8,7 +8,7 @@
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
 import { COLORS } from "../constants.js";
-import { NavIcon } from "./icons.jsx";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { notify } from "./MessageToast.jsx";
@@ -31,28 +31,6 @@ function Tick({ size = 15, color = COLORS.amber }) {
 }
 const Beer = ({ size = 16 }) => <img src={beerIconUrl} alt="" style={{ width: `${size}px`, height: `${size}px`, flexShrink: 0 }} />;
 const Bar = ({ height = 14 }) => <span style={{ width: "4px", height: `${height}px`, borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />;
-
-// Le bandeau de titre : icône dans un rond, titre, ligne de pouls, et une croix facultative.
-function CareTitle({ icon, children, onClose, closeLabel }) {
-  return (
-    <div data-care-title style={{ display: "flex", alignItems: "center", gap: "12px", margin: "4px 0 18px", padding: "16px", borderRadius: "14px", border: `2px solid ${COLORS.paperAlt}`, background: `linear-gradient(100deg, ${COLORS.surface} 35%, #14493a)`, overflow: "hidden" }}>
-      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, boxShadow: "0 0 0 4px rgba(57,255,102,0.12)", flexShrink: 0 }}>
-        <NavIcon name={icon} size={22} color={COLORS.amber} />
-      </span>
-      <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "clamp(21px, 6.6vw, 26px)", margin: 0, whiteSpace: "nowrap" }}>{children}</h1>
-      <svg aria-hidden="true" viewBox="0 0 110 60" preserveAspectRatio="xMaxYMid meet" style={{ flex: 1, minWidth: 0, height: "54px", margin: "-8px 0", opacity: 0.6 }} fill="none" stroke={COLORS.amber} strokeWidth="1.6" strokeLinejoin="round">
-        <path d="M-200 32H18l7-8 8 8h8l6 7 10-32 12 44 8-19h10l7-7 7 7H140" />
-      </svg>
-      {onClose && (
-        <button type="button" onClick={onClose} aria-label={closeLabel} style={{ background: "none", border: "none", padding: "8px", margin: "-8px", cursor: "pointer", display: "flex", flexShrink: 0 }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={COLORS.ink} strokeWidth="2" strokeLinecap="round">
-            <path d="M18 6L6 18M6 6l12 12" />
-          </svg>
-        </button>
-      )}
-    </div>
-  );
-}
 
 function SectionRow({ title, subtitle, onClick, dataKey }) {
   const soon = !onClick;
@@ -373,17 +351,17 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={back} />
       {view === "hub" && (
-        <CareTitle icon="activity">
+        <FeatureTitle motif="pulse" icon="activity">
           <span style={{ color: COLORS.ink }}>Biba</span>
           <span style={{ color: COLORS.amber }}>Care</span>
-        </CareTitle>
+        </FeatureTitle>
       )}
       {view === "pause" && (
-        <CareTitle icon="pause" onClose={pause ? closePause : undefined} closeLabel={pause?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
+        <FeatureTitle motif="pulse" icon="pause" onClose={pause ? closePause : undefined} closeLabel={pause?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
           {pause?.finished ? "Terminée !" : "Pause alcool"}
-        </CareTitle>
+        </FeatureTitle>
       )}
-      {view === "days" && <CareTitle icon="calendar">Jours sans alcool</CareTitle>}
+      {view === "days" && <FeatureTitle motif="pulse" icon="calendar">Jours sans alcool</FeatureTitle>}
 
       {failed && !care && (
         <div data-care-failed style={{ fontSize: "13px", color: COLORS.inkSoft }}>

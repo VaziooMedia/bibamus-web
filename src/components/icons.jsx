@@ -449,6 +449,17 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           />
         </svg>
       );
+    // Les points reliés (BibaClub, décidé par Mehdi le 2026-12-30, à la place de la couronne) : la version simple du dessin de son bandeau de titre.
+    case "network":
+      return (
+        <svg {...common}>
+          <path d="M4.6 14.4L8.0 8.4M10.0 8.5L13.5 15.3M15.8 15.3L19.2 9.2M11.1 6.7L18.1 7.3M5.7 16.4L12.2 17.1" />
+          <circle cx="3.6" cy="16.2" r="2.1" />
+          <circle cx="9" cy="6.6" r="2.1" />
+          <circle cx="14.6" cy="17.4" r="2.4" />
+          <circle cx="20.2" cy="7.4" r="2.1" />
+        </svg>
+      );
     case "activity":
       return (
         <svg {...common}>
