@@ -185,15 +185,17 @@ function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hi
 }
 
 // La bande d'un camp (au-dessus ou en dessous du damier) : un petit pion, son nom, son nombre de pièces ; en vert quand c'est son tour.
-function SideStrip({ side, color, name, count, turn, over }) {
+function SideStrip({ side, color, name, count, turn, over, place }) {
   const active = turn === side && !over;
   return (
     <div
       data-side-strip={side === WHITE ? "first" : "second"}
       data-active={active ? "1" : "0"}
-      style={{ display: "flex", alignItems: "center", gap: "8px", height: "30px", color: active ? COLORS.amber : COLORS.inkSoft, fontSize: "14px", fontWeight: 700, fontFamily: "'Urbanist', sans-serif" }}
+      style={{ display: "flex", alignItems: "center", gap: "8px", height: "34px", margin: place === "top" ? "0 0 6px" : "6px 0 0", color: active ? COLORS.amber : COLORS.inkSoft, fontSize: "17px", fontWeight: 700, fontFamily: "'Urbanist', sans-serif" }}
     >
-      <Piece color={color} king={false} size={20} />
+      <span style={{ display: "flex", flexShrink: 0 }}>
+        <Piece color={color} king={false} size={20} />
+      </span>
       <span data-side-name style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
       <span style={{ fontWeight: 600, opacity: 0.8, flexShrink: 0 }}>{count}</span>
       {active && <span aria-hidden="true" style={{ width: 0, height: 0, borderTop: "5px solid transparent", borderBottom: "5px solid transparent", borderLeft: `7px solid ${COLORS.amber}`, flexShrink: 0 }} />}
@@ -525,7 +527,7 @@ export function CheckersScreen({ onBack, players }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1, overflowX: "clip" }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "0 0 8px 0" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "0 0 22px 0" }}>
         <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
           <CheckersDisc size={28} />
         </span>
@@ -533,7 +535,7 @@ export function CheckersScreen({ onBack, players }) {
       </div>
 
       <div style={{ width: "100%", maxWidth: "420px", margin: "0 auto", display: "flex", flexDirection: "column" }}>
-        <SideStrip side={topSide} color={colorOf[topSide]} name={nameOf(topSide)} count={counts[topSide]} turn={game.turn} over={over} />
+        <SideStrip place="top" side={topSide} color={colorOf[topSide]} name={nameOf(topSide)} count={counts[topSide]} turn={game.turn} over={over} />
         <div ref={boardRef} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} data-checkers-board data-flipped={flipped ? "1" : "0"} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", background: BOARD_LIGHT, borderRadius: "6px", overflow: "hidden", boxShadow: `0 0 0 2px ${COLORS.paperAlt}`, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
           {squares}
           {shown.map(({ id, sq, value }) => {
@@ -570,7 +572,7 @@ export function CheckersScreen({ onBack, players }) {
             );
           })}
         </div>
-        <SideStrip side={bottomSide} color={colorOf[bottomSide]} name={nameOf(bottomSide)} count={counts[bottomSide]} turn={game.turn} over={over} />
+        <SideStrip place="bottom" side={bottomSide} color={colorOf[bottomSide]} name={nameOf(bottomSide)} count={counts[bottomSide]} turn={game.turn} over={over} />
 
         {/* La ligne d'information : une remarque courte, ou le résultat. Sa place est réservée pour que le damier ne bouge pas. */}
         <div data-checkers-info style={{ minHeight: "58px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", marginTop: "4px" }}>
