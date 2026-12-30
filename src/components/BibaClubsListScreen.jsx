@@ -28,7 +28,7 @@ export function ClubRow({ club, subtitle, detail = null, onClick }) {
         color: COLORS.ink,
       }}
     >
-      <EntityAvatar photoUrl={club.photoUrl} size={44} fallbackIcon="crown" />
+      <EntityAvatar photoUrl={club.photoUrl} size={44} fallbackIcon="network" />
       <span style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: "14.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{club.name}</div>
         <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>{subtitle}</div>
@@ -117,7 +117,7 @@ export function BibaClubsListScreen({ myUserId, onBack, onOpenClub: onOpenClubPr
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <FeatureTitle icon="network" motif="network">
+      <FeatureTitle icon="network" iconSize={32} motif="network">
         Mes Biba<span style={{ color: COLORS.amber }}>Club</span>
       </FeatureTitle>
 

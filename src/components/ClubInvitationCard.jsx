@@ -42,7 +42,7 @@ export function ClubInvitationCard({ invitation, onOpenClub, onResponded, compac
     </span>
   ) : (
     <>
-      <EntityAvatar photoUrl={invitation.clubPhotoUrl} size={44} fallbackIcon="crown" />
+      <EntityAvatar photoUrl={invitation.clubPhotoUrl} size={44} fallbackIcon="network" />
       <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
         <div style={{ fontSize: "14.5px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{invitation.clubName}</div>
         <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>{subtitle}</div>

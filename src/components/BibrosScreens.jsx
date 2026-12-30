@@ -789,7 +789,7 @@ export function BibroClubsScreen({ other, onBack: onBackProp, onOpenClub: onOpen
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <ScreenTitle icon={<NavIcon name="crown" size={24} color={COLORS.amber} />} subtitle={<>de <strong style={{ color: COLORS.ink, fontWeight: 700 }}>{other.name}</strong></>}>
+      <ScreenTitle icon={<NavIcon name="network" size={24} color={COLORS.amber} />} subtitle={<>de <strong style={{ color: COLORS.ink, fontWeight: 700 }}>{other.name}</strong></>}>
         <span style={{ color: COLORS.ink }}>Biba</span>
         <span style={{ color: COLORS.amber }}>Club</span>
       </ScreenTitle>
@@ -1320,7 +1320,7 @@ export function BibroDetailScreen({ bibro, myUserId, myBibroCode, onBack, previe
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "18px" }}>
         {/* Deux blocs, au format de ceux de Mon Profil (Mehdi, 2026-11-19) : « BibaClub » en premier (les BibaClub publics de cette personne), « Médias » à sa droite, grisé avec « Soon »
             (pas encore conçu : plus d'ouverture de ses photos). Plus de bloc « Historique » : l'historique n'a d'intérêt que pour soi. */}
-        <ActionCard icon={<NavIcon name="crown" size={20} color={COLORS.amber} />} title="BibaClub" onClick={goToBibroClub ? () => goToBibroClub(bibro.userId, bibro.name) : undefined} singleLine />
+        <ActionCard icon={<NavIcon name="network" size={20} color={COLORS.amber} />} title="BibaClub" onClick={goToBibroClub ? () => goToBibroClub(bibro.userId, bibro.name) : undefined} singleLine />
         <ActionCard icon={<NavIcon name="camera" size={20} color={COLORS.amber} />} title="Médias" disabled badge="Soon" singleLine />
       </div>
 

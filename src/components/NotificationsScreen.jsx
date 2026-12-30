@@ -206,7 +206,7 @@ export function NotificationsScreen({ profile, onSaveProfile, onBack, goToEmailS
           onChange={(v) => update({ notifMessages: v })}
         />
         <NotifRow
-          icon={<NavIcon name="crown" size={17} color={COLORS.amber} />}
+          icon={<NavIcon name="network" size={17} color={COLORS.amber} />}
           title="Invitations BibaClub"
           subtitle="Quand un Bibax t'invite à rejoindre un BibaClub"
           checked={pushOn && p.notifClubInvitations !== false}

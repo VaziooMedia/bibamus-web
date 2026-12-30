@@ -94,13 +94,13 @@ export function CreateClubScreen({ myUserId, onBack, onCreated }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <FeatureTitle icon="network" motif="network" small>
+      <FeatureTitle icon="network" iconSize={32} motif="network" small>
         Créer un Biba<span style={{ color: COLORS.amber }}>Club</span>
       </FeatureTitle>
 
       <div style={{ display: "flex", justifyContent: "center", marginBottom: "20px" }}>
         <button onClick={() => fileInputRef.current?.click()} disabled={uploadingPhoto} style={{ background: "none", border: "none", cursor: "pointer", position: "relative" }}>
-          <EntityAvatar photoUrl={photoUrl} size={84} fallbackIcon="crown" />
+          <EntityAvatar photoUrl={photoUrl} size={84} fallbackIcon="network" />
           <span
             style={{
               position: "absolute",

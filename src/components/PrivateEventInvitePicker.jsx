@@ -184,7 +184,7 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
                     onClick={() => toggleClub(c.id)}
                     style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "12px", padding: "10px 12px", background: "none", border: "none", borderTop: i === 0 ? "none" : `1px solid ${COLORS.paperAlt}`, textAlign: "left", cursor: "pointer", color: COLORS.ink, fontFamily: "inherit" }}
                   >
-                    <EntityAvatar photoUrl={c.photoUrl} size={44} fallbackIcon="crown" />
+                    <EntityAvatar photoUrl={c.photoUrl} size={44} fallbackIcon="network" />
                     <span style={{ flex: 1, minWidth: 0, fontSize: "14.5px", fontWeight: 700, overflowWrap: "anywhere" }}>{c.name}</span>
                     <span
                       aria-hidden
