@@ -665,7 +665,7 @@ Texte de Mehdi (2026-12-30, 14:47) : « Coté Gestion, voici les amélioration �
 
 #### Choix de Claude, à valider par Mehdi
 
-- (gl1) **[à valider]** **Le texte du grisé : « 30 caractères max. »**, le même dans la case du titre et dans les cases de tranches (« Pareil »). Les autres formulations possibles : « Maximum 30 caractères » (plus long), « max. 30 » (plus court), ou le seul nombre « 30 ».
+- (gl1) **[validé : « 1 - Oui » (14:54)]** **Le texte du grisé : « 30 caractères max. »**, le même dans la case du titre et dans les cases de tranches (« Pareil »). Les autres formulations possibles : « Maximum 30 caractères » (plus long), « max. 30 » (plus court), ou le seul nombre « 30 ».
 - (gl2) **[à valider]** **Les cases vides sont larges** (assez pour le grisé entier) : une roulette neuve montre ses 6 cases de tranches sur 3 lignes de 2 au lieu d'une rangée serrée ; **elles se resserrent dès la première frappe**. L'autre choix : garder les cases étroites avec un grisé plus court (« max. 30 »).
 - (gl3) **[à valider]** **L'indication « Maximum 24 tranches » se place à droite de « Tranches (6) »**, sur la même ligne, en gris. Autre choix : sous la ligne ou à côté du + .
 - (gl4) **[à valider]** **Les sous-titres en clair et en gras** (au lieu du gris) : **sa phrase dit qu'il n'aime pas les sous-titres grisés ; la couleur claire et le gras sont mon choix.** Le triangle est celui de son essai : **un petit triangle plein, vert fluo, pointe vers la droite**. **Aucune icône nouvelle de l'app n'est touchée** (le triangle est un petit dessin propre à cette page).
