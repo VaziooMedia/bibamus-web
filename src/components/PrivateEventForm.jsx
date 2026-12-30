@@ -350,7 +350,7 @@ export function PrivateEventForm({ event = null, onClose, onCreated, onSaved }) 
                   ))}
                   {clubs.slice(0, Math.max(0, 5 - invitees.length)).map((c) => (
                     <span key={c.id} style={{ marginLeft: "-7px", display: "flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${COLORS.surface}` }}>
-                      <EntityAvatar photoUrl={c.photoUrl} size={28} fallbackIcon="crown" />
+                      <EntityAvatar photoUrl={c.photoUrl} size={28} fallbackIcon="network" />
                     </span>
                   ))}
                 </span>

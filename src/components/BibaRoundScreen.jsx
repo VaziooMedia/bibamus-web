@@ -26,6 +26,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { COLORS, MENU_CATEGORIES } from "../constants.js";
 import { NavIcon, TokenPinkIcon } from "./icons.jsx";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 import { PageHeader, PrimaryButton, EntityAvatar, MoneyAmount } from "./ui.jsx";
 import { CategoryPill } from "./PillTabs.jsx";
 import { NearbyVenueSuggestions } from "./NearbyVenueSuggestions.jsx";
@@ -968,7 +969,7 @@ export function BibaRoundScreen({ onBack, bibros = [], onTicketOpenChange = null
                   data-favorite-in-order={count > 0 ? "yes" : "no"}
                   style={{ width: "32px", height: "32px", borderRadius: "50%", border: "none", background: count > 0 ? COLORS.paperAlt : COLORS.amber, color: count > 0 ? COLORS.inkSoft : COLORS.paper, opacity: count > 0 ? 0.6 : 1, fontSize: "20px", fontWeight: 700, lineHeight: 1, cursor: count > 0 ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0 }}
                 >
-                  +
+                  <NavIcon name="plus-bold" size={16} color={count > 0 ? COLORS.inkSoft : COLORS.paper} />
                 </button>
               </div>
             );
@@ -992,13 +993,9 @@ export function BibaRoundScreen({ onBack, bibros = [], onTicketOpenChange = null
   return (
     <div ref={rootRef} style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 18px 0" }}>
-        <span style={{ width: "4px", height: "22px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
-        <h1 data-testid="biba-round-title" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", margin: 0, lineHeight: 1 }}>
-          <span style={{ color: COLORS.ink }}>Biba</span>
-          <span style={{ color: COLORS.amber }}>Round</span>
-        </h1>
-      </div>
+      <FeatureTitle icon="order-pad" iconSize={26} motif="order">
+        Biba<span style={{ color: COLORS.amber }}>Round</span>
+      </FeatureTitle>
 
       {/* Le lieu, facultatif : un lien discret tant qu'il n'y en a pas, puis le lieu choisi, avec le bouton de sa carte et sa croix. */}
       <div data-testid="biba-round-venue" style={{ marginBottom: "12px" }}>

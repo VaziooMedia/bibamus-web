@@ -11,6 +11,7 @@ import { COLORS, VOLUME_DISPLAY_TYPES, MENU_CATEGORIES, SERVING_MODE_LABELS } fr
 import { NavIcon, CountryFlagImg, WaterAlertIcon, TokenPinkIcon, TokenGreenIcon } from "./icons.jsx";
 import { GlutenFreeIcon } from "./DrinkDisplay.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar, BackFooterLink, MoneyAmount } from "./ui.jsx";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 import { VENUE_PILL_AVATAR, CategoryPill } from "./PillTabs.jsx";
 import { BibaBobModal, WaterAlertModal } from "./DashboardParts.jsx";
 import { BarcodeScannerModal } from "./BarcodeScannerModal.jsx";
@@ -40,7 +41,6 @@ import {
   loadMyJetonSpentSince,
 } from "../data/sharedDirectories.js";
 import { drinkTypeLabel, resolveMenuItem, formatMoney, isAlcoholicDrink, flattenMenu, displayedAbv, displayedAlcoholTier, volumeUnit, kcalOfPortion, SERVING_MODE_OPTIONS, safeServingMode, defaultServingModeText, canBeShot, startsAsShot, makeSearchMatcher, entityNames, formatCount, formatDecimal } from "../utils.js";
-import bibaSoloIconUrl from "../assets/brand/bibasolo.svg";
 import carteIconUrl from "../assets/brand/carte.svg";
 import genericIconUrl from "../assets/brand/generic-icon-green.svg";
 import { BibazardModal } from "./BibazardModal.jsx";
@@ -2216,14 +2216,11 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 28px 0" }}>
-        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
-          <img src={bibaSoloIconUrl} alt="BibaSolo" style={{ width: "26px", height: "26px" }} />
-        </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0, flex: 1 }}>
-          <span style={{ color: COLORS.ink }}>Biba</span>
-          <span style={{ color: COLORS.amber }}>Solo</span>
-        </h1>
+      <FeatureTitle icon="solo" iconSize={26} motif="solo">
+        Biba<span style={{ color: COLORS.amber }}>Solo</span>
+      </FeatureTitle>
+      {/* Les trois réglages (Jetons, BibaZERO, WaterAlert) sont sous le bandeau, à droite : ils n'y tiennent pas à côté du dessin (2026-12-30). */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "10px", margin: "-4px 0 20px" }}>
         <button
           onClick={toggleJetons}
           data-testid="jetons-toggle"
@@ -2424,7 +2421,7 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
               lineHeight: 1,
             }}
           >
-            +
+            <NavIcon name="plus-bold" size={20} color={COLORS.paper} />
           </button>
         </div>
       </div>

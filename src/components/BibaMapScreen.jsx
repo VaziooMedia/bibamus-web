@@ -11,6 +11,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { COLORS, SHOP_CATEGORIES, PRODUCER_TYPES, PRODUCER_PROFILES } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 import { PageHeader, EntityAvatar } from "./ui.jsx";
 import { formatAddress } from "../utils.js";
 import {
@@ -464,13 +465,10 @@ export function BibaMapScreen({ onBack, onOpenItem, initialView = null, startKin
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 18px 0" }}>
-        <span style={{ width: "4px", height: "20px", background: COLORS.amber, borderRadius: "2px", display: "inline-block", flexShrink: 0 }} />
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", margin: 0 }}>
-          <span style={{ color: COLORS.ink }}>Biba</span>
-          <span style={{ color: COLORS.amber }}>Map</span>
-        </h1>
-      </div>
+      <FeatureTitle icon="map-folded" iconSize={28} motif="mapPin">
+        <span style={{ color: COLORS.ink }}>Biba</span>
+        <span style={{ color: COLORS.amber }}>Map</span>
+      </FeatureTitle>
 
       {pins === null ? (
         <p style={{ color: COLORS.inkSoft, fontSize: "14px", fontStyle: "italic" }}>Chargement...</p>

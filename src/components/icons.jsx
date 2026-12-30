@@ -397,6 +397,13 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M12 5v14M5 12h14" />
         </svg>
       );
+    // Le « + » gras des ronds verts (Mehdi, 2026-12-30 : celui de BibaPing, « plus gras », partout).
+    case "plus-bold":
+      return (
+        <svg {...common} strokeWidth="3">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      );
     case "minus":
       return (
         <svg {...common}>
@@ -447,6 +454,73 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
             fill={color}
             d="M 18.00,900.00 L 16.00,922.00 L 18.00,951.00 L 23.00,967.00 L 33.00,986.00 L 54.00,1009.00 L 64.00,1016.00 L 87.00,1027.00 L 107.00,1031.00 L 771.00,1031.00 L 792.00,1027.00 L 810.00,1019.00 L 827.00,1007.00 L 839.00,995.00 L 851.00,977.00 L 857.00,963.00 L 862.00,937.00 L 861.00,910.00 L 856.00,875.00 L 850.00,850.00 L 839.00,815.00 L 821.00,777.00 L 808.00,754.00 L 794.00,733.00 L 770.00,703.00 L 754.00,686.00 L 728.00,663.00 L 712.00,651.00 L 680.00,631.00 L 644.00,614.00 L 614.00,604.00 L 584.00,597.00 L 551.00,593.00 L 335.00,593.00 L 312.00,595.00 L 275.00,602.00 L 239.00,613.00 L 205.00,628.00 L 187.00,638.00 L 157.00,658.00 L 125.00,685.00 L 91.00,723.00 L 70.00,753.00 L 48.00,793.00 L 34.00,829.00 L 24.00,865.00 Z M 79.00,926.00 L 83.00,893.00 L 92.00,855.00 L 106.00,819.00 L 124.00,785.00 L 136.00,767.00 L 153.00,746.00 L 185.00,715.00 L 217.00,692.00 L 246.00,677.00 L 264.00,670.00 L 287.00,663.00 L 320.00,657.00 L 346.00,655.00 L 537.00,655.00 L 562.00,657.00 L 586.00,661.00 L 608.00,667.00 L 634.00,677.00 L 659.00,690.00 L 676.00,701.00 L 701.00,721.00 L 730.00,751.00 L 754.00,785.00 L 779.00,835.00 L 788.00,861.00 L 794.00,885.00 L 798.00,910.00 L 799.00,937.00 L 794.00,950.00 L 783.00,962.00 L 776.00,966.00 L 763.00,969.00 L 115.00,969.00 L 103.00,966.00 L 90.00,957.00 L 84.00,949.00 L 81.00,942.00 Z M 418.00,17.00 L 395.00,20.00 L 368.00,26.00 L 341.00,35.00 L 313.00,48.00 L 294.00,59.00 L 270.00,76.00 L 234.00,110.00 L 217.00,131.00 L 202.00,154.00 L 185.00,188.00 L 179.00,204.00 L 170.00,237.00 L 165.00,276.00 L 165.00,310.00 L 173.00,358.00 L 178.00,375.00 L 193.00,410.00 L 219.00,451.00 L 230.00,464.00 L 258.00,492.00 L 270.00,502.00 L 298.00,521.00 L 328.00,537.00 L 371.00,552.00 L 396.00,557.00 L 422.00,560.00 L 471.00,559.00 L 505.00,553.00 L 522.00,548.00 L 552.00,537.00 L 575.00,525.00 L 596.00,512.00 L 617.00,496.00 L 649.00,465.00 L 662.00,449.00 L 680.00,422.00 L 696.00,390.00 L 704.00,367.00 L 710.00,344.00 L 714.00,318.00 L 714.00,266.00 L 711.00,242.00 L 703.00,211.00 L 696.00,190.00 L 679.00,155.00 L 658.00,124.00 L 645.00,108.00 L 617.00,81.00 L 598.00,66.00 L 574.00,51.00 L 550.00,39.00 L 517.00,27.00 L 475.00,18.00 L 449.00,16.00 Z M 416.00,80.00 L 456.00,79.00 L 479.00,82.00 L 504.00,88.00 L 543.00,105.00 L 570.00,123.00 L 595.00,146.00 L 607.00,160.00 L 621.00,180.00 L 638.00,214.00 L 646.00,239.00 L 650.00,258.00 L 652.00,296.00 L 650.00,320.00 L 646.00,340.00 L 634.00,375.00 L 619.00,401.00 L 609.00,415.00 L 586.00,440.00 L 567.00,456.00 L 536.00,475.00 L 505.00,488.00 L 470.00,496.00 L 421.00,497.00 L 386.00,491.00 L 355.00,480.00 L 335.00,470.00 L 316.00,458.00 L 300.00,445.00 L 276.00,421.00 L 254.00,390.00 L 239.00,358.00 L 230.00,320.00 L 228.00,289.00 L 231.00,255.00 L 239.00,223.00 L 255.00,188.00 L 271.00,164.00 L 303.00,130.00 L 317.00,119.00 L 341.00,104.00 L 379.00,88.00 Z"
           />
+        </svg>
+      );
+    // Les points reliés (BibaClub, décidé par Mehdi le 2026-12-30, à la place de la couronne) : la version simple du dessin de son bandeau de titre.
+    case "network":
+      return (
+        <svg {...common}>
+          <path d="M4.6 14.4L8.0 8.4M10.0 8.5L13.5 15.3M15.8 15.3L19.2 9.2M11.1 6.7L18.1 7.3M5.7 16.4L12.2 17.1" />
+          <circle cx="3.6" cy="16.2" r="2.1" />
+          <circle cx="9" cy="6.6" r="2.1" />
+          <circle cx="14.6" cy="17.4" r="2.4" />
+          <circle cx="20.2" cy="7.4" r="2.1" />
+        </svg>
+      );
+    // Play et Pause côte à côte (BibaPlay, demandés par Mehdi le 2026-12-30) : la version simple du dessin de son bandeau de titre.
+    case "play-pause":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3.4 6.8l8 5.2-8 5.2z" fill={color} strokeWidth="1.6" />
+          <path d="M16 7v10M20.6 7v10" strokeWidth="2.6" />
+        </svg>
+      );
+    // Le bloc-note d'une commande (BibaRound, choisi par Mehdi le 2026-12-30) : la version simple du dessin de son bandeau de titre.
+    case "order-pad":
+      return (
+        <svg {...common}>
+          <path d="M6.5 4.5h11A1.5 1.5 0 0 1 19 6v13.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V6a1.5 1.5 0 0 1 1.5-1.5ZM9 3v3M15 3v3M8.3 10.5h.01M11.5 10.5h4.2M8.3 13.7h.01M11.5 13.7h3M8.3 16.9h.01M11.5 16.9h4.2" />
+        </svg>
+      );
+    // La personne avec un « + » : le logo de BibaSolo, redessiné en traits pour son bandeau de titre (Mehdi, 2026-12-30 : « garder le même que l'ancien »).
+    case "solo":
+      return (
+        <svg {...common}>
+          <circle cx="10" cy="7.5" r="4" />
+          <path d="M4.5 20.5A1.5 1.5 0 0 1 3 19c0-3.6 2.6-5 7-5s7 1.4 7 5a1.5 1.5 0 0 1-1.5 1.5ZM19.5 3v6M16.5 6h6" />
+        </svg>
+      );
+    case "sprout":
+      return (
+        <svg {...common}>
+          <path d="M12 21V10.5M12 14.5c0-4.5-3-7-8-7 0 4.7 3 7 8 7zM12 10.5c0-4.7 3-7.5 8-7.5 0 5-3 7.5-8 7.5z" />
+        </svg>
+      );
+    case "send":
+      return (
+        <svg {...common}>
+          <path d="M21 3L3.5 9.4c-.8.3-.8 1.4 0 1.7l7 2.4 2.4 7c.3.8 1.4.8 1.7 0L21 3zM10.5 13.5L14 10" />
+        </svg>
+      );
+    // Carte dépliée avec un repère (Mehdi, 2026-12-30) : l'icône de BibaMap, qui empruntait jusque-là celle de BibAtlas.
+    case "map-folded":
+      return (
+        <svg {...common} strokeWidth="1.8">
+          <path d="M10.2 8.6L8.5 8l-6.5 2.4v11L8.5 19l6.7 2.5 6.8-2.5V9M8.5 8v11M15.2 18v3.5" />
+          <path d="M15.2 15.5c-1-2.5-4.7-4.7-4.7-8.3a4.7 4.7 0 0 1 9.4 0c0 3.600-3.7 5.8-4.7 8.3z" />
+          <circle cx="15.2" cy="7.2" r="1.3" />
+        </svg>
+      );
+    // Deux profils et une étincelle (Mehdi, 2026-12-30) : l'icône de BibaMeet, la même que le dessin de son bandeau. Plus large que haute.
+    case "meet":
+      return (
+        <svg width={size} height={Math.round((size * 24) / 38)} viewBox="0 0 38 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="9" cy="14.5" r="8" />
+          <circle cx="29" cy="14.5" r="8" />
+          <circle cx="9" cy="12" r="2.6" />
+          <circle cx="29" cy="12" r="2.6" />
+          <path d="M4.2 20.5c.8-2.4 2.7-3.5 4.8-3.5s4 1.1 4.8 3.5M24.2 20.5c.8-2.4 2.7-3.5 4.8-3.5s4 1.1 4.8 3.5M17 14.5h4" />
+          <path d="M19 1.5c.5 2.6 1.5 3.6 4 4.2-2.5.6-3.5 1.6-4 4.2-.5-2.6-1.5-3.6-4-4.2 2.5-.6 3.5-1.6 4-4.2z" fill={color} stroke="none" />
         </svg>
       );
     case "activity":

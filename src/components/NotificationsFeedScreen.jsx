@@ -7,7 +7,8 @@
 import React, { useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
-import { EntityAvatar } from "./ui.jsx";
+import { PageHeader, EntityAvatar } from "./ui.jsx";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 import { loadMyNotifications, markAllNotificationsRead, loadPendingBibaxRequests, respondBibaxRequest, respondNotification, getSession, loadMyClubInvitations, loadMyDeclinedClubInvitations, respondClubInvitation, reopenClubInvitation } from "../data/sharedDirectories.js";
 import { loadBibroCodes } from "../data/profiles.js";
 import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
@@ -274,27 +275,12 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
   }
 
   return (
-    <div style={{ padding: "28px 20px", display: "flex", flexDirection: "column", flex: 1 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "20px" }}>
-        <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", flexShrink: 0 }}>
-          <NavIcon name="back-triangle" size={18} color={COLORS.ink} />
-        </button>
-        <span
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "46px",
-            height: "46px",
-            borderRadius: "50%",
-            background: COLORS.paperAlt,
-            flexShrink: 0,
-          }}
-        >
-          <NavIcon name="bell" size={22} color={COLORS.amber} />
-        </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", margin: 0 }}>Notifications</h1>
-      </div>
+    <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+      {/* Même haut de page que les autres écrans et bandeau commun (Mehdi, 2026-12-30). */}
+      <PageHeader onBack={onBack} />
+      <FeatureTitle icon="bell" iconSize={24} motif="notices" small>
+        Notifications
+      </FeatureTitle>
 
       {notifications === null ? (
         <p style={{ fontSize: "13px", color: COLORS.inkSoft, textAlign: "center", marginTop: "40px" }}>Chargement...</p>
