@@ -10,7 +10,7 @@
 import React, { useState, useEffect, useRef, useContext } from "react";
 import { createPortal } from "react-dom";
 import { COLORS, COUNTRY_ISO_CODES, EVENT_CATEGORIES } from "../constants.js";
-import { FeatureTitle } from "./FeatureTitle.jsx";
+import { FeatureTitle, TitlePlusButton } from "./FeatureTitle.jsx";
 import { NavIcon } from "./icons.jsx";
 import { RadiusRange } from "./RadiusRange.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar, SalonAvatar, BlockTitle } from "./ui.jsx";
@@ -579,7 +579,7 @@ function PrivateEventHost({ event, closed, refreshKey, onOpenParticipants }) {
               onClick={openPicker}
               style={{ width: "30px", height: "30px", padding: 0, borderRadius: "50%", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, opacity: busy ? 0.6 : 1 }}
             >
-              <NavIcon name="plus" size={16} color={COLORS.paper} />
+              <NavIcon name="plus-bold" size={15} color={COLORS.paper} />
             </button>
           )}
         </div>
@@ -1243,18 +1243,7 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
       <FeatureTitle
         icon="calendar"
         motif="calendar"
-        action={myBibroCode && (
-          <button
-            type="button"
-            data-cal-create-private
-            title="Créer un événement privé"
-            aria-label="Créer un événement privé"
-            onClick={() => setCreating(true)}
-            style={{ flexShrink: 0, width: "34px", height: "34px", padding: 0, borderRadius: "50%", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-          >
-            <NavIcon name="plus" size={18} color={COLORS.paper} />
-          </button>
-        )}
+        action={myBibroCode && <TitlePlusButton data-cal-create-private onClick={() => setCreating(true)} label="Créer un événement privé" />}
       >
         Biba<span style={{ color: COLORS.amber }}>Cal</span>
       </FeatureTitle>
