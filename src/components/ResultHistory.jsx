@@ -68,7 +68,7 @@ export function HistoryToggle({ open, onClick }) {
   );
 }
 
-// La feuille : elle recouvre la zone de jeu (son conteneur est en `position: relative`) ; `bottom` (px) la raccourcit par le bas quand l'icône est posée sur la zone et non dessous (The Coin Flip, The Lucky Spin) et `top` (px) par le haut quand la zone touche l'élément du dessus (The Number Draw). Les résultats du plus récent au plus ancien, le plus récent en vert ; la croix vide la liste (avec confirmation).
+// La feuille : elle recouvre la zone de jeu (son conteneur est en `position: relative`) ; `bottom` (px) la raccourcit par le bas quand l'icône est posée sur la zone et non dessous (The Coin Flip) et `top` (px) par le haut quand la zone touche l'élément du dessus (The Number Draw). Le titre porte une petite barre verte et le nombre de résultats gardés. Les résultats du plus récent au plus ancien, le plus récent en vert ; la croix vide la liste (avec confirmation).
 export function HistorySheet({ history, onClear, top = 0, bottom = 0 }) {
   return (
     <div
@@ -78,7 +78,15 @@ export function HistorySheet({ history, onClear, top = 0, bottom = 0 }) {
       style={{ position: "absolute", top, bottom, left: 0, right: 0, width: "100%", maxWidth: "400px", margin: "0 auto", zIndex: 2, boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", display: "flex", flexDirection: "column", overflow: "hidden" }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", padding: "12px 12px 8px 16px" }}>
-        <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", color: COLORS.ink }}>Historique</div>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+          <span data-history-bar aria-hidden="true" style={{ width: "4px", height: "18px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
+          <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", color: COLORS.ink }}>Historique</span>
+          {history.length > 0 && (
+            <span data-history-count aria-label={`${history.length} résultat${history.length > 1 ? "s" : ""}`} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 700, fontSize: "15px", color: COLORS.inkSoft }}>
+              {history.length}
+            </span>
+          )}
+        </div>
         {history.length > 0 && (
           <button type="button" data-history-clear aria-label="Vider l'historique" title="Vider l'historique" onClick={onClear} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "36px", height: "36px", background: "none", border: "none", padding: 0, cursor: "pointer" }}>
             <NavIcon name="x" size={18} color={COLORS.inkSoft} />

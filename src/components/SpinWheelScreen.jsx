@@ -10,7 +10,6 @@ import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { LOGO_BOTTLE } from "./BibamusLogo.jsx";
 import { POINTERS, MAX_PLAYERS, getPointer, setPointer, spinPlan, sectorCenter, nextPlayers, prevPlayers } from "../spinner.js";
 import { usePlayGameName } from "../data/playGames.js";
-import { useResultHistory, HistoryToggle, HistorySheet } from "./ResultHistory.jsx";
 
 const NAVY = "#0D1B2A";
 const NAVY_LIGHT = "#16304A";
@@ -101,7 +100,6 @@ export function SpinWheelScreen({ onBack }) {
   const [stopAt, setStopAt] = useState(null); // l'angle d'arrêt du dernier lancer (en degrés, entre 0 et 360)
   const [players, setPlayers] = useState(0); // 0 = pas de division ; sinon le nombre de portions égales (2 à 12), une par joueur
   const [winner, setWinner] = useState(null); // la portion désignée au dernier lancer (null : aucune, ou plus à jour)
-  const hist = useResultHistory("spin", "ce jeu"); // les derniers tirages, gardés sur l'appareil
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
@@ -110,11 +108,10 @@ export function SpinWheelScreen({ onBack }) {
     setStopAt(target);
     setWinner(sector);
     setPhase("landed");
-    if (sector !== null) hist.add(`Joueur ${sector + 1} sur ${players}`); // avec des portions, le tirage entre dans l'historique : « Joueur 3 sur 8 » (1 = celui qui tient le téléphone, puis dans le sens des aiguilles d'une montre) ; sans portions, personne n'est désigné : rien à garder
   };
 
   const spin = () => {
-    if (busyRef.current || hist.open) return; // pas de lancer en cours, ni tant que l'historique recouvre la roue
+    if (busyRef.current) return;
     busyRef.current = true;
     const plan = spinPlan(rotRef.current, players);
     rotRef.current = plan.to;
@@ -157,7 +154,7 @@ export function SpinWheelScreen({ onBack }) {
       </div>
 
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", minHeight: "380px" }}>
-        <div data-play-area style={{ position: "relative", flex: 1, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: "10px 0" }}>
+        <div style={{ flex: 1, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: "10px 0" }}>
           <div
             role="button"
             tabIndex={0}
@@ -184,7 +181,6 @@ export function SpinWheelScreen({ onBack }) {
               cursor: phase === "spinning" ? "default" : "pointer",
               WebkitTapHighlightColor: "transparent",
               touchAction: "manipulation",
-              visibility: hist.open ? "hidden" : "visible",
             }}
           >
             <WheelRings players={players} winner={winner} />
@@ -193,13 +189,6 @@ export function SpinWheelScreen({ onBack }) {
                 <PointerArt id={pointer} />
               </svg>
             </div>
-          </div>
-          {hist.open && <HistorySheet history={hist.history} onClear={hist.clear} bottom={76} />}
-          {/* L'icône horloge : posée sur le bas de la zone de la roue, tout à droite (la rangée du bas porte déjà le nombre de joueurs et les deux pointeurs) ; la roue et la rangée ne changent pas. */}
-          <div data-history-row style={{ position: "absolute", left: 0, right: 0, bottom: 0, margin: "0 auto", width: "100%", maxWidth: "400px", display: "flex", justifyContent: "flex-end", alignItems: "center", zIndex: 3, pointerEvents: "none" }}>
-            <span style={{ display: "flex", pointerEvents: "auto" }}>
-              <HistoryToggle open={hist.open} onClick={hist.toggle} />
-            </span>
           </div>
         </div>
 
