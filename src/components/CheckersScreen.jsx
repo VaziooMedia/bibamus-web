@@ -186,20 +186,20 @@ function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hi
   );
 }
 
-// La bande d'un camp (au-dessus ou en dessous du damier) : un petit pion, son nom, son nombre de pièces ; en vert quand c'est son tour.
+// La bande d'un camp (au-dessus ou en dessous du damier) : un petit pion, son nom, son nombre de pièces ; quand c'est son tour, le nom (et la petite flèche) prend la couleur de ses pièces.
 function SideStrip({ side, color, name, count, turn, over, place }) {
   const active = turn === side && !over;
   return (
     <div
       data-side-strip={side === WHITE ? "first" : "second"}
       data-active={active ? "1" : "0"}
-      style={{ display: "flex", alignItems: "center", gap: "8px", height: "34px", margin: place === "top" ? "0 0 6px" : "6px 0 0", color: active ? COLORS.amber : COLORS.inkSoft, fontSize: "17px", fontWeight: 700, fontFamily: "'Urbanist', sans-serif" }}
+      style={{ display: "flex", alignItems: "center", gap: "8px", height: "34px", margin: place === "top" ? "0 0 6px" : "6px 0 0", color: active ? PIECE_COLORS[color].text : COLORS.inkSoft, fontSize: "17px", fontWeight: 700, fontFamily: "'Urbanist', sans-serif" }}
     >
       <span style={{ display: "flex", flexShrink: 0 }}>
         <Piece color={color} king={false} size={20} />
       </span>
       <span data-side-name style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
-      {active && <span aria-hidden="true" style={{ width: 0, height: 0, borderTop: "5px solid transparent", borderBottom: "5px solid transparent", borderLeft: `7px solid ${COLORS.amber}`, flexShrink: 0 }} />}
+      {active && <span aria-hidden="true" style={{ width: 0, height: 0, borderTop: "5px solid transparent", borderBottom: "5px solid transparent", borderLeft: `7px solid ${PIECE_COLORS[color].text}`, flexShrink: 0 }} />}
       <span data-side-count style={{ marginLeft: "auto", fontWeight: 600, color: PIECE_COLORS[color].text, flexShrink: 0 }}>{`${count}/${START_PIECES}`}</span>
     </div>
   );
