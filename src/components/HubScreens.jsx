@@ -8,42 +8,33 @@ import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, ActionCard } from "./ui.jsx";
 import { AiIcon } from "./AiIcon.jsx";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 
 export function SessionHubScreen({ onBack, goToNewSalon, goToJoinSalon, goToBibArena, goToBibaSolo, onShowTour }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 18px 0" }}>
-        <span
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "46px",
-            height: "46px",
-            borderRadius: "50%",
-            background: COLORS.paperAlt,
-            flexShrink: 0,
-          }}
-        >
-          <NavIcon name="bibago-nav" size={22} color={COLORS.amber} />
-        </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", margin: 0, lineHeight: 1 }}>
-          <span style={{ color: COLORS.ink }}>Biba</span>
-          <span style={{ color: COLORS.amber }}>Go</span>
-        </h1>
-        {onShowTour && (
-          <button
-            type="button"
-            onClick={onShowTour}
-            title="Revoir la visite de BibaGo"
-            aria-label="Revoir la visite de BibaGo"
-            style={{ marginLeft: "auto", width: "34px", height: "34px", borderRadius: "50%", border: `2px solid ${COLORS.paperAlt}`, background: "none", color: COLORS.amber, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", lineHeight: 1, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
-          >
-            ?
-          </button>
-        )}
-      </div>
+      <FeatureTitle
+        icon="bibago-nav"
+        iconSize={18}
+        motif="go"
+        action={
+          onShowTour && (
+            <button
+              type="button"
+              onClick={onShowTour}
+              title="Revoir la visite de BibaGo"
+              aria-label="Revoir la visite de BibaGo"
+              style={{ width: "34px", height: "34px", flexShrink: 0, borderRadius: "50%", border: `2px solid ${COLORS.paperAlt}`, background: "none", color: COLORS.amber, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", lineHeight: 1, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
+            >
+              ?
+            </button>
+          )
+        }
+      >
+        <span style={{ color: COLORS.ink }}>Biba</span>
+        <span style={{ color: COLORS.amber }}>Go</span>
+      </FeatureTitle>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
         <div data-tour="room" style={{ background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "14px", padding: "16px" }}>
@@ -129,26 +120,10 @@ export function RepertoireHubScreen({ onBack, goToDiscover, goToDrinks, goToMana
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 18px 0" }}>
-        <span
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "46px",
-            height: "46px",
-            borderRadius: "50%",
-            background: COLORS.paperAlt,
-            flexShrink: 0,
-          }}
-        >
-          <NavIcon name="map" size={22} color={COLORS.amber} />
-        </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", margin: 0, lineHeight: 1 }}>
-          <span style={{ color: COLORS.ink }}>Bib</span>
-          <span style={{ color: COLORS.amber }}>Atlas</span>
-        </h1>
-      </div>
+      <FeatureTitle icon="map" iconSize={28} motif="atlas">
+        <span style={{ color: COLORS.ink }}>Bib</span>
+        <span style={{ color: COLORS.amber }}>Atlas</span>
+      </FeatureTitle>
 
       <button
         onClick={goToSearch}
@@ -210,11 +185,16 @@ export function RepertoireHubScreen({ onBack, goToDiscover, goToDrinks, goToMana
   );
 }
 
-export function ComingSoonScreen({ onBack, eyebrow, title, icon, iconSize = 32, emoji, description, ideas }) {
+export function ComingSoonScreen({ onBack, eyebrow, title, icon, iconSize = 32, motif, emoji, description, ideas }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      {icon ? (
+      {motif ? (
+        // Bandeau commun quand la fonctionnalité a son dessin (Mehdi, 2026-12-30, pour BibaMeet).
+        <FeatureTitle icon={icon} iconSize={iconSize} motif={motif}>
+          {title}
+        </FeatureTitle>
+      ) : icon ? (
         <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 10px 0" }}>
           <NavIcon name={icon} size={iconSize} color={COLORS.amber} />
           <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "42px", margin: 0, lineHeight: 1 }}>{title}</h1>
@@ -233,7 +213,7 @@ export function ComingSoonScreen({ onBack, eyebrow, title, icon, iconSize = 32, 
           borderRadius: "14px",
           padding: "16px",
           textAlign: "center",
-          marginTop: emoji ? 0 : "20px",
+          marginTop: emoji || motif ? 0 : "20px",
           marginBottom: "18px",
         }}
       >

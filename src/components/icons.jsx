@@ -449,6 +449,73 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           />
         </svg>
       );
+    // Les points reliés (BibaClub, décidé par Mehdi le 2026-12-30, à la place de la couronne) : la version simple du dessin de son bandeau de titre.
+    case "network":
+      return (
+        <svg {...common}>
+          <path d="M4.6 14.4L8.0 8.4M10.0 8.5L13.5 15.3M15.8 15.3L19.2 9.2M11.1 6.7L18.1 7.3M5.7 16.4L12.2 17.1" />
+          <circle cx="3.6" cy="16.2" r="2.1" />
+          <circle cx="9" cy="6.6" r="2.1" />
+          <circle cx="14.6" cy="17.4" r="2.4" />
+          <circle cx="20.2" cy="7.4" r="2.1" />
+        </svg>
+      );
+    // Play et Pause côte à côte (BibaPlay, demandés par Mehdi le 2026-12-30) : la version simple du dessin de son bandeau de titre.
+    case "play-pause":
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3.4 6.8l8 5.2-8 5.2z" fill={color} strokeWidth="1.6" />
+          <path d="M16 7v10M20.6 7v10" strokeWidth="2.6" />
+        </svg>
+      );
+    // Le bloc-note d'une commande (BibaRound, choisi par Mehdi le 2026-12-30) : la version simple du dessin de son bandeau de titre.
+    case "order-pad":
+      return (
+        <svg {...common}>
+          <path d="M6.5 4.5h11A1.5 1.5 0 0 1 19 6v13.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V6a1.5 1.5 0 0 1 1.5-1.5ZM9 3v3M15 3v3M8.3 10.5h.01M11.5 10.5h4.2M8.3 13.7h.01M11.5 13.7h3M8.3 16.9h.01M11.5 16.9h4.2" />
+        </svg>
+      );
+    // La personne avec un « + » : le logo de BibaSolo, redessiné en traits pour son bandeau de titre (Mehdi, 2026-12-30 : « garder le même que l'ancien »).
+    case "solo":
+      return (
+        <svg {...common}>
+          <circle cx="10" cy="7.5" r="4" />
+          <path d="M4.5 20.5A1.5 1.5 0 0 1 3 19c0-3.6 2.6-5 7-5s7 1.4 7 5a1.5 1.5 0 0 1-1.5 1.5ZM19.5 3v6M16.5 6h6" />
+        </svg>
+      );
+    case "sprout":
+      return (
+        <svg {...common}>
+          <path d="M12 21V10.5M12 14.5c0-4.5-3-7-8-7 0 4.7 3 7 8 7zM12 10.5c0-4.7 3-7.5 8-7.5 0 5-3 7.5-8 7.5z" />
+        </svg>
+      );
+    case "send":
+      return (
+        <svg {...common}>
+          <path d="M21 3L3.5 9.4c-.8.3-.8 1.4 0 1.7l7 2.4 2.4 7c.3.8 1.4.8 1.7 0L21 3zM10.5 13.5L14 10" />
+        </svg>
+      );
+    // Carte dépliée avec un repère (Mehdi, 2026-12-30) : l'icône de BibaMap, qui empruntait jusque-là celle de BibAtlas.
+    case "map-folded":
+      return (
+        <svg {...common} strokeWidth="1.8">
+          <path d="M10.2 8.6L8.5 8l-6.5 2.4v11L8.5 19l6.7 2.5 6.8-2.5V9M8.5 8v11M15.2 18v3.5" />
+          <path d="M15.2 15.5c-1-2.5-4.7-4.7-4.7-8.3a4.7 4.7 0 0 1 9.4 0c0 3.600-3.7 5.8-4.7 8.3z" />
+          <circle cx="15.2" cy="7.2" r="1.3" />
+        </svg>
+      );
+    // Deux profils et une étincelle (Mehdi, 2026-12-30) : l'icône de BibaMeet, la même que le dessin de son bandeau. Plus large que haute.
+    case "meet":
+      return (
+        <svg width={size} height={Math.round((size * 24) / 38)} viewBox="0 0 38 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="9" cy="14.5" r="8" />
+          <circle cx="29" cy="14.5" r="8" />
+          <circle cx="9" cy="12" r="2.6" />
+          <circle cx="29" cy="12" r="2.6" />
+          <path d="M4.2 20.5c.8-2.4 2.7-3.5 4.8-3.5s4 1.1 4.8 3.5M24.2 20.5c.8-2.4 2.7-3.5 4.8-3.5s4 1.1 4.8 3.5M17 14.5h4" />
+          <path d="M19 1.5c.5 2.6 1.5 3.6 4 4.2-2.5.6-3.5 1.6-4 4.2-.5-2.6-1.5-3.6-4-4.2 2.5-.6 3.5-1.6 4-4.2z" fill={color} stroke="none" />
+        </svg>
+      );
     case "activity":
       return (
         <svg {...common}>

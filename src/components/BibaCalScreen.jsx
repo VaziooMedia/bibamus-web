@@ -10,6 +10,7 @@
 import React, { useState, useEffect, useRef, useContext } from "react";
 import { createPortal } from "react-dom";
 import { COLORS, COUNTRY_ISO_CODES, EVENT_CATEGORIES } from "../constants.js";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 import { NavIcon } from "./icons.jsx";
 import { RadiusRange } from "./RadiusRange.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton, EntityAvatar, SalonAvatar, BlockTitle } from "./ui.jsx";
@@ -1237,29 +1238,26 @@ export function BibaCalScreen({ onBack, onOpenVenue: onOpenVenueProp, onOpenBiba
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      {/* Créer un événement privé (décidé par Mehdi le 2026-12-25) : un « + » rond plein (vert fluo, signe foncé, comme le « + » d'ajout de Mes Bibros) au bout de la ligne du titre, pour les comptes connectés.
+      {/* Créer un événement privé (décidé par Mehdi le 2026-12-25) : un « + » rond plein (vert fluo, signe foncé, comme le « + » d'ajout de Mes Bibros) au bout du bandeau de titre, pour les comptes connectés.
           La bascule Liste | Carte passe sur sa propre ligne, sous le titre : à 340 px la ligne du titre n'a pas la place pour les deux. */}
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: origin ? "4px 0 12px 0" : "4px 0 18px 0" }}>
-        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
-          <NavIcon name="calendar" size={22} color={COLORS.amber} />
-        </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>
-          <span style={{ color: COLORS.ink }}>Biba</span>
-          <span style={{ color: COLORS.amber }}>Cal</span>
-        </h1>
-        {myBibroCode && (
+      <FeatureTitle
+        icon="calendar"
+        motif="calendar"
+        action={myBibroCode && (
           <button
             type="button"
             data-cal-create-private
             title="Créer un événement privé"
             aria-label="Créer un événement privé"
             onClick={() => setCreating(true)}
-            style={{ marginLeft: "auto", flexShrink: 0, width: "34px", height: "34px", padding: 0, borderRadius: "50%", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+            style={{ flexShrink: 0, width: "34px", height: "34px", padding: 0, borderRadius: "50%", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
           >
             <NavIcon name="plus" size={18} color={COLORS.paper} />
           </button>
         )}
-      </div>
+      >
+        Biba<span style={{ color: COLORS.amber }}>Cal</span>
+      </FeatureTitle>
       {origin && (
         <div role="group" aria-label="Affichage" data-cal-view-toggle style={{ alignSelf: "flex-start", display: "flex", padding: "2px", borderRadius: "999px", border: `2px solid ${COLORS.paperAlt}`, marginBottom: "14px" }}>
           {CAL_VIEWS.map((v) => (

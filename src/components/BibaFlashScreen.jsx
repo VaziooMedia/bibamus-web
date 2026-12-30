@@ -11,6 +11,7 @@
 // ============================================================
 import React, { useState, useEffect, useRef } from "react";
 import { COLORS } from "../constants.js";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, EntityAvatar } from "./ui.jsx";
 import { CategoryChips } from "./CheckListParts.jsx";
@@ -180,15 +181,9 @@ export function BibaFlashScreen({ seenAt, categories, onSeen, onBack, onOpenEnti
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 18px 0" }}>
-        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
-          <NavIcon name="flash" size={22} color={COLORS.amber} />
-        </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>
-          <span style={{ color: COLORS.ink }}>Biba</span>
-          <span style={{ color: COLORS.amber }}>Flash</span>
-        </h1>
-      </div>
+      <FeatureTitle icon="flash" motif="flash">
+        Biba<span style={{ color: COLORS.amber }}>Flash</span>
+      </FeatureTitle>
 
       <CategoryChips chips={CHIPS} active={filter} onChange={setFilter} bottomLine />
 

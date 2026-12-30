@@ -1,13 +1,13 @@
 # BibaCare : santé et bien-être
 
-> **Statut : première étape EN LIGNE le 2026-12-30** (PR 662 de bibamus-web, PR 148 de Bibamus-Management, déploiements verts ; « Pousse et fusionne » de Mehdi à 19:23). Base : `bibamus-sql-bibacare-1-base.sql` LANCÉ par Mehdi le 2026-12-30 (contrôle collé à 19:14 : quatre `true`). Écrans validés par Mehdi sur captures, avec « Hier » et « Effacer mes données BibaCare ». Reste à faire : passer le bouton Care en « Actif » dans Gestion > Fonctionnalités > Affichage, puis l'essai sur l'iPhone (Push compris).
+> **Statut : première étape EN LIGNE le 2026-12-30** (PR 662 de bibamus-web, PR 148 de Bibamus-Management, déploiements verts ; « Pousse et fusionne » de Mehdi à 19:23). Base : `bibamus-sql-bibacare-1-base.sql` LANCÉ par Mehdi le 2026-12-30 (contrôle collé à 19:14 : quatre `true`). Écrans validés par Mehdi sur captures, avec « Hier » et « Effacer mes données BibaCare ». **Calendrier de BibaCal repris dans BibaCare : EN LIGNE le 2026-12-30** (PR 663 de bibamus-web, déploiement vert). Premier essai sur l'iPhone : « ça a l'air de marcher » (Mehdi, 19:58). **Reste à essayer** : le vrai Push et l'écran qu'il ouvre (Mehdi le fait le soir du 2026-12-30).
 
 ## Ce que c'est
 
 Demande de Mehdi (2026-12-30) : « Il s'agira de la partie santé et bien-être de Bibamus. » Trois blocs prévus : **Pause alcool** (construite), **Pause cigarette** et **Lendemain de sortie** (grisées « Soon »). Plus la section **Jours sans alcool**, déplacée de Mes Statistiques.
 
 Décisions de Mehdi le 2026-12-30 :
-- une page par section, pour garder l'accueil léger ; titres en bandeau avec ligne de pouls (choix B), barre verte devant les titres des quatre blocs ;
+- une page par section, pour garder l'accueil léger ; titres en bandeau avec une jeune pousse (la ligne de pouls du départ est passée à BibaPulse, qui avait déjà cette icône), barre verte devant les titres des quatre blocs ;
 - **kcal en simple information, jamais « à brûler »** (pour le futur Lendemain de sortie) ;
 - **tout est privé** ; un partage volontaire à ses Bibax viendra peut-être plus tard ;
 - **une journée va de 6 h à 6 h, la même pour tout le monde, et l'utilisateur doit le savoir** : écrit dans la fenêtre de démarrage, sous le calendrier et dans les Paramètres ;

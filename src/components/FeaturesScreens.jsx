@@ -23,10 +23,10 @@ export function FeaturesScreen({ onBack, goToSubScreen }) {
       <PageTitleWithBar icon={<NavIcon name="grid" size={22} color={COLORS.amber} />}>Fonctionnalités</PageTitleWithBar>
       <div style={{ margin: "0 -20px 22px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
         <div style={{ borderBottom: "none" }}>
-          <SecurityRow icon={<NavIcon name="crown" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Clubs</span></>} subtitle="Ce que tes Bibax voient de tes clubs" onClick={() => goToSubScreen("clubs")} />
+          <SecurityRow icon={<NavIcon name="network" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Clubs</span></>} subtitle="Ce que tes Bibax voient de tes clubs" onClick={() => goToSubScreen("clubs")} />
           <SecurityRow icon={<NavIcon name="calendar" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Cal</span></>} subtitle="L'affichage et les rappels" onClick={() => goToSubScreen("bibacal")} />
           <SecurityRow icon={<NavIcon name="flash" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Flash</span></>} subtitle="Le Push et les catégories des anecdotes" onClick={() => goToSubScreen("bibaflash")} />
-          <SecurityRow icon={<NavIcon name="activity" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Care</span></>} subtitle="Le rappel du soir" onClick={() => goToSubScreen("bibacare")} />
+          <SecurityRow icon={<NavIcon name="sprout" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Care</span></>} subtitle="Le rappel du soir" onClick={() => goToSubScreen("bibacare")} />
         </div>
       </div>
       <PageFooterNav onBack={onBack} />
@@ -46,7 +46,7 @@ export function FeaturesClubsScreen({ profile, onSaveProfile, onBack }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <PageTitleWithBar icon={<NavIcon name="crown" size={22} color={COLORS.amber} />}>
+      <PageTitleWithBar icon={<NavIcon name="network" size={22} color={COLORS.amber} />}>
         <span style={{ color: COLORS.ink }}>Biba</span>
         <span style={{ color: COLORS.amber }}>Clubs</span>
       </PageTitleWithBar>
@@ -407,7 +407,7 @@ export function FeaturesBibaCareScreen({ profile, onBack }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <PageTitleWithBar icon={<NavIcon name="activity" size={22} color={COLORS.amber} />}>
+      <PageTitleWithBar icon={<NavIcon name="sprout" size={22} color={COLORS.amber} />}>
         <span style={{ color: COLORS.ink }}>Biba</span>
         <span style={{ color: COLORS.amber }}>Care</span>
       </PageTitleWithBar>
