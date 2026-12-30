@@ -1,0 +1,527 @@
+// ============================================================
+// The Checkers Game (BibaPlay) : le jeu de dames (internationales, 10 × 10), à deux sur le même téléphone, chacun son tour.
+// Les règles sont dans checkers.js (calcul pur, testé). Ici : le damier, les toucher, les petits boutons, les réglages, la partie gardée sur l'appareil.
+//
+// Jouer : on touche une pièce (ses coups possibles s'allument), puis la case où elle va. Pour une rafle (plusieurs prises d'affilée), on touche les cases
+// l'une après l'autre : le coup n'est joué que quand la rafle est complète, les pièces déjà sautées sont assombries, elles disparaissent à la fin.
+// Pour revenir en arrière en cours de rafle : toucher la case de départ (le cercle pointillé).
+// Réglages (bouton « Réglages ») : la couleur des pièces de chaque joueur (blanc, noir, vert fluo, rose fluo) et les nulles automatiques.
+// ============================================================
+import React, { useMemo, useState, useEffect, useRef } from "react";
+import { COLORS } from "../constants.js";
+import { PageHeader, PageFooterNav } from "./ui.jsx";
+import { NavIcon } from "./icons.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
+import { usePlayGameName } from "../data/playGames.js";
+import {
+  WHITE,
+  BLACK,
+  SIZE,
+  rowOf,
+  colOf,
+  isDark,
+  newGame,
+  legalMoves,
+  playMove,
+  endGame,
+  drawReason,
+  countPieces,
+  nextSteps,
+  completedMove,
+  movesStartingWith,
+} from "../checkers.js";
+
+const NAVY = "#0D1B2A";
+const STORAGE_KEY = "bibamus.checkers.v1"; // la partie en cours
+const SETTINGS_KEY = "bibamus.checkers.settings.v1"; // les réglages (restent d'une partie à l'autre)
+
+// Le joueur 1 (il commence, ses pièces montent depuis le bas du damier) est le camp WHITE du moteur, le joueur 2 est BLACK ; la couleur de leurs pièces se choisit dans les réglages.
+// Le nom d'un joueur est « Joueur 1 » ou « Joueur 2 » ; quand le jeu en ligne existera, la propriété `players` de l'écran portera leur vrai nom. Le nom d'une couleur ne sert qu'aux libellés d'accessibilité.
+const PIECE_COLORS = {
+  ivory: { name: "Blancs", fill: "radial-gradient(circle at 38% 32%, #FFFFFF 0%, #F2F2E8 55%, #CFCFC2 100%)", rim: "#9AA0A8", edge: "#E7E7DC", crown: COLORS.amber },
+  navy: { name: "Noirs", fill: "radial-gradient(circle at 38% 32%, #2A3C52 0%, #0A121C 62%, #05090F 100%)", rim: "#5C6F88", edge: "#1B2A3C", crown: COLORS.amber },
+  green: { name: "Verts", fill: "radial-gradient(circle at 38% 32%, #9CFFB4 0%, #39FF66 55%, #1FC24A 100%)", rim: "#17A03D", edge: "#6BFF8F", crown: NAVY },
+  pink: { name: "Roses", fill: "radial-gradient(circle at 38% 32%, #FF6AB0 0%, #EF007C 58%, #A8005A 100%)", rim: "#8C004B", edge: "#FF4FA6", crown: "#FFFFFF" },
+};
+const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
+const DEFAULT_SETTINGS = { first: "ivory", second: "navy", repetition: true, kings: true };
+const BOARD_DARK = "#33557D"; // les cases où l'on joue
+const BOARD_LIGHT = "#0F1C2E"; // les cases où l'on ne joue pas
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const d = JSON.parse(raw) || {};
+    const first = COLOR_KEYS.includes(d.first) ? d.first : DEFAULT_SETTINGS.first;
+    let second = COLOR_KEYS.includes(d.second) ? d.second : DEFAULT_SETTINGS.second;
+    if (second === first) second = COLOR_KEYS.find((k) => k !== first);
+    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+const REASONS = {
+  blocked: (winner, name) => `${name(-winner)} ne peut plus jouer`,
+  agreement: () => "Les joueurs sont d'accord",
+  repetition: () => "Même position trois fois",
+  kings: () => "25 coups de dames sans prise",
+  resign: (winner, name) => `${name(-winner)} abandonne`,
+};
+
+// ---------------------------------------------------------------- La partie, rejouée depuis la liste des coups (cases d'arrivée de chaque coup)
+// `moves` : un tableau de chemins ([départ, atterrissage, …]). `end` : null | { reason: "agreement" | "resign" } (fin décidée par les joueurs).
+// Les pièces gardent leur identité (`ids`, la case de départ de chaque pièce) pour que le déplacement soit animé.
+function replay(moves, end) {
+  let game = newGame();
+  const ids = new Array(SIZE * SIZE).fill(null);
+  game.board.forEach((p, sq) => {
+    if (p) ids[sq] = sq;
+  });
+  for (const path of moves) {
+    const move = completedMove(legalMoves(game.board, game.turn), path);
+    if (!move) break; // une sauvegarde abîmée : on s'arrête là
+    const from = move.path[0];
+    const to = move.path[move.path.length - 1];
+    ids[to] = ids[from];
+    ids[from] = null;
+    move.captured.forEach((sq) => {
+      ids[sq] = null;
+    });
+    game = playMove(game, move);
+  }
+  if (end && !game.result) game = endGame(game, end.reason);
+  return { game, ids };
+}
+
+function loadSaved() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.moves)) return null;
+    const moves = data.moves.filter((p) => Array.isArray(p) && p.every((n) => Number.isInteger(n)));
+    const end = data.end && (data.end.reason === "agreement" || data.end.reason === "resign") ? { reason: data.end.reason } : null;
+    return { moves, end, flipped: !!data.flipped };
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- Dessins
+
+// Une pièce (pion ou dame) : un disque avec un anneau ; la dame porte la couronne de l'app.
+function Piece({ color, king, size }) {
+  const s = PIECE_COLORS[color];
+  return (
+    <span
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: size,
+        height: size,
+        borderRadius: "50%",
+        background: s.fill,
+        boxShadow: `0 1px 2px rgba(0,0,0,0.55), inset 0 0 0 1.5px ${s.rim}, inset 0 0 0 4px ${s.edge}`,
+        boxSizing: "border-box",
+      }}
+    >
+      {king && <NavIcon name="crown" size={typeof size === "number" ? Math.round(size * 0.52) : "52%"} color={s.crown} filled />}
+    </span>
+  );
+}
+
+// La petite icône ronde de la carte du jeu dans BibaPlay (et du titre) : un pion à anneau, sur fond bleu nuit, vert fluo comme les autres.
+export function CheckersDisc({ size = 24 }) {
+  return (
+    <span style={{ display: "block", width: size, height: size, borderRadius: "50%", background: NAVY, flexShrink: 0 }}>
+      <svg viewBox="0 0 200 200" width={size} height={size} style={{ display: "block" }} aria-hidden="true">
+        <circle cx="100" cy="100" r="52" fill="none" stroke={COLORS.amber} strokeWidth="11" />
+        <circle cx="100" cy="100" r="28" fill="none" stroke={COLORS.amber} strokeWidth="9" />
+      </svg>
+    </span>
+  );
+}
+
+// Un petit bouton rond du bas (44 px, anneau discret, icône grise ; verte quand le geste est en cours) avec son titre dessous.
+// `mirror` : l'icône est retournée (la flèche ronde de « Annuler » tourne à l'envers de la flèche de rechargement).
+function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hidden, dataKey }) {
+  return (
+    <div style={{ flex: "1 1 0", minWidth: 0, maxWidth: "70px", display: "flex", flexDirection: "column", alignItems: "center", gap: "5px", visibility: hidden ? "hidden" : "visible" }}>
+      <button
+        type="button"
+        aria-label={title || label}
+        title={title || label}
+        onClick={onClick}
+        disabled={disabled || hidden}
+        data-checkers-button={dataKey}
+        style={{
+          width: "44px",
+          height: "44px",
+          borderRadius: "50%",
+          border: "none",
+          padding: 0,
+          background: NAVY,
+          boxShadow: active ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          cursor: disabled ? "default" : "pointer",
+          opacity: disabled ? 0.35 : 1,
+          flexShrink: 0,
+        }}
+      >
+        <span style={{ display: "flex", transform: mirror ? "scaleX(-1)" : "none" }}>
+          <NavIcon name={icon} size={21} color={active ? COLORS.amber : COLORS.inkSoft} />
+        </span>
+      </button>
+      <span style={{ fontSize: "11px", lineHeight: 1.15, textAlign: "center", color: disabled ? "rgba(135,146,166,0.5)" : active ? COLORS.amber : COLORS.inkSoft, fontWeight: 600 }}>{label}</span>
+    </div>
+  );
+}
+
+// La bande d'un camp (au-dessus ou en dessous du damier) : un petit pion, son nom, son nombre de pièces ; en vert quand c'est son tour.
+function SideStrip({ side, color, name, count, turn, over }) {
+  const active = turn === side && !over;
+  return (
+    <div
+      data-side-strip={side === WHITE ? "first" : "second"}
+      data-active={active ? "1" : "0"}
+      style={{ display: "flex", alignItems: "center", gap: "8px", height: "30px", color: active ? COLORS.amber : COLORS.inkSoft, fontSize: "14px", fontWeight: 700, fontFamily: "'Urbanist', sans-serif" }}
+    >
+      <Piece color={color} king={false} size={20} />
+      <span data-side-name style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+      <span style={{ fontWeight: 600, opacity: 0.8, flexShrink: 0 }}>{count}</span>
+      {active && <span aria-hidden="true" style={{ width: 0, height: 0, borderTop: "5px solid transparent", borderBottom: "5px solid transparent", borderLeft: `7px solid ${COLORS.amber}`, flexShrink: 0 }} />}
+    </div>
+  );
+}
+
+// Un interrupteur (même dessin que les réglages de l'app).
+function Switch({ on, onClick, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onClick}
+      style={{ width: "42px", height: "24px", borderRadius: "999px", border: "none", background: on ? COLORS.amber : COLORS.paperAlt, position: "relative", cursor: "pointer", padding: 0, flexShrink: 0 }}
+    >
+      <span style={{ position: "absolute", top: "3px", left: on ? "21px" : "3px", width: "18px", height: "18px", borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} />
+    </button>
+  );
+}
+
+// La feuille « Réglages » : posée en bas de l'écran (le damier reste visible au-dessus : on voit les couleurs changer).
+function SettingsSheet({ settings, names, onColor, onToggle, onClose }) {
+  const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px" };
+  const label = { fontSize: "13.5px", fontWeight: 600, color: COLORS.ink };
+  const section = { fontSize: "11.5px", fontWeight: 700, color: COLORS.inkSoft, letterSpacing: "0.04em", textTransform: "uppercase", margin: "10px 0 2px" };
+  const picker = (which, who) => (
+    <div style={row}>
+      <span style={{ ...label, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{who}</span>
+      <div style={{ display: "flex", gap: "12px", flexShrink: 0 }}>
+        {COLOR_KEYS.map((k) => {
+          const selected = settings[which] === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              data-checkers-color={`${which}:${k}`}
+              aria-label={`${who} : ${PIECE_COLORS[k].name}`}
+              aria-pressed={selected}
+              onClick={() => onColor(which, k)}
+              style={{ width: "32px", height: "32px", padding: 0, border: "none", borderRadius: "50%", background: "none", cursor: "pointer", boxShadow: selected ? `0 0 0 2px ${COLORS.surface}, 0 0 0 4px ${COLORS.amber}` : "none", flexShrink: 0 }}
+            >
+              <Piece color={k} king={false} size={32} />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+  return (
+    <div
+      role="dialog"
+      aria-label="Réglages"
+      data-checkers-settings
+      style={{ position: "fixed", left: 0, right: 0, bottom: 0, margin: "0 auto", width: "100%", maxWidth: "430px", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", boxShadow: "0 -8px 28px rgba(0,0,0,0.5)", padding: "16px 20px calc(18px + env(safe-area-inset-bottom, 0px))", zIndex: 60 }}
+    >
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "2px" }}>
+        <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", color: COLORS.ink, margin: 0, display: "flex", alignItems: "center", gap: "10px" }}>
+          <span style={{ width: "4px", height: "18px", background: COLORS.amber, borderRadius: "2px", display: "inline-block" }} />
+          Réglages
+        </h2>
+        <button type="button" data-checkers-settings-close aria-label="Fermer les réglages" title="Fermer" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
+          <NavIcon name="x" size={20} color={COLORS.inkSoft} />
+        </button>
+      </div>
+      <div style={section}>Pièces</div>
+      {picker("first", names.first)}
+      {picker("second", names.second)}
+      <div style={section}>Nulle automatique</div>
+      <div style={row}>
+        <span style={label}>Même position trois fois</span>
+        <Switch on={settings.repetition} onClick={() => onToggle("repetition")} label="Nulle si la même position revient trois fois" />
+      </div>
+      <div style={row}>
+        <span style={label}>25 coups de dames sans prise</span>
+        <Switch on={settings.kings} onClick={() => onToggle("kings")} label="Nulle après 25 coups de dames sans prise" />
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- L'écran
+
+export function CheckersScreen({ onBack, players }) {
+  const gameTitle = usePlayGameName("checkers"); // le nom réglé depuis la Gestion (Fonctionnalités → BibaPlay), sinon « The Checkers Game »
+  const saved = useMemo(loadSaved, []);
+  const [moves, setMoves] = useState(saved ? saved.moves : []);
+  const [end, setEnd] = useState(saved ? saved.end : null);
+  const [flipped, setFlipped] = useState(saved ? saved.flipped : false);
+  const [settings, setSettings] = useState(loadSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sel, setSel] = useState([]); // le chemin en cours : [case de la pièce, atterrissages déjà choisis…]
+  const [hint, setHint] = useState("");
+  const hintTimer = useRef(null);
+  const reduceMotion = useMemo(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+
+  const { game, ids } = useMemo(() => replay(moves, end), [moves, end]);
+  const result = game.result || drawReason(game, settings); // la fin décidée ou constatée, sinon une nulle automatique si les réglages la veulent
+  const over = !!result;
+  const legal = useMemo(() => (over ? [] : legalMoves(game.board, game.turn)), [game, over]);
+  const mustCapture = legal.length > 0 && legal[0].captured.length > 0;
+  const colorOf = { [WHITE]: settings.first, [BLACK]: settings.second };
+  // Le nom de chaque joueur : « Joueur 1 » et « Joueur 2 » (sur un même téléphone) ; `players` ({ first, second }) y mettra leur vrai nom quand le jeu en ligne existera.
+  const names = { first: (players && players.first) || "Joueur 1", second: (players && players.second) || "Joueur 2" };
+  const nameOf = (side) => (side === WHITE ? names.first : names.second);
+
+  // La partie reste sur l'appareil : on la retrouve en revenant sur l'écran. Les réglages aussi, à part.
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ moves, end, flipped }));
+    } catch {
+      /* stockage indisponible : sans importance */
+    }
+  }, [moves, end, flipped]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      /* stockage indisponible : sans importance */
+    }
+  }, [settings]);
+  useEffect(() => () => clearTimeout(hintTimer.current), []);
+
+  const say = (text) => {
+    clearTimeout(hintTimer.current);
+    setHint(text);
+    if (text) hintTimer.current = setTimeout(() => setHint(""), 2600);
+  };
+
+  // Ce qu'on voit pendant une rafle en cours : la pièce déjà posée sur son dernier atterrissage, les pièces sautées assombries.
+  const partial = sel.length > 1 ? movesStartingWith(legal, sel)[0] : null;
+  const jumped = partial ? partial.captured.slice(0, sel.length - 1) : [];
+  const steps = sel.length ? nextSteps(legal, sel) : [];
+  const capturers = useMemo(() => (mustCapture ? new Set(legal.map((m) => m.path[0])) : new Set()), [legal, mustCapture]);
+
+  const commit = (path) => {
+    setMoves((list) => [...list, path]);
+    setSel([]);
+    say("");
+  };
+
+  const tap = (sq) => {
+    if (over) return;
+    const piece = game.board[sq];
+    if (sel.length && steps.includes(sq)) {
+      const path = [...sel, sq];
+      if (completedMove(legal, path)) commit(path);
+      else setSel(path);
+      return;
+    }
+    if (sel.length > 1) {
+      if (sq === sel[0]) setSel([]); // retour au départ de la rafle
+      return;
+    }
+    if (piece && Math.sign(piece) === game.turn) {
+      if (movesStartingWith(legal, [sq]).length) {
+        setSel(sel[0] === sq ? [] : [sq]);
+        say("");
+      } else {
+        setSel([]);
+        say(mustCapture ? "Prise obligatoire" : "Cette pièce ne peut pas bouger");
+      }
+      return;
+    }
+    setSel([]);
+  };
+
+  const undo = () => {
+    if (!moves.length && !end) return;
+    setSel([]);
+    say("");
+    if (end) setEnd(null);
+    else setMoves((list) => list.slice(0, -1));
+  };
+
+  const finishBy = async (reason) => {
+    if (over) return;
+    const ok =
+      reason === "agreement"
+        ? await askConfirm({ title: "Partie nulle ?", message: "Les deux joueurs sont d'accord pour arrêter la partie sans gagnant.", confirmLabel: "Nulle" })
+        : await askConfirm({ title: `${nameOf(game.turn)} abandonne ?`, message: `${nameOf(-game.turn)} gagne la partie.`, confirmLabel: "Abandonner", danger: true });
+    if (!ok) return;
+    setSel([]);
+    say("");
+    setEnd({ reason });
+  };
+
+  const restart = async () => {
+    if (moves.length && !over) {
+      const ok = await askConfirm({ title: "Recommencer ?", message: "La partie en cours sera effacée.", confirmLabel: "Recommencer", danger: true });
+      if (!ok) return;
+    }
+    setMoves([]);
+    setEnd(null);
+    setSel([]);
+    say("");
+  };
+
+  // Réglages : choisir une couleur déjà prise par l'autre joueur échange les deux couleurs.
+  const pickColor = (which, color) => {
+    setSettings((s) => {
+      const other = which === "first" ? "second" : "first";
+      if (s[which] === color) return s;
+      if (s[other] === color) return { ...s, [which]: color, [other]: s[which] };
+      return { ...s, [which]: color };
+    });
+  };
+  const toggleRule = (key) => setSettings((s) => ({ ...s, [key]: !s[key] }));
+
+  // ---- Le damier : cases dessinées en pourcentage (le damier prend la largeur disponible, jusqu'à 420 px)
+  const place = (sq) => {
+    const r = flipped ? SIZE - 1 - rowOf(sq) : rowOf(sq);
+    const c = flipped ? SIZE - 1 - colOf(sq) : colOf(sq);
+    return { left: `${c * 10}%`, top: `${r * 10}%` };
+  };
+  const shown = []; // les pièces à dessiner : { id, sq, value }
+  game.board.forEach((value, sq) => {
+    if (value) shown.push({ id: ids[sq] ?? sq, sq, value });
+  });
+  // Pendant une rafle : la pièce jouée est dessinée sur son dernier atterrissage.
+  const moving = sel.length > 1 ? sel[0] : null;
+  const movingTo = sel.length > 1 ? sel[sel.length - 1] : null;
+  const lastFrom = game.lastMove ? game.lastMove.path[0] : null;
+  const lastTo = game.lastMove ? game.lastMove.path[game.lastMove.path.length - 1] : null;
+
+  const counts = { [WHITE]: countPieces(game.board, WHITE).total, [BLACK]: countPieces(game.board, BLACK).total };
+  const topSide = flipped ? WHITE : BLACK;
+  const bottomSide = -topSide;
+  const resultTitle = result ? (result.winner === 0 ? "Partie nulle" : `${nameOf(result.winner)} gagne`) : "";
+  const resultReason = result ? REASONS[result.reason](result.winner, nameOf) : "";
+
+  const squares = [];
+  for (let sq = 0; sq < SIZE * SIZE; sq++) {
+    if (!isDark(sq)) continue;
+    const isStep = steps.includes(sq);
+    const isSel = sel.length === 1 && sel[0] === sq;
+    const isLast = (sq === lastFrom || sq === lastTo) && !sel.length;
+    squares.push(
+      <div
+        key={sq}
+        data-sq={sq}
+        data-step={isStep ? "1" : undefined}
+        onClick={() => tap(sq)}
+        style={{ position: "absolute", width: "10%", height: "10%", ...place(sq), background: isLast ? "#2B5A5E" : BOARD_DARK, cursor: over ? "default" : "pointer", boxShadow: isSel ? `inset 0 0 0 2px ${COLORS.amber}` : "none" }}
+      >
+        {isStep && <span style={{ position: "absolute", left: "34%", top: "34%", width: "32%", height: "32%", borderRadius: "50%", background: COLORS.amber, opacity: 0.9 }} />}
+        {moving === sq && <span style={{ position: "absolute", left: "11%", top: "11%", width: "78%", height: "78%", borderRadius: "50%", boxSizing: "border-box", border: `2px dashed ${COLORS.inkSoft}` }} />}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1, overflowX: "clip" }}>
+      <PageHeader onBack={onBack} />
+      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "0 0 8px 0" }}>
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
+          <CheckersDisc size={28} />
+        </span>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
+      </div>
+
+      <div style={{ width: "100%", maxWidth: "420px", margin: "0 auto", display: "flex", flexDirection: "column" }}>
+        <SideStrip side={topSide} color={colorOf[topSide]} name={nameOf(topSide)} count={counts[topSide]} turn={game.turn} over={over} />
+        <div data-checkers-board data-flipped={flipped ? "1" : "0"} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", background: BOARD_LIGHT, borderRadius: "6px", overflow: "hidden", boxShadow: `0 0 0 2px ${COLORS.paperAlt}`, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none" }}>
+          {squares}
+          {shown.map(({ id, sq, value }) => {
+            const at = moving === sq ? movingTo : sq;
+            const side = Math.sign(value);
+            const dim = jumped.includes(sq);
+            const canCapture = !sel.length && capturers.has(sq);
+            return (
+              <div
+                key={id}
+                data-piece={sq}
+                data-side={side === WHITE ? "first" : "second"}
+                data-color={colorOf[side]}
+                data-king={Math.abs(value) === 2 ? "1" : "0"}
+                style={{
+                  position: "absolute",
+                  width: "10%",
+                  height: "10%",
+                  ...place(at),
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  pointerEvents: "none",
+                  opacity: dim ? 0.3 : 1,
+                  transition: reduceMotion ? "none" : "left .2s ease, top .2s ease, opacity .2s ease",
+                }}
+              >
+                <span style={{ display: "block", width: "80%", height: "80%", borderRadius: "50%", boxShadow: canCapture ? `0 0 0 1.5px ${NAVY}, 0 0 0 3.5px ${COLORS.amber}` : "none" }}>
+                  <Piece color={colorOf[side]} king={Math.abs(value) === 2} size="100%" />
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <SideStrip side={bottomSide} color={colorOf[bottomSide]} name={nameOf(bottomSide)} count={counts[bottomSide]} turn={game.turn} over={over} />
+
+        {/* La ligne d'information : une remarque courte, ou le résultat. Sa place est réservée pour que le damier ne bouge pas. */}
+        <div data-checkers-info style={{ minHeight: "58px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", marginTop: "4px" }}>
+          {over ? (
+            <>
+              <div data-checkers-result style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "20px", color: COLORS.amber }}>{resultTitle}</div>
+              <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>{resultReason}</div>
+            </>
+          ) : (
+            <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint}</div>
+          )}
+        </div>
+
+        {/* Les petits boutons ronds, chacun avec son titre dessous. La partie finie, « Nulle » devient « Nouvelle partie » et « Abandon » disparaît (sa place reste réservée). */}
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-start", gap: "6px", marginTop: "6px" }}>
+          <RoundButton dataKey="undo" icon="refresh" mirror label="Annuler" title="Annuler le dernier coup" onClick={undo} disabled={!moves.length && !end} />
+          <RoundButton dataKey="flip" icon="sort" label="Retourner" title="Retourner le damier" onClick={() => setFlipped((f) => !f)} active={flipped} />
+          {over ? (
+            <RoundButton dataKey="new" icon="plus" label="Nouvelle partie" onClick={restart} active />
+          ) : (
+            <RoundButton dataKey="draw" icon="peace" label="Nulle" title="Proposer la nulle" onClick={() => finishBy("agreement")} />
+          )}
+          <RoundButton dataKey="resign" icon="x" label="Abandon" title="Abandonner" onClick={() => finishBy("resign")} hidden={over} />
+          <RoundButton dataKey="settings" icon="sliders" label="Réglages" onClick={() => setSettingsOpen(true)} active={settingsOpen} />
+        </div>
+      </div>
+
+      {settingsOpen && <SettingsSheet settings={settings} names={names} onColor={pickColor} onToggle={toggleRule} onClose={() => setSettingsOpen(false)} />}
+
+      <PageFooterNav onBack={onBack} />
+    </div>
+  );
+}
