@@ -489,6 +489,12 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M12 21V10.5M12 14.5c0-4.5-3-7-8-7 0 4.7 3 7 8 7zM12 10.5c0-4.7 3-7.5 8-7.5 0 5-3 7.5-8 7.5z" />
         </svg>
       );
+    case "send":
+      return (
+        <svg {...common}>
+          <path d="M21 3L3.5 9.4c-.8.3-.8 1.4 0 1.7l7 2.4 2.4 7c.3.8 1.4.8 1.7 0L21 3zM10.5 13.5L14 10" />
+        </svg>
+      );
     case "activity":
       return (
         <svg {...common}>
