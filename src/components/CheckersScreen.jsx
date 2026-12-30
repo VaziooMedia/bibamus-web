@@ -21,6 +21,7 @@ import {
   colOf,
   isDark,
   newGame,
+  initialBoard,
   legalMoves,
   playMove,
   endGame,
@@ -32,6 +33,7 @@ import {
 } from "../checkers.js";
 
 const NAVY = "#0D1B2A";
+const START_PIECES = countPieces(initialBoard(), WHITE).total; // les pièces de chaque joueur au départ (20) : le « /20 » de « 18/20 »
 const STORAGE_KEY = "bibamus.checkers.v1"; // la partie en cours
 const SETTINGS_KEY = "bibamus.checkers.settings.v1"; // les réglages (restent d'une partie à l'autre)
 
@@ -197,8 +199,8 @@ function SideStrip({ side, color, name, count, turn, over, place }) {
         <Piece color={color} king={false} size={20} />
       </span>
       <span data-side-name style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
-      <span style={{ fontWeight: 600, opacity: 0.8, flexShrink: 0 }}>{count}</span>
       {active && <span aria-hidden="true" style={{ width: 0, height: 0, borderTop: "5px solid transparent", borderBottom: "5px solid transparent", borderLeft: `7px solid ${COLORS.amber}`, flexShrink: 0 }} />}
+      <span data-side-count style={{ marginLeft: "auto", fontWeight: 600, opacity: 0.8, flexShrink: 0 }}>{`${count}/${START_PIECES}`}</span>
     </div>
   );
 }
