@@ -351,17 +351,17 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={back} />
       {view === "hub" && (
-        <FeatureTitle motif="pulse" icon="activity">
+        <FeatureTitle motif="sprout" icon="sprout" iconSize={26}>
           <span style={{ color: COLORS.ink }}>Biba</span>
           <span style={{ color: COLORS.amber }}>Care</span>
         </FeatureTitle>
       )}
       {view === "pause" && (
-        <FeatureTitle motif="pulse" icon="pause" onClose={pause ? closePause : undefined} closeLabel={pause?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
+        <FeatureTitle motif="sprout" icon="pause" onClose={pause ? closePause : undefined} closeLabel={pause?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
           {pause?.finished ? "Terminée !" : "Pause alcool"}
         </FeatureTitle>
       )}
-      {view === "days" && <FeatureTitle motif="pulse" icon="calendar">Jours sans alcool</FeatureTitle>}
+      {view === "days" && <FeatureTitle motif="sprout" icon="calendar">Jours sans alcool</FeatureTitle>}
 
       {failed && !care && (
         <div data-care-failed style={{ fontSize: "13px", color: COLORS.inkSoft }}>

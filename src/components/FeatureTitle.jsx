@@ -1,7 +1,8 @@
 // ============================================================
 // Le bandeau de titre d'une fonctionnalité (choisi par Mehdi pour BibaCare le 2026-12-30, puis étendu aux autres : « le design du titre de BibaCare est vraiment super, il faut adapter les autres »).
 // Même bandeau partout (dégradé vert, icône dans un rond, titre) ; seul le dessin de droite change, un par fonctionnalité, et il reprend l'icône du rond en plus grand :
-//   - "pulse"   : la ligne de pouls (BibaCare) ;
+//   - "pulse"   : le cardiogramme (BibaPulse, comme dans la barre d'accès rapide ; d'abord dessiné pour BibaCare) ;
+//   - "sprout"  : une jeune pousse sur la ligne (BibaCare) ;
 //   - "network" : les points reliés (BibaClub) ;
 //   - "calendar" : une ligne qui forme un calendrier (BibaCal) ;
 //   - "flash" : une bulle avec un éclair, posée sur la ligne (BibaFlash) ;
@@ -48,6 +49,7 @@ const MOTIFS = {
       </>
     ),
   },
+  sprout: { strokeWidth: 1.8, draw: <><path d="M-200 53H140" /><g transform="translate(28 3) scale(2.4)" strokeWidth="0.75"><path d="M12 21V10.5M12 14.5c0-4.5-3-7-8-7 0 4.7 3 7 8 7zM12 10.5c0-4.7 3-7.5 8-7.5 0 5-3 7.5-8 7.5z" /></g></> },
   network: {
     strokeWidth: 2,
     draw: (

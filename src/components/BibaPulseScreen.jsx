@@ -5,6 +5,7 @@ import { PLACE_INTERACTIONS } from "../placeInteractions.js";
 import { PhotoLightbox } from "./PhotoLightbox.jsx";
 import { PulseInteractionPill } from "./PulseInteractionPill.jsx";
 import { NavIcon, CheersIcon } from "./icons.jsx";
+import { FeatureTitle } from "./FeatureTitle.jsx";
 import { PageHeader, EntityAvatar, ScrollToTopButton } from "./ui.jsx";
 import { loadPulseFeed, attachPulseAuthorLines, togglePulseBix, togglePulseIncoming, toggleSanteReaction, loadPulseReactors, loadPulseComments, postPulseComment, deleteMyPulsePost, previewMyPulseCheckDeletion, deleteMyPulseCheck, loadDrinksByIds, loadVenuesByIds, getSession, pulseClubName } from "../data/sharedDirectories.js";
 import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
@@ -1265,50 +1266,40 @@ export function BibaPulseScreen({
   return (
     <div ref={topRef} style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "4px 0 18px 0" }}>
-        <span
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "46px",
-            height: "46px",
-            borderRadius: "50%",
-            background: COLORS.paperAlt,
-            flexShrink: 0,
-          }}
-        >
-          <NavIcon name="activity" size={22} color={COLORS.amber} />
-        </span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>
-          <span style={{ color: COLORS.ink }}>Biba</span>
-          <span style={{ color: COLORS.amber }}>Pulse</span>
-        </h1>
-        <button
-          onClick={() => setComposing(true)}
-          title="Nouvelle publication"
-          aria-label="Nouvelle publication"
-          style={{
-            marginLeft: "auto",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "42px",
-            height: "42px",
-            borderRadius: "50%",
-            background: COLORS.amber,
-            border: "none",
-            cursor: "pointer",
-            padding: 0,
-            flexShrink: 0,
-          }}
-        >
-          {/* Bouton « + » (publication libre) : rempli en vert fluo (`COLORS.amber`), « + » sombre (`COLORS.paper`), plus gros (32 → 42 px) — Mehdi, 2026-11-19. */}
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={COLORS.paper} strokeWidth="3" strokeLinecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </button>
-      </div>
+      {/* Bandeau commun (Mehdi, 2026-12-30) : le cardiogramme, la même icône que dans la barre d'accès rapide. */}
+      <FeatureTitle
+        icon="activity"
+        iconSize={24}
+        motif="pulse"
+        action={
+          <button
+            onClick={() => setComposing(true)}
+            title="Nouvelle publication"
+            aria-label="Nouvelle publication"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "42px",
+              height: "42px",
+              borderRadius: "50%",
+              background: COLORS.amber,
+              border: "none",
+              cursor: "pointer",
+              padding: 0,
+              flexShrink: 0,
+            }}
+          >
+            {/* Bouton « + » (publication libre) : rempli en vert fluo (`COLORS.amber`), « + » sombre (`COLORS.paper`), plus gros (32 → 42 px) — Mehdi, 2026-11-19. */}
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={COLORS.paper} strokeWidth="3" strokeLinecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        }
+      >
+        <span style={{ color: COLORS.ink }}>Biba</span>
+        <span style={{ color: COLORS.amber }}>Pulse</span>
+      </FeatureTitle>
 
       {focusMissing && (
         <div style={{ background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "12px 14px", marginBottom: "10px" }}>
