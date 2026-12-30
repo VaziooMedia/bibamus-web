@@ -5,6 +5,7 @@
 // Retour : depuis la roue on revient à la liste des roulettes, depuis la liste à la liste des jeux.
 // Choix des tranches : une icône (œil barré, rangée du bas) permet de retirer des tranches de la roue (par exemple une tranche déjà sortie). Icône activée : la roue est entière, on touche une tranche pour la griser (on la retouche pour la reprendre) et la roue ne tourne pas ;
 // icône désactivée : les tranches grisées ont disparu de la roue, qui ne tourne plus que sur les autres (il en reste 2 au moins). Rien n'est enregistré : en quittant la roulette, toutes les tranches reviennent.
+// Une petite main qui « touche » la roue (TapHint) montre, en entrant dans le choix, qu'on peut toucher les tranches ; elle disparaît dès qu'on en touche une.
 // ============================================================
 import React, { useRef, useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
@@ -101,10 +102,37 @@ function TitleRow({ title }) {
   );
 }
 
+// La petite main qui montre qu'on peut toucher les tranches : une main qui appuie, avec un rond vert qui s'élargit sous le bout du doigt.
+// Elle est posée sur la roue (en bas, le bout du doigt sur une tranche, le reste de la main hors des textes) et ne capte aucun toucher. Le dessin est tracé deux fois : un trait sombre épais dessous, un trait clair dessus, pour rester lisible sur toutes les tranches.
+const HAND_PATH = "M9.5 13V4.2a1.6 1.6 0 0 1 3.2 0V10.5 M12.7 10.2a1.5 1.5 0 0 1 3 0 M15.7 10.8a1.5 1.5 0 0 1 3 0 M18.7 11.8a1.5 1.5 0 0 1 3 0V16a6.5 6.5 0 0 1-6.5 6.5h-1.6c-2.4 0-4-.8-5.4-2.2l-3.4-3.5a1.7 1.7 0 0 1 2.4-2.4L9.5 15.6";
+const HAND_SIZE = 44; // en pixels
+const HAND_TIP = [11.1 / 24, 3.2 / 24]; // le bout du doigt, dans le dessin (part de la largeur et de la hauteur)
+function TapHint() {
+  return (
+    <div data-tap-hint aria-hidden="true" style={{ position: "absolute", left: "58%", top: "89%", width: 0, height: 0, pointerEvents: "none", zIndex: 2 }}>
+      <span data-tap-ring style={{ position: "absolute", left: "-24px", top: "-24px", width: "48px", height: "48px", borderRadius: "50%", border: `3px solid ${COLORS.amber}`, boxSizing: "border-box", animation: "fortuneTapRing 1.8s ease-out infinite" }} />
+      <svg
+        data-tap-hand
+        viewBox="0 0 24 24"
+        width={HAND_SIZE}
+        height={HAND_SIZE}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ position: "absolute", left: `${-HAND_TIP[0] * HAND_SIZE}px`, top: `${-HAND_TIP[1] * HAND_SIZE}px`, transformOrigin: `${HAND_TIP[0] * 100}% ${HAND_TIP[1] * 100}%`, animation: "fortuneTapHand 1.8s ease-in-out infinite", overflow: "visible" }}
+      >
+        <path d={HAND_PATH} stroke={NAVY} strokeWidth="5" />
+        <path d={HAND_PATH} stroke={COLORS.ink} strokeWidth="2" />
+      </svg>
+    </div>
+  );
+}
+
 // Une roulette choisie : la roue, qu'on touche pour la lancer, et le résultat dessous.
 function WheelPlay({ wheel }) {
   const [off, setOff] = useState(() => new Set()); // les tranches retirées (leurs rangs dans wheel.slices) ; rien n'est gardé en quittant la roulette
   const [editing, setEditing] = useState(false); // le choix des tranches est actif : la roue est entière, on touche les tranches à griser
+  const [hintDone, setHintDone] = useState(false); // la petite main n'est montrée que jusqu'au premier toucher d'une tranche (ou jusqu'à la sortie du choix), une fois par ouverture de la roulette
   const kept = wheel.slices.filter((_, i) => !off.has(i)); // les tranches qui tournent
   const shown = editing ? wheel.slices : kept; // ce que la roue dessine
   const n = shown.length;
@@ -186,6 +214,7 @@ function WheelPlay({ wheel }) {
     if (busyRef.current) return;
     if (hist.open) hist.toggle(); // la feuille de l'historique recouvrirait la roue
     resetWheel();
+    if (editing) setHintDone(true);
     setEditing(!editing);
   };
 
@@ -198,6 +227,7 @@ function WheelPlay({ wheel }) {
     if (dist > 98 || dist < HUB_R) return;
     const a = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360; // l'angle touché, depuis le haut, dans le sens des aiguilles d'une montre
     const k = sliceAt(rotRef.current - a, wheel.slices.length);
+    setHintDone(true);
     setOff((prev) => {
       const next = new Set(prev);
       if (next.has(k)) next.delete(k);
@@ -247,6 +277,7 @@ function WheelPlay({ wheel }) {
             <svg viewBox="0 0 200 200" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }} aria-hidden="true">
               <path d="M 100 17 L 90 -6 L 110 -6 Z" fill={COLORS.pinkFluo} stroke={COLORS.pinkFluo} strokeWidth="3" strokeLinejoin="round" data-fortune-pointer />
             </svg>
+            {editing && !hintDone && <TapHint />}
           </div>
         </div>
 
@@ -360,7 +391,12 @@ export function FortuneWheelScreen({ onBack }) {
           ))}
         </div>
       )}
-      <style>{`@keyframes fortuneWinIn { from { opacity: 0; } to { opacity: 1; } }`}</style>
+      <style>{`
+        @keyframes fortuneWinIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes fortuneTapHand { 0%, 100% { transform: translateY(0) scale(1); } 35% { transform: translateY(7px) scale(0.9); } 55% { transform: translateY(0) scale(1); } }
+        @keyframes fortuneTapRing { 0%, 30% { transform: scale(0.3); opacity: 0; } 35% { transform: scale(0.3); opacity: 1; } 85%, 100% { transform: scale(1.3); opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { [data-tap-hand] { animation: none !important; } [data-tap-ring] { display: none; } }
+      `}</style>
 
       <PageFooterNav onBack={back} />
     </div>
