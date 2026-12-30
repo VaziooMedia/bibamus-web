@@ -3,6 +3,8 @@
 // plateforme de gestion (Fonctionnalités → BibaPlay → Roulettes, table `play_wheels`) ; ici la personne choisit une roulette dans la liste, puis touche la roue pour la lancer.
 // La tranche gagnante est tirée au hasard avant l'animation (voir fortuneWheel.js), la roue tourne 6 secondes et s'arrête sous le pointeur ; le texte gagnant s'écrit sous la roue.
 // Retour : depuis la roue on revient à la liste des roulettes, depuis la liste à la liste des jeux.
+// Choix des tranches : une icône (œil barré, rangée du bas) permet de retirer des tranches de la roue (par exemple une tranche déjà sortie). Icône activée : la roue est entière, on touche une tranche pour la griser (on la retouche pour la reprendre) et la roue ne tourne pas ;
+// icône désactivée : les tranches grisées ont disparu de la roue, qui ne tourne plus que sur les autres (il en reste 2 au moins). Rien n'est enregistré : en quittant la roulette, toutes les tranches reviennent.
 // ============================================================
 import React, { useRef, useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
@@ -10,12 +12,14 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { usePlayGameName } from "../data/playGames.js";
 import { usePlayWheels } from "../data/playWheels.js";
-import { fortunePlan, spinTickTimes, FORTUNE_EASING, slicePath, sliceTone, labelLayout, labelPlacement, HUB_R } from "../fortuneWheel.js";
+import { fortunePlan, spinTickTimes, sliceAt, FORTUNE_EASING, FORTUNE_MIN_SLICES, slicePath, sliceTone, labelLayout, labelPlacement, HUB_R } from "../fortuneWheel.js";
 import { playSpin, stopSpin, getFortuneSound, setFortuneSound } from "../fortuneSound.js";
 import { useResultHistory, HistoryToggle, HistorySheet } from "./ResultHistory.jsx";
 
 const NAVY = "#0D1B2A";
 const NAVY_LIGHT = "#16304A";
+const OFF_TONE = "#3A4048"; // une tranche grisée (retirée de la roue)
+const OFF_TEXT = "#8A919C";
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -23,7 +27,7 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia &
 const pt = (deg, r) => `${(100 + r * Math.sin((deg * Math.PI) / 180)).toFixed(3)} ${(100 - r * Math.cos((deg * Math.PI) / 180)).toFixed(3)}`;
 
 // Le texte d'une tranche, posé dans le sens du rayon (voir labelLayout et labelPlacement dans fortuneWheel.js).
-function SliceLabel({ text, k, n, bright, textScale }) {
+function SliceLabel({ text, k, n, bright, dim = false, textScale }) {
   const { lines, fontSize } = labelLayout(text, n, textScale);
   const p = labelPlacement(k, n);
   const lh = 1.15;
@@ -31,7 +35,7 @@ function SliceLabel({ text, k, n, bright, textScale }) {
     <text
       data-slice-label={k}
       transform={`rotate(${p.rotate.toFixed(3)} 100 100)`}
-      fill={bright ? COLORS.amber : COLORS.ink}
+      fill={dim ? OFF_TEXT : bright ? COLORS.amber : COLORS.ink}
       fontFamily="'Work Sans', sans-serif"
       fontWeight="700"
       fontSize={fontSize}
@@ -48,21 +52,22 @@ function SliceLabel({ text, k, n, bright, textScale }) {
 }
 
 // La roue entière : les tranches, leurs traits, leurs textes, l'anneau et le disque du centre. `winner` : la tranche gagnante (elle s'éclaire), ou null.
-// `textScale` : la taille du texte réglée pour la roulette dans la Gestion (en pourcentage, 100 par défaut).
-export function FortuneWheelFace({ slices, winner = null, textScale = 100 }) {
+// `textScale` : la taille du texte réglée pour la roulette dans la Gestion (en pourcentage, 100 par défaut). `off` : les tranches grisées (un Set d'indices), ou null.
+export function FortuneWheelFace({ slices, winner = null, textScale = 100, off = null }) {
   const n = slices.length;
   const s = 360 / n;
+  const isOff = (k) => !!off && off.has(k);
   return (
     <svg viewBox="0 0 200 200" style={{ width: "100%", height: "100%", display: "block" }} aria-hidden="true">
       {slices.map((_, k) => (
-        <path key={k} d={slicePath(k, n)} fill={sliceTone(k, n)} data-slice={k} />
+        <path key={k} d={slicePath(k, n)} fill={isOff(k) ? OFF_TONE : sliceTone(k, n)} data-slice={k} data-off={isOff(k) ? "1" : undefined} />
       ))}
       {winner !== null && <path d={slicePath(winner, n)} fill={COLORS.amber} fillOpacity="0.28" data-winner-slice={winner} style={{ animation: "fortuneWinIn .35s ease-out both" }} />}
       {slices.map((_, k) => (
         <path key={`l${k}`} d={`M 100 100 L ${pt(k * s, 98)}`} stroke={COLORS.amber} strokeOpacity="0.55" strokeWidth="0.8" strokeLinecap="round" />
       ))}
       {slices.map((text, k) => (
-        <SliceLabel key={`t${k}`} text={text} k={k} n={n} bright={winner === k} textScale={textScale} />
+        <SliceLabel key={`t${k}`} text={text} k={k} n={n} bright={winner === k} dim={isOff(k)} textScale={textScale} />
       ))}
       <circle cx="100" cy="100" r="98" fill="none" stroke={COLORS.amber} strokeWidth="4" />
       <circle cx="100" cy="100" r={HUB_R} fill={NAVY} stroke={COLORS.amber} strokeWidth="2.5" />
@@ -98,13 +103,19 @@ function TitleRow({ title }) {
 
 // Une roulette choisie : la roue, qu'on touche pour la lancer, et le résultat dessous.
 function WheelPlay({ wheel }) {
-  const n = wheel.slices.length;
+  const [off, setOff] = useState(() => new Set()); // les tranches retirées (leurs rangs dans wheel.slices) ; rien n'est gardé en quittant la roulette
+  const [editing, setEditing] = useState(false); // le choix des tranches est actif : la roue est entière, on touche les tranches à griser
+  const kept = wheel.slices.filter((_, i) => !off.has(i)); // les tranches qui tournent
+  const shown = editing ? wheel.slices : kept; // ce que la roue dessine
+  const n = shown.length;
+  const canChoose = wheel.slices.length > FORTUNE_MIN_SLICES; // avec 2 tranches on n'en retire aucune
   const rotRef = useRef(0); // angle actuel de la roue, en degrés ; il grandit à chaque lancer
   const spinRef = useRef(null);
   const timerRef = useRef(null);
   const busyRef = useRef(false);
   const [phase, setPhase] = useState("idle"); // idle | spinning | landed
   const [winner, setWinner] = useState(null);
+  const [resultText, setResultText] = useState(""); // le dernier résultat, écrit sous la roue jusqu'au lancer suivant
   const [stopAt, setStopAt] = useState(null);
   const [sound, setSoundState] = useState(getFortuneSound); // le bruit de la roue : activé ou coupé, gardé sur l'appareil
   const hist = useResultHistory("fortune:" + wheel.id, "cette roulette"); // les derniers résultats de cette roulette, gardés sur l'appareil
@@ -124,21 +135,24 @@ function WheelPlay({ wheel }) {
     if (!on) stopSpin(); // couper le son en plein lancer fait taire les tics restants
   };
 
-  const land = (target, index) => {
+  const land = (target, index, text) => {
     busyRef.current = false;
     setStopAt(target);
     setWinner(index);
+    setResultText(text);
     setPhase("landed");
-    hist.add(wheel.slices[index]); // le résultat entre dans l'historique de la roulette
+    hist.add(text); // le résultat entre dans l'historique de la roulette
   };
 
   const spin = () => {
-    if (busyRef.current || hist.open) return;
+    if (busyRef.current || hist.open || editing) return;
     busyRef.current = true;
     const from = rotRef.current;
-    const plan = fortunePlan(from, n);
+    const plan = fortunePlan(from, kept.length);
+    const text = kept[plan.index]; // le résultat est lu dans les tranches gardées, avant l'animation
     rotRef.current = plan.to;
     setWinner(null);
+    setResultText("");
     setPhase("spinning");
     const el = spinRef.current;
     if (reducedMotion() || !el) {
@@ -146,13 +160,50 @@ function WheelPlay({ wheel }) {
         el.style.transition = "none";
         el.style.transform = `rotate(${plan.to}deg)`;
       }
-      timerRef.current = setTimeout(() => land(plan.target, plan.index), 250);
+      timerRef.current = setTimeout(() => land(plan.target, plan.index, text), 250);
       return;
     }
     el.style.transition = `transform ${plan.duration}ms cubic-bezier(${FORTUNE_EASING.join(", ")})`;
     el.style.transform = `rotate(${plan.to}deg)`;
-    if (sound) playSpin(spinTickTimes(from, plan.to, n, plan.duration)); // un tic à chaque trait qui passe sous le pointeur, sur la même courbe que l'animation
-    timerRef.current = setTimeout(() => land(plan.target, plan.index), plan.duration + 30);
+    if (sound) playSpin(spinTickTimes(from, plan.to, kept.length, plan.duration)); // un tic à chaque trait qui passe sous le pointeur, sur la même courbe que l'animation
+    timerRef.current = setTimeout(() => land(plan.target, plan.index, text), plan.duration + 30);
+  };
+
+  // La roue change de tranches (on entre dans le choix ou on en sort) : elle revient à sa position de départ, sans animation, et la tranche gagnante n'est plus éclairée.
+  const resetWheel = () => {
+    rotRef.current = 0;
+    const el = spinRef.current;
+    if (el) {
+      el.style.transition = "none";
+      el.style.transform = "rotate(0deg)";
+    }
+    setWinner(null);
+    setStopAt(null);
+    setPhase("idle");
+  };
+
+  const toggleEditing = () => {
+    if (busyRef.current) return;
+    if (hist.open) hist.toggle(); // la feuille de l'historique recouvrirait la roue
+    resetWheel();
+    setEditing(!editing);
+  };
+
+  // On touche la roue pendant le choix : la tranche touchée se grise, ou revient si elle l'était. Il en reste 2 au moins.
+  const pickSlice = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2);
+    const dy = e.clientY - (r.top + r.height / 2);
+    const dist = (Math.hypot(dx, dy) / (r.width / 2)) * 100; // la distance au centre, sur le carré de 200 du dessin
+    if (dist > 98 || dist < HUB_R) return;
+    const a = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360; // l'angle touché, depuis le haut, dans le sens des aiguilles d'une montre
+    const k = sliceAt(rotRef.current - a, wheel.slices.length);
+    setOff((prev) => {
+      const next = new Set(prev);
+      if (next.has(k)) next.delete(k);
+      else if (wheel.slices.length - prev.size > FORTUNE_MIN_SLICES) next.add(k);
+      return next;
+    });
   };
 
   return (
@@ -162,17 +213,19 @@ function WheelPlay({ wheel }) {
           <div
             role="button"
             tabIndex={0}
-            onClick={spin}
+            onClick={editing ? pickSlice : spin}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 spin();
               }
             }}
-            aria-label="Faire tourner la roue"
+            aria-label={editing ? "Toucher les tranches à retirer de la roue" : "Faire tourner la roue"}
             data-fortune-wheel
             data-phase={phase}
             data-slices={n}
+            data-kept={kept.length}
+            data-choosing={editing ? "1" : "0"}
             data-stop={stopAt === null ? "" : stopAt.toFixed(3)}
             data-winner={winner === null ? "" : winner}
             style={{
@@ -188,7 +241,7 @@ function WheelPlay({ wheel }) {
             }}
           >
             <div ref={spinRef} data-fortune-rotor style={{ position: "absolute", inset: 0, transform: "rotate(0deg)", willChange: "transform" }}>
-              <FortuneWheelFace slices={wheel.slices} winner={winner} textScale={wheel.textScale} />
+              <FortuneWheelFace slices={shown} winner={editing ? null : winner} textScale={wheel.textScale} off={editing ? off : null} />
             </div>
             {/* Le pointeur, fixe, en haut : sa pointe entre dans la roue. */}
             <svg viewBox="0 0 200 200" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }} aria-hidden="true">
@@ -203,15 +256,43 @@ function WheelPlay({ wheel }) {
           aria-live="polite"
           style={{ minHeight: "84px", width: "100%", maxWidth: "400px", marginTop: "18px", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.2, color: COLORS.amber, overflowWrap: "anywhere" }}
         >
-          {phase === "landed" && winner !== null ? wheel.slices[winner] : ""}
+          {resultText}
         </div>
 
         {/* L'historique : une feuille qui recouvre la roue et le résultat (la rangée du bas reste visible, l'icône horloge la referme). */}
         {hist.open && <HistorySheet history={hist.history} onClear={hist.clear} />}
       </div>
 
-      {/* Le bouton du son, en bas à droite, à la même place et de la même façon que sur l'écran des dés (activé : anneau doré ; coupé : barré). */}
+      {/* La rangée du bas, à droite : le choix des tranches (œil barré ; activé : anneau doré), l'historique (horloge), puis le bouton du son, à la même place et de la même façon que sur l'écran des dés (activé : anneau doré ; coupé : barré). */}
       <div data-controls-row style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", width: "100%", maxWidth: "400px", marginTop: "28px" }}>
+        {canChoose && (
+          <button
+            type="button"
+            data-slice-choose
+            aria-label="Choisir les tranches"
+            title="Choisir les tranches"
+            aria-pressed={editing}
+            disabled={phase === "spinning"}
+            onClick={toggleEditing}
+            style={{
+              width: "48px",
+              height: "48px",
+              borderRadius: "50%",
+              border: "none",
+              padding: 0,
+              background: NAVY,
+              boxShadow: editing ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: phase === "spinning" ? "default" : "pointer",
+              opacity: phase === "spinning" ? 0.45 : 1,
+              flexShrink: 0,
+            }}
+          >
+            <NavIcon name="eye-off" size={22} color={editing ? COLORS.amber : COLORS.inkSoft} />
+          </button>
+        )}
         <HistoryToggle open={hist.open} onClick={hist.toggle} />
         <button
           type="button"
