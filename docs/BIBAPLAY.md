@@ -602,7 +602,7 @@ Texte de Mehdi (2026-12-30, 10:43), après la mise en ligne des historiques : «
 #### Choix de Claude, à valider par Mehdi
 
 - (hr1) **[validé : demandé par Mehdi (« une petite barre verte fluo devant « Historique » »)]** La barre devant le titre ; **sa taille (4 × 18 px) et son écart (8 px) : [non discuté, laissé tel quel]**.
-- (hr2) **[à valider]** **« Le nombre de lancer »** compris comme **le nombre de résultats gardés dans la liste**, **écrit en chiffres seuls après le titre** (« Historique 12 »), sans mot (« lancers », « tirages ») : la feuille est la même pour tous les jeux, et il y a peu de texte. L'autre choix : un mot après le nombre, propre à chaque jeu (« 12 lancers », « 12 tirages »), ou un numéro devant chaque ligne.
+- (hr2) **[validé : « 1 - oui », 11:18]** **« Le nombre de lancer »** compris comme **le nombre de résultats gardés dans la liste**, **écrit en chiffres seuls après le titre** (« Historique 12 »), sans mot (« lancers », « tirages ») : la feuille est la même pour tous les jeux, et il y a peu de texte. L'autre choix : un mot après le nombre, propre à chaque jeu (« 12 lancers », « 12 tirages »), ou un numéro devant chaque ligne.
 - (hr3) **[validé : demandé par Mehdi (« supprimer le bouton de l'historique de The Lucky Spin »)]** **Tout l'historique est retiré de The Lucky Spin** (et pas seulement le bouton) : sans bouton, la feuille ne servirait à rien, et enregistrer des tirages que personne ne peut voir n'aurait pas de sens.
 
 #### Simulation (2026-12-30, 10:43 à 10:50)
