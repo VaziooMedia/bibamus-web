@@ -68,14 +68,14 @@ export function HistoryToggle({ open, onClick }) {
   );
 }
 
-// La feuille : elle recouvre la zone de jeu (son conteneur est en `position: relative`) ; `bottom` (px) la raccourcit par le bas quand l'icône est posée sur la zone et non dessous (The Coin Flip). Les résultats du plus récent au plus ancien, le plus récent en vert ; la croix vide la liste (avec confirmation).
-export function HistorySheet({ history, onClear, bottom = 0 }) {
+// La feuille : elle recouvre la zone de jeu (son conteneur est en `position: relative`) ; `bottom` (px) la raccourcit par le bas quand l'icône est posée sur la zone et non dessous (The Coin Flip, The Lucky Spin) et `top` (px) par le haut quand la zone touche l'élément du dessus (The Number Draw). Les résultats du plus récent au plus ancien, le plus récent en vert ; la croix vide la liste (avec confirmation).
+export function HistorySheet({ history, onClear, top = 0, bottom = 0 }) {
   return (
     <div
       data-result-history
       role="region"
       aria-label="Historique des résultats"
-      style={{ position: "absolute", top: 0, bottom, left: 0, right: 0, width: "100%", maxWidth: "400px", margin: "0 auto", zIndex: 2, boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", display: "flex", flexDirection: "column", overflow: "hidden" }}
+      style={{ position: "absolute", top, bottom, left: 0, right: 0, width: "100%", maxWidth: "400px", margin: "0 auto", zIndex: 2, boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", display: "flex", flexDirection: "column", overflow: "hidden" }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", padding: "12px 12px 8px 16px" }}>
         <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", color: COLORS.ink }}>Historique</div>
