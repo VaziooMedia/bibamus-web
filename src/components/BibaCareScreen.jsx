@@ -218,7 +218,8 @@ function PauseProgress({ care, pause, onToggle, onNew }) {
   const line = { display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" };
   return (
     <>
-      <div style={{ ...cardStyle, display: "flex", alignItems: "center", gap: "20px" }}>
+      <div style={cardStyle}>
+        <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
         <Ring value={pause.dayNumber} total={pause.total} />
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "9px" }}>
           <div style={line}>
@@ -235,7 +236,9 @@ function PauseProgress({ care, pause, onToggle, onNew }) {
               </span>
             </div>
           )}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "5px" }}>
+        </div>
+        </div>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px 14px", marginTop: "18px" }}>
             {askYesterday && <DayPill care={care} day={yesterday} label="Hier" onToggle={onToggle} />}
             {pause.finished ? (
               <PrimaryButton onClick={onNew} style={{ padding: "10px 16px", fontSize: "14px" }}>
@@ -245,7 +248,6 @@ function PauseProgress({ care, pause, onToggle, onNew }) {
               <DayPill care={care} day={care.today} label="Aujourd'hui" onToggle={onToggle} />
             )}
           </div>
-        </div>
       </div>
       <p style={{ fontSize: "13px", color: COLORS.inkSoft, textAlign: "center", margin: "12px 0 0" }}>
         Du {formatCareDay(pause.start)} au {formatCareDay(pause.end)}
