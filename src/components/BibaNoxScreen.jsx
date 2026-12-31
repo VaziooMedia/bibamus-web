@@ -11,7 +11,7 @@ import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx
 import { NavIcon } from "./icons.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { RoundButton } from "./CheckersScreen.jsx";
-import { CHANGES, COMBOS, EVENTS, FAMILIES, HAND_SIZE, LOCKED_IDS, MAX_SERVE, NIGHTS, REGULAR, REGULARS, SERVICES, TARGETS, change, familyOf, guideStep, guidedRun, isOver, nameOf, newRun, nextUnlock, recruit, scoreServe, serve, valueOf } from "../bibaNox.js";
+import { CHANGES, COMBOS, EVENTS, FAMILIES, HAND_SIZE, LOCKED_IDS, MAX_SERVE, NIGHTS, REGULAR, REGULARS, SERVICES, TARGETS, change, familyOf, guideStep, guidedRun, isOver, nameOf, newRun, nextUnlock, possibleCombos, recruit, scoreServe, serve, valueOf } from "../bibaNox.js";
 
 const NAVY = "#0D1B2A";
 const RUN_KEY = "bibamus.nox.run.v1";
@@ -152,7 +152,7 @@ function RulesExample({ cards, regulars = [], title }) {
   );
 }
 
-function RulesSheet({ onClose, available }) {
+function RulesSheet({ onClose, available, onTutorial }) {
   const [regularsOpen, setRegularsOpen] = useState(false);
   const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 10px" };
   const block = { marginTop: "22px" };
@@ -167,6 +167,7 @@ function RulesSheet({ onClose, available }) {
           </button>
         </div>
         <div data-nox-rules-scroll style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(24px + env(safe-area-inset-bottom, 0px))" }}>
+          <PrimaryButton onClick={onTutorial} style={{ display: "block", width: "auto", margin: "0 auto 18px", padding: "12px 28px" }}>Tutoriel</PrimaryButton>
           <SectionTitle>Le but</SectionTitle>
           <p style={text}>
             Tu tiens un bar pendant {NIGHTS} soirées.
@@ -294,11 +295,40 @@ const GUIDE_TEXT = {
 };
 function GuideBubble({ id, lines, onSkip }) {
   return (
-    <div data-nox-guide={id} role="status" style={{ display: "flex", alignItems: "flex-start", gap: "10px", boxSizing: "border-box", minHeight: "85px", padding: "11px 13px", margin: "0 0 14px", borderRadius: "12px", border: `2px solid ${COLORS.amber}`, background: COLORS.surface }}>
-      <div style={{ flex: 1, fontSize: "13.5px", lineHeight: 1.45 }}>
+    <div style={{ margin: "0 0 14px" }}>
+      <div data-nox-guide={id} role="status" style={{ boxSizing: "border-box", minHeight: "85px", padding: "11px 13px", borderRadius: "12px", border: `2px solid ${COLORS.amber}`, background: COLORS.surface, fontSize: "13.5px", lineHeight: 1.45 }}>
         {lines.map((l, i) => <div key={l} style={{ fontWeight: i ? 400 : 700 }}>{l}</div>)}
       </div>
-      {onSkip && <button type="button" onClick={onSkip} style={{ background: "none", border: "none", padding: "2px 0 8px 8px", fontSize: "12.5px", color: COLORS.inkSoft, cursor: "pointer", fontFamily: "'Work Sans', sans-serif" }}>Passer</button>}
+      {/* Sous la bulle, avec son nom entier : « Passer » dans la bulle donnait l'impression de passer à la bulle suivante (Mehdi, 2026-12-31). */}
+      {onSkip && <button type="button" data-nox-skip onClick={onSkip} style={{ display: "block", margin: "4px auto 0", background: "none", border: "none", padding: "7px 12px", fontSize: "12.5px", fontWeight: 600, color: COLORS.inkSoft, cursor: "pointer", fontFamily: "'Work Sans', sans-serif" }}>Passer le tutoriel</button>}
+    </div>
+  );
+}
+
+// L'aide-mémoire, toujours visible sous les boutons : ce qu'il faut réunir (pas le nom de la combinaison) et l'Ambiance que ça donne.
+// Allumé = faisable avec la main actuelle ; plein = ce que font les cartes choisies.
+const MEMO = [
+  ["tournee3", "3 de même famille"], ["paire", "2 nombres égaux"],
+  ["tournee4", "4 de même famille"], ["brelan", "3 nombres égaux"],
+  ["suite3", "3 qui se suivent"], ["carre", "4 nombres égaux"],
+  ["suite4", "4 qui se suivent"], ["doublepaire", "2 paires"],
+  ["plateau", "Les 4 familles"], ["royale", "Suite, même famille"],
+];
+const MULT = Object.fromEntries(COMBOS.map((c) => [c.id, c.mult]));
+function Memo({ possible, current }) {
+  return (
+    <div data-nox-memo style={{ position: "relative", display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "2px 11px", marginTop: "14px", padding: "8px 6px", border: `1px solid ${COLORS.paperAlt}`, borderRadius: "12px", background: NAVY }}>
+      <span aria-hidden="true" data-nox-memo-bar style={{ position: "absolute", top: "10px", bottom: "10px", left: "50%", width: "1px", marginLeft: "-0.5px", background: COLORS.paperAlt }} />
+      {MEMO.map(([id, label]) => {
+        const on = current === id;
+        const can = on || possible.has(id);
+        return (
+          <div key={id} data-nox-memo-row={id} data-state={on ? "on" : can ? "can" : "off"} style={{ display: "flex", justifyContent: "space-between", gap: "4px", padding: "3px 6px", borderRadius: "6px", fontSize: "clamp(10.5px, 3.1vw, 12px)", whiteSpace: "nowrap", background: on ? COLORS.amber : "transparent", color: on ? COLORS.paper : can ? COLORS.ink : COLORS.inkSoft, opacity: can ? 1 : 0.75, fontWeight: can ? 600 : 400 }}>
+            <span>{label}</span>
+            <span style={{ fontWeight: 800, color: on ? COLORS.paper : can ? COLORS.amber : COLORS.inkSoft }}>× {MULT[id]}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -357,7 +387,7 @@ export function BibaNoxScreen({ onBack }) {
   }, [phase, run && run.night]);
 
   const store = (next) => write(RUN_KEY, isOver(next) ? null : next);
-  // La toute première partie est guidée. Ensuite, « Soirée guidée » sur l'accueil du jeu permet de la revoir.
+  // La toute première partie est guidée. Ensuite, « Tutoriel » en haut du « ? » permet de la revoir.
   const start = (guided) => {
     const next = (guided ? guidedRun : newRun)(Math.floor(Math.random() * 2 ** 31), availableIds(profile));
     store(next);
@@ -367,9 +397,17 @@ export function BibaNoxScreen({ onBack }) {
       setProfile(p);
     }
     setEndInfo(null);
+    setScoring(null);
     setSel([]);
     setOpenRegular(null);
     setRun(next);
+  };
+
+  // « Tutoriel », en haut du « ? » : on prévient seulement si une partie est en cours.
+  const openTutorial = async () => {
+    setRules(false);
+    if (run && !isOver(run) && !(await askConfirm({ title: "Lancer le tutoriel ?", message: "Ta partie en cours sera perdue.", confirmLabel: "Lancer", danger: true }))) return;
+    start(true);
   };
 
   const finishScoring = () => {
@@ -450,9 +488,6 @@ export function BibaNoxScreen({ onBack }) {
           Recrute des Habitués et fais monter l'Ambiance.
         </p>
         <PrimaryButton onClick={() => start(firstTime)} style={{ width: "100%" }}>Ouvrir le bar</PrimaryButton>
-        {!firstTime && (
-          <button type="button" data-nox-guided onClick={() => start(true)} style={{ display: "block", margin: "6px auto 0", padding: "8px 12px", background: "none", border: "none", color: COLORS.jetonFluo, fontSize: "13.5px", fontWeight: 600, cursor: "pointer", fontFamily: "'Work Sans', sans-serif" }}>Soirée guidée</button>
-        )}
         {profile.games > 0 && (
           <div style={{ display: "flex", justifyContent: "space-around", margin: "20px 0 0", textAlign: "center" }}>
             {[["Record", fmt(profile.record)], ["Parties", profile.games], ["Gagnées", profile.wins]].map(([l, v]) => (
@@ -528,7 +563,7 @@ export function BibaNoxScreen({ onBack }) {
     const strict = guide && guide.id !== "free"; // le guide ne laisse faire que ce qu'il montre
     const canChange = !scoring && sel.length > 0 && run.changes > 0 && (!strict || guide.action === "change");
     const canServe = !scoring && sel.length > 0 && (!strict || guide.action === "serve");
-    const guideLines = guide && (strict ? GUIDE_TEXT[guide.id] : ["À toi !", `Il te manque ${fmt(run.target - run.score)} points, avec ${run.services} services et ${run.changes} changements.`]);
+    const guideLines = guide && (strict ? GUIDE_TEXT[guide.id] : ["À toi !", `Il te manque ${fmt(run.target - run.score)} points, avec ${run.services} services et ${run.changes} changements.`, "En bas, les combinaisons possibles s'allument."]);
     const left = scoring ? scoring.next.services : run.services;
     body = (
       <div onClick={scoring ? finishScoring : undefined}>
@@ -561,6 +596,7 @@ export function BibaNoxScreen({ onBack }) {
           <button type="button" data-nox-change disabled={!canChange} onClick={doChange} style={{ ...actionStyle(canChange), animation: strict && canChange ? "noxPoint 1.1s ease-in-out infinite" : "none", background: "none", border: `2px solid ${canChange ? COLORS.jetonFluo : COLORS.paperAlt}`, color: canChange ? COLORS.jetonFluo : COLORS.inkSoft }}>Changer ({run.changes})</button>
           <button type="button" data-nox-serve disabled={!canServe} onClick={doServe} style={{ ...actionStyle(canServe), animation: strict && canServe ? "noxPoint 1.1s ease-in-out infinite" : "none", border: "2px solid transparent", background: canServe ? COLORS.amber : COLORS.paperAlt, color: canServe ? COLORS.paper : COLORS.inkSoft }}>Servir ({left})</button>
         </div>
+        <Memo possible={possibleCombos(run)} current={scoring ? scoring.s.combo.id : preview ? preview.combo.id : null} />
       </div>
     );
   }
@@ -582,7 +618,7 @@ export function BibaNoxScreen({ onBack }) {
           <RoundButton dataKey="nox-quit" icon="x" label="Abandon" title="Abandonner la partie" onClick={quit} disabled={!!scoring} />
         </div>
       )}
-      {rules && <RulesSheet available={availableIds(profile)} onClose={() => setRules(false)} />}
+      {rules && <RulesSheet onTutorial={openTutorial} available={availableIds(profile)} onClose={() => setRules(false)} />}
       <style>{`
         @keyframes noxDeal { from { opacity: 0; } }
         @keyframes noxPoint { 0%, 100% { box-shadow: 0 0 0 0 rgba(57,255,102,0.75); } 50% { box-shadow: 0 0 0 5px rgba(57,255,102,0.25); } }

@@ -12,6 +12,8 @@
 // ============================================================
 import React, { useState, useEffect } from "react";
 import { COLORS, EVENT_MODE_LABELS, EVENT_MODE_DESC } from "../constants.js";
+import { CareZeroMenu } from "./CareZeroMenu.jsx";
+import { CareZeroContext } from "../contexts.js";
 import { NavIcon, WaterAlertIcon, TokenCyanIcon, TokenPinkIcon } from "./icons.jsx";
 import settingsIconUrl from "../assets/brand/settings-icon.png";
 import drinkCheckIconUrl from "../assets/brand/drink-check.svg";
@@ -374,6 +376,10 @@ export function EventDashboardScreen({ event, venue, onNewRound, onServeHomeDrin
   const currentAttendeesCount = currentAttendeeNames.size;
 
   const myBibaBob = (event.bibaBob || {})[myBibroCode] || null;
+  // BibaZERO venu d'une Pause alcool ("auto") ou coupé pendant celle-ci ("off") : moi seul le vois, le salon ne le dit pas.
+  const careZero = React.useContext(CareZeroContext);
+  const careZeroState = careZero.roomState(event);
+  const zeroFromCare = !!myBibaBob && careZeroState === "auto";
   const othersBibaBob = Object.entries(event.bibaBob || {})
     .filter(([code]) => code !== myBibroCode)
     .map(([, status]) => status);
@@ -636,7 +642,9 @@ export function EventDashboardScreen({ event, venue, onNewRound, onServeHomeDrin
               boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
             }}
           >
-            {myBibaBob ? (
+            {zeroFromCare || (!myBibaBob && careZeroState === "off") ? (
+              <CareZeroMenu on={zeroFromCare} where="BibaRoom" until="jusqu'à la fin" onOff={() => careZero.roomOff(event)} onOn={() => careZero.roomOn(event)} onDone={() => setBibaZeroMenuOpen(false)} />
+            ) : myBibaBob ? (
               <>
                 <p style={{ fontSize: "12px", color: COLORS.inkSoft, margin: 0 }}>
                   <strong style={{ color: COLORS.ink }}>Actif</strong> — {myBibaBob.tolerance === "zero" ? "tolérance zéro" : myBibaBob.jokerUsed ? "joker déjà utilisé" : "avec 1 joker"}

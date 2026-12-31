@@ -128,6 +128,16 @@ export function comboOf(cards, regulars = []) {
   return { ...COMBO[id], fam, pair: counts[0] >= 2, same, run };
 }
 
+// Les combinaisons faisables avec cette main (pour l'aide-mémoire).
+export function possibleCombos(run) {
+  const found = new Set();
+  for (let m = 1; m < 1 << run.hand.length; m++) {
+    const cards = run.hand.filter((_, i) => (m >> i) & 1);
+    if (cards.length <= MAX_SERVE) found.add(comboOf(cards, run.regulars).id);
+  }
+  return found;
+}
+
 // Le score d'un service, étape par étape (l'écran rejoue ces étapes l'une après l'autre).
 export function scoreServe(run, cards) {
   const has = (id) => run.regulars.includes(id);
