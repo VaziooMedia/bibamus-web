@@ -197,8 +197,8 @@ export function completedMove(moves, prefix) {
 
 const positionKey = (board, turn) => `${turn}:${board.join(",")}`;
 
-// Une partie neuve : les Blancs commencent.
-export function newGame() {
+// Une partie neuve : les Blancs commencent. `options.suicide` (« qui perd gagne ») : celui qui n'a plus de pièce ou ne peut plus jouer GAGNE ; les coups permis ne changent pas, seul le résultat est inversé.
+export function newGame(options = {}) {
   const board = initialBoard();
   return {
     board,
@@ -206,13 +206,14 @@ export function newGame() {
     kingMoves: 0, // demi-coups d'affilée joués par des dames, sans prise
     seen: { [positionKey(board, WHITE)]: 1 },
     lastMove: null,
+    suicide: !!options.suicide,
     result: null, // null | { winner: 1 | -1 | 0, reason: "blocked" | "agreement" | "resign" } ; les nulles automatiques sont calculées à part (drawReason)
   };
 }
 
 // Le résultat quand c'est à `turn` de jouer sur `board` (null si la partie continue).
-function outcomeFor(board, turn) {
-  if (legalMoves(board, turn).length === 0) return { winner: -turn, reason: "blocked" };
+function outcomeFor(board, turn, suicide) {
+  if (legalMoves(board, turn).length === 0) return { winner: suicide ? turn : -turn, reason: "blocked" }; // (qui perd gagne : celui qui ne peut plus jouer gagne)
   return null;
 }
 
@@ -226,7 +227,7 @@ export function playMove(game, move) {
   const kingMoves = kingOnly ? game.kingMoves + 1 : 0;
   const key = positionKey(board, turn);
   const seen = { ...game.seen, [key]: (game.seen[key] || 0) + 1 };
-  return { board, turn, kingMoves, seen, lastMove: move, result: outcomeFor(board, turn) };
+  return { board, turn, kingMoves, seen, lastMove: move, suicide: !!game.suicide, result: outcomeFor(board, turn, game.suicide) };
 }
 
 // Les nulles automatiques, sur la position présente : { winner: 0, reason: "repetition" | "kings" } ou null. `options.repetition` et `options.kings` (vrais d'avance ; `false` les éteint).
