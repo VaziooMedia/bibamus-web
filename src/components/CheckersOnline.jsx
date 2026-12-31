@@ -7,9 +7,11 @@
 // ============================================================
 import React, { useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
-import { PageHeader, PageFooterNav } from "./ui.jsx";
+import { PageHeader, PageFooterNav, EntityAvatar } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { loadMyBibaxOrNull, sendPushNotification } from "../data/sharedDirectories.js";
+import { usePlayGameName } from "../data/playGames.js";
 import { NAVY, SectionTitle, RoundButton, Switch, GameTitle } from "./CheckersParts.jsx";
 import {
   createCheckersGame,
@@ -24,6 +26,7 @@ import {
   reportCheckersResult,
   requestCheckersRematch,
   declineCheckersRematch,
+  inviteCheckersBibax,
   myCheckersGames,
   deleteCheckersGame,
   watchCheckersGame,
@@ -35,6 +38,8 @@ const ERRORS = {
   checkers_bad_code: "Le code a 6 caractères",
   checkers_not_authenticated: "Connecte-toi pour jouer en ligne",
   checkers_network: "Connexion impossible",
+  checkers_invite_refused: "Tu ne peux pas inviter cette personne",
+  checkers_invite_limit: "Tu as envoyé trop d'invitations pour cette partie",
 };
 const errorText = (code) => ERRORS[code] || "Une erreur est survenue";
 
@@ -62,9 +67,9 @@ function newerView(prev, next) {
 
 // ---------------------------------------------------------------- Le point d'entrée : l'écran des parties en ligne, ou la partie ouverte
 
-export function CheckersOnline({ onBack, myName, renderBoard }) {
-  const [opened, setOpened] = useState(null); // la vue de la partie ouverte (la salle ou le damier), sinon null : l'écran des parties en ligne
-  if (opened) return <OnlineGame key={opened.code} initial={opened} onLeave={() => setOpened(null)} onSwitch={setOpened} renderBoard={renderBoard} />;
+export function CheckersOnline({ onBack, myName, renderBoard, initialGame }) {
+  const [opened, setOpened] = useState(initialGame || null); // la vue de la partie ouverte (la salle ou le damier), sinon null : l'écran des parties en ligne ; `initialGame` : l'invitation acceptée depuis le centre de notifications
+  if (opened) return <OnlineGame key={opened.code} initial={opened} myName={myName} onLeave={() => setOpened(null)} onSwitch={setOpened} renderBoard={renderBoard} />;
   return <OnlineHome onBack={onBack} myName={myName} onOpen={setOpened} />;
 }
 
@@ -221,7 +226,7 @@ function OnlineHome({ onBack, myName, onOpen }) {
 
 // ---------------------------------------------------------------- Une partie ouverte : la salle d'attente, la salle de réglage, puis le damier
 
-function OnlineGame({ initial, onLeave, onSwitch, renderBoard }) {
+function OnlineGame({ initial, myName, onLeave, onSwitch, renderBoard }) {
   const code = initial.code;
   const [view, setView] = useState(initial);
   const apply = (res) => {
@@ -285,21 +290,35 @@ function OnlineGame({ initial, onLeave, onSwitch, renderBoard }) {
     report: async (reason, winner) => apply(await reportCheckersResult(code, reason, winner)),
     rematch: async () => apply(await requestCheckersRematch(code)),
     declineRematch: async () => apply(await declineCheckersRematch(code)),
+    invite: async (bibax) => apply(await inviteCheckersBibax(code, bibax.userId, bibax.name)),
   };
 
   if (view.status === "playing" || view.status === "finished") return renderBoard({ key: code, online: api, onBack: onLeave, onNewGame: onLeave });
   if (view.status === "setup") return <SetupRoom view={view} api={api} onBack={onLeave} />;
-  return <WaitingRoom view={view} onBack={onLeave} />;
+  return <WaitingRoom view={view} api={api} myName={myName} onBack={onLeave} />;
 }
 
-// La salle d'attente : le code à donner à l'adversaire (un toucher le copie).
-function WaitingRoom({ view, onBack }) {
+// La salle d'attente : le code à donner à l'adversaire (un toucher le copie), ou l'invitation directe d'un de ses Bibax (le petit rond « Inviter »).
+function WaitingRoom({ view, api, myName, onBack }) {
   const [copied, setCopied] = useState(false);
+  const [picking, setPicking] = useState(false); // la liste de mes Bibax est ouverte
+  const gameName = usePlayGameName("checkers");
   const copy = () => {
     navigator.clipboard?.writeText(view.code);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
+  // La personne choisie reçoit la ligne du centre de notifications (créée par le serveur) ; ici l'alerte sur son téléphone, sans attendre. Un échec de l'alerte ne gêne jamais l'invitation.
+  const pick = async (bibax) => {
+    const res = await api.invite(bibax);
+    if (res.error) return errorText(res.error);
+    setPicking(false);
+    if (bibax.bibroCode) {
+      Promise.resolve(sendPushNotification([bibax.bibroCode], gameName, `${myName || "Un de tes Bibax"} t'invite à une partie de dames`)).catch(() => {});
+    }
+    return null;
+  };
+  const invited = view.invite_status === "pending" ? `Invitation envoyée à ${view.invite_name}` : view.invite_status === "declined" ? `${view.invite_name} a refusé` : null;
   return (
     <div style={page}>
       <PageHeader onBack={onBack} />
@@ -316,8 +335,82 @@ function WaitingRoom({ view, onBack }) {
           <span style={{ fontSize: "11px", color: COLORS.inkSoft }}>{copied ? "Copié !" : "Touche pour copier"}</span>
         </button>
         <div style={{ textAlign: "center", fontSize: "13px", color: COLORS.inkSoft, marginTop: "16px" }}>En attente de ton adversaire</div>
+        <div data-checkers-invite-line style={{ textAlign: "center", fontSize: "13px", fontWeight: 600, color: view.invite_status === "pending" ? COLORS.amber : COLORS.inkSoft, marginTop: "6px", minHeight: "18px" }}>{invited}</div>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "14px" }}>
+          <RoundButton dataKey="invite" icon="user-plus" label="Inviter" title="Inviter un Bibax" onClick={() => setPicking((v) => !v)} active={picking} />
+        </div>
+        {picking && <InvitePicker onPick={pick} />}
       </div>
       <PageFooterNav onBack={onBack} />
+    </div>
+  );
+}
+
+const FILTER_FROM = 6; // au-delà de ce nombre de Bibax, un champ de recherche apparaît
+const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// La liste de mes Bibax confirmés : toucher une ligne invite la personne. Les règles (Bibax confirmé, pas de blocage) sont contrôlées par le serveur.
+function InvitePicker({ onPick }) {
+  const [list, setList] = useState(null); // null : chargement ; "error" : lecture impossible
+  const [query, setQuery] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let stopped = false;
+    loadMyBibaxOrNull().then((rows) => {
+      if (stopped) return;
+      setList(rows === null ? "error" : rows.filter((b) => b.userId));
+    });
+    return () => {
+      stopped = true;
+    };
+  }, []);
+  const fullName = (b) => [b.name, b.lastName].filter(Boolean).join(" ") || "Un Bibax";
+  const shown = Array.isArray(list) ? list.filter((b) => !query.trim() || norm(fullName(b)).includes(norm(query.trim())) || norm(b.nickname).includes(norm(query.trim()))) : [];
+  const choose = async (b) => {
+    if (busyId) return;
+    setBusyId(b.userId);
+    setError("");
+    const message = await onPick(b);
+    setBusyId(null);
+    if (message) setError(message);
+  };
+  const note = { textAlign: "center", fontSize: "12.5px", color: COLORS.inkSoft, margin: "4px 0" };
+  return (
+    <div data-checkers-invite-picker style={{ marginTop: "14px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "6px 14px" }}>
+      {list === null && <p style={note}>Chargement...</p>}
+      {list === "error" && <p style={{ ...note, color: "#FF3B3B" }}>Impossible de charger tes Bibax</p>}
+      {Array.isArray(list) && list.length === 0 && <p style={note}>Tu n'as pas encore de Bibax</p>}
+      {Array.isArray(list) && list.length > FILTER_FROM && (
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Chercher parmi tes Bibax"
+          aria-label="Chercher parmi tes Bibax"
+          maxLength={60}
+          autoCorrect="off"
+          style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", borderRadius: "10px", border: `2px solid ${COLORS.paperAlt}`, background: COLORS.paper, color: COLORS.ink, fontSize: "13.5px", margin: "8px 0 2px" }}
+        />
+      )}
+      {Array.isArray(list) && list.length > 0 && shown.length === 0 && <p style={note}>Aucun Bibax ne correspond</p>}
+      <div style={{ maxHeight: "300px", overflowY: "auto" }}>
+        {shown.map((b, i) => (
+          <button
+            key={b.userId}
+            type="button"
+            data-checkers-invite-row={b.userId}
+            onClick={() => choose(b)}
+            disabled={busyId !== null}
+            aria-label={`Inviter ${fullName(b)}`}
+            style={{ display: "flex", alignItems: "center", gap: "10px", width: "100%", background: "none", border: "none", borderBottom: i === shown.length - 1 ? "none" : `1px solid ${COLORS.paperAlt}`, padding: "10px 0", cursor: busyId !== null ? "default" : "pointer", textAlign: "left", color: COLORS.ink, opacity: busyId !== null && busyId !== b.userId ? 0.5 : 1 }}
+          >
+            <EntityAvatar photoUrl={b.avatarUrl} size={34} />
+            <span style={{ flex: 1, minWidth: 0, fontSize: "14px", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fullName(b)}</span>
+            {busyId === b.userId ? <span style={{ fontSize: "12px", color: COLORS.inkSoft }}>...</span> : <NavIcon name="plus" size={18} color={COLORS.amber} />}
+          </button>
+        ))}
+      </div>
+      {error && <p style={{ ...note, color: "#FF3B3B", marginBottom: "8px" }}>{error}</p>}
     </div>
   );
 }

@@ -54,6 +54,19 @@ export const reportCheckersResult = (code, reason, winner) => call("report_check
 export const requestCheckersRematch = (code) => call("request_checkers_rematch", { p_code: code });
 export const declineCheckersRematch = (code) => call("decline_checkers_rematch", { p_code: code });
 
+// L'invitation directe d'un Bibax (salle d'attente). L'hôte invite un de ses Bibax confirmés : celui-ci reçoit une ligne dans le centre de notifications (Accepter / Refuser).
+// Rend { game } (la vue de l'hôte : `invite_name` et `invite_status`, « pending » ou « declined ») ou { error }.
+export const inviteCheckersBibax = (code, userId, name) => call("invite_checkers_bibax", { p_code: code, p_user_id: userId, p_name: name });
+
+// La réponse de la personne invitée. Rend { game } (accepter : la vue de la partie, où l'on entre), { declined: true } (refuser), { gone: true } (la partie n'existe plus, est déjà complète ou l'invitation a été remplacée) ou { error }.
+export async function answerCheckersInvitation(code, accept, name) {
+  const res = await call("answer_checkers_invitation", { p_code: code, p_accept: accept, p_name: name });
+  if (res.error) return { error: res.error };
+  if (res.game && res.game.gone) return { gone: true };
+  if (res.game && res.game.declined) return { declined: true };
+  return { game: res.game };
+}
+
 // Mes parties pas finies (reprise). Rend { games: [...] }.
 export async function myCheckersGames() {
   const res = await call("my_checkers_games", {});
