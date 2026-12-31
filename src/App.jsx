@@ -4167,7 +4167,7 @@ export default function App() {
             {screen === "diceRoll" && <DiceRollScreen onBack={() => setScreen("games")} />}
             {screen === "numberDraw" && <NumberDrawScreen onBack={() => setScreen("games")} />}
             {screen === "fortuneWheel" && <FortuneWheelScreen onBack={() => setScreen("games")} />}
-            {screen === "checkers" && <CheckersScreen onBack={() => setScreen("games")} />}
+            {screen === "checkers" && <CheckersScreen onBack={() => setScreen("games")} myName={profile.name} />}
             {screen === "bibaNox" && <BibaNoxScreen onBack={() => setScreen("games")} />}
             {screen === "barLife" && <BarLifeScreen onBack={() => setScreen("games")} firstName={profile.name} />}
             {screen === "predictHub" && (
