@@ -165,7 +165,8 @@ Les checks faits dans les tournées de BibaRoom ne sont pas comptés en premièr
 Écrit, simulé, puis mis en ligne (caché) le 2026-12-31, après « Pousse et fusionne » de Mehdi (16:24).
 
 - **Contenu** : le plan (seul le Bar est construit, le reste en pointillé), la pièce Bar avec 8 objets de 5 niveaux dessinés à chaque niveau, la caisse qui se remplit 8 heures au plus (10 puis 12 avec du personnel). Pas de Fizz, pas de SQL, partie gardée sur l'appareil (`bibamus.barlife.v1`).
-- **Caché** : maintenir le doigt 2 secondes sur le titre « BibaPlay » affiche BarLife sur cet appareil (`bibamus.barlife.shown`) ; le refaire le cache. Ce n'est pas lié à un compte.
+- **Affiché officiellement dans BibaPlay** depuis la demande de Mehdi du 2026-12-31 (18:38) ; réglable dans la Gestion (clé `barLife` de `play_games`).
+- **Avant, caché** : maintenir le doigt 2 secondes sur le titre « BibaPlay » affiche BarLife sur cet appareil (`bibamus.barlife.shown`) ; le refaire le cache. Ce n'est pas lié à un compte.
 - **Chiffres de l'essai** (différents de la section 4, pour qu'une seule pièce suffise à juger) : 700 au départ, prix d'un niveau = ce que ce niveau rapporte en 2 h (Comptoir) à 40 h (Juke-box). Durée mesurée le 2026-12-31 avec le personnel : environ 6 jours à 2 visites par jour, 12 à 13 jours à 1 visite ; avec la Salle de jeux : 8 jours et 16 à 17 jours.
 - **Ajouts demandés par Mehdi (16:48)** : bouton « ? » avec les règles, nom du bar, personnel avec prénoms. Un barman dès le départ, une barmaid au niveau 4 (2 000), un serveur au niveau 8 (15 000). Une partie commencée avant est conservée : le jeu demande seulement le nom du bar.
 - **Fichiers** : `src/barLife.js` (calcul), `src/components/BarLifeScreen.jsx`, `src/components/BarLifeScenes.jsx`, `src/components/BarLifeGamesRoom.jsx`.
