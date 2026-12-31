@@ -112,13 +112,17 @@ export function ScrollToTopButton({ hideNearBottom = true }) {
   );
 }
 
-// Style de titre de section standard dans toute l'app — barre verticale verte fluo + texte
-// blanc. Utilisé pour tout titre de sous-section (ex. "Lieu", "Participants", "BibaMusic"...).
+// Titre de sous-section (ex. « Lieu », « Participants », « Choix du mode » de Nouvelle session et des réglages d'une session) :
+// un triangle vert fluo (celui de la flèche de retour, tourné vers la droite, 14 px) puis le titre en majuscules blanches (11,5 px, gras),
+// sur une bande vert fluo discrète (la couleur de l'app à 14 %, coins de 6 px) qui occupe toute la largeur. Même style que les titres
+// de l'écran de The Checkers Game (décidé par Mehdi le 2026-12-31 : « 1 - Oui »). Les titres de FeatureTitle.jsx et les BlockTitle ci-dessous ne changent pas.
 export function SectionTitle({ children }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
-      <span style={{ width: "4px", height: "16px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />
-      <span style={{ fontWeight: 700, fontSize: "14px", color: COLORS.ink }}>{children}</span>
+    <div data-section-title="" style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px", boxSizing: "border-box", padding: "4px 10px 4px 6px", borderRadius: "6px", background: "rgba(57, 255, 102, 0.14)", fontSize: "11.5px", fontWeight: 700, color: COLORS.ink, letterSpacing: "0.04em", textTransform: "uppercase" }}>
+      <span aria-hidden="true" data-section-title-triangle="" style={{ display: "flex", flexShrink: 0, transform: "scaleX(-1)" }}>
+        <NavIcon name="back-triangle" size={14} color={COLORS.amber} />
+      </span>
+      {children}
     </div>
   );
 }
