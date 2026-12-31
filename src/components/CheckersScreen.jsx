@@ -499,8 +499,8 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const soundOn = useRef(settings.sound);
   soundOn.current = settings.sound;
   const soundTimers = useRef([]);
-  const beep = (kind) => {
-    if (soundOn.current) playSound(kind);
+  const beep = (kind, opts) => {
+    if (soundOn.current) playSound(kind, opts);
   };
   const later = (ms, kind) => {
     soundTimers.current.push(setTimeout(() => beep(kind), ms));
@@ -508,7 +508,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   useEffect(() => () => soundTimers.current.forEach(clearTimeout), []);
   const wasOver = useRef(over); // la fin de partie sonne quand elle arrive pendant qu'on regarde, pas quand on rouvre une partie déjà finie
   useEffect(() => {
-    if (over && !wasOver.current) later(450, result.winner === 0 ? "draw" : isCpu && result.winner !== humanSide ? "lose" : "win");
+    if (over && !wasOver.current) later(450, "end");
     wasOver.current = over;
   }, [over]);
 
@@ -535,9 +535,10 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
       setSlowThink(false); // BibAI a choisi son coup : sa pièce qui bouge suffit à le dire
       const kind = chosen.captured.length ? "capture" : "move";
       const promotes = promotesAt(board[path[0]], path[path.length - 1]);
-      const landMs = reduceMotion ? 0 : LIFT_MS + MOVE_MS; // le « toc » sonne quand la pièce se pose
+      const slideS = reduceMotion ? 0 : MOVE_MS / 1000; // le pion glisse pendant son déplacement, puis le « toc » quand il se pose
+      const startMs = reduceMotion ? 0 : LIFT_MS; // le glissement commence quand la pièce se soulève
       if (path.length <= 2 && reduceMotion) {
-        beep(kind);
+        beep(kind, { slide: 0 });
         play(path, promotes);
         return;
       }
@@ -545,12 +546,12 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
       const legMs = reduceMotion ? 320 : LEG_MS;
       let shown = 2;
       setSel(path.slice(0, shown));
-      timers.push(setTimeout(() => beep(kind), landMs));
+      timers.push(setTimeout(() => beep(kind, { slide: slideS }), startMs));
       const next = () => {
         if (shown < path.length) {
           shown++;
           setSel(path.slice(0, shown));
-          timers.push(setTimeout(() => beep(kind), landMs));
+          timers.push(setTimeout(() => beep(kind, { slide: slideS }), startMs));
           timers.push(setTimeout(next, legMs));
         } else {
           play(path, promotes);
@@ -572,10 +573,10 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const steps = sel.length && !cpuTurn ? nextSteps(legal, sel) : [];
   const capturers = useMemo(() => (!cpuTurn && settings.hints ? new Set(legal.filter((m) => m.captured.length > 0).map((m) => m.path[0])) : new Set()), [legal, cpuTurn, settings.hints]); // le cercle vert des pièces qui peuvent prendre : un réglage (prise obligatoire : une autre pièce est refusée ; prise facultative : il montre ce qu'on peut prendre)
 
-  const commit = (path) => {
+  const commit = (path, dragged = false) => {
     const played = completedMove(legal, path);
     if (played) {
-      beep(played.captured.length ? "capture" : "move");
+      beep(played.captured.length ? "capture" : "move", { slide: dragged ? 0 : 0.18 }); // (déposée au doigt, la pièce est déjà arrivée : seulement le toc)
       if (promotesAt(game.board[path[0]], path[path.length - 1])) later(150, "king");
     }
     setMoves((list) => [...list, path]);
@@ -589,7 +590,10 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     if (sel.length && steps.includes(sq)) {
       const path = [...sel, sq];
       if (completedMove(legal, path)) commit(path);
-      else setSel(path);
+      else {
+        setSel(path);
+        beep("capture", { slide: 0.18 }); // un atterrissage au milieu d'une rafle
+      }
       return;
     }
     if (sel.length > 1) {
@@ -685,7 +689,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   };
   const toggleRule = (key) => {
     if (key === "sound" && !settings.sound) {
-      unlockSound(); // on l'allume : un petit « toc » pour l'entendre tout de suite
+      unlockSound(); // on l'allume : un petit déplacement pour l'entendre tout de suite
       playSound("move");
     }
     setSettings((s) => ({ ...s, [key]: !s[key] }));
@@ -756,8 +760,11 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     const base = sel.length > 1 ? sel : [d.pieceSq];
     if (target !== null && nextSteps(legal, base).includes(target)) {
       const path = [...base, target];
-      if (completedMove(legal, path)) commit(path);
-      else setSel(path);
+      if (completedMove(legal, path)) commit(path, true);
+      else {
+        setSel(path);
+        beep("capture", { slide: 0 });
+      }
     } else if (sel.length > 1 && target === sel[0]) {
       setSel([]); // lâchée sur la case de départ de la rafle : retour au départ
     }
