@@ -1004,7 +1004,7 @@ Textes de Mehdi (2026-12-30) : 19:14 « Tu es capable de mettre en place un jeu 
 - **Choix** : rien ne se débloque en buvant (aucun lien avec les checks) ; des styles de boissons, jamais des marques.
 - **Fichiers** : `src/bibaNox.js` (règles, calcul pur, hasard à graine), `src/components/BibaNoxScreen.jsx` (écrans).
 - **Difficulté mesurée** par parties automatiques : un joueur automatique simple gagne environ 20 % des parties, un joueur automatique qui trouve toujours le meilleur service 30 % au départ et 59 % avec tous les Habitués.
-- **Gestion** : pas de ligne `nox` dans `play_games`, donc pas réglable depuis la Gestion ; le jeu est actif d'origine dans le code.
+- **Gestion** (demande de Mehdi, 2026-12-31, 18:38) : `nox` et `barLife` entrent dans `play_games` par le script `bibamus-sql-jeux-6-nox-barlife.sql` (tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Mehdi le 2026-12-31** (contrôle collé à 18:54 : `jeux` 9, `nox active 8`, `barLife active 9`, conforme)) : actifs, places 8 et 9, 1 joueur, rejouable sans écraser un réglage. État, place, nom et texte se règlent alors dans Fonctionnalités → BibaPlay. Sans la ligne, les deux jeux sont actifs d'origine dans le code.
 - **Pas construit** : « La Soirée du jour » (mêmes cartes pour tous, classement entre Bibax), le duel, les niveaux de difficulté, le son.
 - **Pour le retirer** : supprimer les deux fichiers ci-dessus, puis les lignes `nox` / `bibaNox` de `App.jsx`, `bottomNav.js`, `data/playGames.js` et `BibaPlayHubScreen.jsx`.
 
