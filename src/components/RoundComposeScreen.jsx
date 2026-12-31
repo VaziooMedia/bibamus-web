@@ -779,7 +779,7 @@ export function RoundComposeScreen({ event, mainScrollRef, draftFriends, setDraf
       {activeFriend && activeFriendBob && (
         <div style={{ background: COLORS.surfaceAlt, border: `2px solid ${COLORS.bobBlue}`, borderRadius: "10px", padding: "10px 14px", marginBottom: "14px" }}>
           <span data-zero-banner style={{ display: "block", fontSize: "min(12.5px, 3.2vw)", fontWeight: 700, color: COLORS.ink, whiteSpace: "nowrap" }}>
-            <BibaName name="BibaZERO" /> actif : {activeFriendBob.tolerance === "zero" ? "tolérance zéro" : activeFriendBob.jokerUsed ? "joker déjà utilisé" : "avec 1 joker"}{activeFriendBob.strict && ", 0,0 % strict"}
+            <BibaName name="BibaZERO" /> actif : {activeFriendBob.tolerance === "zero" ? "Tolérance zéro" : activeFriendBob.jokerUsed ? "Joker déjà utilisé" : "Avec 1 joker"}{activeFriendBob.strict && " - 0,0 % strict"}
           </span>
           {activeFriendBob.tolerance === "joker" && !activeFriendBob.jokerUsed && (
             <button
