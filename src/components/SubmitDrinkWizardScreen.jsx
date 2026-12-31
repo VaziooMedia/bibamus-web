@@ -123,6 +123,9 @@ export function SubmitDrinkWizardScreen({ initialName = "", breweriesDirectory, 
   // La case « 0,0% (sans alcool) » a son propre état : avant, elle se déduisait de `abv === "0"`, donc dès qu'on tapait « 0 » (début de « 0,5 »)
   // le champ se bloquait et la case se cochait toute seule — impossible d'encoder un degré entre 0,1 et 0,9 (Mehdi, 2026-11-20).
   const [noAlcohol, setNoAlcohol] = useState(false);
+  // « Contient de la caféine » (pour la Pause caféine de BibaCare) : seulement là où la question se pose.
+  const [hasCaffeine, setHasCaffeine] = useState(false);
+  const asksCaffeine = ["Softs & Eaux", "Boissons chaudes", "Cocktails / Mocktails"].includes(type);
   const step2Valid = abv.trim().length > 0 && !isNaN(parseDecimal(abv)) && parseDecimal(abv) <= 100;
 
   // Page 3 — Type de service + volume (facultatifs) : ce sont les valeurs par défaut de la fiche (`default_serving_mode` et `default_volume_cl`, les mêmes que sur la plateforme
@@ -232,7 +235,7 @@ export function SubmitDrinkWizardScreen({ initialName = "", breweriesDirectory, 
 
   const goToStep2 = async () => {
     setSubmitting(true);
-    await updateDrink(drinkId, { abv: parseDecimal(abv) });
+    await updateDrink(drinkId, { abv: parseDecimal(abv), ...(asksCaffeine && { hasCaffeine: hasCaffeine || null }) }); // pas cochée = pas répondu : la fiche est vérifiée ensuite
     setSubmitting(false);
     setStep(3);
   };
@@ -389,6 +392,12 @@ export function SubmitDrinkWizardScreen({ initialName = "", breweriesDirectory, 
             0,0% (sans alcool)
           </label>
         </div>
+        {asksCaffeine && (
+          <label data-has-caffeine style={{ display: "flex", width: "fit-content", alignItems: "center", gap: "8px", marginTop: "22px", cursor: "pointer", fontSize: "13.5px", fontWeight: 600, color: COLORS.ink }}>
+            <input type="checkbox" checked={hasCaffeine} onChange={(e) => setHasCaffeine(e.target.checked)} style={{ width: "18px", height: "18px", accentColor: COLORS.amber }} />
+            Contient de la caféine
+          </label>
+        )}
       </StepShell>
     );
   }
