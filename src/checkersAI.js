@@ -56,7 +56,7 @@ export function evaluate(board, side) {
 function search(ctx, board, side, depth, alpha, beta, ply, ext) {
   if ((++ctx.nodes & 511) === 0 && Date.now() > ctx.deadline) ctx.timeout = true;
   if (ctx.timeout) return 0;
-  const moves = legalMoves(board, side);
+  const moves = legalMoves(board, side, ctx.rules);
   if (moves.length === 0) return -(MATE - ply); // celui qui ne peut plus jouer a perdu
   if (depth <= 0) {
     // une prise obligatoire : on regarde la suite de l'échange avant de juger (au plus 3 prolongations)
@@ -88,7 +88,7 @@ function shuffle(list, rng) {
 }
 
 // Le coup choisi (un des coups de `legalMoves(board, side)`), ou null s'il n'y en a pas.
-// `options` : { level, rng (tire un nombre entre 0 et 1, pour les essais), timeMs, maxDepth }.
+// `options` : { level, rng (tire un nombre entre 0 et 1, pour les essais), timeMs, maxDepth, mandatory (faux : la prise est facultative, il peut la refuser) }.
 export function chooseMove(board, side, options = {}) {
   const level = LEVELS.includes(options.level) ? options.level : "medium";
   const rng = options.rng || Math.random;
@@ -98,13 +98,14 @@ export function chooseMove(board, side, options = {}) {
   if (options.margin !== undefined) p.margin = options.margin;
   if (options.blunder !== undefined) p.blunder = options.blunder;
 
-  const moves = legalMoves(board, side);
+  const rules = { mandatory: options.mandatory !== false };
+  const moves = legalMoves(board, side, rules);
   if (moves.length === 0) return null;
   if (moves.length === 1) return moves[0]; // un coup forcé : inutile de réfléchir
   if (p.blunder > 0 && rng() < p.blunder) return moves[Math.floor(rng() * moves.length)];
 
   const ordered = shuffle(moves, rng); // les égalités se départagent au hasard
-  const ctx = { nodes: 0, timeout: false, deadline: Date.now() + p.timeMs };
+  const ctx = { nodes: 0, timeout: false, deadline: Date.now() + p.timeMs, rules };
   let scored = null; // les scores exacts de la dernière profondeur terminée : [{ move, score }]
   for (let depth = 1; depth <= p.maxDepth; depth++) {
     const round = [];
@@ -130,14 +131,14 @@ export function chooseMove(board, side, options = {}) {
 }
 
 // Le score de la position pour le camp qui a le trait (`turn`), après une courte recherche.
-export function judge(board, turn, depth = 3) {
-  const ctx = { nodes: 0, timeout: false, deadline: Date.now() + 300 };
+export function judge(board, turn, depth = 3, rules = {}) {
+  const ctx = { nodes: 0, timeout: false, deadline: Date.now() + 300, rules };
   return search(ctx, board, turn, depth, -INF, INF, 0, 0);
 }
 
 // L'ordinateur (`cpuSide`) accepte-t-il la nulle qu'on lui propose ? Facile : toujours ; Moyen et Difficile : seulement si la position ne lui est pas favorable.
-export function acceptsDraw(board, turn, cpuSide, level) {
+export function acceptsDraw(board, turn, cpuSide, level, rules = {}) {
   if (level === "easy") return true;
-  const score = judge(board, turn) * (turn === cpuSide ? 1 : -1);
+  const score = judge(board, turn, 3, rules) * (turn === cpuSide ? 1 : -1);
   return score <= (level === "hard" ? 20 : 40);
 }

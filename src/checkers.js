@@ -134,13 +134,18 @@ function quietFrom(board, from) {
 }
 
 // Tous les coups permis à un camp : s'il y a des prises, seulement les rafles qui prennent le plus de pièces ; sinon les coups simples.
-export function legalMoves(board, side) {
+// `options.mandatory` (vrai d'avance) : à `false`, la prise est facultative : on peut jouer un coup simple même quand une prise existe, et choisir n'importe quelle rafle
+// (pas forcément celle qui prend le plus) ; une rafle commencée va toujours jusqu'au bout. Les prises sont données d'abord, puis les coups simples.
+export function legalMoves(board, side, options = {}) {
+  const mandatory = options.mandatory !== false;
   let best = 0;
   let captures = [];
   for (let sq = 0; sq < SIZE * SIZE; sq++) {
     if (sideOf(board[sq]) !== side) continue;
     for (const m of capturesFrom(board, sq)) {
-      if (m.captured.length > best) {
+      if (!mandatory) {
+        captures.push(m);
+      } else if (m.captured.length > best) {
         best = m.captured.length;
         captures = [m];
       } else if (m.captured.length === best) {
@@ -148,13 +153,13 @@ export function legalMoves(board, side) {
       }
     }
   }
-  if (captures.length) return captures;
-  const quiet = [];
+  if (mandatory && captures.length) return captures;
+  const quiet = captures.slice();
   for (let sq = 0; sq < SIZE * SIZE; sq++) {
     if (sideOf(board[sq]) !== side) continue;
     quiet.push(...quietFrom(board, sq));
   }
-  return quiet;
+  return quiet; // (prise facultative : les prises d'abord, puis les coups simples)
 }
 
 // Le damier après un coup. Un pion qui S'ARRÊTE sur la dernière ligne devient dame.
@@ -252,11 +257,11 @@ export function countPieces(board, side) {
 }
 
 // Le nombre de coups jouables depuis une position, à une profondeur donnée (pour vérifier le moteur contre les valeurs connues des dames internationales).
-export function perft(board, side, depth) {
+export function perft(board, side, depth, options = {}) {
   if (depth === 0) return 1;
-  const moves = legalMoves(board, side);
+  const moves = legalMoves(board, side, options);
   if (depth === 1) return moves.length;
   let total = 0;
-  for (const m of moves) total += perft(applyMoveToBoard(board, m), -side, depth - 1);
+  for (const m of moves) total += perft(applyMoveToBoard(board, m), -side, depth - 1, options);
   return total;
 }
