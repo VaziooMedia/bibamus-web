@@ -1,0 +1,18 @@
+// BarLife, la carte des boissons (fonction `get_my_bar_menu`, script bibamus-sql-barlife-3-carte-collections.sql, règles dans docs/JEU-DU-BAR.md).
+// Les produits que j'ai checkés, leurs points, et mes collections. Le serveur paie au passage la collection terminée (`won`, une par jour).
+import { supabase } from "../supabaseClient.js";
+
+// { won: nom ou null, balance, items: [{ id, name, family, rated, done, mine }], collections: [{ key, kind, goal, name, have, paid }] }, ou null (script pas lancé, réseau).
+export async function loadMyBarMenu() {
+  try {
+    const { data, error } = await supabase.rpc("get_my_bar_menu");
+    if (error || !data || !Array.isArray(data.items)) {
+      if (error) console.warn("loadMyBarMenu:", error.message);
+      return null;
+    }
+    return { won: data.won || null, balance: Number(data.balance) || 0, items: data.items, collections: Array.isArray(data.collections) ? data.collections : [] };
+  } catch {
+    return null;
+  }
+}
+export const menuPoints = (items) => items.reduce((n, i) => n + 1 + (i.rated ? 1 : 0) + (i.done ? 1 : 0), 0);

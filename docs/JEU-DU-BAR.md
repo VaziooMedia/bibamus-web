@@ -43,6 +43,7 @@ Noms proposés par Mehdi le 2026-12-31 (15:48) : **BarLife** (« Bar » en blanc
 - Au-delà de 10 dans la journée, l'action est inscrite avec 0 : elle ne sera pas payée le lendemain.
 - **Notification d'une contribution validée** (accord de Mehdi du 2026-12-31, 19:45) : script `bibamus-sql-fizz-3-notification.sql` (tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Mehdi le 2026-12-31**, contrôle collé à 19:58 : 1 / false / 1 / 0, conforme) : colonne `fizz_ledger.notified_at`, fonction fermée `run_fizz_notices()`, tâche `fizz-notices` toutes les 5 minutes. Elle inscrit les contributions validées, ajoute une ligne `fizz_credit` par contribution dans `notifications_feed` (`preview_text` = le nom, `post_preview` = JSON `{n, r}`) et envoie **un seul Push par personne** (titre « BibaPlay »), sauf si `notif_enabled` est faux. Pas de réglage à part en première version. Les checks et les notes ne préviennent pas.
 - Toucher la ligne ou le Push ouvre le portefeuille (service worker : destination `bibaplay`, `/?ouvrir=fizz`). Les montants sont aussi dans cette fonction : à changer aux trois endroits (`fizz_candidates`, `run_fizz_notices`, `GAINS`).
+- **CORRECTION du 2026-12-31 (20:05)** : `submitted_by` (produits, lieux) et `entity_reports.reported_by` contiennent le **code Bibax**, pas l'identifiant du compte (les shops, si). Les scripts Fizz 1 et 3 cherchaient l'identifiant : ces contributions ne rapportaient rien. Script `bibamus-sql-fizz-4-correction-auteur.sql` (tenu de côté, erreur reproduite puis corrigée sur un Postgres local, **LANCÉ par Claude le 2026-12-31 vers 23:25 par la connexion Supabase, à la demande de Mehdi** ; contrôle : 1 / false / 37 contributions validées reconnues, toutes inscrites à 0 / 0 à payer) : fonction `fizz_contributions()` (les deux formes reconnues), utilisée par `fizz_candidates` et `run_fizz_notices`. Les montants des contributions sont maintenant dans cette seule fonction (et dans `GAINS` de l'app).
 - **Pas encore fait** : les collections, les réglages des montants dans la Gestion (les montants sont écrits dans la fonction SQL et dans `GAINS` de `WalletScreen.jsx`).
 - App : `src/data/wallet.js`, `src/components/WalletScreen.jsx`. Sans le script, la ligne du portefeuille n'apparaît pas.
 
@@ -152,6 +153,17 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
 - Fiche déjà complète : confirmer que les infos sont justes donne aussi le 3e point (sans Fizz). À construire.
 - Les produits ajoutés par toi sont en vert fluo.
 - Une collection finie en ouvre une autre (pays, province, style, torréfacteur…).
+
+**Construit le 2026-12-31** (demande de Mehdi, 20:03) :
+
+- Script `bibamus-sql-barlife-3-carte-collections.sql` (tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Claude le 2026-12-31 à 23:27 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 4 / false / true / 5 collections déjà finies, conforme) : `get_my_bar_menu()` (comptes connectés) et trois fonctions internes ; la raison `collection` entre dans `fizz_ledger`. Aucune table nouvelle.
+- **Chaque point rapporte 5 par heure** (et non 1 : les chiffres de l'essai sont plus grands), sans le bonus du personnel. `bar.menu` = le nombre de points, lu à l'ouverture du jeu.
+- Une étagère par famille : boissons chaudes, softs et eaux, bières et cidres, vins et bulles, cocktails et mocktails, spiritueux. Les produits génériques, les snacks et les doublons n'y sont pas. Les boissons sans alcool sont en premier.
+- **Collections** : 5, 10 puis 20 boissons différentes par famille, plus Sans alcool (10), Made in Belgique (10), Tour du monde (8 pays), Fiches complètes (5 produits à 3 points). **Pas de collection de spiritueux.** 25 Fizz chacune, **une seule payée par jour** (sinon, checker des fiches à la chaîne contournerait le maximum de 10 par jour). 19 collections, 475 Fizz en tout.
+- Les collections déjà terminées au lancement du script sont inscrites à 0.
+- Le même script limite les « suggestions acceptées » aux fiches de BibAtlas (`entity_type` drink, venue, shop, brand, producer) : un signalement d'événement ou de contenu traité par la modération ne rapporte rien (repéré dans la vraie base : 6 signalements d'événements privés).
+- **Pas construit** : le 3e point en confirmant qu'une fiche déjà complète est juste.
+- App : `src/data/barLifeMenu.js`, `src/components/BarLifeMenu.jsx` ; onglet « Carte », absent tant que le script n'est pas lancé. Toucher une boisson ouvre sa fiche, le retour ramène à l'étagère.
 
 ## 6. Éviter la triche et les abus
 

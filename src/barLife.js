@@ -19,6 +19,7 @@ export const CAP_HOURS = 8;
 export const HOURS_PER_STAFF = 2;
 export const CROWD_BONUS = 0.05;
 export const GAMES_ROOM = { level: 6, price: 8000 };
+export const MENU_POINT = 5; // la carte des boissons : chaque point (checké, noté, fiche complétée) rapporte 5 par heure, sans le personnel. `bar.menu` = le nombre de points, lu sur le serveur.
 export const STAFF_BONUS = 0.2;
 export const NAME_MAX = 18;
 const HOUR = 3600 * 1000;
@@ -64,7 +65,7 @@ export const cleanName = (text) => String(text || "").replace(/\s+/g, " ").trim(
 export const OBJECT = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
 
 export function newBar(now) {
-  return { v: 1, name: "", staff: [""], crew: {}, rooms: [], games: false, days: [], cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now };
+  return { v: 1, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, days: [], cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now };
 }
 
 export const levelOf = (bar, id) => bar.levels[id] || 0;
@@ -76,7 +77,7 @@ export const objectSales = (bar) => OBJECTS.reduce((sum, o) => sum + o.base * le
 export const hiredCount = (bar) => bar.staff.length - 1 + Object.keys(bar.crew).length; // les personnes engagées, sans le premier barman
 export const staffFactor = (bar) => 1 + STAFF_BONUS * hiredCount(bar);
 export const wagesPerHour = (bar) => bar.staff.reduce((sum, _, i) => sum + STAFF[i].wage, 0) + Object.keys(bar.crew).reduce((sum, r) => sum + ROOM_STAFF[r].wage, 0);
-export const ratePerHour = (bar) => Math.round(objectSales(bar) * staffFactor(bar)) - wagesPerHour(bar);
+export const ratePerHour = (bar) => Math.round(objectSales(bar) * staffFactor(bar)) + MENU_POINT * bar.menu - wagesPerHour(bar);
 // Ce que rapporte et coûte une personne par heure (le premier barman ne fait que tenir le bar : aucune vente en plus).
 export const staffSales = (bar, i) => (i === 0 ? 0 : Math.round(objectSales(bar) * STAFF_BONUS));
 export const upgradesDone = (bar) => OBJECTS.reduce((sum, o) => sum + levelOf(bar, o.id), 0);
@@ -132,6 +133,8 @@ export function hire(bar, now) {
   const s = settle(bar, now); // les heures déjà perdues (caisse pleine) ne reviennent pas
   return { ...s, cash: s.cash - h.price, staff: [...s.staff, ""], last: Math.max(s.last, now) };
 }
+// La carte a changé : ce qui est déjà gagné l'est à l'ancien tarif.
+export const withMenu = (bar, points, now) => (points === bar.menu ? bar : { ...settle(bar, now), menu: points });
 export const crewReady = (bar, room) => hasRoom(bar, room) && bar.crew[room] === undefined && barLevel(bar) >= ROOM_STAFF[room].level;
 export function hireCrew(bar, room, now) {
   if (!crewReady(bar, room) || bar.cash < ROOM_STAFF[room].price) return bar;
@@ -180,5 +183,5 @@ export function readBar(raw, now) {
   Object.keys(ROOM_STAFF).forEach((r) => {
     if (raw.crew && typeof raw.crew[r] === "string") crew[r] = cleanName(raw.crew[r]);
   });
-  return { v: 1, name: cleanName(raw.name), staff, crew, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now) };
+  return { v: 1, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now) };
 }
