@@ -50,6 +50,9 @@ export const offerCheckersDraw = (code) => call("offer_checkers_draw", { p_code:
 export const answerCheckersDraw = (code, accept) => call("answer_checkers_draw", { p_code: code, p_accept: accept });
 export const resignCheckersGame = (code) => call("resign_checkers_game", { p_code: code });
 export const reportCheckersResult = (code, reason, winner) => call("report_checkers_result", { p_code: code, p_reason: reason, p_winner: winner });
+// La revanche (partie finie) : l'un propose, l'autre accepte et la nouvelle partie démarre (mêmes joueurs, mêmes règles, nouveau tirage) ; son code arrive dans `next_code` de la partie finie.
+export const requestCheckersRematch = (code) => call("request_checkers_rematch", { p_code: code });
+export const declineCheckersRematch = (code) => call("decline_checkers_rematch", { p_code: code });
 
 // Mes parties pas finies (reprise). Rend { games: [...] }.
 export async function myCheckersGames() {

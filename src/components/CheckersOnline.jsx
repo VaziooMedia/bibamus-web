@@ -22,6 +22,8 @@ import {
   answerCheckersDraw,
   resignCheckersGame,
   reportCheckersResult,
+  requestCheckersRematch,
+  declineCheckersRematch,
   myCheckersGames,
   deleteCheckersGame,
   watchCheckersGame,
@@ -62,7 +64,7 @@ function newerView(prev, next) {
 
 export function CheckersOnline({ onBack, myName, renderBoard }) {
   const [opened, setOpened] = useState(null); // la vue de la partie ouverte (la salle ou le damier), sinon null : l'écran des parties en ligne
-  if (opened) return <OnlineGame key={opened.code} initial={opened} onLeave={() => setOpened(null)} renderBoard={renderBoard} />;
+  if (opened) return <OnlineGame key={opened.code} initial={opened} onLeave={() => setOpened(null)} onSwitch={setOpened} renderBoard={renderBoard} />;
   return <OnlineHome onBack={onBack} myName={myName} onOpen={setOpened} />;
 }
 
@@ -219,7 +221,7 @@ function OnlineHome({ onBack, myName, onOpen }) {
 
 // ---------------------------------------------------------------- Une partie ouverte : la salle d'attente, la salle de réglage, puis le damier
 
-function OnlineGame({ initial, onLeave, renderBoard }) {
+function OnlineGame({ initial, onLeave, onSwitch, renderBoard }) {
   const code = initial.code;
   const [view, setView] = useState(initial);
   const apply = (res) => {
@@ -240,6 +242,25 @@ function OnlineGame({ initial, onLeave, renderBoard }) {
       }),
     [code]
   );
+
+  // La revanche acceptée : la nouvelle partie existe déjà (en cours), on passe dessus, sur les deux téléphones. Réseau coupé : on réessaie toutes les 3 s.
+  const nextCode = view.next_code;
+  useEffect(() => {
+    if (!nextCode) return undefined;
+    let stopped = false;
+    let timer = null;
+    const go = async () => {
+      const res = await getCheckersGame(nextCode);
+      if (stopped) return;
+      if (res.error) timer = setTimeout(go, 3000);
+      else if (res.game) onSwitch(res.game);
+    };
+    go();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [nextCode]);
 
   const api = {
     view,
@@ -262,6 +283,8 @@ function OnlineGame({ initial, onLeave, renderBoard }) {
     answerDraw: async (accept) => apply(await answerCheckersDraw(code, accept)),
     resign: async () => apply(await resignCheckersGame(code)),
     report: async (reason, winner) => apply(await reportCheckersResult(code, reason, winner)),
+    rematch: async () => apply(await requestCheckersRematch(code)),
+    declineRematch: async () => apply(await declineCheckersRematch(code)),
   };
 
   if (view.status === "playing" || view.status === "finished") return renderBoard({ key: code, online: api, onBack: onLeave, onNewGame: onLeave });

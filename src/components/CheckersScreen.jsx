@@ -55,7 +55,7 @@ const PIECE_COLORS = {
   pink: { name: "Roses", text: "#EF007C", fill: "radial-gradient(circle at 38% 32%, #FF6AB0 0%, #EF007C 58%, #A8005A 100%)", rim: "#8C004B", edge: "#FF4FA6", crown: "#FFFFFF" },
 };
 const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
-const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true, last: true, mandatory: true, suicide: false, undo: true, sound: true, cells: "blue" }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre ; last : colorer les deux cases du dernier coup (départ et arrivée) ; mandatory : la prise est obligatoire (éteint : facultative) ; suicide : « qui perd gagne » (celui qui n'a plus de pièce ou ne peut plus jouer gagne) ; undo : le bouton « Annuler » est permis ; sound : le bruitage ; cells : les cases où l'on joue, « blue » (bleues) ou « black » (noires)
+const DEFAULT_SETTINGS = { first: "green", second: "pink", mine: "green", theirs: "pink", repetition: true, kings: true, drag: true, hints: true, last: true, mandatory: true, suicide: false, undo: true, sound: true, cells: "blue" }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre ; last : colorer les deux cases du dernier coup (départ et arrivée) ; mandatory : la prise est obligatoire (éteint : facultative) ; suicide : « qui perd gagne » (celui qui n'a plus de pièce ou ne peut plus jouer gagne) ; undo : le bouton « Annuler » est permis ; sound : le bruitage ; cells : les cases où l'on joue, « blue » (bleues) ou « black » (noires)
 const BOARD_BLUE = "#33557D"; // le bleu du damier
 const LAST_ON_BLUE = "#2E9E5F"; // les deux cases du dernier coup quand on joue sur les cases bleues : un vert qui se voit (l'ancien vert sourd #2B5A5E ne ressortait presque pas sur le bleu)
 const LAST_ON_BLACK = "#2563EB"; // idem sur les cases noires : un bleu franc (l'ancien vert sourd y ressemblait trop à du gris ; le vert franc essayé ensuite a été remplacé par ce bleu à la demande de Mehdi)
@@ -75,7 +75,10 @@ function loadSettings() {
     const first = COLOR_KEYS.includes(d.first) ? d.first : DEFAULT_SETTINGS.first;
     let second = COLOR_KEYS.includes(d.second) ? d.second : DEFAULT_SETTINGS.second;
     if (second === first) second = COLOR_KEYS.find((k) => k !== first);
-    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false, hints: d.hints !== false, last: d.last !== false, mandatory: d.mandatory !== false, suicide: d.suicide === true, undo: d.undo !== false, sound: d.sound !== false, cells: d.cells === "black" ? "black" : "blue" };
+    const mine = COLOR_KEYS.includes(d.mine) ? d.mine : DEFAULT_SETTINGS.mine; // en ligne, les couleurs se règlent par joueur (mes pions, ceux de l'adversaire), pas par camp : mes pions gardent leur couleur d'une partie à l'autre
+    let theirs = COLOR_KEYS.includes(d.theirs) ? d.theirs : DEFAULT_SETTINGS.theirs;
+    if (theirs === mine) theirs = COLOR_KEYS.find((k) => k !== mine);
+    return { first, second, mine, theirs, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false, hints: d.hints !== false, last: d.last !== false, mandatory: d.mandatory !== false, suicide: d.suicide === true, undo: d.undo !== false, sound: d.sound !== false, cells: d.cells === "black" ? "black" : "blue" };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -314,8 +317,8 @@ function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, c
         </>
       )}
       <SectionTitle margin={sectionMargin}>Visuel</SectionTitle>
-      {picker("first", names.first)}
-      {picker("second", names.second)}
+      {online ? picker("mine", "Mes pions") : picker("first", names.first)}
+      {online ? picker("theirs", "Pions de l'adversaire") : picker("second", names.second)}
       <div style={row}>
         <span style={label}>Cases de jeu</span>
         <div style={{ display: "flex", gap: "12px", flexShrink: 0 }}>
@@ -383,7 +386,7 @@ function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, c
 
 // `mode` : "local" (à deux sur le même téléphone) ou "cpu" (contre l'ordinateur : le niveau et le camp du joueur viennent de la partie gardée, que l'écran de réglage vient d'écrire).
 // `onNewGame` : contre l'ordinateur, « Nouvelle partie » ramène au choix du niveau et du camp ; en ligne, à l'écran des parties en ligne.
-// En ligne (`mode` "online") : `online` porte la partie du serveur (`view`) et les gestes qui lui parlent (play, refresh, offerDraw, answerDraw, resign, report) ; les règles sont celles choisies ensemble avant le départ.
+// En ligne (`mode` "online") : `online` porte la partie du serveur (`view`) et les gestes qui lui parlent (play, refresh, offerDraw, answerDraw, resign, report, rematch, declineRematch) ; les règles sont celles choisies ensemble avant le départ.
 function CheckersBoard({ mode, onBack, onNewGame, players, online }) {
   const isCpu = mode === "cpu";
   const isOnline = mode === "online";
@@ -423,7 +426,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players, online }) {
   const waiting = cpuTurn || remoteTurn;
   const legal = useMemo(() => (over ? [] : legalMoves(game.board, game.turn, { mandatory: settings.mandatory })), [game, over, settings.mandatory]);
   const mustCapture = settings.mandatory && legal.length > 0 && legal[0].captured.length > 0; // la prise est obligatoire ET il y en a une
-  const colorOf = { [WHITE]: settings.first, [BLACK]: settings.second };
+  const colorOf = isOnline ? { [mySide]: settings.mine, [-mySide]: settings.theirs } : { [WHITE]: settings.first, [BLACK]: settings.second }; // en ligne : mes pions et ceux de l'adversaire, quel que soit le camp tiré au sort
   // Le nom de chaque joueur : « Joueur 1 » et « Joueur 2 » (sur un même téléphone ; `players` ({ first, second }) peut y mettre d'autres noms).
   // Contre l'ordinateur, le joueur garde « Joueur 1 » ou « Joueur 2 » selon son camp et l'autre camp s'appelle « BibAI ».
   // En ligne, ce sont les noms des deux Bibax.
@@ -611,6 +614,36 @@ function CheckersBoard({ mode, onBack, onNewGame, players, online }) {
     }
   }, [offerByMe]);
 
+  // En ligne, la revanche (partie finie) : celle que l'autre propose demande une réponse ; celle que j'ai proposée reste affichée jusqu'à la réponse ; un refus se dit.
+  // Acceptée, la nouvelle partie démarre toute seule (OnlineGame passe dessus dès que `next_code` arrive).
+  const rematchOpen = isOnline && online.view.status === "finished" && !online.view.next_code;
+  const rematchFromOther = rematchOpen && !!online.view.rematch && online.view.rematch !== online.view.me;
+  const rematchByMe = rematchOpen && online.view.rematch === online.view.me;
+  const askingRematch = useRef(false);
+  useEffect(() => {
+    if (!rematchFromOther || askingRematch.current) return;
+    askingRematch.current = true;
+    (async () => {
+      const accepted = await askConfirm({ title: `${nameOf(-mySide)} propose la revanche`, confirmLabel: "Accepter", cancelLabel: "Refuser" });
+      askingRematch.current = false;
+      if (accepted) await online.rematch();
+      else await online.declineRematch();
+    })();
+  }, [rematchFromOther]);
+  const [rematchNote, setRematchNote] = useState("");
+  const wasRematchByMe = useRef(false);
+  useEffect(() => {
+    if (!isOnline) return;
+    if (rematchByMe) {
+      wasRematchByMe.current = true;
+      setRematchNote("");
+    } else if (wasRematchByMe.current) {
+      wasRematchByMe.current = false;
+      if (rematchOpen) setRematchNote(`${nameOf(-mySide)} refuse la revanche`); // ma proposition a disparu sans nouvelle partie : refusée
+    }
+  }, [rematchByMe]);
+  const overNote = rematchByMe ? `Revanche proposée à ${nameOf(-mySide)}` : rematchNote;
+
   // Ce qu'on voit pendant une rafle en cours : la pièce déjà posée sur son dernier atterrissage, les pièces sautées assombries.
   const partial = sel.length > 1 ? movesStartingWith(legal, sel)[0] : null;
   const jumped = partial ? partial.captured.slice(0, sel.length - 1) : [];
@@ -761,7 +794,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players, online }) {
   // Réglages : choisir une couleur déjà prise par l'autre joueur échange les deux couleurs.
   const pickColor = (which, color) => {
     setSettings((s) => {
-      const other = which === "first" ? "second" : "first";
+      const other = { first: "second", second: "first", mine: "theirs", theirs: "mine" }[which];
       if (s[which] === color) return s;
       if (s[other] === color) return { ...s, [which]: color, [other]: s[which] };
       return { ...s, [which]: color };
@@ -962,6 +995,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players, online }) {
             <>
               <div data-checkers-result style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "20px", color: COLORS.amber }}>{resultTitle}</div>
               <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>{resultReason}</div>
+              {isOnline && <div data-checkers-rematch-note style={{ fontSize: "13px", color: COLORS.ink, marginTop: "2px", minHeight: "18px" }}>{overNote}</div>}
             </>
           ) : (
             <>
@@ -971,7 +1005,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players, online }) {
           )}
         </div>
 
-        {/* Les petits boutons ronds, chacun avec son titre dessous. La partie finie, « Nulle » devient « Nouvelle partie » et « Abandon » disparaît (sa place reste réservée). */}
+        {/* Les petits boutons ronds, chacun avec son titre dessous. La partie finie, « Nulle » devient « Nouvelle partie » et « Abandon » disparaît (sa place reste réservée) ; en ligne, cette place porte « Revanche » (elle disparaît une fois la revanche proposée). */}
         <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-start", gap: "6px", marginTop: "6px" }}>
           {!isOnline && <RoundButton dataKey="undo" icon="refresh" mirror label="Annuler" title="Annuler le dernier coup" onClick={undo} disabled={!canUndo} />}
           <RoundButton dataKey="flip" icon="sort" label="Retourner" title="Retourner le damier" onClick={() => setFlipped((f) => !f)} active={flipped} />
@@ -980,7 +1014,11 @@ function CheckersBoard({ mode, onBack, onNewGame, players, online }) {
           ) : (
             <RoundButton dataKey="draw" icon="peace" label="Nulle" title="Proposer la nulle" onClick={() => finishBy("agreement")} />
           )}
-          <RoundButton dataKey="resign" icon="x" label="Abandon" title="Abandonner" onClick={() => finishBy("resign")} hidden={over} />
+          {isOnline && over ? (
+            <RoundButton dataKey="rematch" icon="refresh" label="Revanche" title="Proposer la revanche" onClick={() => online.rematch()} active hidden={!rematchOpen || rematchByMe} />
+          ) : (
+            <RoundButton dataKey="resign" icon="x" label="Abandon" title="Abandonner" onClick={() => finishBy("resign")} hidden={over} />
+          )}
           <RoundButton dataKey="settings" icon="sliders" label="Réglages" onClick={() => setSettingsOpen(true)} active={settingsOpen} />
         </div>
       </div>
