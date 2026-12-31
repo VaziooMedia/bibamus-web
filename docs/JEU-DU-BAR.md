@@ -95,12 +95,15 @@ Une collection terminée : 25 Fizz, une seule fois.
 - **Salle de jeux** : s'ouvre depuis le Plan au niveau 6 pour 8 000. Kicker, flipper, billard, borne d'arcade, 5 niveaux chacun. Les fléchettes restent dans la pièce Bar.
 - Chiffres proposés : chaque jeu rapporte sa base × son niveau par heure (parties payées), et chaque jeu installé, fléchettes comprises, fait vendre **5 % de plus** aux objets de la pièce Bar.
 
-### Événements BibaCal (idée de Mehdi, 17:55 ; chiffres acceptés à 17:58, PAS ENCORE CODÉ)
+### Événements BibaCal (idée de Mehdi, 17:55 ; chiffres acceptés à 17:58)
 
 - Pendant un événement auquel le joueur participe, le bar est plein : ventes **× 2 pour un événement privé, × 3 pour un public**.
 - « On Fire ! » donne la **moitié du bonus**, un **check du lieu pendant l'événement** donne le reste. Événement public sans fiche de Lieu : « On Fire ! » donne tout.
 - Proposé en même temps : 8 heures au maximum par événement, un seul événement par jour, un événement privé compte à partir de 3 personnes « On Fire ! », gain ajouté même si la caisse est pleine.
-- À prévoir : une lecture côté serveur de mes événements passés et en cours avec ma réponse. L'app ne sait lire ma réponse publique qu'événement par événement (`get_event_participation`).
+- **Écrit le 2026-12-31** : fonction `get_my_bar_events()` (lecture seule, `security definer`, comptes connectés seulement, visiteur refusé), script `bibamus-sql-barlife-1-evenements.sql` tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Mehdi le 2026-12-31** (contrôle collé à 18:29 : `fonction` 1, `visiteur_peut` false, `connecte_peut` true, `lignes_sans_compte` 0 : conforme). Retour arrière : `drop function if exists public.get_my_bar_events();`. Rend mes événements « On Fire ! » en cours ou finis depuis moins de 7 jours. Sans la fonction, le jeu marche comme avant.
+- Le gain se touche **à la fin de l'événement** par un bouton à part, au tarif du bar à ce moment-là. Le jour encaissé est noté dans la partie (`days`).
+- Le check compte d'une heure avant le début jusqu'à la fin. Sans heure de fin : 6 heures. « Toute la journée » : le bar se remplit à partir de midi. Plusieurs événements le même jour : seul le meilleur compte.
+- App : `src/data/barLifeEvents.js` (lecture), `src/barLife.js` (calcul), pendant l'événement la pièce Bar a une guirlande et des clients debout.
 
 ### S'associer entre Bibax (idée de Mehdi, 2026-12-31, 18:14 ; POUR PLUS TARD, rien de codé)
 

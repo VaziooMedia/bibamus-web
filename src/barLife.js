@@ -47,7 +47,7 @@ export const cleanName = (text) => String(text || "").replace(/\s+/g, " ").trim(
 export const OBJECT = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
 
 export function newBar(now) {
-  return { v: 1, name: "", staff: [""], games: false, cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now };
+  return { v: 1, name: "", staff: [""], games: false, days: [], cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now };
 }
 
 export const levelOf = (bar, id) => bar.levels[id] || 0;
@@ -114,6 +114,27 @@ export function hire(bar, now) {
 export const renameBar = (bar, name) => ({ ...bar, name: cleanName(name) });
 export const renameStaff = (bar, i, name) => ({ ...bar, staff: bar.staff.map((n, k) => (k === i ? cleanName(name) : n)) });
 
+// ---- Les événements BibaCal (idée de Mehdi, 2026-12-31, 17:55 et 17:58) ----
+// Un événement où j'ai répondu « On Fire ! » remplit le bar : ventes × 2 (privé) ou × 3 (public). « On Fire ! » seul donne la moitié du bonus, le check du Lieu pendant
+// l'événement donne le reste ; sans Lieu de BibAtlas, « On Fire ! » donne tout. Le gain se touche À LA FIN de l'événement, en plus de la caisse (jamais perdu si elle est pleine).
+// Un seul événement par jour, le meilleur. Liste lue par data/barLifeEvents.js : { id, isPublic, title, day, from, to, endsAt, hasVenue, checked }.
+export const EVENT_FACTOR = { public: 3, private: 2 };
+export const eventFull = (ev) => !ev.hasVenue || ev.checked;
+export const eventMax = (ev) => (ev.isPublic ? EVENT_FACTOR.public : EVENT_FACTOR.private);
+export const eventFactor = (ev) => (eventFull(ev) ? eventMax(ev) : 1 + (eventMax(ev) - 1) / 2);
+export const eventBonus = (bar, ev) => Math.round((objectSales(bar) * staffFactor(bar) * (eventFactor(ev) - 1) * Math.max(0, ev.to - ev.from)) / HOUR);
+const best = (bar, list) => list.reduce((a, ev) => (!a || eventBonus(bar, ev) > eventBonus(bar, a) ? ev : a), null);
+export const currentEvent = (bar, events, now) => best(bar, events.filter((ev) => !bar.days.includes(ev.day) && ev.from <= now && now < ev.to));
+// Le plus ancien jour dont tous les événements sont finis et pas encore encaissé.
+export function eventToCollect(bar, events, now) {
+  const day = [...new Set(events.map((ev) => ev.day))].sort().find((d) => !bar.days.includes(d) && events.every((ev) => ev.day !== d || ev.endsAt <= now));
+  return day ? best(bar, events.filter((ev) => ev.day === day)) : null;
+}
+export function collectEvent(bar, ev) {
+  if (bar.days.includes(ev.day)) return bar;
+  return { ...bar, cash: bar.cash + eventBonus(bar, ev), days: [...bar.days, ev.day].slice(-30) };
+}
+
 // Relit une partie enregistrée ; null si elle est illisible.
 export function readBar(raw, now) {
   if (!raw || typeof raw !== "object" || !raw.levels || !Number.isFinite(raw.cash) || !Number.isFinite(raw.from) || !Number.isFinite(raw.last) || !Number.isFinite(raw.pending)) return null;
@@ -127,5 +148,5 @@ export function readBar(raw, now) {
   const from = Math.min(raw.from, now);
   // Parties d'avant les noms (essai du 2026-12-31) : pas de nom, un barman.
   const staff = Array.isArray(raw.staff) && raw.staff.length ? raw.staff.slice(0, STAFF.length).map(cleanName) : [""];
-  return { v: 1, name: cleanName(raw.name), staff, games: raw.games === true, cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now) };
+  return { v: 1, name: cleanName(raw.name), staff, games: raw.games === true, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now) };
 }
