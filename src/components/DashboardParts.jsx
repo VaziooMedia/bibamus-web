@@ -43,6 +43,7 @@ export function usePersistedToggle(eventId, key, defaultValue) {
   return [value, setPersisted];
 }
 import { MoneyAmount, PrimaryButton } from "./ui.jsx";
+import { ZeroLimitChoice } from "./ZeroLimitChoice.jsx";
 import { formatMoney, nextId, genderAgree } from "../utils.js";
 import { loadSalon, saveSalon, generateRoomCode } from "../data/salons.js";
 
@@ -1234,6 +1235,7 @@ export function WaterAlertModal({ onClose }) {
 export function BibaBobModal({ friendName, storedPin, mode, onActivate, onDeactivate, onClose }) {
   const [code, setCode] = useState("");
   const [tolerance, setTolerance] = useState(null);
+  const [strict, setStrict] = useState(false); // « 0,0 % strict » au lieu de « ≤ 0,5 % »
   const [error, setError] = useState("");
   const codeInputRef = React.useRef([]);
 
@@ -1272,7 +1274,7 @@ export function BibaBobModal({ friendName, storedPin, mode, onActivate, onDeacti
         setError("Choisis une option.");
         return;
       }
-      onActivate(tolerance, code.trim());
+      onActivate(tolerance, code.trim(), strict);
     } else {
       if (code.trim() !== (storedPin || "")) {
         setError("Code incorrect.");
@@ -1295,8 +1297,9 @@ export function BibaBobModal({ friendName, storedPin, mode, onActivate, onDeacti
         {mode === "activate" && (
           <>
             <p style={{ fontSize: "12.5px", color: COLORS.inkSoft, textAlign: "center", marginBottom: "14px" }}>
-              Tant que ce mode est actif, seules les boissons ≤&nbsp;0,5% seront proposées pour <span style={{ color: COLORS.amber, fontWeight: 700 }}>{friendName}</span>.
+              Tant que ce mode est actif, seules les boissons {strict ? "à\u00a00,0\u00a0%" : "≤\u00a00,5\u00a0%"} seront proposées pour <span style={{ color: COLORS.amber, fontWeight: 700 }}>{friendName}</span>.
             </p>
+            <ZeroLimitChoice strict={strict} onChange={setStrict} style={{ justifyContent: "center", marginBottom: "14px" }} />
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "16px" }}>
               <button
                 onClick={() => setTolerance("zero")}

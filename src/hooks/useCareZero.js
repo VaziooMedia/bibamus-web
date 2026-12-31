@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { loadCareZero, setCareZero, CARE_CHANGED } from "../data/bibaCare.js";
 import { loadSalon, saveSalon } from "../data/salons.js";
 
-const NONE = { active: false, soloOff: false, rooms: {} };
+const NONE = { active: false, strict: false, soloOff: false, rooms: {} };
 const keyOf = (event) => event?.salonCode || event?.id || null;
 const randomPin = () => String(Math.floor(Math.random() * 10000)).padStart(4, "0");
 
@@ -85,7 +85,7 @@ export function useCareZero({ code, name, event, setEvents }) {
         failed.current.add(key);
         return;
       }
-      const written = await writeRoom(key, { name, tolerance: "zero", pin: randomPin(), jokerUsed: false, activatedAt: Date.now() }, !!event.salonCode);
+      const written = await writeRoom(key, { name, tolerance: "zero", pin: randomPin(), jokerUsed: false, activatedAt: Date.now(), ...(zero.strict && { strict: true }) }, !!event.salonCode);
       if (written) {
         setRoom(key, "auto");
         busy.current.delete(key);
@@ -134,6 +134,7 @@ export function useCareZero({ code, name, event, setEvents }) {
   };
 
   return {
+    strict: zero.active && zero.strict,
     soloAuto: zero.active && !zero.soloOff,
     soloOff: zero.active && zero.soloOff,
     setSolo,
