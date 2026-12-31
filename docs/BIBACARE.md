@@ -36,7 +36,7 @@ Décisions de Mehdi le 2026-12-30 :
 
 ## Pause caféine (décisions de Mehdi, 2026-12-31, 15:15 et 15:23)
 
-> Écrans validés par Mehdi sur captures. Base : `bibamus-sql-bibacare-7-cafeine.sql`, à lancer AVANT de publier l'app. PAS encore en ligne.
+> Écrans validés par Mehdi sur captures. Base : `bibamus-sql-bibacare-7-cafeine.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 15:42 : quatre `true`). App prête en local, PAS encore en ligne : attend « Pousse et fusionne ».
 
 - **Zéro caféine pour le moment** (pas de limite par jour ni d'heure) ; mêmes durées, suspension, arrêt et rappel du soir que les autres pauses ; elle peut tourner en même temps qu'elles. Icône : tasse barrée. Place à l'accueil : entre Pause cigarette et Lendemain de sortie.
 - **Café, thé, cola et energy drink encodés** (BibaSolo, BibaRoom, DrinkChecks) notent la journée « avec » tout seuls, sauf si la fiche dit « Caffeine Free » ou « Decaf ». Infusions, chocolat chaud, chicorée : non.
