@@ -65,7 +65,7 @@ export const cleanName = (text) => String(text || "").replace(/\s+/g, " ").trim(
 export const OBJECT = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
 
 export function newBar(now) {
-  return { v: 1, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, days: [], cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now };
+  return { v: 1, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, rush: null, days: [], cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now };
 }
 
 export const levelOf = (bar, id) => bar.levels[id] || 0;
@@ -102,7 +102,18 @@ export const canBuy = (bar, id) => isAvailable(bar, id) && priceOf(bar, id) !== 
 
 // Ajoute à la caisse ce qui a été gagné depuis le dernier calcul. Une horloge reculée ne retire rien.
 export const capHours = (bar) => CAP_HOURS + HOURS_PER_STAFF * hiredCount(bar);
-function settle(bar, now) {
+// Le coup de feu (5 Fizz, une fois par jour) : ventes doublées pendant 4 heures. `bar.rush` = { to: sa fin, donnée par le serveur ; at: jusqu'où le gain en plus est déjà compté }.
+// Ce gain s'ajoute à la caisse même si elle est pleine : on ne paie jamais des Fizz pour rien.
+export const RUSH = { fizz: 5, hours: 4 };
+export const rushExtra = (bar) => ratePerHour(bar) + wagesPerHour(bar); // les ventes, sans retirer les salaires une deuxième fois
+export const rushOn = (bar, now) => !!bar.rush && now < bar.rush.to;
+export function withRush(bar, to, now) {
+  if (!Number.isFinite(to) || (bar.rush && bar.rush.to === to)) return bar;
+  return { ...settle(bar, now), rush: { to, at: to - RUSH.hours * HOUR } };
+}
+function settle(bar0, now) {
+  const until = bar0.rush ? Math.max(bar0.rush.at, Math.min(now, bar0.rush.to)) : 0;
+  const bar = bar0.rush && until > bar0.rush.at ? { ...bar0, pending: bar0.pending + (rushExtra(bar0) * (until - bar0.rush.at)) / HOUR, rush: { ...bar0.rush, at: until } } : bar0;
   const end = Math.min(now, bar.from + capHours(bar) * HOUR);
   const gained = Math.max(0, end - bar.last);
   return { ...bar, pending: bar.pending + (ratePerHour(bar) * gained) / HOUR, last: Math.max(bar.last, end) };
@@ -183,5 +194,5 @@ export function readBar(raw, now) {
   Object.keys(ROOM_STAFF).forEach((r) => {
     if (raw.crew && typeof raw.crew[r] === "string") crew[r] = cleanName(raw.crew[r]);
   });
-  return { v: 1, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now) };
+  return { v: 1, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, rush: raw.rush && Number.isFinite(raw.rush.to) && Number.isFinite(raw.rush.at) ? { to: raw.rush.to, at: raw.rush.at } : null, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now) };
 }

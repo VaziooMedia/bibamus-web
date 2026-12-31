@@ -157,7 +157,7 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
       )}
 
       {/* un événement BibaCal en cours : guirlande et clients debout */}
-      {party && (
+      {party && party !== "rush" && (
         <g data-bar-party onClick={() => onSelect(null)}>
           <path d="M0 8Q65 40 130 10T260 10T390 8" fill="none" stroke={DARK} strokeWidth="2" />
           {range(13).map((i) => {
@@ -234,6 +234,7 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
         </g>
       )}
 
+      {party && <g data-bar-crowd />}
       {party && [24, 68, 112, 156, 200, 234].map((x, i) => <Person key={x} x={x} y={424 - (i % 2) * 8} who={[4, 2, 0, 6, 3, 1][i]} s={1.25} />)}
 
       {/* zones du personnel : toucher quelqu'un pour voir son prénom ; en pointillé, la prochaine personne à engager */}
