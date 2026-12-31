@@ -1,6 +1,6 @@
 // ============================================================
-// BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : sept tables fermées (`care_settings`, `care_free_days`, `care_smoke_days`, `care_pauses`, `care_breaks`, `care_day_after`, `care_zero`),
-// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql`, `-3-suspendre.sql`, `-4-lendemain.sql` `-5-bibazero.sql` et `-6-strict.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
+// BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : huit tables fermées (`care_settings`, `care_free_days`, `care_smoke_days`, `care_caffeine_days`, `care_pauses`, `care_breaks`, `care_day_after`, `care_zero`),
+// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql`, `-3-suspendre.sql`, `-4-lendemain.sql` `-5-bibazero.sql`, `-6-strict.sql` et `-7-cafeine.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
 // Une journée va de 6 h à 6 h, comme dans BibaSolo et Mon Historique : c'est le serveur qui donne le jour en cours (`today`).
 // Les jours sont des textes « AAAA-MM-JJ ».
 // ============================================================
@@ -31,6 +31,7 @@ async function call(name, args) {
 }
 
 // { today, consent, reminderOn, reminderTime, freeDays: Set, alcoholDays: Set, smokeDays: { jour: nombre de cigarettes, 0 = sans fumer },
+//   caffeineDays: { jour: vrai = avec, faux = sans } (la réponse de la personne), caffeineDrunk: Set (les jours où une boisson avec caféine est encodée),
 //   pauses: [{ id, kind, start, end, closed, strict, per_day, pack_cents, pack_size, breaks: [{ from, to }] }] }, ou null si la lecture échoue.
 export async function loadMyCare() {
   const { data } = await call("get_my_care", { p_tz: deviceTz() });
@@ -43,6 +44,8 @@ export async function loadMyCare() {
     freeDays: new Set(data.free_days || []),
     alcoholDays: new Set(data.alcohol_days || []),
     smokeDays: data.smoke_days || {},
+    caffeineDays: data.caffeine_days || {},
+    caffeineDrunk: new Set(data.caffeine_drunk || []),
     pauses: data.pauses || [],
   };
 }
@@ -54,6 +57,9 @@ export const startCarePause = (endDay, strict = false) => call("care_start_pause
 export const startTobaccoPause = (endDay, plan) => call("care_start_tobacco_pause", { p_end_day: endDay, p_per_day: plan.perDay, p_pack_cents: plan.packCents, p_pack_size: plan.packSize, p_tz: deviceTz() });
 // `smoked` : 0 = sans fumer ; null = la journée n'est plus renseignée.
 export const setCareSmokeDay = (day, smoked) => call("care_set_smoke_day", { p_day: day, p_smoked: smoked, p_tz: deviceTz() });
+export const startCaffeinePause = (endDay) => call("care_start_caffeine_pause", { p_end_day: endDay, p_tz: deviceTz() });
+// `had` : vrai = avec caféine, faux = sans ; null = la réponse est retirée (une boisson encodée dans l'app reprend alors la main).
+export const setCareCaffeineDay = (day, had) => call("care_set_caffeine_day", { p_day: day, p_had: had, p_tz: deviceTz() });
 export const closeCarePause = (id) => call("care_close_pause", { p_id: id, p_tz: deviceTz() });
 // Mettre une pause en suspens, puis la reprendre (la fin est repoussée d'autant de jours).
 export const suspendCarePause = (id) => call("care_suspend_pause", { p_id: id, p_tz: deviceTz() });
@@ -124,6 +130,9 @@ export const formatCareDay = (day, withYear = false) => new Intl.DateTimeFormat(
 // Un verre encodé l'emporte toujours sur une coche.
 export const isFreeDay = (care, day) => care.freeDays.has(day) && !care.alcoholDays.has(day);
 
+// Avec caféine (vrai), sans (faux) ou pas renseigné (undefined). La réponse de la personne l'emporte sur une boisson encodée : une fiche peut se tromper (déca, cola sans caféine).
+export const caffeineOn = (care, day) => care.caffeineDays[day] ?? (care.caffeineDrunk.has(day) ? true : undefined);
+
 // La série en cours (aujourd'hui compte s'il est coché, sinon on part d'hier) et la plus longue.
 export function careStreaks(care) {
   let current = 0;
@@ -188,6 +197,10 @@ export function openCarePause(care, kind = "alcohol") {
       // Seules les journées renseignées comptent : ce qui n'a pas été fumé par rapport à d'habitude, au prix du paquet. Jamais en dessous de zéro.
       saved: Math.max(0, tobaccoValue(plan, counts.reduce((sum, n) => sum + (plan.perDay - n), 0))),
     };
+  }
+  if (kind === "caffeine") {
+    const days = [...new Set([...Object.keys(care.caffeineDays), ...care.caffeineDrunk])].filter(within).map((d) => caffeineOn(care, d));
+    return { ...base, free: days.filter((had) => had === false).length, had: days.filter((had) => had === true).length };
   }
   return {
     ...base,

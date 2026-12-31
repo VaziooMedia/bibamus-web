@@ -536,6 +536,19 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M2 18h20M6 18a6 6 0 0 1 12 0M12 4v4M4.5 9.5l1.8 1.8M19.5 9.5l-1.8 1.8M8 22h8" />
         </svg>
       );
+    // Tasse, et tasse barrée : la Pause caféine de BibaCare (2026-12-31).
+    case "coffee":
+      return (
+        <svg {...common}>
+          <path d="M4 9.5h12.5V15a4.5 4.5 0 0 1-4.5 4.5H8.5A4.5 4.5 0 0 1 4 15zM16.5 11h1.3a2.7 2.7 0 0 1 0 5.4h-1.5M8 3.5V6M12.3 3.5V6" />
+        </svg>
+      );
+    case "coffee-off":
+      return (
+        <svg {...common}>
+          <path d="M6.3 9.5H4V15a4.5 4.5 0 0 0 4.5 4.5H12a4.5 4.5 0 0 0 2.8-1M10.8 9.5h5.7v5.2M16.5 11h1.3a2.7 2.7 0 0 1 1.7 4.8M8 3.5V5M12.3 3.5V6M3 5.2l16 16" />
+        </svg>
+      );
     // Cigarette barrée : la Pause cigarette de BibaCare (2026-12-31).
     case "cigarette-off":
       return (

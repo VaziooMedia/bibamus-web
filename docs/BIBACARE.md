@@ -34,6 +34,19 @@ Décisions de Mehdi le 2026-12-30 :
 - **Un seul rappel du soir pour les deux pauses**, avec le même texte discret, s'il manque la journée de l'une ou de l'autre. Le toucher mène à la pause à remplir ; si les deux manquent, à l'accueil de BibaCare (vue `reminder`).
 - Arrêter la pause : les économies repartent de zéro.
 
+## Pause caféine (décisions de Mehdi, 2026-12-31, 15:15 et 15:23)
+
+> Écrans validés par Mehdi sur captures. Base : `bibamus-sql-bibacare-7-cafeine.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 15:42 : quatre `true`). App prête en local, PAS encore en ligne : attend « Pousse et fusionne ».
+
+- **Zéro caféine pour le moment** (pas de limite par jour ni d'heure) ; mêmes durées, suspension, arrêt et rappel du soir que les autres pauses ; elle peut tourner en même temps qu'elles. Icône : tasse barrée. Place à l'accueil : entre Pause cigarette et Lendemain de sortie.
+- **Une boisson encodée** (BibaSolo, BibaRoom, DrinkChecks) dont la fiche porte la case **« Contient de la caféine »** note la journée « avec » toute seule. **Seule cette case compte** (Mehdi, 15:54 : « elle devrait marcher uniquement grâce à cette case ») : une case vide = pas de caféine.
+- **La réponse de la personne l'emporte** sur une boisson encodée (contrairement à l'alcool) : une fiche peut se tromper. Toucher « Aujourd'hui » corrige en « sans ».
+- **S'il craque**, la journée est « avec » et la pause continue. Ni tasses comptées, ni économies.
+- Démarrage : barre rose devant le conseil sur les maux de tête, comme l'avertissement de la Pause alcool.
+- **La case** : colonne `drinks_directory.has_caffeine` (vide = pas répondu), script `bibamus-sql-bibacare-8-case.sql` (LANCÉ par Mehdi le 2026-12-31, liste collée à 16:00) ; `-9-cocher.sql` LANCÉ à 16:02 : 58 produits cochés. Laissés décochés faute de source : Bellevaux Cuba Libre 0,0%, Barry Hard Iced Tea ; Paola Cola : pas de caféine (RTBF), softs, boissons chaudes et cocktails seulement. Gestion : Niveau 1 > Caractéristiques, proposée cochée pour une nouvelle fiche ou quand la sous-catégorie, un style ou « Decaf » change (`src/data/caffeine.js`). App : ajout d'un produit, étape du degré d'alcool, décochée au départ. Les produits déjà encodés sont cochés par un script à part, sur une liste vérifiée par Mehdi. `care_has_caffeine` ne sert plus qu'à proposer cette liste.
+- **À faire plus tard (Mehdi)** : indiquer la caféine sur la fiche produit de l'app.
+- Données : `care_caffeine_days` (`had`), `care_pauses.kind = 'caffeine'`. La détection ne regarde rien avant la première Pause caféine.
+
 ## Arrêter ou mettre en pause (Mehdi, 2026-12-31)
 
 > Validé par Mehdi sur captures. Base : `bibamus-sql-bibacare-3-suspendre.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 01:40 : quatre `true`). **App EN LIGNE le 2026-12-31** (PR 675, déploiement vert).
@@ -58,7 +71,7 @@ Décisions de Mehdi le 2026-12-30 :
 
 > Base : `bibamus-sql-bibacare-5-bibazero.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 10:13 : trois `true`). **App EN LIGNE le 2026-12-31** (PR 695, déploiement vert). Reste à essayer : deux vrais téléphones dans un même BibaRoom. Suite : « 0,0 % strict », ci-dessous.
 >
-> **Défi « 0,0 % strict » (décidé par Mehdi le 2026-12-31, 11:08)** : au démarrage d'une Pause alcool, deux pastilles, « ≤ 0,5 % » (choisie d'office) ou « 0,0 % strict » ; le même choix existe pour BibaZERO activé à la main, dans BibaSolo et BibaRoom (sinon une entrée stricte dans un salon trahirait une Pause alcool). En strict, BibaZERO ne propose rien dont le degré indiqué dépasse 0 (`isHiddenByZero`, `utils.js`). Les softs et les mocktails sans degré restent proposés. **Le décompte des jours ne change pas** : une bière à 0,3 % reste « sans alcool », même en strict (« ça reste dans l'esprit sans alcool »). Données : `care_pauses.strict`, `profiles.biba_zero_strict`, `strict: true` dans l'entrée `bibaBob` du salon (absent sinon). Base : `bibamus-sql-bibacare-6-strict.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 11:19 : trois `true`). App prête en local, PAS encore en ligne : attend « Pousse et fusionne ».
+> **Défi « 0,0 % strict » (décidé par Mehdi le 2026-12-31, 11:08)** : au démarrage d'une Pause alcool, deux pastilles, « ≤ 0,5 % » (choisie d'office) ou « 0,0 % strict » ; le même choix existe pour BibaZERO activé à la main, dans BibaSolo et BibaRoom (sinon une entrée stricte dans un salon trahirait une Pause alcool). En strict, BibaZERO ne propose rien dont le degré indiqué dépasse 0 (`isHiddenByZero`, `utils.js`). Les softs et les mocktails sans degré restent proposés. **Le décompte des jours ne change pas** : une bière à 0,3 % reste « sans alcool », même en strict (« ça reste dans l'esprit sans alcool »). Données : `care_pauses.strict`, `profiles.biba_zero_strict`, `strict: true` dans l'entrée `bibaBob` du salon (absent sinon). Base : `bibamus-sql-bibacare-6-strict.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 11:19 : trois `true`). **App EN LIGNE le 2026-12-31** (PR 699, déploiement vert).
 
 - **BibaZERO s'active tout seul** tant que la Pause alcool compte (ni finie, ni arrêtée, ni en suspens), pour tout le monde, sans réglage : dans BibaSolo, et dans chaque BibaRoom que la personne ouvre, crée ou rejoint.
 - **Pas de code PIN** : « Désactiver » demande une simple confirmation, « Réactiver » se fait d'un geste. Coupé, il le reste jusqu'au 6 h suivant dans BibaSolo, et pour ce BibaRoom. La pause continue ; les verres alcoolisés comptent comme d'habitude.

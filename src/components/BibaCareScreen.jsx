@@ -4,6 +4,7 @@
 //   - `view` "pause" : la Pause alcool (choix de la durée, puis l'anneau de progression, puis le bilan) ;
 //   - `view` "days"  : les Jours sans alcool (série, record, calendrier du mois), déplacés de Mes Statistiques ;
 //   - `view` "tobacco" : la Pause cigarette (2026-12-31) : durée, consommation et prix du paquet, puis l'anneau, l'argent économisé et le calendrier de la pause ;
+//   - `view` "caffeine" : la Pause caféine (2026-12-31) : comme la Pause alcool ; café, thé, cola et energy drink encodés se notent tout seuls, la réponse de la personne l'emporte ;
 //   - `view` "dayafter" : le Lendemain de sortie (2026-12-31) : les verres de la veille (déjà encodés ailleurs), les kcal en simple information, l'eau et la forme du jour ;
 //   - `view` "reminder" : l'arrivée depuis le Push du soir, qui mène à la pause dont la journée manque (l'accueil si les deux manquent).
 // Seul l'accueil a le bandeau (jeune pousse) ; les sections ont un titre sobre, comme les jeux de BibaPlay (Mehdi, 2026-12-31). Un verre alcoolisé encodé dans l'app marque le jour d'une chope et l'emporte sur la coche.
@@ -23,7 +24,7 @@ import { formatMoney, parsePriceText, sanitizeDigitsText, sanitizeDecimalText, f
 import { derivativeName } from "../beerDerivatives.js";
 import { useBeerDerivativeList } from "../hooks/useBeerDerivatives.js";
 import beerIconUrl from "../assets/brand/beer.svg";
-import { loadMyCare, setCareFreeDays, startCarePause, closeCarePause, giveCareConsent, addDays, daysBetween, formatCareDay, isFreeDay, careStreaks, openCarePause, startTobaccoPause, setCareSmokeDay, tobaccoValue, suspendCarePause, resumeCarePause, isSuspendedDay, activePart, loadDayAfter, setDayAfter, careWeekday } from "../data/bibaCare.js";
+import { loadMyCare, setCareFreeDays, startCarePause, closeCarePause, giveCareConsent, addDays, daysBetween, formatCareDay, isFreeDay, careStreaks, openCarePause, startTobaccoPause, setCareSmokeDay, tobaccoValue, suspendCarePause, resumeCarePause, isSuspendedDay, activePart, loadDayAfter, setDayAfter, careWeekday, startCaffeinePause, setCareCaffeineDay, caffeineOn } from "../data/bibaCare.js";
 
 const FAILED = "Impossible pour le moment.\nRéessaie dans un instant.";
 const cardStyle = { background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "14px", padding: "16px" };
@@ -32,6 +33,8 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 export const CARE_DAY_RULE = "Une journée va de 6 h à 6 h.\nUn verre à 2 h du matin compte pour la veille.";
 
 const CARE_SMOKE_RULE = "Une journée va de 6 h à 6 h.\nUne cigarette à 2 h du matin compte pour la veille.";
+
+const CARE_CAFFEINE_RULE = "Une journée va de 6 h à 6 h.\nUn café à 2 h du matin compte pour la veille.";
 
 // Un montant : le sigle « € » plus petit que le nombre.
 const Euros = ({ value }) => (
@@ -110,7 +113,7 @@ function SectionRow({ title, subtitle, onClick, dataKey }) {
 }
 
 // La fenêtre de démarrage d'une pause (`endDay` ; `plan` pour la cigarette), ou de la seule demande d'accord (première coche, sans pause).
-function StartSheet({ care, endDay, plan, title = "Jours sans alcool", busy, onConfirm, onCancel }) {
+function StartSheet({ care, endDay, plan, caffeine = false, title = "Jours sans alcool", busy, onConfirm, onCancel }) {
   const [accepted, setAccepted] = useState(false);
   const [strict, setStrict] = useState(false);
   const needConsent = !care.consent;
@@ -127,7 +130,7 @@ function StartSheet({ care, endDay, plan, title = "Jours sans alcool", busy, onC
       <div onClick={(e) => e.stopPropagation()} style={{ background: COLORS.surface, borderRadius: "16px 16px 0 0", padding: "20px 20px calc(24px + env(safe-area-inset-bottom, 0px))", width: "100%", maxWidth: "480px", maxHeight: "90vh", overflowY: "auto", boxSizing: "border-box" }}>
         <h2 id="care-sheet-title" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", margin: "0 0 12px", display: "flex", alignItems: "center", gap: "10px" }}>
           <Bar height={18} />
-          {endDay ? `Pause ${plan ? "cigarette" : "alcool"} de ${plural(days, "jour")}` : title}
+          {endDay ? `Pause ${plan ? "cigarette" : caffeine ? "caféine" : "alcool"} de ${plural(days, "jour")}` : title}
         </h2>
         {endDay && (
           <p style={text}>
@@ -139,10 +142,12 @@ function StartSheet({ care, endDay, plan, title = "Jours sans alcool", busy, onC
             )}
           </p>
         )}
-        <p style={{ ...text, color: COLORS.inkSoft }}>{plan ? CARE_SMOKE_RULE : CARE_DAY_RULE}</p>
-        {!plan && title !== "Lendemain de sortie" && <AlcoholFreeNote zero={!!endDay} strict={strict} onStrict={endDay ? setStrict : undefined} style={{ marginBottom: "14px" }} />}
+        <p style={{ ...text, color: COLORS.inkSoft }}>{plan ? CARE_SMOKE_RULE : caffeine ? CARE_CAFFEINE_RULE : CARE_DAY_RULE}</p>
+        {!plan && !caffeine && title !== "Lendemain de sortie" && <AlcoholFreeNote zero={!!endDay} strict={strict} onStrict={endDay ? setStrict : undefined} style={{ marginBottom: "14px" }} />}
         {plan && <p style={{ ...text, color: COLORS.inkSoft }}>{"Besoin d'un coup de main ?\nTon médecin ou ton pharmacien peut t'aider."}</p>}
-        {endDay && !plan && (
+        {caffeine && <CaffeineNote style={{ marginBottom: "14px" }} />}
+        {caffeine && <p data-care-caffeine-tip style={{ ...text, borderLeft: `3px solid ${COLORS.pinkFluo}`, paddingLeft: "11px" }}>{"Maux de tête ou fatigue les premiers jours\u00a0?\nC'est fréquent quand on arrête d'un coup.\nDiminuer petit à petit peut aider."}</p>}
+        {endDay && !plan && !caffeine && (
           <p data-care-warning style={{ ...text, borderLeft: `3px solid ${COLORS.pinkFluo}`, paddingLeft: "11px" }}>{"Tu bois tous les jours ou presque ?\nParles-en à ton médecin avant d'arrêter.\nUn arrêt brutal peut être dangereux."}</p>
         )}
         {needConsent && (
@@ -577,6 +582,140 @@ function SmokeSheet({ care, day, start, busy, onSave, onCancel }) {
   );
 }
 
+/* ---------- Pause caféine (Mehdi, 2026-12-31) ---------- */
+const Coffee = ({ size = 17, color = COLORS.pinkFluo }) => <NavIcon name="coffee" size={size} color={color} />;
+
+// Ce que Bibamus reconnaît tout seul (selon le type de la boisson encodée) ; la personne peut toujours corriger sa journée.
+function CaffeineNote({ style }) {
+  return (
+    <div data-care-caffeine-note style={{ background: COLORS.paper, border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "12px 14px", display: "flex", alignItems: "center", gap: "14px", fontSize: "12.5px", lineHeight: 1.5, textAlign: "left", ...style }}>
+      <span style={{ display: "flex", flexShrink: 0 }}>
+        <Coffee size={28} color={COLORS.amber} />
+      </span>
+      <span>
+        <b>Café, thé, cola et energy drink comptent.</b>
+        <br />
+        <span style={{ color: COLORS.inkSoft, whiteSpace: "pre-line" }}>{"Encodés dans Bibamus, ils se notent tout seuls.\nC'était un déca\u00a0? Corrige ta journée."}</span>
+      </span>
+    </div>
+  );
+}
+
+// Une journée : la coche (sans caféine) et, à côté, la tasse (avec). Toucher à nouveau retire la réponse ; une boisson encodée se corrige en « sans ».
+function CaffeinePill({ care, day, label, onSet }) {
+  const had = caffeineOn(care, day);
+  const pill = { display: "inline-flex", alignItems: "center", gap: "8px", borderRadius: "999px", padding: "7px 14px", fontSize: "13px", fontWeight: 700, cursor: "pointer" };
+  if (had) {
+    return (
+      <button type="button" data-care-caffeine={label} aria-label={`${label} : avec caféine`} onClick={() => onSet(day, care.caffeineDrunk.has(day) ? false : null)} style={{ ...pill, background: "transparent", color: COLORS.ink, border: `2px solid ${COLORS.pinkFluo}` }}>
+        <Coffee />
+        {label}
+      </button>
+    );
+  }
+  const free = had === false;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+      <button type="button" data-care-caffeine={label} aria-pressed={free} onClick={() => onSet(day, free ? null : false)} style={{ ...pill, background: free ? COLORS.amber : "transparent", color: free ? COLORS.paper : COLORS.ink, border: `2px solid ${COLORS.amber}` }}>
+        <Tick size={14} color={free ? COLORS.paper : COLORS.amber} />
+        {label}
+      </button>
+      {!free && (
+        <button type="button" data-care-caffeine-had={label} title="Avec caféine" aria-label={`Avec caféine : ${label}`} onClick={() => onSet(day, true)} style={{ width: "34px", height: "34px", boxSizing: "border-box", padding: 0, borderRadius: "50%", border: `2px solid ${COLORS.paperAlt}`, background: "transparent", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+          <Coffee />
+        </button>
+      )}
+    </span>
+  );
+}
+
+// Toucher un jour : sans, puis avec, puis plus rien ; un jour noté tout seul passe d'abord à « sans ».
+const nextCaffeine = (care, day) => {
+  const had = caffeineOn(care, day);
+  if (care.caffeineDrunk.has(day)) return had ? false : null;
+  return had === undefined ? false : had === false ? true : null;
+};
+
+function CaffeineCalendar({ care, pause, onSet }) {
+  return (
+    <CalendarPanel
+      bare
+      label="Jours de la pause"
+      value={null}
+      min={null}
+      today={pause.finished ? pause.end : care.today}
+      firstMonth={monthOf(pause.start)}
+      lastMonth={monthOf(pause.end)}
+      onPick={(d) => onSet(d, nextCaffeine(care, d))}
+      bandOf={(d) => activePart(pause, d)}
+      dayLook={(d) => {
+        const inside = d >= pause.start && d <= pause.end;
+        const off = isSuspendedDay(pause, d);
+        const had = inside && !off ? caffeineOn(care, d) : undefined;
+        return {
+          content: had ? <Coffee size={18} /> : had === false ? <Tick size={17} /> : undefined,
+          disabled: !inside || off || d > care.today,
+          label: off && d <= care.today ? "suspendu" : had ? "avec caféine" : had === false ? "sans caféine" : "",
+          attrs: { "data-care-caffeine-cell": d },
+          style: { display: "flex", alignItems: "center", justifyContent: "center", ...(had ? { background: "#3A1530" } : had === false ? { background: "#16301F" } : off && d <= care.today ? SUSPENDED_CELL : null), ...(pause.finished ? { border: "none" } : d === care.today ? { border: `1.5px solid ${COLORS.amber}` } : null) },
+        };
+      }}
+    />
+  );
+}
+
+function CaffeineProgress({ care, pause, busy, onSet, onNew, onResume }) {
+  const yesterday = addDays(care.today, -1);
+  const askYesterday = yesterday >= pause.start && yesterday <= pause.end && !isSuspendedDay(pause, yesterday) && caffeineOn(care, yesterday) === undefined;
+  const line = { display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" };
+  return (
+    <>
+      <div style={{ ...cardStyle, marginBottom: "14px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
+          <Ring value={pause.dayNumber} total={pause.total} off={!!pause.suspendedFrom} />
+          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "9px" }}>
+            <div style={line}>
+              <Tick />
+              <span>
+                <b>{pause.free}</b> sans caféine
+              </span>
+            </div>
+            {pause.had > 0 && (
+              <div style={line}>
+                <Coffee size={16} />
+                <span>
+                  <b>{pause.had}</b> avec
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+        {pause.suspendedFrom ? (
+          <Suspended care={care} pause={pause} busy={busy} onResume={onResume} />
+        ) : (
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px 14px", marginTop: "18px" }}>
+            {askYesterday && <CaffeinePill care={care} day={yesterday} label="Hier" onSet={onSet} />}
+            {pause.finished ? (
+              <PrimaryButton onClick={onNew} style={{ padding: "10px 16px", fontSize: "14px" }}>
+                Nouvelle pause
+              </PrimaryButton>
+            ) : (
+              <CaffeinePill care={care} day={care.today} label="Aujourd'hui" onSet={onSet} />
+            )}
+          </div>
+        )}
+      </div>
+      <div style={cardStyle}>
+        <CaffeineCalendar care={care} pause={pause} onSet={onSet} />
+      </div>
+      <p style={{ fontSize: "13px", color: COLORS.inkSoft, textAlign: "center", margin: "12px 0 0" }}>
+        Du {formatCareDay(pause.start)} au {formatCareDay(pause.end)}
+      </p>
+      {!pause.finished && <CaffeineNote style={{ marginTop: "16px" }} />}
+    </>
+  );
+}
+
 /* ---------- Lendemain de sortie ---------- */
 const WATER_BLUE = "#00C8FF";
 const Drop = () => (
@@ -761,7 +900,7 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
   };
 
   const confirmSheet = async (strict = false) => {
-    const { endDay, plan, day, dayAfter: firstDay } = sheet;
+    const { endDay, plan, caffeine, day, dayAfter: firstDay } = sheet;
     const ok = await run(async () => {
       if (!care.consent) {
         const consent = await giveCareConsent(care.today);
@@ -769,6 +908,7 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
       }
       if (firstDay) return setDayAfter(firstDay.water, firstDay.mood);
       if (plan) return startTobaccoPause(endDay, plan);
+      if (caffeine) return startCaffeinePause(endDay);
       return endDay ? startCarePause(endDay, strict) : setCareFreeDays([day], true);
     });
     if (ok) setSheet(null);
@@ -783,16 +923,25 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
     setCare({ ...care, smokeDays });
     return run(() => setCareSmokeDay(day, smoked));
   };
+  const setCaffeineDay = async (day, had) => {
+    if (busy) return;
+    const caffeineDays = { ...care.caffeineDays };
+    if (had === null) delete caffeineDays[day];
+    else caffeineDays[day] = had;
+    setCare({ ...care, caffeineDays });
+    await run(() => setCareCaffeineDay(day, had));
+  };
   const cancelSmoke = useCallback(() => setSmokeSheet(null), []);
 
   const pause = care ? openCarePause(care) : null;
   const tobacco = care ? openCarePause(care, "tobacco") : null;
+  const caffeine = care ? openCarePause(care, "caffeine") : null;
   const closePause = async (target, message) => {
     if (!target.finished && !(await askConfirm({ title: "Arrêter la pause ?", message, confirmLabel: "Arrêter", danger: true }))) return;
     await run(() => closeCarePause(target.id));
   };
 
-  // Arrivée depuis le Push du soir : la pause dont la journée manque ; l'accueil si les deux manquent (ou aucune).
+  // Arrivée depuis le Push du soir : la pause dont la journée manque ; l'accueil si plusieurs manquent (ou aucune).
   useEffect(() => {
     if (view !== "reminder" || !(care || failed)) return;
     const missing = [];
@@ -800,7 +949,9 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
       const inside = (p) => p && !p.finished && !p.suspendedFrom;
       if (inside(pause) && !care.freeDays.has(care.today) && !care.alcoholDays.has(care.today)) missing.push("pause");
       if (inside(tobacco) && smokedOn(care, care.today) === undefined) missing.push("tobacco");
-      if (missing.length === 0 && !!pause !== !!tobacco) missing.push(pause ? "pause" : "tobacco");
+      if (inside(caffeine) && caffeineOn(care, care.today) === undefined) missing.push("caffeine");
+      const open = [pause && "pause", tobacco && "tobacco", caffeine && "caffeine"].filter(Boolean);
+      if (missing.length === 0 && open.length === 1) missing.push(open[0]);
     }
     onNavigate(missing.length === 1 ? missing[0] : "hub");
   }, [view, care, failed]);
@@ -828,6 +979,11 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
           {tobacco?.finished ? "Terminée !" : "Pause cigarette"}
         </SectionTitle>
       )}
+      {view === "caffeine" && (
+        <SectionTitle icon="coffee-off" iconSize={27}>
+          {caffeine?.finished ? "Terminée !" : "Pause caféine"}
+        </SectionTitle>
+      )}
       {view === "dayafter" && <SectionTitle icon="sunrise" iconSize={24}>Lendemain de sortie</SectionTitle>}
       {view === "days" && <SectionTitle icon="calendar">Jours sans alcool</SectionTitle>}
 
@@ -845,6 +1001,7 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
           <SectionRow dataKey="pause" title="Pause alcool" subtitle={lineOf(pause)} onClick={() => onNavigate("pause")} />
           <SectionRow dataKey="days" title="Jours sans alcool" subtitle={care ? `${plural(streak, "jour")} d'affilée` : ""} onClick={() => onNavigate("days")} />
           <SectionRow dataKey="tobacco" title="Pause cigarette" subtitle={tobacco && tobacco.saved > 0 ? <>{lineOf(tobacco)} · <Euros value={tobacco.saved} /></> : lineOf(tobacco)} onClick={() => onNavigate("tobacco")} />
+          <SectionRow dataKey="caffeine" title="Pause caféine" subtitle={lineOf(caffeine)} onClick={() => onNavigate("caffeine")} />
           <SectionRow dataKey="dayafter" title="Lendemain de sortie" subtitle={dayAfter?.drinks.length > 0 ? `Sortie du ${formatCareDay(dayAfter.day)}` : "Le bilan de ta soirée"} onClick={() => onNavigate("dayafter")} />
         </>
       )}
@@ -854,12 +1011,18 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
       ) : (
         <TobaccoChoice care={care} onStart={(endDay, plan) => setSheet({ endDay, plan })} />
       ))}
+      {view === "caffeine" && care && (caffeine ? (
+        <CaffeineProgress care={care} pause={caffeine} busy={busy} onResume={() => run(() => resumeCarePause(caffeine.id))} onSet={setCaffeineDay} onNew={() => run(() => closeCarePause(caffeine.id))} />
+      ) : (
+        <PauseChoice care={care} onStart={(endDay) => setSheet({ endDay, caffeine: true })} />
+      ))}
+      {view === "caffeine" && caffeine && !caffeine.finished && <CareActions suspended={!!caffeine.suspendedFrom} onSuspend={() => run(() => suspendCarePause(caffeine.id))} onStop={() => closePause(caffeine, "Tes jours notés restent.")} />}
       {view === "pause" && pause && !pause.finished && <CareActions suspended={!!pause.suspendedFrom} onSuspend={() => run(() => suspendCarePause(pause.id))} onStop={() => closePause(pause, "Tes jours cochés restent.")} />}
       {view === "tobacco" && tobacco && !tobacco.finished && <CareActions suspended={!!tobacco.suspendedFrom} onSuspend={() => run(() => suspendCarePause(tobacco.id))} onStop={() => closePause(tobacco, "Tes économies repartent de zéro.")} />}
       {view === "dayafter" && care && dayAfter && <DayAfterView data={dayAfter} onChange={changeDay} />}
       {view === "days" && care && <DaysView care={care} onToggle={toggleDay} />}
 
-      {sheet && care && <StartSheet care={care} endDay={sheet.endDay} plan={sheet.plan} title={sheet.dayAfter ? "Lendemain de sortie" : undefined} busy={busy} onConfirm={confirmSheet} onCancel={cancelSheet} />}
+      {sheet && care && <StartSheet care={care} endDay={sheet.endDay} plan={sheet.plan} caffeine={sheet.caffeine} title={sheet.dayAfter ? "Lendemain de sortie" : undefined} busy={busy} onConfirm={confirmSheet} onCancel={cancelSheet} />}
       {smokeSheet && care && <SmokeSheet key={smokeSheet.day} care={care} {...smokeSheet} busy={busy} onSave={async (day, n) => (await setSmokeDay(day, n)) && setSmokeSheet(null)} onCancel={cancelSmoke} />}
       <PageFooterNav onBack={back} />
     </div>
