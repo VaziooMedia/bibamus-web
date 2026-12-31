@@ -156,7 +156,7 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
 
 **Construit le 2026-12-31** (demande de Mehdi, 20:03) :
 
-- Script `bibamus-sql-barlife-3-carte-collections.sql` (tenu de côté, testé sur un Postgres 16 local, **à lancer par Mehdi APRÈS la correction Fizz 4**) : `get_my_bar_menu()` (comptes connectés) et trois fonctions internes ; la raison `collection` entre dans `fizz_ledger`. Aucune table nouvelle.
+- Script `bibamus-sql-barlife-3-carte-collections.sql` (tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Claude le 2026-12-31 à 23:27 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 4 / false / true / 5 collections déjà finies, conforme) : `get_my_bar_menu()` (comptes connectés) et trois fonctions internes ; la raison `collection` entre dans `fizz_ledger`. Aucune table nouvelle.
 - **Chaque point rapporte 5 par heure** (et non 1 : les chiffres de l'essai sont plus grands), sans le bonus du personnel. `bar.menu` = le nombre de points, lu à l'ouverture du jeu.
 - Une étagère par famille : boissons chaudes, softs et eaux, bières et cidres, vins et bulles, cocktails et mocktails, spiritueux. Les produits génériques, les snacks et les doublons n'y sont pas. Les boissons sans alcool sont en premier.
 - **Collections** : 5, 10 puis 20 boissons différentes par famille, plus Sans alcool (10), Made in Belgique (10), Tour du monde (8 pays), Fiches complètes (5 produits à 3 points). **Pas de collection de spiritueux.** 25 Fizz chacune, **une seule payée par jour** (sinon, checker des fiches à la chaîne contournerait le maximum de 10 par jour). 19 collections, 475 Fizz en tout.
