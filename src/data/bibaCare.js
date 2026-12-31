@@ -1,6 +1,6 @@
 // ============================================================
 // BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : sept tables fermées (`care_settings`, `care_free_days`, `care_smoke_days`, `care_pauses`, `care_breaks`, `care_day_after`, `care_zero`),
-// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql`, `-3-suspendre.sql`, `-4-lendemain.sql` et `-5-bibazero.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
+// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql`, `-3-suspendre.sql`, `-4-lendemain.sql` `-5-bibazero.sql` et `-6-strict.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
 // Une journée va de 6 h à 6 h, comme dans BibaSolo et Mon Historique : c'est le serveur qui donne le jour en cours (`today`).
 // Les jours sont des textes « AAAA-MM-JJ ».
 // ============================================================
@@ -31,7 +31,7 @@ async function call(name, args) {
 }
 
 // { today, consent, reminderOn, reminderTime, freeDays: Set, alcoholDays: Set, smokeDays: { jour: nombre de cigarettes, 0 = sans fumer },
-//   pauses: [{ id, kind, start, end, closed, per_day, pack_cents, pack_size, breaks: [{ from, to }] }] }, ou null si la lecture échoue.
+//   pauses: [{ id, kind, start, end, closed, strict, per_day, pack_cents, pack_size, breaks: [{ from, to }] }] }, ou null si la lecture échoue.
 export async function loadMyCare() {
   const { data } = await call("get_my_care", { p_tz: deviceTz() });
   if (!data) return null;
@@ -48,7 +48,8 @@ export async function loadMyCare() {
 }
 
 export const setCareFreeDays = (days, free) => call("care_set_free_days", { p_days: days, p_free: free, p_tz: deviceTz() });
-export const startCarePause = (endDay) => call("care_start_pause", { p_kind: "alcohol", p_end_day: endDay, p_tz: deviceTz() });
+// `strict` : le défi « 0,0 % strict » (BibaZERO ne propose alors que du 0,0 %).
+export const startCarePause = (endDay, strict = false) => call("care_start_pause", { p_kind: "alcohol", p_end_day: endDay, p_tz: deviceTz(), p_strict: strict });
 // `plan` : { perDay, packCents, packSize }.
 export const startTobaccoPause = (endDay, plan) => call("care_start_tobacco_pause", { p_end_day: endDay, p_per_day: plan.perDay, p_pack_cents: plan.packCents, p_pack_size: plan.packSize, p_tz: deviceTz() });
 // `smoked` : 0 = sans fumer ; null = la journée n'est plus renseignée.
@@ -74,10 +75,10 @@ export async function loadDayAfter() {
   };
 }
 export const setDayAfter = (water, mood) => call("care_set_day_after", { p_water: water, p_mood: mood, p_tz: deviceTz() });
-// BibaZERO automatique pendant une Pause alcool : { active, soloOff, rooms: { code du salon: "auto" ou "off" } }, ou null si la lecture échoue.
+// BibaZERO automatique pendant une Pause alcool : { active, strict (« 0,0 % strict »), soloOff, rooms: { code du salon: "auto" ou "off" } }, ou null si la lecture échoue.
 export async function loadCareZero() {
   const { data } = await call("get_my_care_zero", { p_tz: deviceTz() });
-  return data ? { active: data.active === true, soloOff: data.solo_off === true, rooms: data.rooms || {} } : null;
+  return data ? { active: data.active === true, strict: data.strict === true, soloOff: data.solo_off === true, rooms: data.rooms || {} } : null;
 }
 export const setCareZero = (scope, state) => call("care_set_zero", { p_scope: scope, p_state: state, p_tz: deviceTz() });
 export const setCareReminder = (on, time) => call("set_care_reminder", { p_on: on === true, p_time: time, p_tz: deviceTz() });

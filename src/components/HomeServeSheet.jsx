@@ -19,7 +19,7 @@ import { SpiritKindToggle } from "./SpiritKindToggle.jsx";
 import { BeerDerivativePills } from "./BeerDerivativePills.jsx";
 import { useBeerDerivatives } from "../hooks/useBeerDerivatives.js";
 import { drinkLabel, volumeAfterVariantChange } from "../beerDerivatives.js";
-import { drinkTypeLabel, isAlcoholicDrink, findEntryForEvent, canBeShot, startsAsShot, volumeUnit, formatQuantity } from "../utils.js";
+import { drinkTypeLabel, isHiddenByZero, findEntryForEvent, canBeShot, startsAsShot, volumeUnit, formatQuantity } from "../utils.js";
 import { searchDrinks, loadDrinksByIds } from "../data/sharedDirectories.js";
 import { AddAfterSearch } from "./AddAfterSearch.jsx";
 import { AddDrinkOverlay } from "./AddDrinkOverlay.jsx";
@@ -71,7 +71,7 @@ const defaultVolumeText = (drink, asShot = false) => {
 const knownServingMode = (mode) => (SERVING_MODE_OPTIONS.some(([key]) => key === mode) ? mode : "");
 const defaultServingMode = (drink, asShot = false) => (asShot ? knownServingMode(drink?.defaultShotServingMode) : "") || knownServingMode(drink?.defaultServingMode);
 
-export function HomeServeSheet({ event, myBibroCode, myPaused, zeroMode, onServe, onRemove, onClose, breweriesDirectory = [], brandsDirectory = [] }) {
+export function HomeServeSheet({ event, myBibroCode, myPaused, zeroMode, zeroStrict = false, onServe, onRemove, onClose, breweriesDirectory = [], brandsDirectory = [] }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [picked, setPicked] = useState(null);
@@ -131,7 +131,7 @@ export function HomeServeSheet({ event, myBibroCode, myPaused, zeroMode, onServe
   };
 
   // BibaZERO actif : les boissons alcoolisées ne sont pas proposées, comme dans une tournée.
-  const visibleResults = zeroMode ? results.filter((d) => !isAlcoholicDrink(d)) : results;
+  const visibleResults = zeroMode ? results.filter((d) => !isHiddenByZero(d, zeroStrict)) : results;
 
   // Mes verres, regroupés par produit (et volume), dans l'ordre où je les ai pris.
   const mine = (event.homeDrinks || []).filter((h) => h.code === myBibroCode);
@@ -190,8 +190,8 @@ export function HomeServeSheet({ event, myBibroCode, myPaused, zeroMode, onServe
     setScannerOpen(false);
     const [drink] = await loadDrinksByIds([drinkId]);
     if (!drink) return;
-    if (zeroMode && isAlcoholicDrink(drink)) {
-      setScanNotice("BibaZERO actif : cette boisson alcoolisée n'est pas proposée.");
+    if (zeroMode && isHiddenByZero(drink, zeroStrict)) {
+      setScanNotice("BibaZERO actif : cette boisson contient de l'alcool, elle n'est pas proposée.");
       return;
     }
     setScanNotice(null);
@@ -222,7 +222,7 @@ export function HomeServeSheet({ event, myBibroCode, myPaused, zeroMode, onServe
             <p style={{ fontSize: "12px", color: COLORS.bobYellow, margin: "0 0 12px 0" }}>Tu es en pause. Reprends depuis le BibaRoom pour pouvoir te servir.</p>
           )}
           {zeroMode && !myPaused && (
-            <p style={{ fontSize: "12px", color: COLORS.bobYellow, margin: "0 0 12px 0" }}>BibaZERO actif : les boissons alcoolisées ne sont pas proposées.</p>
+            <p style={{ fontSize: "12px", color: COLORS.bobYellow, margin: "0 0 12px 0" }}>{zeroStrict ? "BibaZERO actif : seules les boissons à 0,0 % sont proposées." : "BibaZERO actif : les boissons alcoolisées ne sont pas proposées."}</p>
           )}
 
           {scanNotice && (

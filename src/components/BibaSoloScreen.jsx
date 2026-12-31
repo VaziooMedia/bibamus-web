@@ -40,7 +40,7 @@ import {
   archiveMyJetonMovements,
   loadMyJetonSpentSince,
 } from "../data/sharedDirectories.js";
-import { drinkTypeLabel, resolveMenuItem, formatMoney, isAlcoholicDrink, flattenMenu, displayedAbv, displayedAlcoholTier, volumeUnit, kcalOfPortion, SERVING_MODE_OPTIONS, safeServingMode, defaultServingModeText, canBeShot, startsAsShot, makeSearchMatcher, entityNames, formatCount, formatDecimal } from "../utils.js";
+import { drinkTypeLabel, resolveMenuItem, formatMoney, isHiddenByZero, flattenMenu, displayedAbv, displayedAlcoholTier, volumeUnit, kcalOfPortion, SERVING_MODE_OPTIONS, safeServingMode, defaultServingModeText, canBeShot, startsAsShot, makeSearchMatcher, entityNames, formatCount, formatDecimal } from "../utils.js";
 import carteIconUrl from "../assets/brand/carte.svg";
 import genericIconUrl from "../assets/brand/generic-icon-green.svg";
 import { BibazardModal } from "./BibazardModal.jsx";
@@ -382,7 +382,7 @@ function MenuItemBlock({ variants, onSelect }) {
 
 // Écran d'ajout — recherche une boisson, prix obligatoire. Le lieu est fixé une fois sur la
 // page principale de BibaSolo et appliqué automatiquement ici, sans le redemander à chaque verre.
-function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActive = false, defaultCurrency = "euro", onDone, onBack, onAddDrink = null, breweriesDirectory = [], brandsDirectory = [] }) {
+function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActive = false, bibaZeroStrict = false, defaultCurrency = "euro", onDone, onBack, onAddDrink = null, breweriesDirectory = [], brandsDirectory = [] }) {
   const [query, setQuery] = useState("");
   const [selectedDrink, setSelectedDrink] = useState(null);
   const [volume, setVolume] = useState("");
@@ -453,7 +453,7 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
     .filter((item) => item && item.fromDirectory && item.sourceDrinkId)
     .map((item) => resolveMenuItem(item, venueDrinks))
     .filter((item) => item.name)
-    .filter((item) => !bibaZeroActive || !isAlcoholicDrink(item));
+    .filter((item) => !bibaZeroActive || !isHiddenByZero(item, bibaZeroStrict));
   const categoryOf = (d) => (MENU_CATEGORIES.includes(d.menuCategory) ? d.menuCategory : MENU_CATEGORIES.includes(d.type) ? d.type : "Non classé");
   const venueCategories = [...MENU_CATEGORIES, "Non classé"].filter((cat) => venueMenuItems.some((d) => categoryOf(d) === cat));
   const itemsInCategory = (cat) => venueMenuItems.filter((d) => categoryOf(d) === cat);
@@ -483,11 +483,11 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
     const b = btn.getBoundingClientRect();
     row.scrollTo({ left: row.scrollLeft + (b.left - r.left) - (r.width - b.width) / 2, behavior: "smooth" });
   }, [activePill, pickMode]);
-  const visibleRecentDrinks = bibaZeroActive ? recentDrinks.filter((d) => !isAlcoholicDrink(d)) : recentDrinks;
+  const visibleRecentDrinks = bibaZeroActive ? recentDrinks.filter((d) => !isHiddenByZero(d, bibaZeroStrict)) : recentDrinks;
 
   const q = query.trim();
   const [rawDrinkResults, setRawDrinkResults] = useState([]);
-  const drinkResults = bibaZeroActive ? rawDrinkResults.filter((d) => !isAlcoholicDrink(d)) : rawDrinkResults;
+  const drinkResults = bibaZeroActive ? rawDrinkResults.filter((d) => !isHiddenByZero(d, bibaZeroStrict)) : rawDrinkResults;
   // Le texte pour lequel la recherche a répondu : tant qu'il n'est pas celui du champ, la réponse n'est pas à jour, et le bloc « Ce produit n'est pas encore
   // présent sur BibAtlas ? » ne s'affiche pas (comme dans la recherche de lieu plus bas et dans la recherche générale de BibAtlas).
   const [drinksSearchedFor, setDrinksSearchedFor] = useState("");
@@ -524,7 +524,7 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
   // Même règle de recherche que partout dans l'app (voir makeSearchMatcher) pour la carte du lieu, une catégorie de la carte et les produits génériques.
   const carteMatches = makeSearchMatcher(carteQuery);
   const genericMatches = makeSearchMatcher(genericQuery);
-  const genericResults = genericDrinks.filter((d) => genericMatches(entityNames(d))).filter((d) => !bibaZeroActive || !isAlcoholicDrink(d));
+  const genericResults = genericDrinks.filter((d) => genericMatches(entityNames(d))).filter((d) => !bibaZeroActive || !isHiddenByZero(d, bibaZeroStrict));
   // Les dérivés des produits proposés (mes verres, carte du lieu, résultats de recherche) sont lus d'avance : au moment où on touche un produit, on sait
   // déjà s'il a des dérivés, donc le clavier du prix ne s'ouvre pas pour rien (voir l'effet sur `derivatives`). 100 produits au plus.
   useBeerDerivatives(
@@ -1115,7 +1115,7 @@ function AddSoloCheckinScreen({ myUserId, recentDrinks = [], venue, bibaZeroActi
               return;
             }
             // BibaZERO actif : un produit alcoolisé n'est pas proposé ici (même règle que les résultats de la recherche) ; il reste ajouté à BibAtlas.
-            if (bibaZeroActive && isAlcoholicDrink(d)) {
+            if (bibaZeroActive && isHiddenByZero(d, bibaZeroStrict)) {
               notify("BibaZERO est actif.\nCe produit contient de l'alcool, il n'est pas ajouté à ton verre.");
               return;
             }
@@ -1864,7 +1864,7 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
   const careZero = React.useContext(CareZeroContext);
   const [manualZero, setBibaZero] = useState(null);
   const zeroFromCare = !manualZero && careZero.soloAuto;
-  const bibaZero = manualZero || (careZero.soloAuto ? { tolerance: "zero", jokerUsed: false } : null);
+  const bibaZero = manualZero || (careZero.soloAuto ? { tolerance: "zero", jokerUsed: false, strict: careZero.strict } : null);
   const [bibaZeroMenuOpen, setBibaZeroMenuOpen] = useState(false);
   const [bibaBobModalMode, setBibaBobModalMode] = useState(null); // null | "activate" | "deactivate"
   const refreshBibaZero = () => loadMyBibaZeroStatus(myUserId).then(setBibaZero);
@@ -2136,6 +2136,7 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
         recentDrinks={recentDrinkIds.map((id) => drinksById[id]).filter(Boolean)}
         venue={currentVenue}
         bibaZeroActive={!!bibaZero}
+        bibaZeroStrict={!!bibaZero?.strict}
         defaultCurrency={jetonsOn ? "jeton" : "euro"}
         onAddDrink={onAddDrink}
         breweriesDirectory={breweriesDirectory}
@@ -2285,11 +2286,11 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
               }}
             >
               {zeroFromCare || (!manualZero && careZero.soloOff) ? (
-                <CareZeroMenu on={zeroFromCare} where="BibaSolo" until={new Date().getHours() < 6 ? "jusqu'à 6 h" : "jusqu'à demain 6 h"} onOff={() => careZero.setSolo(true)} onOn={() => careZero.setSolo(false)} onDone={() => setBibaZeroMenuOpen(false)} />
+                <CareZeroMenu on={zeroFromCare} strict={careZero.strict} where="BibaSolo" until={new Date().getHours() < 6 ? "jusqu'à 6 h" : "jusqu'à demain 6 h"} onOff={() => careZero.setSolo(true)} onOn={() => careZero.setSolo(false)} onDone={() => setBibaZeroMenuOpen(false)} />
               ) : bibaZero ? (
                 <>
                   <p style={{ fontSize: "12px", color: COLORS.inkSoft, margin: 0 }}>
-                    <strong style={{ color: COLORS.ink }}>Actif</strong> — {bibaZero.tolerance === "zero" ? "tolérance zéro" : bibaZero.jokerUsed ? "joker déjà utilisé" : "avec 1 joker"}
+                    <strong style={{ color: COLORS.ink }}>Actif</strong> — {bibaZero.tolerance === "zero" ? "tolérance zéro" : bibaZero.jokerUsed ? "joker déjà utilisé" : "avec 1 joker"}{bibaZero.strict && <><br />0,0 % strict</>}
                   </p>
                   <button
                     onClick={() => {
@@ -2656,8 +2657,8 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
           friendName="toi"
           storedPin={bibaZero?.pin}
           mode={bibaBobModalMode}
-          onActivate={async (tolerance, pin) => {
-            const result = await activateBibaZeroSolo(myUserId, tolerance, pin);
+          onActivate={async (tolerance, pin, strict) => {
+            const result = await activateBibaZeroSolo(myUserId, tolerance, pin, strict);
             if (result?.error) {
               notify(result.error);
               return;

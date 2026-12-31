@@ -9,7 +9,7 @@ import { notify } from "./MessageToast.jsx";
 const FAILED = "Impossible pour le moment.\nRéessaie dans un instant.";
 
 // `on` : BibaZERO est actif grâce à la pause ; sinon la personne l'a coupé et peut le remettre d'un geste. `where` : "BibaSolo" ou "BibaRoom".
-export function CareZeroMenu({ on, where, until, onOff, onOn, onDone }) {
+export function CareZeroMenu({ on, strict = false, where, until, onOff, onOn, onDone }) {
   const turnOff = async () => {
     onDone();
     const title = <span>Désactiver <BibaName name="BibaZERO" /> ?</span>;
@@ -34,7 +34,7 @@ export function CareZeroMenu({ on, where, until, onOff, onOn, onDone }) {
       <p data-care-zero="on" style={{ fontSize: "12px", lineHeight: 1.5, color: COLORS.inkSoft, margin: 0 }}>
         <strong style={{ color: COLORS.ink }}>Actif</strong>
         <br />
-        Pause alcool en cours
+        Pause alcool en cours{strict && <><br />0,0 % strict</>}
       </p>
       <button type="button" onClick={turnOff} style={{ background: "none", border: "none", color: COLORS.bobBlue, fontSize: "12px", fontWeight: 700, cursor: "pointer", padding: "8px 0 0 0" }}>
         Désactiver
