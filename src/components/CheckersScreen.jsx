@@ -356,7 +356,7 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, 
           </PillGroup>
         </>
       )}
-      <SectionTitle margin={sectionMargin}>Pièces</SectionTitle>
+      <SectionTitle margin={sectionMargin}>Pions</SectionTitle>
       {picker("first", names.first)}
       {picker("second", names.second)}
       <div style={row}>
