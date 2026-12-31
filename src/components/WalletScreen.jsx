@@ -8,6 +8,7 @@ import { PageHeader, PageFooterNav, SectionTitle } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
 import { supabase } from "../supabaseClient.js";
 import { loadMyWallet } from "../data/wallet.js";
+import { useFizzAmounts } from "../data/fizzAmounts.js";
 
 const fmt = (n) => n.toLocaleString("fr-BE");
 const PAGE = 50;
@@ -78,12 +79,15 @@ function dayText(at) {
   return at.toLocaleDateString("fr-BE", { day: "numeric", month: "long", ...(at.getFullYear() === now.getFullYear() ? null : { year: "numeric" }) });
 }
 
+// Le nombre de chaque ligne vient de `useFizzAmounts` (réglé dans la Gestion) ; un gain mis à 0 n'est pas montré.
 const GAINS = [
-  ["Checks et notes, la première fois", [["Checker un lieu", 2], ["Checker un produit", 1], ["Noter un lieu", 1], ["Noter un produit", 1]]],
-  ["Contributions à BibAtlas, une fois validées", [["Nouveau produit", 20], ["Nouveau lieu", 20], ["Nouveau shop", 15], ["Suggestion acceptée", 5]]],
-  ["Collections de BarLife", [["Collection terminée", 25]]],
+  ["Checks et notes, la première fois", [["Checker un lieu", "venue_check"], ["Checker un produit", "drink_check"], ["Noter un lieu", "venue_rating"], ["Noter un produit", "drink_rating"]]],
+  ["Contributions à BibAtlas, une fois validées", [["Nouveau produit", "new_drink"], ["Nouveau lieu", "new_venue"], ["Nouveau shop", "new_shop"], ["Suggestion acceptée", "report"]]],
+  ["Collections de BarLife", [["Collection terminée", "collection"]]],
 ];
 function GainsSheet({ cap, onClose }) {
+  const amounts = useFizzAmounts();
+  const groups = GAINS.map(([title, rows], i) => ({ i, title, rows: rows.map(([label, key]) => [label, amounts[key]]).filter(([, n]) => n > 0) })).filter((g) => g.rows.length > 0);
   const text = { fontSize: "13px", lineHeight: 1.5, color: COLORS.inkSoft, margin: "8px 0 20px" };
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
@@ -95,7 +99,7 @@ function GainsSheet({ cap, onClose }) {
           </button>
         </div>
         <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(14px + env(safe-area-inset-bottom, 0px))" }}>
-          {GAINS.map(([title, rows], i) => (
+          {groups.map(({ i, title, rows }) => (
             <div key={title}>
               <SectionTitle>{title}</SectionTitle>
               {rows.map(([label, n]) => (

@@ -9,12 +9,12 @@ import { PrimaryButton, SectionTitle } from "./ui.jsx";
 import { FizzToken } from "./WalletScreen.jsx";
 import { MENU_POINT } from "../barLife.js";
 import { menuPoints } from "../data/barLifeMenu.js";
+import { useFizzAmounts } from "../data/fizzAmounts.js";
 
 const GREEN = COLORS.amber;
 const GOLD = COLORS.bobYellow;
 const DARK = "#08131F";
 const CREAM = "#F2F2E8";
-const COLLECTION_FIZZ = 25;
 // `category` : le nom de la catégorie dans BibAtlas (bouton « Découvrir »).
 export const MENU_FAMILIES = [
   { key: "boissons_chaudes", name: "Boissons chaudes", category: "Boissons chaudes", colors: [CREAM, "#E2564F", "#00A5D6", "#F2C94C", "#F27A45", "#B79BE8"] },
@@ -97,6 +97,7 @@ const tierOf = (menu, key) => {
 const waiting = (c) => c.have >= c.goal && !c.paid; // terminée, payée au prochain jour (une collection payée par jour)
 
 function CollectionRow({ c }) {
+  const { collection } = useFizzAmounts();
   const full = c.have >= c.goal;
   return (
     <div data-bar-collection={c.key} style={{ padding: "10px 0", borderTop: `1px solid ${COLORS.paperAlt}` }}>
@@ -104,9 +105,9 @@ function CollectionRow({ c }) {
         <span style={{ fontWeight: 600 }}>{c.name}</span>
         <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
           <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, color: full ? GREEN : COLORS.ink }}>{c.have} / {c.goal}</span>
-          {c.paid ? <NavIcon name="check" size={16} color={GREEN} /> : (
+          {c.paid ? <NavIcon name="check" size={16} color={GREEN} /> : collection > 0 && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, color: GREEN }}>
-              <FizzToken size={15} />+ {COLLECTION_FIZZ}
+              <FizzToken size={15} />+ {collection}
             </span>
           )}
         </span>
@@ -114,7 +115,7 @@ function CollectionRow({ c }) {
       <div style={{ height: "6px", borderRadius: "3px", background: COLORS.paperAlt, marginTop: "7px", overflow: "hidden" }}>
         <div style={{ width: `${(100 * c.have) / c.goal}%`, height: "100%", background: GREEN, borderRadius: "3px" }} />
       </div>
-      {waiting(c) && <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "5px" }}>Terminée. Tes Fizz arrivent demain.</div>}
+      {waiting(c) && collection > 0 && <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "5px" }}>Terminée. Tes Fizz arrivent demain.</div>}
     </div>
   );
 }
