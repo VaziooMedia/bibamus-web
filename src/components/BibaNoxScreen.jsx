@@ -11,7 +11,7 @@ import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx
 import { NavIcon } from "./icons.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { RoundButton } from "./CheckersScreen.jsx";
-import { CHANGES, COMBOS, EVENTS, FAMILIES, HAND_SIZE, LOCKED_IDS, MAX_SERVE, NIGHTS, REGULAR, REGULARS, SERVICES, TARGETS, change, familyOf, guideStep, guidedRun, isOver, nameOf, newRun, nextUnlock, possibleCombos, recruit, scoreServe, serve, valueOf } from "../bibaNox.js";
+import { CHANGES, COMBOS, EVENTS, FAMILIES, HAND_SIZE, LOCKED_IDS, MAX_SERVE, NIGHTS, REGULAR, REGULARS, SERVICES, TARGETS, change, familyOf, guideStep, guidedRun, isOver, nameOf, newRun, nextUnlock, recruit, scoreServe, serve, valueOf } from "../bibaNox.js";
 
 const NAVY = "#0D1B2A";
 const RUN_KEY = "bibamus.nox.run.v1";
@@ -306,7 +306,7 @@ function GuideBubble({ id, lines, onSkip }) {
 }
 
 // L'aide-mémoire, toujours visible sous les boutons : ce qu'il faut réunir (pas le nom de la combinaison) et l'Ambiance que ça donne.
-// Allumé = faisable avec la main actuelle ; plein = ce que font les cartes choisies.
+// En plein : ce que font les cartes choisies. Rien ne signale ce que la main permet : ce serait donner la réponse (Mehdi, 2026-12-31).
 const MEMO = [
   ["tournee3", "3 de même famille"], ["paire", "2 nombres égaux"],
   ["tournee4", "4 de même famille"], ["brelan", "3 nombres égaux"],
@@ -315,17 +315,16 @@ const MEMO = [
   ["plateau", "Les 4 familles"], ["royale", "Suite, même famille"],
 ];
 const MULT = Object.fromEntries(COMBOS.map((c) => [c.id, c.mult]));
-function Memo({ possible, current }) {
+function Memo({ current }) {
   return (
     <div data-nox-memo style={{ position: "relative", display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "2px 11px", marginTop: "14px", padding: "8px 6px", border: `1px solid ${COLORS.paperAlt}`, borderRadius: "12px", background: NAVY }}>
       <span aria-hidden="true" data-nox-memo-bar style={{ position: "absolute", top: "10px", bottom: "10px", left: "50%", width: "1px", marginLeft: "-0.5px", background: COLORS.paperAlt }} />
       {MEMO.map(([id, label]) => {
         const on = current === id;
-        const can = on || possible.has(id);
         return (
-          <div key={id} data-nox-memo-row={id} data-state={on ? "on" : can ? "can" : "off"} style={{ display: "flex", justifyContent: "space-between", gap: "4px", padding: "3px 6px", borderRadius: "6px", fontSize: "clamp(10.5px, 3.1vw, 12px)", whiteSpace: "nowrap", background: on ? COLORS.amber : "transparent", color: on ? COLORS.paper : can ? COLORS.ink : COLORS.inkSoft, opacity: can ? 1 : 0.75, fontWeight: can ? 600 : 400 }}>
+          <div key={id} data-nox-memo-row={id} data-state={on ? "on" : "off"} style={{ display: "flex", justifyContent: "space-between", gap: "4px", padding: "3px 6px", borderRadius: "6px", fontSize: "clamp(10.5px, 3.1vw, 12px)", whiteSpace: "nowrap", background: on ? COLORS.amber : "transparent", color: on ? COLORS.paper : COLORS.ink, fontWeight: on ? 600 : 400 }}>
             <span>{label}</span>
-            <span style={{ fontWeight: 800, color: on ? COLORS.paper : can ? COLORS.amber : COLORS.inkSoft }}>× {MULT[id]}</span>
+            <span style={{ fontWeight: 800, color: on ? COLORS.paper : COLORS.amber }}>× {MULT[id]}</span>
           </div>
         );
       })}
@@ -563,7 +562,7 @@ export function BibaNoxScreen({ onBack }) {
     const strict = guide && guide.id !== "free"; // le guide ne laisse faire que ce qu'il montre
     const canChange = !scoring && sel.length > 0 && run.changes > 0 && (!strict || guide.action === "change");
     const canServe = !scoring && sel.length > 0 && (!strict || guide.action === "serve");
-    const guideLines = guide && (strict ? GUIDE_TEXT[guide.id] : ["À toi !", `Il te manque ${fmt(run.target - run.score)} points, avec ${run.services} services et ${run.changes} changements.`, "En bas, les combinaisons possibles s'allument."]);
+    const guideLines = guide && (strict ? GUIDE_TEXT[guide.id] : ["À toi !", `Il te manque ${fmt(run.target - run.score)} points, avec ${run.services} services et ${run.changes} changements.`]);
     const left = scoring ? scoring.next.services : run.services;
     body = (
       <div onClick={scoring ? finishScoring : undefined}>
@@ -596,7 +595,7 @@ export function BibaNoxScreen({ onBack }) {
           <button type="button" data-nox-change disabled={!canChange} onClick={doChange} style={{ ...actionStyle(canChange), animation: strict && canChange ? "noxPoint 1.1s ease-in-out infinite" : "none", background: "none", border: `2px solid ${canChange ? COLORS.jetonFluo : COLORS.paperAlt}`, color: canChange ? COLORS.jetonFluo : COLORS.inkSoft }}>Changer ({run.changes})</button>
           <button type="button" data-nox-serve disabled={!canServe} onClick={doServe} style={{ ...actionStyle(canServe), animation: strict && canServe ? "noxPoint 1.1s ease-in-out infinite" : "none", border: "2px solid transparent", background: canServe ? COLORS.amber : COLORS.paperAlt, color: canServe ? COLORS.paper : COLORS.inkSoft }}>Servir ({left})</button>
         </div>
-        <Memo possible={possibleCombos(run)} current={scoring ? scoring.s.combo.id : preview ? preview.combo.id : null} />
+        <Memo current={scoring ? scoring.s.combo.id : preview ? preview.combo.id : null} />
       </div>
     );
   }
