@@ -152,7 +152,7 @@ function RulesExample({ cards, regulars = [], title }) {
   );
 }
 
-function RulesSheet({ onClose, available }) {
+function RulesSheet({ onClose, available, onTutorial }) {
   const [regularsOpen, setRegularsOpen] = useState(false);
   const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 10px" };
   const block = { marginTop: "22px" };
@@ -167,6 +167,7 @@ function RulesSheet({ onClose, available }) {
           </button>
         </div>
         <div data-nox-rules-scroll style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(24px + env(safe-area-inset-bottom, 0px))" }}>
+          <PrimaryButton onClick={onTutorial} style={{ display: "block", width: "auto", margin: "0 auto 18px", padding: "12px 28px" }}>Tutoriel</PrimaryButton>
           <SectionTitle>Le but</SectionTitle>
           <p style={text}>
             Tu tiens un bar pendant {NIGHTS} soirées.
@@ -294,11 +295,12 @@ const GUIDE_TEXT = {
 };
 function GuideBubble({ id, lines, onSkip }) {
   return (
-    <div data-nox-guide={id} role="status" style={{ display: "flex", alignItems: "flex-start", gap: "10px", boxSizing: "border-box", minHeight: "85px", padding: "11px 13px", margin: "0 0 14px", borderRadius: "12px", border: `2px solid ${COLORS.amber}`, background: COLORS.surface }}>
-      <div style={{ flex: 1, fontSize: "13.5px", lineHeight: 1.45 }}>
+    <div style={{ margin: "0 0 14px" }}>
+      <div data-nox-guide={id} role="status" style={{ boxSizing: "border-box", minHeight: "85px", padding: "11px 13px", borderRadius: "12px", border: `2px solid ${COLORS.amber}`, background: COLORS.surface, fontSize: "13.5px", lineHeight: 1.45 }}>
         {lines.map((l, i) => <div key={l} style={{ fontWeight: i ? 400 : 700 }}>{l}</div>)}
       </div>
-      {onSkip && <button type="button" onClick={onSkip} style={{ background: "none", border: "none", padding: "2px 0 8px 8px", fontSize: "12.5px", color: COLORS.inkSoft, cursor: "pointer", fontFamily: "'Work Sans', sans-serif" }}>Passer</button>}
+      {/* Sous la bulle, avec son nom entier : « Passer » dans la bulle donnait l'impression de passer à la bulle suivante (Mehdi, 2026-12-31). */}
+      {onSkip && <button type="button" data-nox-skip onClick={onSkip} style={{ display: "block", margin: "4px auto 0", background: "none", border: "none", padding: "7px 12px", fontSize: "12.5px", fontWeight: 600, color: COLORS.inkSoft, cursor: "pointer", fontFamily: "'Work Sans', sans-serif" }}>Passer le tutoriel</button>}
     </div>
   );
 }
@@ -357,7 +359,7 @@ export function BibaNoxScreen({ onBack }) {
   }, [phase, run && run.night]);
 
   const store = (next) => write(RUN_KEY, isOver(next) ? null : next);
-  // La toute première partie est guidée. Ensuite, « Soirée guidée » sur l'accueil du jeu permet de la revoir.
+  // La toute première partie est guidée. Ensuite, « Tutoriel » en haut du « ? » permet de la revoir.
   const start = (guided) => {
     const next = (guided ? guidedRun : newRun)(Math.floor(Math.random() * 2 ** 31), availableIds(profile));
     store(next);
@@ -367,9 +369,17 @@ export function BibaNoxScreen({ onBack }) {
       setProfile(p);
     }
     setEndInfo(null);
+    setScoring(null);
     setSel([]);
     setOpenRegular(null);
     setRun(next);
+  };
+
+  // « Tutoriel », en haut du « ? » : on prévient seulement si une partie est en cours.
+  const openTutorial = async () => {
+    setRules(false);
+    if (run && !isOver(run) && !(await askConfirm({ title: "Lancer le tutoriel ?", message: "Ta partie en cours sera perdue.", confirmLabel: "Lancer", danger: true }))) return;
+    start(true);
   };
 
   const finishScoring = () => {
@@ -450,9 +460,6 @@ export function BibaNoxScreen({ onBack }) {
           Recrute des Habitués et fais monter l'Ambiance.
         </p>
         <PrimaryButton onClick={() => start(firstTime)} style={{ width: "100%" }}>Ouvrir le bar</PrimaryButton>
-        {!firstTime && (
-          <button type="button" data-nox-guided onClick={() => start(true)} style={{ display: "block", margin: "6px auto 0", padding: "8px 12px", background: "none", border: "none", color: COLORS.jetonFluo, fontSize: "13.5px", fontWeight: 600, cursor: "pointer", fontFamily: "'Work Sans', sans-serif" }}>Soirée guidée</button>
-        )}
         {profile.games > 0 && (
           <div style={{ display: "flex", justifyContent: "space-around", margin: "20px 0 0", textAlign: "center" }}>
             {[["Record", fmt(profile.record)], ["Parties", profile.games], ["Gagnées", profile.wins]].map(([l, v]) => (
@@ -582,7 +589,7 @@ export function BibaNoxScreen({ onBack }) {
           <RoundButton dataKey="nox-quit" icon="x" label="Abandon" title="Abandonner la partie" onClick={quit} disabled={!!scoring} />
         </div>
       )}
-      {rules && <RulesSheet available={availableIds(profile)} onClose={() => setRules(false)} />}
+      {rules && <RulesSheet onTutorial={openTutorial} available={availableIds(profile)} onClose={() => setRules(false)} />}
       <style>{`
         @keyframes noxDeal { from { opacity: 0; } }
         @keyframes noxPoint { 0%, 100% { box-shadow: 0 0 0 0 rgba(57,255,102,0.75); } 50% { box-shadow: 0 0 0 5px rgba(57,255,102,0.25); } }
