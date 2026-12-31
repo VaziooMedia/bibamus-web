@@ -10,8 +10,9 @@ import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx
 import { PillTabs } from "./PillTabs.jsx";
 import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
 import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
+import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
-import { CAP_HOURS, CROWD_BONUS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, gamesReady, hire, isAvailable, isComplete, isFull, levelOf, newBar, nextHire, objectFactor, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameStaff, staffFactor, staffSales } from "../barLife.js";
+import { CAP_HOURS, CROWD_BONUS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, collectEvent, currentEvent, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, hire, isAvailable, isComplete, isFull, levelOf, newBar, nextHire, objectFactor, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameStaff, staffFactor, staffSales } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -130,6 +131,22 @@ function RulesSheet({ onClose }) {
             <br />
             Touche quelqu'un pour lui donner un prénom.
           </p>
+          <SectionTitle>Les événements</SectionTitle>
+          <p style={text}>
+            Réponds « On Fire ! » à un événement de BibaCal et ton bar se remplit pendant l'événement.
+            <br />
+            Les ventes montent jusqu'à × 2 pour un événement privé et × 3 pour un public.
+            <br />
+            « On Fire ! » donne la moitié du bonus.
+            <br />
+            Checke le lieu pendant l'événement pour avoir le reste.
+            <br />
+            Le gain s'encaisse à la fin, même si ta caisse est pleine.
+            <br />
+            Un événement compte pour 8 heures au maximum, et un seul par jour.
+            <br />
+            Un événement privé compte à partir de 3 personnes « On Fire ! ».
+          </p>
           <SectionTitle>Le niveau du bar</SectionTitle>
           <p style={text}>Il monte toutes les 3 améliorations.</p>
         </div>
@@ -161,15 +178,38 @@ export function BarLifeScreen({ onBack, firstName }) {
     };
   }, []);
 
+  // Mes événements BibaCal : lus à l'ouverture et au retour dans l'app.
+  const [events, setEvents] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const read = () => document.visibilityState === "visible" && loadMyBarEvents().then((list) => alive && setEvents(list));
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, []);
+  const party = currentEvent(bar, events, now);
+  const past = eventToCollect(bar, events, now);
+  const showGain = (n, key) => {
+    setGain({ n, key });
+    clearTimeout(gainTimer.current);
+    gainTimer.current = setTimeout(() => setGain(null), 1100);
+  };
+  const doCollectEvent = () => {
+    const next = collectEvent(bar, past);
+    showGain(next.cash - bar.cash, Date.now());
+    setBar(next);
+  };
+
   const pending = pendingAt(bar, now);
   const full = isFull(bar, now);
   const doCollect = () => {
     const t = Date.now();
     const next = collect(bar, t);
     if (next === bar) return;
-    setGain({ n: next.cash - bar.cash, key: t });
-    clearTimeout(gainTimer.current);
-    gainTimer.current = setTimeout(() => setGain(null), 1100);
+    showGain(next.cash - bar.cash, t);
     setBar(next);
     setNow(t);
   };
@@ -247,7 +287,7 @@ export function BarLifeScreen({ onBack, firstName }) {
         ) : view === "games" ? (
           <GamesRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
         ) : (
-          <BarRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
+          <BarRoomScene bar={bar} party={!!party} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}
       </div>
 
@@ -306,11 +346,27 @@ export function BarLifeScreen({ onBack, firstName }) {
               </button>
             )}
           </>
+        ) : past ? (
+          <>
+            <div style={{ ...small, textAlign: "center", marginBottom: "10px" }}>
+              <span style={{ color: COLORS.ink, fontWeight: 700 }}>« {past.title} »</span> a rempli ton bar
+            </div>
+            <button type="button" data-bar-event={eventBonus(bar, past)} onClick={doCollectEvent} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: YELLOW, color: COLORS.paper, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "16px", cursor: "pointer" }}>
+              Encaisser {fmt(eventBonus(bar, past))}
+            </button>
+          </>
         ) : (
           <>
-            <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
+            {party && (
+              <div data-bar-now style={{ ...small, textAlign: "center", marginBottom: "10px" }}>
+                <span style={{ color: COLORS.ink, fontWeight: 700 }}>« {party.title} »</span> : <span style={{ color: COLORS.amber, fontWeight: 700, whiteSpace: "nowrap" }}>ventes × {String(eventFactor(party)).replace(".", ",")}</span>
+                <br />
+                {eventFull(party) ? "Tu encaisses ce gain à la fin de l'événement" : `Checke le lieu pour passer à × ${eventMax(party)}`}
+              </div>
+            )}
+            {!party && <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
               {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : view === "bar" ? "Touche un objet pour l'améliorer" : view === "games" ? "Touche un jeu pour l'améliorer" : bar.games ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
-            </div>
+            </div>}
             <PrimaryButton onClick={doCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-bar-pending={pending}>{pending < 1 ? "La caisse se remplit" : `Encaisser ${fmt(pending)}`}</span></PrimaryButton>
           </>
         )}

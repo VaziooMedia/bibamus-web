@@ -81,13 +81,13 @@ export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect }) {
   );
 }
 
-export function BarRoomScene({ bar, selected, onSelect, names, available, hiring }) {
+export function BarRoomScene({ bar, selected, onSelect, names, available, hiring, party }) {
   const L = (id) => levelOf(bar, id);
   const total = OBJECTS.reduce((n, o) => n + (o.room ? 0 : L(o.id)), 0); // la pièce Bar seulement
   const stools = Math.min(5, L("stools"));
   const seatsAtBar = range(stools).map((i) => 58 + i * 41);
   const seatsAtTable = L("tables") ? [[272, 402], [358, 402]].slice(0, L("tables") >= 2 ? 2 : 1) : [];
-  const guests = Math.min(seatsAtBar.length + seatsAtTable.length, 1 + Math.floor(total / 5));
+  const guests = party ? 99 : Math.min(seatsAtBar.length + seatsAtTable.length, 1 + Math.floor(total / 5)); // un événement : toutes les places sont prises
   const atTable = Math.min(seatsAtTable.length, Math.floor(guests / 3));
   const atBar = Math.min(seatsAtBar.length, guests - atTable);
   const barSeats = [1, 3, 0, 4, 2].filter((i) => i < stools).slice(0, atBar);
@@ -156,6 +156,18 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
         </g>
       )}
 
+      {/* un événement BibaCal en cours : guirlande et clients debout */}
+      {party && (
+        <g data-bar-party onClick={() => onSelect(null)}>
+          <path d="M0 8Q65 40 130 10T260 10T390 8" fill="none" stroke={DARK} strokeWidth="2" />
+          {range(13).map((i) => {
+            const x = 15 + i * 30;
+            const y = [15, 23, 25, 19, 11, 6, 2, 2, 6, 12, 17, 18, 13][i];
+            return <path key={i} d={`M${x - 8} ${y}h16l-8 15z`} fill={[GREEN, COLORS.pinkFluo, "#F2C94C", "#00A5D6"][i % 4]} />;
+          })}
+        </g>
+      )}
+
       {/* l'enseigne : le nom du bar */}
       {bar.name && (
         <g data-bar-sign onClick={() => onSelect(null)}>
@@ -221,6 +233,8 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
           {L("tables") >= 5 && <path d="M284 372h62l-5 12h-52z" fill={COLORS.pinkFluo} />}
         </g>
       )}
+
+      {party && [24, 68, 112, 156, 200, 234].map((x, i) => <Person key={x} x={x} y={424 - (i % 2) * 8} who={[4, 2, 0, 6, 3, 1][i]} s={1.25} />)}
 
       {/* zones du personnel : toucher quelqu'un pour voir son prénom ; en pointillé, la prochaine personne à engager */}
       {CREW.map((c, k) => {
