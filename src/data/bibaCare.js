@@ -1,6 +1,6 @@
 // ============================================================
-// BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : trois tables fermées (`care_settings`, `care_free_days`, `care_pauses`),
-// lues et écrites seulement par les fonctions ci-dessous (script `bibamus-sql-bibacare-1-base.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
+// BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : cinq tables fermées (`care_settings`, `care_free_days`, `care_smoke_days`, `care_pauses`, `care_breaks`),
+// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql` et `-3-suspendre.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
 // Une journée va de 6 h à 6 h, comme dans BibaSolo et Mon Historique : c'est le serveur qui donne le jour en cours (`today`).
 // Les jours sont des textes « AAAA-MM-JJ ».
 // ============================================================
@@ -22,7 +22,8 @@ async function call(name, args) {
   return { error: "failed" };
 }
 
-// { today, consent, reminderOn, reminderTime, freeDays: Set, alcoholDays: Set, pauses: [{ id, kind, start, end, closed }] }, ou null si la lecture échoue.
+// { today, consent, reminderOn, reminderTime, freeDays: Set, alcoholDays: Set, smokeDays: { jour: nombre de cigarettes, 0 = sans fumer },
+//   pauses: [{ id, kind, start, end, closed, per_day, pack_cents, pack_size, breaks: [{ from, to }] }] }, ou null si la lecture échoue.
 export async function loadMyCare() {
   const { data } = await call("get_my_care", { p_tz: deviceTz() });
   if (!data) return null;
@@ -33,13 +34,21 @@ export async function loadMyCare() {
     reminderTime: data.reminder_time || "22:00",
     freeDays: new Set(data.free_days || []),
     alcoholDays: new Set(data.alcohol_days || []),
+    smokeDays: data.smoke_days || {},
     pauses: data.pauses || [],
   };
 }
 
 export const setCareFreeDays = (days, free) => call("care_set_free_days", { p_days: days, p_free: free, p_tz: deviceTz() });
 export const startCarePause = (endDay) => call("care_start_pause", { p_kind: "alcohol", p_end_day: endDay, p_tz: deviceTz() });
+// `plan` : { perDay, packCents, packSize }.
+export const startTobaccoPause = (endDay, plan) => call("care_start_tobacco_pause", { p_end_day: endDay, p_per_day: plan.perDay, p_pack_cents: plan.packCents, p_pack_size: plan.packSize, p_tz: deviceTz() });
+// `smoked` : 0 = sans fumer ; null = la journée n'est plus renseignée.
+export const setCareSmokeDay = (day, smoked) => call("care_set_smoke_day", { p_day: day, p_smoked: smoked, p_tz: deviceTz() });
 export const closeCarePause = (id) => call("care_close_pause", { p_id: id, p_tz: deviceTz() });
+// Mettre une pause en suspens, puis la reprendre (la fin est repoussée d'autant de jours).
+export const suspendCarePause = (id) => call("care_suspend_pause", { p_id: id, p_tz: deviceTz() });
+export const resumeCarePause = (id) => call("care_resume_pause", { p_id: id, p_tz: deviceTz() });
 export const setCareReminder = (on, time) => call("set_care_reminder", { p_on: on === true, p_time: time, p_tz: deviceTz() });
 
 // L'accord, puis la reprise des jours cochés dans l'ancien bloc de Mes Statistiques (effacés de l'appareil une fois dans le compte ; un échec les y laisse).
@@ -101,19 +110,58 @@ export function careStreaks(care) {
   return { current, best };
 }
 
-// La pause affichée : celle qui n'est pas encore rangée. { id, start, end, total, dayNumber, finished, free, alcohol } ou null.
-export function openCarePause(care) {
-  const pause = care.pauses.find((p) => p.kind === "alcohol" && !p.closed);
-  if (!pause) return null;
-  const total = daysBetween(pause.start, pause.end) + 1;
-  const finished = care.today > pause.end;
-  const within = (d) => d >= pause.start && d <= pause.end;
-  return {
+// Une journée suspendue ne compte pas : ni dans les jours, ni dans les économies, ni pour le rappel. `to` vide = suspension en cours.
+export const isSuspendedDay = (pause, day) => (pause.breaks || []).some((b) => day >= b.from && (!b.to || day <= b.to));
+
+// La partie active de la pause qui contient ce jour ({ start, end }), pour la bande du calendrier ; null hors de la pause ou un jour suspendu.
+export function activePart(pause, day) {
+  if (day < pause.start || day > pause.end || isSuspendedDay(pause, day)) return null;
+  let { start, end } = pause;
+  (pause.breaks || []).forEach((b) => {
+    if (b.to && b.to < day && addDays(b.to, 1) > start) start = addDays(b.to, 1);
+    if (b.from > day && addDays(b.from, -1) < end) end = addDays(b.from, -1);
+  });
+  return { start, end };
+}
+
+// La pause affichée (`kind` : "alcohol" ou "tobacco") : celle qui n'est pas encore rangée, ou null.
+// `suspendedFrom` : le premier jour de la suspension en cours, ou null ; `end` est alors la fin si on reprenait aujourd'hui.
+// { id, start, end, total, dayNumber, finished, suspendedFrom, free, alcohol } et, pour la cigarette, { smoked, saved } (`free` : les jours sans fumer ; `saved` en euros).
+export function openCarePause(care, kind = "alcohol") {
+  const found = care.pauses.find((p) => p.kind === kind && !p.closed);
+  if (!found) return null;
+  const breaks = found.breaks || [];
+  const suspendedFrom = breaks.find((b) => !b.to)?.from || null;
+  const pause = { ...found, end: suspendedFrom && suspendedFrom < care.today ? addDays(found.end, daysBetween(suspendedFrom, care.today)) : found.end };
+  const pastBreaks = breaks.reduce((sum, b) => sum + (b.to ? daysBetween(b.from, b.to) + 1 : 0), 0);
+  const total = daysBetween(found.start, found.end) + 1 - pastBreaks;
+  const lastActive = suspendedFrom && suspendedFrom <= care.today ? addDays(suspendedFrom, -1) : care.today;
+  const within = (d) => d >= pause.start && d <= pause.end && !isSuspendedDay(pause, d);
+  const base = {
     ...pause,
     total,
-    finished,
-    dayNumber: Math.min(total, Math.max(1, daysBetween(pause.start, care.today) + 1)),
+    suspendedFrom,
+    finished: !suspendedFrom && care.today > pause.end,
+    dayNumber: Math.min(total, Math.max(1, daysBetween(pause.start, lastActive) + 1 - pastBreaks)),
+  };
+  if (kind === "tobacco") {
+    const counts = Object.keys(care.smokeDays).filter(within).map((d) => care.smokeDays[d]);
+    const plan = { perDay: pause.per_day, packCents: pause.pack_cents, packSize: pause.pack_size };
+    return {
+      ...base,
+      plan,
+      free: counts.filter((n) => n === 0).length,
+      smoked: counts.reduce((sum, n) => sum + n, 0),
+      // Seules les journées renseignées comptent : ce qui n'a pas été fumé par rapport à d'habitude, au prix du paquet. Jamais en dessous de zéro.
+      saved: Math.max(0, tobaccoValue(plan, counts.reduce((sum, n) => sum + (plan.perDay - n), 0))),
+    };
+  }
+  return {
+    ...base,
     free: [...care.freeDays].filter((d) => within(d) && isFreeDay(care, d)).length,
     alcohol: [...care.alcoholDays].filter(within).length,
   };
 }
+
+// Le prix de `cigarettes` cigarettes, en euros.
+export const tobaccoValue = (plan, cigarettes) => Math.round((cigarettes * plan.packCents) / plan.packSize) / 100;
