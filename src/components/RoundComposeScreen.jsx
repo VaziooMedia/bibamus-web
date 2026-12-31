@@ -3,6 +3,7 @@
 // le prototype Claude. L'ancienne fonction fetchRoom (basée sur
 // window.storage) est remplacée par loadSalon (Supabase).
 // ============================================================
+import { BibaName } from "./BibaName.jsx";
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { COLORS, MENU_CATEGORIES, VOLUME_DISPLAY_TYPES, SUBTYPE_LABELS } from "../constants.js";
 import { NavIcon, TokenPinkIcon } from "./icons.jsx";
@@ -11,7 +12,7 @@ import { CategoryPill } from "./PillTabs.jsx";
 import { BibaxSearchPicker } from "./Pickers.jsx";
 import { BibazardModal } from "./BibazardModal.jsx";
 import { BobBadge, DrinkBadges, getDrinkBadgeItems } from "./DrinkDisplay.jsx";
-import { capitalizeFirst, displayedAbv, drinkTypeLabel, isAlcoholicDrink, nextId, makeSearchMatcher, entityNames, flattenMenu, isMenuEntryWithoutFiche, findMenuEntryById, defaultVolumeText, defaultServingModeText, canBeShot, startsAsShot, volumeUnit, SERVING_MODE_OPTIONS, sanitizeDecimalText, sanitizeDigitsText, parsePositiveText, parsePriceText, parseTokensText, stepTokens, formatCount } from "../utils.js";
+import { capitalizeFirst, displayedAbv, drinkTypeLabel, isHiddenByZero, nextId, makeSearchMatcher, entityNames, flattenMenu, isMenuEntryWithoutFiche, findMenuEntryById, defaultVolumeText, defaultServingModeText, canBeShot, startsAsShot, volumeUnit, SERVING_MODE_OPTIONS, sanitizeDecimalText, sanitizeDigitsText, parsePositiveText, parsePriceText, parseTokensText, stepTokens, formatCount } from "../utils.js";
 import { SpiritKindToggle } from "./SpiritKindToggle.jsx";
 import { loadSalon } from "../data/salons.js";
 import { searchDrinks, loadDrinksByIds } from "../data/sharedDirectories.js";
@@ -475,7 +476,7 @@ export function RoundComposeScreen({ event, mainScrollRef, draftFriends, setDraf
     setTimeout(() => setFlash((current) => (current?.token === token ? null : current)), 450);
     if (jokerUnlockedFor === activeFriendId) {
       const drink = findMenuEntryById(event.menu, drinkId);
-      if (drink && isAlcoholicDrink(drink)) {
+      if (drink && isHiddenByZero(drink, activeFriendBob?.strict)) {
         onUseBibaBobJoker(activeFriend.code);
         setJokerUnlockedFor(null);
       }
@@ -535,7 +536,7 @@ export function RoundComposeScreen({ event, mainScrollRef, draftFriends, setDraf
   const flatMenu = flattenMenu(event.menu.filter((d) => !isMenuEntryWithoutFiche(d)));
   // Le filtre BibaBob (participant au défi zéro alcool) et ce bouton manuel visent le même
   // résultat — l'un ou l'autre suffit à déclencher le filtrage, sans s'exclure mutuellement.
-  const visibleMenu = activeFriendFiltered || zeroOnly ? flatMenu.filter((d) => !isAlcoholicDrink(d)) : flatMenu;
+  const visibleMenu = activeFriendFiltered || zeroOnly ? flatMenu.filter((d) => !isHiddenByZero(d, activeFriendFiltered && activeFriendBob.strict)) : flatMenu;
 
   const favoriteDrinks = Object.entries(orderCounts)
     .sort((a, b) => b[1] - a[1])
@@ -778,7 +779,7 @@ export function RoundComposeScreen({ event, mainScrollRef, draftFriends, setDraf
       {activeFriend && activeFriendBob && (
         <div style={{ background: COLORS.surfaceAlt, border: `2px solid ${COLORS.bobBlue}`, borderRadius: "10px", padding: "10px 14px", marginBottom: "14px" }}>
           <span style={{ fontSize: "12.5px", fontWeight: 700, color: COLORS.ink, display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <BobBadge /> BibaZERO actif — {activeFriendBob.tolerance === "zero" ? "tolérance zéro" : activeFriendBob.jokerUsed ? "joker déjà utilisé" : "avec 1 joker"}
+            <BobBadge /> <span><BibaName name="BibaZERO" /> actif : {activeFriendBob.tolerance === "zero" ? "tolérance zéro" : activeFriendBob.jokerUsed ? "joker déjà utilisé" : "avec 1 joker"}{activeFriendBob.strict && <><br />0,0 % strict</>}</span>
           </span>
           {activeFriendBob.tolerance === "joker" && !activeFriendBob.jokerUsed && (
             <button

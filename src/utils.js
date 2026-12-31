@@ -563,6 +563,10 @@ export const isAlcoholicDrink = (drink) => {
 export const ATP_CHARACTERISTIC_CODE = "perso_authentic_trappist_product_atp";
 export const isAtpDrink = (drink) => Array.isArray(drink?.characteristics) && drink.characteristics.includes(ATP_CHARACTERISTIC_CODE);
 
+// Ce que BibaZERO ne propose pas : l'alcool (plus de 0,5 %) et, en « 0,0 % strict », tout degré indiqué au-dessus de 0. Un produit sans degré
+// (soft, mocktail) reste proposé : décidé par Mehdi le 2026-12-31, le degré est toujours indiqué sur une bière.
+export const isHiddenByZero = (drink, strict = false) => isAlcoholicDrink(drink) || (strict && typeof drink?.abv === "number" && drink.abv > 0);
+
 // Paliers d'alcool montrés en pastille sur les produits (jamais sur les produits « naturellement » sans alcool) :
 //   0.0 exactement     → « 0.0% »
 //   de 0,1 à 0,5 inclus → « Alcohol free » (sans alcool au sens belge, mais pas 0.0)

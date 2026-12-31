@@ -1905,10 +1905,10 @@ export default function App() {
     recordPartialPayment(eventId, amount);
   };
 
-  const activateBibaBob = (eventId, code, name, tolerance, pin) => {
+  const activateBibaBob = (eventId, code, name, tolerance, pin, strict = false) => {
     updateEvent(eventId, (e) => ({
       ...e,
-      bibaBob: { ...(e.bibaBob || {}), [code]: { name, tolerance, pin, jokerUsed: false, activatedAt: Date.now() } },
+      bibaBob: { ...(e.bibaBob || {}), [code]: { name, tolerance, pin, jokerUsed: false, activatedAt: Date.now(), ...(strict && { strict: true }) } },
     }));
   };
 
@@ -2705,7 +2705,7 @@ export default function App() {
                 onPayTabAmount={(amount) => payTabAmount(activeEventId, amount, profile.name)}
                 onRecordPersonalDrink={recordPersonalDrink}
                 onRemovePersonalDrink={removePersonalDrinkRecord}
-                onActivateBibaBob={(code, name, tolerance, pin) => activateBibaBob(activeEventId, code, name, tolerance, pin)}
+                onActivateBibaBob={(code, name, tolerance, pin, strict) => activateBibaBob(activeEventId, code, name, tolerance, pin, strict)}
                 onDeactivateBibaBob={(code) => deactivateBibaBob(activeEventId, code)}
                 onGoToBibaMusic={() => setScreen("bibaMusic")}
                 onGoToBibaPlay={() => {
