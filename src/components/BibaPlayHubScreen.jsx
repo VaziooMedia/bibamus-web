@@ -14,9 +14,10 @@ import { DiceMiniDisc } from "./DiceRollScreen.jsx";
 import { NumberBallMini } from "./NumberDrawScreen.jsx";
 import { FortuneWheelDisc } from "./FortuneWheelScreen.jsx";
 import { CheckersDisc } from "./CheckersScreen.jsx";
+import { NoxDisc, NoxName } from "./BibaNoxScreen.jsx";
 import { usePlayGames, PLAY_GAME_NAMES } from "../data/playGames.js";
 
-export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers }) {
+export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox }) {
   // État de chaque jeu (Actif / Grisé / Masqué), leur ordre, leur nom et leur texte explicatif, réglés depuis la plateforme de gestion (Fonctionnalités → BibaPlay) pour tous les pays :
   // le dernier état connu de cet appareil s'affiche tout de suite, puis la lecture le met à jour ; si elle échoue, rien ne change (et sans rien d'enregistré, c'est l'état d'origine).
   const playGames = usePlayGames(0); // 0 : la liste relit la table à chacune de ses ouvertures
@@ -28,6 +29,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
     numbers: { name: PLAY_GAME_NAMES.numbers, subtitle: "Tire jusqu'à 9 numéros au hasard", icon: <NumberBallMini size={24} />, onClick: onSelectNumbers },
     fortune: { name: PLAY_GAME_NAMES.fortune, subtitle: "Choisis un thème, la roue décide", icon: <FortuneWheelDisc size={24} />, onClick: onSelectFortune },
     checkers: { name: PLAY_GAME_NAMES.checkers, subtitle: "Jeu de dames, à deux ou contre BibAI", icon: <CheckersDisc size={24} />, onClick: onSelectCheckers },
+    nox: { name: <NoxName />, subtitle: "Tiens ton bar, soirée après soirée", icon: <NoxDisc size={24} />, onClick: onSelectNox },
   };
   const games = playGames.order.filter((k) => playGames.status[k] !== "hidden").map((k) => ({ key: k, ...gameCards[k] }));
   return (
