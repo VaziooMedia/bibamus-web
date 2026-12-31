@@ -486,6 +486,8 @@ export default function App() {
 
   const [events, setEvents] = useState(() => loadLocal("bibamus-events", []).map(normalizeEvent));
   const [bibros, setBibros] = useState(() => loadLocal("bibamus-bibros", []));
+  // La partie de dames en ligne à ouvrir dès l'arrivée sur l'écran des dames (invitation acceptée depuis le centre de notifications), puis vidée.
+  const [checkersOpenGame, setCheckersOpenGame] = useState(null);
   const [bibroStatuses] = useState({});
 
   useEffect(() => {
@@ -4167,7 +4169,7 @@ export default function App() {
             {screen === "diceRoll" && <DiceRollScreen onBack={() => setScreen("games")} />}
             {screen === "numberDraw" && <NumberDrawScreen onBack={() => setScreen("games")} />}
             {screen === "fortuneWheel" && <FortuneWheelScreen onBack={() => setScreen("games")} />}
-            {screen === "checkers" && <CheckersScreen onBack={() => setScreen("games")} myName={profile.name} />}
+            {screen === "checkers" && <CheckersScreen onBack={() => setScreen("games")} myName={profile.name} openGame={checkersOpenGame} onOpenGameUsed={() => setCheckersOpenGame(null)} />}
             {screen === "bibaNox" && <BibaNoxScreen onBack={() => setScreen("games")} />}
             {screen === "barLife" && <BarLifeScreen onBack={() => setScreen("games")} firstName={profile.name} />}
             {screen === "predictHub" && (
@@ -4307,6 +4309,11 @@ export default function App() {
                 onBack={() => setScreen("home")}
                 onRespondSalonInvite={respondSalonInviteFn}
                 myGender={profile.gender}
+                myName={profile.name}
+                onOpenCheckersGame={(game) => {
+                  setCheckersOpenGame(game);
+                  setScreen("checkers");
+                }}
                 onOpenClub={(clubId) => {
                   setViewedClubId(clubId);
                   setClubDetailBack("notificationsFeed");
