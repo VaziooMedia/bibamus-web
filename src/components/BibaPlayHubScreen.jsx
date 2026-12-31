@@ -3,7 +3,7 @@
 // Predict (pronostics sportifs) est le premier jeu ; d'autres
 // arriveront plus tard, chacun avec sa propre fiche ici.
 // ============================================================
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { FeatureTitle } from "./FeatureTitle.jsx";
@@ -15,7 +15,7 @@ import { NumberBallMini } from "./NumberDrawScreen.jsx";
 import { FortuneWheelDisc } from "./FortuneWheelScreen.jsx";
 import { CheckersDisc } from "./CheckersScreen.jsx";
 import { NoxDisc, NoxName } from "./BibaNoxScreen.jsx";
-import { BarLifeDisc, BarLifeName, isBarLifeShown, setBarLifeShown } from "./BarLifeScreen.jsx";
+import { BarLifeDisc, BarLifeName } from "./BarLifeScreen.jsx";
 import { usePlayGames, PLAY_GAME_NAMES } from "../data/playGames.js";
 
 export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife }) {
@@ -31,42 +31,18 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
     fortune: { name: PLAY_GAME_NAMES.fortune, subtitle: "Choisis un thème, la roue décide", icon: <FortuneWheelDisc size={24} />, onClick: onSelectFortune },
     checkers: { name: PLAY_GAME_NAMES.checkers, subtitle: "Jeu de dames, à deux ou contre BibAI", icon: <CheckersDisc size={24} />, onClick: onSelectCheckers },
     nox: { name: <NoxName />, subtitle: "Tiens ton bar, soirée après soirée", icon: <NoxDisc size={24} />, onClick: onSelectNox },
+    barLife: { name: <BarLifeName />, subtitle: "Fais grandir ton bar, jour après jour", icon: <BarLifeDisc size={24} />, onClick: onSelectBarLife },
   };
-  // BarLife est un essai caché (Mehdi, 2026-12-31) : maintenir le doigt 2 secondes sur le titre « BibaPlay » l'affiche sur cet appareil ; le refaire le cache.
-  const [barLife, setBarLife] = useState(isBarLifeShown);
-  const holdTimer = useRef(null);
-  const holdStart = () => {
-    clearTimeout(holdTimer.current);
-    holdTimer.current = setTimeout(() => {
-      setBarLife((on) => {
-        setBarLifeShown(!on);
-        return !on;
-      });
-    }, 2000);
-  };
-  const holdEnd = () => clearTimeout(holdTimer.current);
-  useEffect(() => holdEnd, []);
   const games = playGames.order.filter((k) => playGames.status[k] !== "hidden").map((k) => ({ key: k, ...gameCards[k] }));
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <div data-play-title onPointerDown={holdStart} onPointerUp={holdEnd} onPointerLeave={holdEnd} onPointerCancel={holdEnd} onContextMenu={(e) => e.preventDefault()} style={{ WebkitUserSelect: "none", userSelect: "none", WebkitTouchCallout: "none" }}>
-        <FeatureTitle icon="play-pause" iconSize={26} motif="playPause">
-          Biba<span style={{ color: COLORS.amber }}>Play</span>
-        </FeatureTitle>
-      </div>
+      <FeatureTitle icon="play-pause" iconSize={26} motif="playPause">
+        Biba<span style={{ color: COLORS.amber }}>Play</span>
+      </FeatureTitle>
       <p style={{ fontSize: "13px", color: COLORS.inkSoft, margin: "0 0 22px" }}>Jeux et défis autour d'un verre, entre amis.</p>
 
       {/* Les jeux : leur état (Actif / Grisé « Soon » / Masqué), leur ordre, leur nom et leur texte explicatif viennent de la plateforme de gestion (Fonctionnalités → BibaPlay). */}
-      {barLife && (
-        <button data-game-card="barLife" onClick={onSelectBarLife} style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "16px", marginBottom: "12px", cursor: "pointer", textAlign: "left" }}>
-          <BarLifeDisc size={24} />
-          <div>
-            <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}><BarLifeName /></div>
-            <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>Fais grandir ton bar, jour après jour</div>
-          </div>
-        </button>
-      )}
       {games.map((g) => {
         const live = playGames.status[g.key] === "active";
         return (

@@ -4,7 +4,7 @@
 // ============================================================
 import React from "react";
 import { COLORS } from "../constants.js";
-import { levelOf, upgradesDone } from "../barLife.js";
+import { OBJECTS, levelOf, upgradesDone } from "../barLife.js";
 
 const GREEN = COLORS.amber;
 const DARK = "#0D1B2A";
@@ -21,7 +21,7 @@ const PEOPLE = [
   ["#E9B48C", "#5B6880", "#2BA35A"],
   ["#A86B45", "#17110E", "#F2C94C"],
 ];
-function Person({ x, y, who, s = 1 }) {
+export function Person({ x, y, who, s = 1 }) {
   const [skin, hair, cloth] = PEOPLE[who % PEOPLE.length];
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -38,19 +38,56 @@ const ZONES = {
   darts: [262, 48, 56, 60],
   coffee: [44, 176, 52, 54],
   tap: [176, 172, 50, 58],
-  counter: [98, 176, 76, 134],
+  counter: [38, 232, 202, 78],
   stools: [36, 312, 206, 58],
   jukebox: [322, 188, 58, 124],
   tables: [250, 314, 130, 106],
 };
 
-export function BarRoomScene({ bar, selected, onSelect, names, available }) {
+// Le personnel : place dans la pièce et allure. Les deux premiers derrière le comptoir, le troisième en salle avec son plateau.
+const CREW = [
+  { x: 111, y: 246, skin: "#E9B48C", hair: "#8A4B22", beard: true, zone: [90, 168, 42, 62] },
+  { x: 158, y: 246, skin: "#C98A5E", hair: "#20140E", long: true, zone: [137, 168, 42, 62] },
+  { x: 276, y: 300, skin: "#A86B45", hair: "#17110E", tray: true, zone: [244, 214, 60, 106] },
+];
+function Crew({ x, y, skin, hair, beard, long, tray }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      {long && <path d="M-14-61a14 14 0 0 1 28 0v17h-28z" fill={hair} />}
+      <circle cx="0" cy="-60" r="13" fill={skin} />
+      <path d="M-13-61a13 13 0 0 1 26 0z" fill={hair} />
+      {beard && <path d="M-9-54q9 8 18 0v5q-9 8-18 0z" fill={hair} />}
+      {tray && <path d="M-7 0v22M7 0v22" stroke={DARK} strokeWidth="8" />}
+      <rect x="-17" y="-46" width="34" height="46" rx="11" fill="#F2F2E8" />
+      <rect x="-10" y="-34" width="20" height="36" fill={DARK} />
+      {tray && (
+        <g>
+          <path d="M-14-34l-12-6" stroke="#F2F2E8" strokeWidth="7" strokeLinecap="round" />
+          <rect x="-42" y="-46" width="26" height="4" rx="2" fill="#C9D3E0" />
+          <path d="M-38-46v-11h7v11zM-27-46v-9h7v9z" fill="#F2C94C" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+// Une zone à toucher : en pointillé avec un « + » si l'emplacement est libre, cadre vert si elle est choisie.
+export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect }) {
+  return (
+    <g role="button" tabIndex={0} aria-label={label} aria-pressed={on} data-bar-zone={id} onClick={() => onSelect(id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(id); } }} style={{ cursor: "pointer", outline: "none" }}>
+      <rect x={x} y={y} width={w} height={h} rx="10" fill={free ? DARK : GREEN} fillOpacity={free ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : free ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={free && !on ? "6 5" : "none"} />
+      {free && <path d={`M${x + w / 2} ${y + h / 2 - 8}v16M${x + w / 2 - 8} ${y + h / 2}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
+    </g>
+  );
+}
+
+export function BarRoomScene({ bar, selected, onSelect, names, available, hiring, party }) {
   const L = (id) => levelOf(bar, id);
-  const total = upgradesDone(bar);
+  const total = OBJECTS.reduce((n, o) => n + (o.room ? 0 : L(o.id)), 0); // la pièce Bar seulement
   const stools = Math.min(5, L("stools"));
   const seatsAtBar = range(stools).map((i) => 58 + i * 41);
   const seatsAtTable = L("tables") ? [[272, 402], [358, 402]].slice(0, L("tables") >= 2 ? 2 : 1) : [];
-  const guests = Math.min(seatsAtBar.length + seatsAtTable.length, 1 + Math.floor(total / 5));
+  const guests = party ? 99 : Math.min(seatsAtBar.length + seatsAtTable.length, 1 + Math.floor(total / 5)); // un événement : toutes les places sont prises
   const atTable = Math.min(seatsAtTable.length, Math.floor(guests / 3));
   const atBar = Math.min(seatsAtBar.length, guests - atTable);
   const barSeats = [1, 3, 0, 4, 2].filter((i) => i < stools).slice(0, atBar);
@@ -119,14 +156,28 @@ export function BarRoomScene({ bar, selected, onSelect, names, available }) {
         </g>
       )}
 
-      {/* le barman, derrière le comptoir */}
-      <g>
-        <circle cx="136" cy="186" r="13" fill="#E9B48C" />
-        <path d="M123 185a13 13 0 0 1 26 0z" fill="#8A4B22" />
-        <path d="M127 192q9 8 18 0v5q-9 8-18 0z" fill="#8A4B22" />
-        <rect x="119" y="200" width="34" height="46" rx="11" fill="#F2F2E8" />
-        <rect x="126" y="212" width="20" height="30" fill={DARK} />
-      </g>
+      {/* un événement BibaCal en cours : guirlande et clients debout */}
+      {party && (
+        <g data-bar-party onClick={() => onSelect(null)}>
+          <path d="M0 8Q65 40 130 10T260 10T390 8" fill="none" stroke={DARK} strokeWidth="2" />
+          {range(13).map((i) => {
+            const x = 15 + i * 30;
+            const y = [15, 23, 25, 19, 11, 6, 2, 2, 6, 12, 17, 18, 13][i];
+            return <path key={i} d={`M${x - 8} ${y}h16l-8 15z`} fill={[GREEN, COLORS.pinkFluo, "#F2C94C", "#00A5D6"][i % 4]} />;
+          })}
+        </g>
+      )}
+
+      {/* l'enseigne : le nom du bar */}
+      {bar.name && (
+        <g data-bar-sign onClick={() => onSelect(null)}>
+          <rect x="240" y="122" width="140" height="34" rx="8" fill={DARK} stroke={GREEN} strokeWidth="2" />
+          <text x="310" y="144.500" textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontWeight="900" fontSize="16" fill={GREEN} {...(bar.name.length > 13 ? { textLength: 124, lengthAdjust: "spacingAndGlyphs" } : null)}>{bar.name}</text>
+        </g>
+      )}
+
+      {/* le personnel derrière le comptoir */}
+      {bar.staff.slice(0, 2).map((_, k) => <Crew key={k} {...CREW[k]} />)}
 
       {/* comptoir */}
       <rect x="38" y="230" width="202" height="10" rx="4" fill={top} />
@@ -158,6 +209,8 @@ export function BarRoomScene({ bar, selected, onSelect, names, available }) {
         </g>
       )}
 
+      {bar.staff.length > 2 && <Crew {...CREW[2]} />}
+
       {/* tabourets et clients */}
       {seatsAtBar.map((x) => (
         <g key={x}>
@@ -181,32 +234,21 @@ export function BarRoomScene({ bar, selected, onSelect, names, available }) {
         </g>
       )}
 
+      {party && [24, 68, 112, 156, 200, 234].map((x, i) => <Person key={x} x={x} y={424 - (i % 2) * 8} who={[4, 2, 0, 6, 3, 1][i]} s={1.25} />)}
+
+      {/* zones du personnel : toucher quelqu'un pour voir son prénom ; en pointillé, la prochaine personne à engager */}
+      {CREW.map((c, k) => {
+        const free = k === bar.staff.length;
+        if (k > bar.staff.length || (free && !hiring)) return null;
+        const id = `staff${k}`;
+        return <Zone key={id} id={id} box={c.zone} free={free} on={selected === id} label={names(id)} onSelect={onSelect} />;
+      })}
+
       {/* zones à toucher : emplacement libre en pointillé pour le prochain objet, cadre vert pour l'objet choisi */}
-      {Object.entries(ZONES).map(([id, [x, y, w, h]]) => {
+      {Object.entries(ZONES).map(([id, box]) => {
         const empty = L(id) === 0;
         if (empty && !available(id)) return null;
-        const on = selected === id;
-        return (
-          <g
-            key={id}
-            role="button"
-            tabIndex={0}
-            aria-label={names(id)}
-            aria-pressed={on}
-            data-bar-zone={id}
-            onClick={() => onSelect(id)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelect(id);
-              }
-            }}
-            style={{ cursor: "pointer", outline: "none" }}
-          >
-            <rect x={x} y={y} width={w} height={h} rx="10" fill={empty ? DARK : GREEN} fillOpacity={empty ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : empty ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={empty && !on ? "6 5" : "none"} />
-            {empty && <path d={`M${x + w / 2} ${y + h / 2 - 8}v16M${x + w / 2 - 8} ${y + h / 2}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
-          </g>
-        );
+        return <Zone key={id} id={id} box={box} free={empty} on={selected === id} label={names(id)} onSelect={onSelect} />;
       })}
     </svg>
   );
@@ -220,7 +262,7 @@ const Top = ({ x, y, who, turn }) => (
   </g>
 );
 
-export function BarPlanScene({ bar, onOpenBar }) {
+export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, gamesSelected }) {
   const L = (id) => levelOf(bar, id);
   const total = upgradesDone(bar);
   const guests = 1 + Math.floor(total / 5);
@@ -236,20 +278,40 @@ export function BarPlanScene({ bar, onOpenBar }) {
   return (
     <svg viewBox="0 0 390 460" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="Le plan, vu du haut">
       <rect width="390" height="460" fill="#12332C" />
-      {lots.map(([n, x, y, w, h]) => (
+      {lots.filter(([n]) => n !== "Jeux" || (!bar.games && !gamesReady)).map(([n, x, y, w, h]) => (
         <g key={n}>
           <rect x={x} y={y} width={w} height={h} rx="6" fill="#0E2824" stroke="#8FB3A6" strokeWidth="1.500" strokeDasharray="6 5" />
           <text x={x + w / 2} y={y + h / 2 + 4} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#C4D6CF">{n}</text>
         </g>
       ))}
+      {/* la Salle de jeux : en pointillé avec un « + » quand on peut l'ouvrir, dessinée une fois ouverte */}
+      {bar.games && (
+        <g>
+          <rect x="198" y="14" width="80" height="150" fill="#454B6B" stroke="#C9D3E0" strokeWidth="5" />
+          {L("kicker") > 0 && <g><rect x="206" y="104" width="32" height="20" rx="2" fill="#1E7A46" stroke="#D9A066" strokeWidth="3" /><path d="M213 101v26M222 101v26M231 101v26" stroke="#F2F2E8" strokeWidth="1.500" /></g>}
+          {L("pool") > 0 && <g><rect x="244" y="78" width="26" height="46" rx="2" fill="#1C5FA8" stroke="#A56A41" strokeWidth="4" /><circle cx="254" cy="92" r="2.500" fill="#F2C94C" /><circle cx="260" cy="106" r="2.500" fill="#F2F2E8" /></g>}
+          {L("pinball") > 0 && <rect x="250" y="22" width="18" height="34" rx="3" fill="#00A5D6" stroke="#6B4FA0" strokeWidth="3" />}
+          {L("arcade") > 0 && <rect x="208" y="22" width="20" height="24" rx="3" fill={COLORS.pinkFluo} />}
+          {L("kicker") > 0 && <Top x={222} y={92} who={1} />}
+          <rect x="206" y="136" width="44" height="20" rx="6" fill={COLORS.paper} />
+          <text x="228" y="150.500" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="700" fill="#F2F2E8">Jeux</text>
+          <rect x="198" y="14" width="80" height="150" fill="transparent" role="button" tabIndex={0} aria-label="Ouvrir la Salle de jeux" data-bar-plan-games onClick={onGames} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onGames()} style={{ cursor: "pointer", outline: "none" }} />
+        </g>
+      )}
+      {!bar.games && gamesReady && <Zone id="games" box={[198, 14, 80, 150]} free on={gamesSelected} label="Salle de jeux" onSelect={onGames} />}
+      {!bar.games && gamesReady && <text x="238" y="122" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#F2F2E8" pointerEvents="none">Jeux</text>}
       <g role="button" tabIndex={0} aria-label="Ouvrir le Bar" data-bar-plan onClick={onOpenBar} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onOpenBar()} style={{ cursor: "pointer", outline: "none" }}>
         <rect x="112" y="176" width="166" height="190" fill="#8A5A3B" />
         <path d={range(9).map((i) => `M112 ${195 + i * 19}h166`).join("")} stroke="#7A4E33" strokeWidth="1.500" />
         {L("shelf") > 0 && <rect x="122" y="181" width="106" height="9" fill="#4E3222" />}
         {range(Math.min(10, L("shelf") * 2)).map((i) => <circle key={i} cx={129 + i * 10} cy="185.500" r="3" fill={BOTTLES[(i * 3) % 8]} />)}
         <path d="M118 214h118v-34h14v48H118z" fill={L("counter") >= 5 ? "#F2C94C" : "#D9A066"} />
-        <ellipse cx="172" cy="203" rx="12" ry="6" fill="#F2F2E8" />
-        <circle cx="172" cy="203" r="6.500" fill="#8A4B22" />
+        {bar.staff.map((_, k) => (
+          <g key={k} transform={`translate(${[158, 196, 250][k]} ${[203, 203, 262][k]})`}>
+            <ellipse rx="12" ry="6" fill="#F2F2E8" />
+            <circle r="6.500" fill={CREW[k].hair} />
+          </g>
+        ))}
         {L("coffee") > 0 && <rect x="123" y="216" width="18" height="9" rx="2" fill="#C9D3E0" />}
         {L("tap") > 0 && <rect x="196" y="217" width="18" height="7" rx="2" fill={GREEN} />}
         {range(stools).map((i) => <circle key={i} cx={130 + i * 25} cy="239" r="6" fill="#F2C94C" />)}
