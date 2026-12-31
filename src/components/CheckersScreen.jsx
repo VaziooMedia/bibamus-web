@@ -226,7 +226,7 @@ function BibAIPlaying() {
 
 // Un petit bouton rond du bas (44 px, anneau discret, icône grise ; verte quand le geste est en cours) avec son titre dessous.
 // `mirror` : l'icône est retournée (la flèche ronde de « Annuler » tourne à l'envers de la flèche de rechargement).
-function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hidden, dataKey, size = 44, labelColor, labelSize = 11 }) {
+export function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hidden, dataKey, size = 44, labelColor, labelSize = 11 }) {
   return (
     <div style={{ flex: "1 1 0", minWidth: 0, maxWidth: `${Math.max(70, size + 2)}px`, display: "flex", flexDirection: "column", alignItems: "center", gap: "5px", visibility: hidden ? "hidden" : "visible" }}>
       <button
