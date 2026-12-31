@@ -12,7 +12,7 @@ import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
 import { KitchenScene, TerraceScene } from "./BarLifeFizzRooms.jsx";
 import { FizzToken } from "./WalletScreen.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
-import { currentUserId, loadServerBar, openServerRoom, saveServerBar } from "../data/barLifeSave.js";
+import { currentUserId, loadServerBar, openServerRoom, saveServerBar, startServerRush } from "../data/barLifeSave.js";
 import { BarMenu } from "./BarLifeMenu.jsx";
 import { loadMyBarMenu, menuPoints } from "../data/barLifeMenu.js";
 import { notify } from "./MessageToast.jsx";
@@ -20,7 +20,7 @@ import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { usePlayGames } from "../data/playGames.js";
 import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
-import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, collectEvent, crewReady, currentEvent, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, hasRoom, hire, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCrew, renameStaff, staffFactor, staffSales, upgradesDone, withMenu, withRooms } from "../barLife.js";
+import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, collectEvent, crewReady, currentEvent, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, hasRoom, hire, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCrew, renameStaff, rushExtra, rushOn, staffFactor, staffSales, upgradesDone, withMenu, withRooms, withRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -134,6 +134,14 @@ function RulesSheet({ onClose }) {
             <br />
             Tu gagnes des Fizz avec tes checks, tes notes et tes contributions à BibAtlas.
           </p>
+          <SectionTitle>Le coup de feu</SectionTitle>
+          <p style={text}>
+            Pour {RUSH.fizz} Fizz, tes ventes doublent pendant {RUSH.hours} heures.
+            <br />
+            Tu peux en lancer un par jour.
+            <br />
+            Le gain s'ajoute même si ta caisse est pleine.
+          </p>
           <SectionTitle>Le personnel</SectionTitle>
           <p style={text}>
             Tu commences avec un barman.
@@ -194,6 +202,7 @@ const SAVE_DELAY = 1200;
 function useBarSave() {
   const [bar, setBar] = useState(null); // null = en train de lire
   const [balance, setBalance] = useState(null); // mes Fizz ; null = serveur absent, les pièces à Fizz ne se proposent pas
+  const [rushUsed, setRushUsed] = useState(null); // le coup de feu du jour est-il déjà pris ; null = pas proposé (serveur absent, script pas lancé)
   const net = useRef({ on: false, rev: 0, sent: "", timer: null, busy: false });
   const latest = useRef(null);
   latest.current = bar;
@@ -216,10 +225,11 @@ function useBarSave() {
         net.current = { ...net.current, on: true, rev: srv.rev, sent: chosen === saved && saved ? JSON.stringify(withRooms(saved, srv.rooms)) : "" };
         setItem(REV_KEY, srv.rev);
         setBalance(srv.balance);
+        if (srv.rush) setRushUsed(srv.rush.used === true);
       }
       if (user) setItem(OWNER_KEY, user);
       const start = chosen || newBar(clock());
-      setBar(srv ? withRooms(start, srv.rooms) : start);
+      setBar(srv ? withRush(withRooms(start, srv.rooms), srv.rush ? srv.rush.until : null, clock()) : start);
     })();
     return () => {
       alive = false;
@@ -245,7 +255,7 @@ function useBarSave() {
     }
     const other = readBar(res.state, clock()); // un autre appareil a joué entre-temps : on reprend sa partie
     if (other) {
-      const next = withRooms(other, res.rooms);
+      const next = withRush(withRooms(other, res.rooms), latest.current.rush && latest.current.rush.to > other.from ? Math.max(latest.current.rush.to, other.rush ? other.rush.to : 0) : null, clock());
       n.sent = JSON.stringify(next);
       setBar(next);
     }
@@ -267,7 +277,7 @@ function useBarSave() {
       pushRef.current();
     };
   }, []);
-  return { bar, setBar, balance, setBalance };
+  return { bar, setBar, balance, setBalance, rushUsed, setRushUsed };
 }
 
 let comeBack = null; // en ouvrant une fiche depuis la carte : l'étagère à retrouver au retour
@@ -284,7 +294,7 @@ export function BarLifeScreen({ onBack, firstName, onOpenDrink, onDiscover }) {
   return <BarLifeGame {...store} onBack={onBack} firstName={firstName} onOpenDrink={onOpenDrink} onDiscover={onDiscover} />;
 }
 
-function BarLifeGame({ bar, setBar, balance, setBalance, onBack, firstName, onOpenDrink, onDiscover }) {
+function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, onBack, firstName, onOpenDrink, onDiscover }) {
   const gameName = usePlayGames().names.barLife; // le nom réglé dans la Gestion, s'il y en a un
   const [now, setNow] = useState(() => clock());
   const [view, setView] = useState(() => (comeBack ? "menu" : "bar"));
@@ -354,6 +364,25 @@ function BarLifeGame({ bar, setBar, balance, setBalance, onBack, firstName, onOp
     const next = collectEvent(bar, past);
     showGain(next.cash - bar.cash, clock());
     setBar(next);
+  };
+
+  // Le coup de feu.
+  const rushing = rushOn(bar, now);
+  const [starting, setStarting] = useState(false);
+  const doRush = async () => {
+    if (starting || !(await askConfirm({ title: "Lancer un coup de feu ?", message: `Tes ventes doublent pendant ${RUSH.hours} heures.\n${RUSH.fizz} Fizz seront retirés de ton portefeuille.`, confirmLabel: "Lancer" }))) return;
+    setStarting(true);
+    const res = await startServerRush();
+    setStarting(false);
+    if (!res) return notify("Le coup de feu n'a pas pu partir.\nRéessaie dans un instant.");
+    setBalance(res.balance);
+    setRushUsed(res.rush.used === true);
+    if (res.ok) setBar((b) => withRush(b, res.rush.until, clock()));
+    setNow(clock());
+  };
+  const rushLeft = () => {
+    const min = Math.max(1, Math.ceil((bar.rush.to - now) / 60000));
+    return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
   };
 
   const pending = pendingAt(bar, now);
@@ -453,7 +482,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, onBack, firstName, onOp
         </div>
         <div style={{ position: "relative", textAlign: "right", flexShrink: 0 }}>
           <div data-bar-cash={Math.floor(bar.cash)} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1.1, color: YELLOW }}>{fmt(bar.cash)}</div>
-          <div style={small}>{fmt(ratePerHour(bar))} par heure</div>
+          <div data-bar-rate style={rushing ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{fmt(ratePerHour(bar) + (rushing ? rushExtra(bar) : 0))} par heure</div>
           {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}>+ {fmt(gain.n)}</div>}
         </div>
       </div>
@@ -472,7 +501,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, onBack, firstName, onOp
         ) : view === "games" ? (
           <GamesRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
         ) : (
-          <BarRoomScene bar={bar} party={!!party} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
+          <BarRoomScene bar={bar} party={party ? "event" : rushing ? "rush" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}
       </div>
 
@@ -572,6 +601,24 @@ function BarLifeGame({ bar, setBar, balance, setBalance, onBack, firstName, onOp
               {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : isMaxed(bar) ? "Ouvre une nouvelle pièce depuis le Plan" : view === "bar" || view === "terrace" || view === "kitchen" ? "Touche un objet pour l'améliorer" : view === "games" ? "Touche un jeu pour l'améliorer" : bar.games || bar.rooms.length > 0 ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
             </div>}
             <PrimaryButton onClick={doCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-bar-pending={pending}>{pending < 1 ? "La caisse se remplit" : `Encaisser ${fmt(pending)}`}</span></PrimaryButton>
+            {rushing ? (
+              <div data-bar-rush="on" style={{ marginTop: "14px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13.5px", fontWeight: 700 }}>
+                  <span>Coup de feu, ventes × 2</span>
+                  <span style={{ color: COLORS.pinkFluo }}>{rushLeft()}</span>
+                </div>
+                <div style={{ height: "6px", borderRadius: "3px", background: COLORS.paperAlt, marginTop: "7px", overflow: "hidden" }}>
+                  <div style={{ width: `${Math.min(100, (100 * (bar.rush.to - now)) / (RUSH.hours * 3600000))}%`, height: "100%", background: COLORS.pinkFluo, borderRadius: "3px" }} />
+                </div>
+              </div>
+            ) : rushUsed ? (
+              <div data-bar-rush="used" style={{ ...small, textAlign: "center", marginTop: "12px" }}>Prochain coup de feu demain</div>
+            ) : rushUsed === false && balance !== null && (
+              <button type="button" data-bar-rush="ready" disabled={balance < RUSH.fizz || starting} onClick={doRush} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", boxSizing: "border-box", marginTop: "10px", padding: "11px 16px", borderRadius: "10px", border: `2px solid ${balance < RUSH.fizz ? COLORS.paperAlt : COLORS.pinkFluo}`, background: "transparent", color: balance < RUSH.fizz ? COLORS.inkSoft : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: balance < RUSH.fizz ? "default" : "pointer" }}>
+                <span>Coup de feu, × 2 pendant {RUSH.hours} h</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "17px", color: balance < RUSH.fizz ? COLORS.inkSoft : COLORS.amber }}><FizzToken size={17} />{RUSH.fizz}</span>
+              </button>
+            )}
           </>
         )}
       </div>

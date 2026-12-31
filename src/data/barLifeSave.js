@@ -22,9 +22,11 @@ async function call(name, args) {
     return null;
   }
 }
-// { state (ou null), rev, rooms: ["terrace", "kitchen"], balance, now }
+// { state (ou null), rev, rooms: ["terrace", "kitchen"], rush: { until (ms ou null), used }, balance, now }
 export const loadServerBar = () => call("get_my_bar");
 // { ok: true, rev } ou { ok: false, state, rev, rooms } si un autre appareil a enregistré entre-temps.
 export const saveServerBar = (state, rev) => call("save_my_bar", { p_state: state, p_rev: rev });
 // { ok, rooms, balance } ; ok faux = pas assez de Fizz.
+// Le coup de feu (script bibamus-sql-barlife-4-coup-de-feu.sql) : { ok, rush, balance }.
+export const startServerRush = () => call("start_bar_rush");
 export const openServerRoom = (room) => call("open_bar_room", { p_room: room });

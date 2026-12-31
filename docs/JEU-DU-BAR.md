@@ -116,6 +116,13 @@ Une collection terminée : 25 Fizz, une seule fois.
 - **Limite connue** : la caisse et les niveaux envoyés par le téléphone ne sont pas recalculés par le serveur. Sans classement ni duel, sans importance ; à revoir avant les associés.
 - **Durée mesurée** (Terrasse au 3e jour, Cuisine au 14e) : environ 15 jours à 2 visites par jour, 18 à 1 visite.
 
+### Coup de feu (demande de Mehdi du 2026-12-31, 23:40)
+
+- **5 Fizz : ventes doublées pendant 4 heures, une fois par jour** (de 6 h à 6 h, et jamais deux à la fois). Bouton sous « Encaisser », avec une confirmation.
+- Le gain en plus s'ajoute à la caisse **même si elle est pleine**. Les salaires ne sont pas doublés, la carte des boissons l'est.
+- Script `bibamus-sql-barlife-4-coup-de-feu.sql` (tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Claude le 2026-12-31 à 23:54 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 2 / false / true / true, conforme) : `start_bar_rush()` (comptes connectés), `bar_rush` (interne), `get_my_bar` rend aussi `rush` `{ until, used }`, une ligne de `get_my_wallet` pour nommer l'achat. L'achat est dans `fizz_ledger` (`barLife:rush:<jour>`), sans nouvelle table.
+- App : `bar.rush` = `{ to, at }` (`at` = jusqu'où le gain est déjà compté, pour ne jamais payer deux fois). Sans le script, le bouton n'apparaît pas.
+
 ### Événements BibaCal (idée de Mehdi, 17:55 ; chiffres acceptés à 17:58)
 
 - Pendant un événement auquel le joueur participe, le bar est plein : ventes **× 2 pour un événement privé, × 3 pour un public**.
