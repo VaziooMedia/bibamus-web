@@ -643,11 +643,11 @@ export function EventDashboardScreen({ event, venue, onNewRound, onServeHomeDrin
             }}
           >
             {zeroFromCare || (!myBibaBob && careZeroState === "off") ? (
-              <CareZeroMenu on={zeroFromCare} where="BibaRoom" until="jusqu'à la fin" onOff={() => careZero.roomOff(event)} onOn={() => careZero.roomOn(event)} onDone={() => setBibaZeroMenuOpen(false)} />
+              <CareZeroMenu on={zeroFromCare} strict={careZero.strict} where="BibaRoom" until="jusqu'à la fin" onOff={() => careZero.roomOff(event)} onOn={() => careZero.roomOn(event)} onDone={() => setBibaZeroMenuOpen(false)} />
             ) : myBibaBob ? (
               <>
                 <p style={{ fontSize: "12px", color: COLORS.inkSoft, margin: 0 }}>
-                  <strong style={{ color: COLORS.ink }}>Actif</strong> — {myBibaBob.tolerance === "zero" ? "tolérance zéro" : myBibaBob.jokerUsed ? "joker déjà utilisé" : "avec 1 joker"}
+                  <strong style={{ color: COLORS.ink }}>Actif</strong> — {myBibaBob.tolerance === "zero" ? "tolérance zéro" : myBibaBob.jokerUsed ? "joker déjà utilisé" : "avec 1 joker"}{myBibaBob.strict && <><br />0,0 % strict</>}
                 </p>
                 {othersBibaBob.length > 0 && (
                   <p style={{ fontSize: "11px", color: COLORS.inkSoft, marginTop: "6px", marginBottom: 0 }}>
@@ -1579,8 +1579,8 @@ export function EventDashboardScreen({ event, venue, onNewRound, onServeHomeDrin
           friendName={bibaBobModal.name}
           storedPin={myBibaBob ? myBibaBob.pin : null}
           mode={bibaBobModal.mode}
-          onActivate={(tolerance, pin) => {
-            onActivateBibaBob(bibaBobModal.code, bibaBobModal.name, tolerance, pin);
+          onActivate={(tolerance, pin, strict) => {
+            onActivateBibaBob(bibaBobModal.code, bibaBobModal.name, tolerance, pin, strict);
             setBibaBobModal(null);
           }}
           onDeactivate={() => {
@@ -1924,6 +1924,7 @@ export function EventDashboardScreen({ event, venue, onNewRound, onServeHomeDrin
           myBibroCode={myBibroCode}
           myPaused={amIPaused}
           zeroMode={!!myBibaBob}
+          zeroStrict={!!myBibaBob?.strict}
           onServe={onServeHomeDrink}
           onRemove={onRemoveHomeDrink}
           onClose={() => setHomeServeOpen(false)}
