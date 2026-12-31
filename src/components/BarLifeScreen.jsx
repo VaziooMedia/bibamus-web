@@ -10,7 +10,7 @@ import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx
 import { PillTabs } from "./PillTabs.jsx";
 import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
 import { NavIcon } from "./icons.jsx";
-import { CAP_HOURS, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, STAFF, barLevel, buy, canBuy, capHours, cleanName, collect, hire, isAvailable, isComplete, isFull, levelOf, newBar, nextHire, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameStaff } from "../barLife.js";
+import { CAP_HOURS, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, hire, isAvailable, isComplete, isFull, levelOf, newBar, nextHire, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameStaff, staffFactor, staffSales } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -109,7 +109,13 @@ function RulesSheet({ onClose }) {
             <br />
             Tu peux engager une barmaid au niveau {STAFF[1].level}, puis un serveur au niveau {STAFF[2].level}.
             <br />
-            Chaque personne engagée fait tourner la caisse {HOURS_PER_STAFF} heures de plus, jusqu'à {maxHours} heures.
+            Chaque personne engagée fait vendre {STAFF_BONUS * 100} % de plus et fait tourner la caisse {HOURS_PER_STAFF} heures de plus, jusqu'à {maxHours} heures.
+            <br />
+            Tout le monde a un salaire par heure, déjà retiré du montant affiché en haut.
+            <br />
+            Quelqu'un que tu engages rapporte toujours plus qu'il ne coûte.
+            <br />
+            Quand la caisse est pleine, les salaires s'arrêtent aussi.
             <br />
             Touche quelqu'un pour lui donner un prénom.
           </p>
@@ -186,6 +192,7 @@ export function BarLifeScreen({ onBack, firstName }) {
 
   const obj = selected && OBJECT[selected];
   const lvl = obj ? levelOf(bar, obj.id) : 0;
+  const sales = (n) => fmt(Math.round(obj.base * n * staffFactor(bar))); // ce que l'objet rapporte avec l'équipe actuelle
   const price = obj ? priceOf(bar, obj.id) : null;
   const ok = obj ? canBuy(bar, obj.id) : false;
   const small = { fontSize: "13px", color: COLORS.inkSoft };
@@ -227,12 +234,21 @@ export function BarLifeScreen({ onBack, firstName }) {
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
         {person !== null ? (
           <>
-            <div style={{ marginBottom: "12px" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
+             <div>
               <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "2px" }}>
                 <span data-bar-person>{staffLabel(person)}</span>
                 {person < bar.staff.length && pencil("Changer le prénom", () => setNaming(person))}
               </div>
-              <div style={{ ...small, marginTop: "2px" }}>{person < bar.staff.length ? `${bar.staff[person] ? `${STAFF[person].role}, la` : "La"} caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`}</div>
+              <div style={{ ...small, marginTop: "2px" }}>{person === 0 ? `Tient le bar, coûte ${STAFF[0].wage} par heure` : `Rapporte ${fmt(staffSales(bar, person))} par heure, coûte ${STAFF[person].wage}`}</div>
+              {person > 0 && <div style={{ ...small, marginTop: "2px" }}>{person < bar.staff.length ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`}</div>}
+             </div>
+             {person > 0 && (
+               <div style={{ textAlign: "right", flexShrink: 0 }}>
+                 <div data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: COLORS.amber }}>+ {fmt(staffSales(bar, person) - STAFF[person].wage)}</div>
+                 <div style={small}>par heure</div>
+               </div>
+             )}
             </div>
             {person >= bar.staff.length && upcoming && (
               <button type="button" data-bar-hire={upcoming.price} disabled={bar.cash < upcoming.price} onClick={doHire} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: bar.cash >= upcoming.price ? YELLOW : COLORS.paperAlt, color: bar.cash >= upcoming.price ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: bar.cash >= upcoming.price ? "pointer" : "default" }}>
@@ -245,7 +261,7 @@ export function BarLifeScreen({ onBack, firstName }) {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: "16px" }}>{obj.name}</div>
-                <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${obj.base} par heure` : price === null ? `Rapporte ${obj.base * lvl} par heure` : `Rapporte ${obj.base * lvl} par heure, puis ${obj.base * (lvl + 1)}`}</div>
+                <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${sales(1)} par heure` : price === null ? `Rapporte ${sales(lvl)} par heure` : `Rapporte ${sales(lvl)} par heure, puis ${sales(lvl + 1)}`}</div>
               </div>
               <div role="img" aria-label={`Niveau ${lvl} sur ${MAX_LEVEL}`} style={{ display: "flex", gap: "5px", flexShrink: 0 }}>
                 {Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} style={{ width: "10px", height: "10px", borderRadius: "50%", background: i < lvl ? COLORS.amber : COLORS.paperAlt }} />)}

@@ -4,6 +4,9 @@
 //
 // L'essai ne contient que la pièce « Bar » : 8 objets, 5 niveaux chacun. Pas de Fizz, pas de serveur : tout reste sur l'appareil.
 // Un objet rapporte (base × niveau) par heure. La caisse se remplit pendant 8 heures au plus après le dernier encaissement, et 2 heures de plus par personne engagée.
+// Le personnel a un salaire par heure (demande de Mehdi, 2026-12-31, 17:50). Chaque personne engagée fait vendre 20 % de plus.
+// Les niveaux d'embauche garantissent que ces ventes dépassent toujours le salaire : on ne peut pas engager à perte.
+// Les salaires ne courent que tant que la caisse tourne : une absence ne fait jamais perdre d'argent.
 // Chaque bar a son nom et son personnel (prénoms choisis par le joueur) : plus tard, un joueur aura plusieurs bars.
 // `now` (millisecondes) est toujours donné par l'appelant : le calcul ne lit jamais l'horloge lui-même.
 // ============================================================
@@ -11,6 +14,7 @@
 export const MAX_LEVEL = 5;
 export const CAP_HOURS = 8;
 export const HOURS_PER_STAFF = 2;
+export const STAFF_BONUS = 0.2;
 export const NAME_MAX = 18;
 const HOUR = 3600 * 1000;
 
@@ -25,11 +29,11 @@ export const OBJECTS = [
   { id: "darts", name: "Fléchettes", base: 180, hours: 27 },
   { id: "jukebox", name: "Juke-box", base: 240, hours: 40 },
 ];
-// Le personnel, dans l'ordre d'embauche. Le premier est là dès l'ouverture. `level` : le niveau du bar qu'il faut atteindre.
+// Le personnel, dans l'ordre d'embauche. Le premier est là dès l'ouverture. `level` : le niveau du bar qu'il faut atteindre ; `wage` : son salaire par heure.
 export const STAFF = [
-  { role: "Barman", level: 1, price: 0 },
-  { role: "Barmaid", level: 4, price: 2000 },
-  { role: "Serveur", level: 8, price: 15000 },
+  { role: "Barman", level: 1, price: 0, wage: 10 },
+  { role: "Barmaid", level: 4, price: 2000, wage: 30 },
+  { role: "Serveur", level: 8, price: 15000, wage: 120 },
 ];
 export const cleanName = (text) => String(text || "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
 export const OBJECT = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
@@ -39,7 +43,13 @@ export function newBar(now) {
 }
 
 export const levelOf = (bar, id) => bar.levels[id] || 0;
-export const ratePerHour = (bar) => OBJECTS.reduce((sum, o) => sum + o.base * levelOf(bar, o.id), 0);
+// Ventes des objets par heure, sans le personnel ; puis avec lui ; puis salaires retirés (ce qui entre vraiment en caisse).
+export const objectSales = (bar) => OBJECTS.reduce((sum, o) => sum + o.base * levelOf(bar, o.id), 0);
+export const staffFactor = (bar) => 1 + STAFF_BONUS * (bar.staff.length - 1);
+export const wagesPerHour = (bar) => bar.staff.reduce((sum, _, i) => sum + STAFF[i].wage, 0);
+export const ratePerHour = (bar) => Math.round(objectSales(bar) * staffFactor(bar)) - wagesPerHour(bar);
+// Ce que rapporte et coûte une personne par heure (le premier barman ne fait que tenir le bar : aucune vente en plus).
+export const staffSales = (bar, i) => (i === 0 ? 0 : Math.round(objectSales(bar) * STAFF_BONUS));
 export const upgradesDone = (bar) => OBJECTS.reduce((sum, o) => sum + levelOf(bar, o.id), 0);
 export const barLevel = (bar) => 1 + Math.floor((upgradesDone(bar) - 1) / 3);
 export const isComplete = (bar) => OBJECTS.every((o) => levelOf(bar, o.id) >= MAX_LEVEL);
