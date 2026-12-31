@@ -4,6 +4,7 @@
 //
 // L'essai contient la pièce « Bar » (8 objets) et la « Salle de jeux » (4 jeux payants, à ouvrir), 5 niveaux chacun. Pas de Fizz, pas de serveur : tout reste sur l'appareil.
 // Un objet rapporte (base × niveau) par heure. La caisse se remplit pendant 8 heures au plus après le dernier encaissement, et 2 heures de plus par personne engagée.
+// La Terrasse et la Cuisine (2026-12-31) s'ouvrent avec des Fizz : `bar.rooms` vient du serveur (data/barLifeSave.js), jamais de la partie elle-même.
 // Les jeux de bar (idée de Mehdi, 2026-12-31, 17:58) : un investissement ; ils rapportent parce qu'on paie pour jouer (leur base), et ils amènent du monde
 // (chaque jeu installé, fléchettes comprises, ajoute CROWD_BONUS aux ventes des objets de la pièce Bar).
 // Le personnel a un salaire par heure (demande de Mehdi, 2026-12-31, 17:50). Chaque personne engagée fait vendre 20 % de plus.
@@ -36,6 +37,14 @@ export const OBJECTS = [
   { id: "pinball", name: "Flipper", base: 210, hours: 30, room: "games", game: true },
   { id: "pool", name: "Billard", base: 280, hours: 42, room: "games", game: true },
   { id: "arcade", name: "Borne d'arcade", base: 360, hours: 56, room: "games", game: true },
+  { id: "decktables", name: "Tables de jardin", base: 110, hours: 15, room: "terrace" },
+  { id: "parasols", name: "Parasols", base: 150, hours: 22, room: "terrace" },
+  { id: "lights", name: "Guirlande lumineuse", base: 200, hours: 31, room: "terrace" },
+  { id: "brazier", name: "Brasero", base: 270, hours: 43, room: "terrace" },
+  { id: "stove", name: "Fourneau", base: 180, hours: 25, room: "kitchen" },
+  { id: "fryer", name: "Friteuse", base: 240, hours: 35, room: "kitchen" },
+  { id: "oven", name: "Four à pizza", base: 320, hours: 47, room: "kitchen" },
+  { id: "fridge", name: "Frigo", base: 400, hours: 62, room: "kitchen" },
 ];
 // Le personnel, dans l'ordre d'embauche. Le premier est là dès l'ouverture. `level` : le niveau du bar qu'il faut atteindre ; `wage` : son salaire par heure.
 export const STAFF = [
@@ -43,31 +52,43 @@ export const STAFF = [
   { role: "Barmaid", level: 4, price: 2000, wage: 30 },
   { role: "Serveur", level: 8, price: 15000, wage: 120 },
 ];
+// Le personnel d'une pièce (une personne par pièce, à engager une fois la pièce ouverte). Rangé dans `bar.crew` : { terrace: "prénom", kitchen: "prénom" }.
+export const ROOM_STAFF = {
+  terrace: { role: "Serveuse", level: 9, price: 20000, wage: 150 },
+  kitchen: { role: "Cuisinier", level: 10, price: 30000, wage: 200 },
+};
+export const FIZZ_ROOMS = { terrace: { name: "Terrasse", fizz: 25 }, kitchen: { name: "Cuisine", fizz: 60 } };
+export const hasRoom = (bar, room) => bar.rooms.includes(room);
+export const withRooms = (bar, rooms) => ({ ...bar, rooms: (Array.isArray(rooms) ? rooms : []).filter((r) => FIZZ_ROOMS[r]) });
 export const cleanName = (text) => String(text || "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
 export const OBJECT = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
 
 export function newBar(now) {
-  return { v: 1, name: "", staff: [""], games: false, days: [], cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now };
+  return { v: 1, name: "", staff: [""], crew: {}, rooms: [], games: false, days: [], cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now };
 }
 
 export const levelOf = (bar, id) => bar.levels[id] || 0;
 // Le monde amené par les jeux installés : il fait vendre plus dans la pièce Bar (pas aux jeux eux-mêmes).
 export const crowdFactor = (bar) => 1 + CROWD_BONUS * OBJECTS.filter((o) => o.game && levelOf(bar, o.id) > 0).length;
-export const objectFactor = (bar, id) => (OBJECT[id].game ? 1 : crowdFactor(bar));
+export const objectFactor = (bar, id) => (OBJECT[id].room || OBJECT[id].game ? 1 : crowdFactor(bar));
 // Ventes des objets par heure, sans le personnel ; puis avec lui ; puis salaires retirés (ce qui entre vraiment en caisse).
 export const objectSales = (bar) => OBJECTS.reduce((sum, o) => sum + o.base * levelOf(bar, o.id) * objectFactor(bar, o.id), 0);
-export const staffFactor = (bar) => 1 + STAFF_BONUS * (bar.staff.length - 1);
-export const wagesPerHour = (bar) => bar.staff.reduce((sum, _, i) => sum + STAFF[i].wage, 0);
+export const hiredCount = (bar) => bar.staff.length - 1 + Object.keys(bar.crew).length; // les personnes engagées, sans le premier barman
+export const staffFactor = (bar) => 1 + STAFF_BONUS * hiredCount(bar);
+export const wagesPerHour = (bar) => bar.staff.reduce((sum, _, i) => sum + STAFF[i].wage, 0) + Object.keys(bar.crew).reduce((sum, r) => sum + ROOM_STAFF[r].wage, 0);
 export const ratePerHour = (bar) => Math.round(objectSales(bar) * staffFactor(bar)) - wagesPerHour(bar);
 // Ce que rapporte et coûte une personne par heure (le premier barman ne fait que tenir le bar : aucune vente en plus).
 export const staffSales = (bar, i) => (i === 0 ? 0 : Math.round(objectSales(bar) * STAFF_BONUS));
 export const upgradesDone = (bar) => OBJECTS.reduce((sum, o) => sum + levelOf(bar, o.id), 0);
 export const barLevel = (bar) => 1 + Math.floor((upgradesDone(bar) - 1) / 3);
+// Tout est au maximum dans les pièces ouvertes (il reste peut-être une pièce à ouvrir).
+export const isMaxed = (bar) => OBJECTS.every((o) => levelOf(bar, o.id) >= MAX_LEVEL || (o.room === "games" ? !bar.games : o.room && !bar.rooms.includes(o.room)));
 export const isComplete = (bar) => OBJECTS.every((o) => levelOf(bar, o.id) >= MAX_LEVEL);
 export const priceOf = (bar, id) => (levelOf(bar, id) >= MAX_LEVEL ? null : OBJECT[id].base * (levelOf(bar, id) + 1) * OBJECT[id].hours);
 // Un objet s'installe quand le précédent de sa pièce est là ; ceux de la Salle de jeux, quand elle est ouverte.
 export const isAvailable = (bar, id) => {
-  if (OBJECT[id].room === "games" && !bar.games) return false;
+  const room = OBJECT[id].room;
+  if (room && !(room === "games" ? bar.games : hasRoom(bar, room))) return false;
   const mates = OBJECTS.filter((o) => o.room === OBJECT[id].room);
   const i = mates.findIndex((o) => o.id === id);
   return i === 0 || levelOf(bar, mates[i - 1].id) > 0;
@@ -79,7 +100,7 @@ export function openGames(bar) {
 export const canBuy = (bar, id) => isAvailable(bar, id) && priceOf(bar, id) !== null && bar.cash >= priceOf(bar, id);
 
 // Ajoute à la caisse ce qui a été gagné depuis le dernier calcul. Une horloge reculée ne retire rien.
-export const capHours = (bar) => CAP_HOURS + HOURS_PER_STAFF * (bar.staff.length - 1);
+export const capHours = (bar) => CAP_HOURS + HOURS_PER_STAFF * hiredCount(bar);
 function settle(bar, now) {
   const end = Math.min(now, bar.from + capHours(bar) * HOUR);
   const gained = Math.max(0, end - bar.last);
@@ -111,6 +132,13 @@ export function hire(bar, now) {
   const s = settle(bar, now); // les heures déjà perdues (caisse pleine) ne reviennent pas
   return { ...s, cash: s.cash - h.price, staff: [...s.staff, ""], last: Math.max(s.last, now) };
 }
+export const crewReady = (bar, room) => hasRoom(bar, room) && bar.crew[room] === undefined && barLevel(bar) >= ROOM_STAFF[room].level;
+export function hireCrew(bar, room, now) {
+  if (!crewReady(bar, room) || bar.cash < ROOM_STAFF[room].price) return bar;
+  const s = settle(bar, now);
+  return { ...s, cash: s.cash - ROOM_STAFF[room].price, crew: { ...s.crew, [room]: "" }, last: Math.max(s.last, now) };
+}
+export const renameCrew = (bar, room, name) => ({ ...bar, crew: { ...bar.crew, [room]: cleanName(name) } });
 export const renameBar = (bar, name) => ({ ...bar, name: cleanName(name) });
 export const renameStaff = (bar, i, name) => ({ ...bar, staff: bar.staff.map((n, k) => (k === i ? cleanName(name) : n)) });
 
@@ -148,5 +176,9 @@ export function readBar(raw, now) {
   const from = Math.min(raw.from, now);
   // Parties d'avant les noms (essai du 2026-12-31) : pas de nom, un barman.
   const staff = Array.isArray(raw.staff) && raw.staff.length ? raw.staff.slice(0, STAFF.length).map(cleanName) : [""];
-  return { v: 1, name: cleanName(raw.name), staff, games: raw.games === true, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now) };
+  const crew = {};
+  Object.keys(ROOM_STAFF).forEach((r) => {
+    if (raw.crew && typeof raw.crew[r] === "string") crew[r] = cleanName(raw.crew[r]);
+  });
+  return { v: 1, name: cleanName(raw.name), staff, crew, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now) };
 }

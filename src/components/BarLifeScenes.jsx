@@ -4,7 +4,7 @@
 // ============================================================
 import React from "react";
 import { COLORS } from "../constants.js";
-import { OBJECTS, levelOf, upgradesDone } from "../barLife.js";
+import { FIZZ_ROOMS, OBJECTS, hasRoom, levelOf, upgradesDone } from "../barLife.js";
 
 const GREEN = COLORS.amber;
 const DARK = "#0D1B2A";
@@ -50,7 +50,7 @@ const CREW = [
   { x: 158, y: 246, skin: "#C98A5E", hair: "#20140E", long: true, zone: [137, 168, 42, 62] },
   { x: 276, y: 300, skin: "#A86B45", hair: "#17110E", tray: true, zone: [244, 214, 60, 106] },
 ];
-function Crew({ x, y, skin, hair, beard, long, tray }) {
+export function Crew({ x, y, skin, hair, beard, long, tray }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       {long && <path d="M-14-61a14 14 0 0 1 28 0v17h-28z" fill={hair} />}
@@ -262,7 +262,7 @@ const Top = ({ x, y, who, turn }) => (
   </g>
 );
 
-export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, gamesSelected }) {
+export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, selected, fizz, onFizzRoom }) {
   const L = (id) => levelOf(bar, id);
   const total = upgradesDone(bar);
   const guests = 1 + Math.floor(total / 5);
@@ -278,12 +278,57 @@ export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, gamesSelecte
   return (
     <svg viewBox="0 0 390 460" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="Le plan, vu du haut">
       <rect width="390" height="460" fill="#12332C" />
-      {lots.filter(([n]) => n !== "Jeux" || (!bar.games && !gamesReady)).map(([n, x, y, w, h]) => (
+      {lots.filter(([n]) => (n === "Jeux" ? !bar.games && !gamesReady : n === "Terrasse" ? !fizz && !hasRoom(bar, "terrace") : n === "Cuisine" ? !fizz && !hasRoom(bar, "kitchen") : true)).map(([n, x, y, w, h]) => (
         <g key={n}>
           <rect x={x} y={y} width={w} height={h} rx="6" fill="#0E2824" stroke="#8FB3A6" strokeWidth="1.500" strokeDasharray="6 5" />
           <text x={x + w / 2} y={y + h / 2 + 4} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#C4D6CF">{n}</text>
         </g>
       ))}
+      {/* la Terrasse et la Cuisine : à ouvrir avec des Fizz (`fizz` vrai quand le serveur répond), dessinées une fois ouvertes */}
+      {hasRoom(bar, "terrace") && (
+        <g>
+          <rect x="290" y="176" width="88" height="190" fill="#A8794E" stroke="#C9D3E0" strokeWidth="4" />
+          <path d={range(8).map((i) => `M292 ${198 + i * 22}h84`).join("")} stroke="#8F6440" strokeWidth="1.500" />
+          {range(L("decktables") >= 3 ? 3 : L("decktables") ? 2 : 0).map((i) => (
+            <g key={i}>
+              {L("parasols") > 0 ? <path d={`M${334} ${204 + i * 44}m-18 0a18 18 0 1 0 36 0a18 18 0 1 0-36 0`} fill={["#EF007C", "#F2C94C", "#00A5D6"][i]} stroke="#F2F2E8" strokeWidth="2" /> : <circle cx="334" cy={204 + i * 44} r="12" fill="#F2F2E8" />}
+              <Top x={308} y={204 + i * 44} who={i + 2} turn />
+            </g>
+          ))}
+          {L("brazier") > 0 && <circle cx="362" cy="322" r="8" fill="#F27A45" stroke={DARK} strokeWidth="3" />}
+        </g>
+      )}
+      {hasRoom(bar, "kitchen") && (
+        <g>
+          <rect x="112" y="14" width="80" height="150" fill="#C4CEDA" stroke="#C9D3E0" strokeWidth="5" />
+          <path d={range(3).map((i) => `M${132 + i * 20} 16v146`).join("") + range(6).map((i) => `M114 ${36 + i * 20}h76`).join("")} stroke="#A9B5C4" strokeWidth="1" />
+          {L("stove") > 0 && <g><rect x="116" y="20" width="32" height="22" fill={DARK} /><circle cx="125" cy="31" r="5" fill="#F27A45" /><circle cx="139" cy="31" r="5" fill="#F27A45" /></g>}
+          {L("fryer") > 0 && <rect x="152" y="20" width="18" height="22" fill="#F2C94C" stroke="#5B6880" strokeWidth="3" />}
+          {L("oven") > 0 && <rect x="166" y="50" width="22" height="30" fill="#B5432B" />}
+          {L("fridge") > 0 && <rect x="116" y="50" width="20" height="26" fill="#F2F2E8" stroke="#5B6880" strokeWidth="2" />}
+          {bar.crew.kitchen !== undefined && <g transform="translate(152 66)"><ellipse rx="12" ry="6" fill="#F2F2E8" /><circle r="7" fill="#FFFFFF" /></g>}
+          <rect x="124" y="98" width="56" height="22" rx="3" fill="#8A5A3B" />
+        </g>
+      )}
+      {[["terrace", 290, 176, 88, 190], ["kitchen", 112, 14, 80, 150]].map(([room, x, y, w, h]) => {
+        const name = FIZZ_ROOMS[room].name;
+        if (!hasRoom(bar, room)) {
+          return fizz ? (
+            <g key={room}>
+              <Zone id={room} box={[x, y, w, h]} free on={selected === room} label={name} onSelect={() => onFizzRoom(room)} />
+              <text x={x + w / 2} y={y + h / 2 + 33} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#F2F2E8" pointerEvents="none">{name}</text>
+            </g>
+          ) : null;
+        }
+        return (
+          <g key={room}>
+            <rect x={x + 7} y={y + h - 28} width="66" height="20" rx="6" fill={COLORS.paper} />
+            <text x={x + 40} y={y + h - 13.5} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="700" fill="#F2F2E8">{name}</text>
+            <rect x={x} y={y} width={w} height={h} fill="transparent" role="button" tabIndex={0} aria-label={`Ouvrir ${name}`} data-bar-plan-room={room} onClick={() => onFizzRoom(room)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onFizzRoom(room)} style={{ cursor: "pointer", outline: "none" }} />
+          </g>
+        );
+      })}
+
       {/* la Salle de jeux : en pointillé avec un « + » quand on peut l'ouvrir, dessinée une fois ouverte */}
       {bar.games && (
         <g>
@@ -298,7 +343,7 @@ export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, gamesSelecte
           <rect x="198" y="14" width="80" height="150" fill="transparent" role="button" tabIndex={0} aria-label="Ouvrir la Salle de jeux" data-bar-plan-games onClick={onGames} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onGames()} style={{ cursor: "pointer", outline: "none" }} />
         </g>
       )}
-      {!bar.games && gamesReady && <Zone id="games" box={[198, 14, 80, 150]} free on={gamesSelected} label="Salle de jeux" onSelect={onGames} />}
+      {!bar.games && gamesReady && <Zone id="games" box={[198, 14, 80, 150]} free on={selected === "games"} label="Salle de jeux" onSelect={onGames} />}
       {!bar.games && gamesReady && <text x="238" y="122" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#F2F2E8" pointerEvents="none">Jeux</text>}
       <g role="button" tabIndex={0} aria-label="Ouvrir le Bar" data-bar-plan onClick={onOpenBar} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onOpenBar()} style={{ cursor: "pointer", outline: "none" }}>
         <rect x="112" y="176" width="166" height="190" fill="#8A5A3B" />
