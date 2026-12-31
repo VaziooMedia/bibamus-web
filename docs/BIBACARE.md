@@ -54,6 +54,18 @@ Décisions de Mehdi le 2026-12-30 :
 - Eau : un compteur, sans objectif. L'eau et la forme sont des données de santé : accord demandé, et **seul le jour en cours est gardé** (une ligne par personne).
 - **Rappel sur le volant à ne pas retirer. Jamais de taux d'alcool ni d'heure de reprise du volant** : trop peu fiable, quelqu'un pourrait s'y fier.
 
+## BibaZERO pendant une Pause alcool (Mehdi, 2026-12-31)
+
+> Base : `bibamus-sql-bibacare-5-bibazero.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 10:13 : trois `true`). App prête en local, PAS encore en ligne : attend « Pousse et fusionne ».
+
+- **BibaZERO s'active tout seul** tant que la Pause alcool compte (ni finie, ni arrêtée, ni en suspens), pour tout le monde, sans réglage : dans BibaSolo, et dans chaque BibaRoom que la personne ouvre, crée ou rejoint.
+- **Pas de code PIN** : « Désactiver » demande une simple confirmation, « Réactiver » se fait d'un geste. Coupé, il le reste jusqu'au 6 h suivant dans BibaSolo, et pour ce BibaRoom. La pause continue ; les verres alcoolisés comptent comme d'habitude.
+- **Un BibaZERO activé à la main n'est jamais touché** (il garde son PIN et son joker).
+- **Les autres participants ne savent jamais que c'est une Pause alcool** : l'entrée du salon est une entrée ordinaire, avec un PIN au hasard. L'origine est dans la table privée `care_zero`. Ne rien ajouter dans `event.bibaBob` qui la trahirait.
+- Un salon est relu juste avant d'être écrit (`useCareZero.js`), pour ne pas effacer une tournée. Salon injoignable : on réessaie au retour dans l'app.
+- Limite connue : c'est l'app de la personne qui pose et retire l'entrée. Rien ne change dans un salon tant qu'elle n'a pas ouvert l'app.
+- **« Sans alcool » = 0,5 % ou moins, pas strictement 0,0 %** : à signaler clairement (Mehdi : certains veulent un défi à 0,0 % strict). Bloc `AlcoholFreeNote` dans la fenêtre de démarrage, la Pause alcool en cours et Jours sans alcool.
+
 ## Code
 
 - `src/components/BibaCareScreen.jsx` : toutes les pages (`bibaCare`, `bibaCarePause`, `bibaCareDays`, `bibaCareTobacco`, `bibaCareDayAfter`, et `bibaCareReminder` pour l'arrivée depuis le Push, dans `App.jsx`, un seul composant).
@@ -64,12 +76,13 @@ Décisions de Mehdi le 2026-12-30 :
 
 ## Base de données
 
-Six tables fermées (RLS sans règle, aucun droit direct) : `care_settings` (accord, rappel, fuseau), `care_free_days` (jours cochés), `care_smoke_days` (cigarettes par journée, 0 = sans fumer), `care_pauses` (`kind` `alcohol` ou `tobacco` ; `per_day`, `pack_cents`, `pack_size` pour la cigarette seulement). Supprimées avec le compte.
+Sept tables fermées (RLS sans règle, aucun droit direct) : `care_settings` (accord, rappel, fuseau), `care_free_days` (jours cochés), `care_smoke_days` (cigarettes par journée, 0 = sans fumer), `care_pauses` (`kind` `alcohol` ou `tobacco` ; `per_day`, `pack_cents`, `pack_size` pour la cigarette seulement). Supprimées avec le compte.
 
-Fonctions de l'app (comptes connectés) : `get_my_care`, `care_give_consent`, `care_start_pause`, `care_close_pause`, `care_set_free_days`, `set_care_reminder`, `care_delete_all`, et à l'étape 2 `care_start_tobacco_pause`, `care_set_smoke_day` ; à l'étape 3 `care_suspend_pause`, `care_resume_pause` (table `care_breaks` : jours suspendus d'une pause) ; à l'étape 4 `get_my_day_after`, `care_set_day_after` (table `care_day_after` : eau et forme du jour en cours). Internes : `care_tz`, `care_day`, `care_alcohol_days`, `care_user`, `run_care_reminders` (tâche `care-reminders`, toutes les 5 minutes).
+Fonctions de l'app (comptes connectés) : `get_my_care`, `care_give_consent`, `care_start_pause`, `care_close_pause`, `care_set_free_days`, `set_care_reminder`, `care_delete_all`, et à l'étape 2 `care_start_tobacco_pause`, `care_set_smoke_day` ; à l'étape 3 `care_suspend_pause`, `care_resume_pause` (table `care_breaks` : jours suspendus d'une pause) ; à l'étape 4 `get_my_day_after`, `care_set_day_after` (table `care_day_after` : eau et forme du jour en cours) ; à l'étape 5 `get_my_care_zero`, `care_set_zero` (table `care_zero`). Internes : `care_tz`, `care_day`, `care_alcohol_days`, `care_user`, `run_care_reminders` (tâche `care-reminders`, toutes les 5 minutes).
 
 Testé sur un Postgres 16 local (44 contrôles, relance, retour arrière) ; écrans simulés sur cette même base (41 contrôles). **Pas testé** : le vrai Push et l'iPhone.
 
 Étape 2 : 24 contrôles de base et 37 contrôles d'écran en plus, les anciens (44 et 46) passent toujours.
 Étape 3 : 18 contrôles de base et 28 contrôles d'écran en plus.
 Étape 4 : 17 contrôles de base et 17 contrôles d'écran en plus.
+Étape 5 : 19 contrôles de base et 38 contrôles d'écran en plus.
