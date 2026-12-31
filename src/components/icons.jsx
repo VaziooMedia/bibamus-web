@@ -529,6 +529,13 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M3 14h14v4H3a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1zM7 14v4M21 14v4M17.5 10.5c0-2.5-2.5-2-2.5-5M21.5 10.5c0-3-2.5-3-2.5-6.5" />
         </svg>
       );
+    // Soleil qui se lève : le Lendemain de sortie de BibaCare (2026-12-31).
+    case "sunrise":
+      return (
+        <svg {...common}>
+          <path d="M2 18h20M6 18a6 6 0 0 1 12 0M12 4v4M4.5 9.5l1.8 1.8M19.5 9.5l-1.8 1.8M8 22h8" />
+        </svg>
+      );
     // Cigarette barrée : la Pause cigarette de BibaCare (2026-12-31).
     case "cigarette-off":
       return (
