@@ -11,7 +11,9 @@ import { PageHeader, EntityAvatar } from "./ui.jsx";
 import { FeatureTitle } from "./FeatureTitle.jsx";
 import { loadMyNotifications, markAllNotificationsRead, loadPendingBibaxRequests, respondBibaxRequest, respondNotification, getSession, loadMyClubInvitations, loadMyDeclinedClubInvitations, respondClubInvitation, reopenClubInvitation } from "../data/sharedDirectories.js";
 import { loadBibroCodes } from "../data/profiles.js";
-import { answerCheckersInvitation } from "../data/checkersGames.js";
+import { answerCheckersInvitation, getCheckersGame } from "../data/checkersGames.js";
+import { sendPushNotification } from "../data/sharedDirectories.js";
+import { usePlayGameName } from "../data/playGames.js";
 import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
 import { ProfileNavContext } from "../contexts.js";
 import { notify } from "./MessageToast.jsx";
@@ -28,7 +30,10 @@ const TYPE_LABELS = (myGender) => ({
   salon_invite_accepted: "a rejoint ton BibaRoom",
   club_invitation: "t'invite à rejoindre un BibaClub",
   // Invitation directe à une partie de dames en ligne (script SQL 5 des dames) : Accepter entre dans la partie et l'ouvre, Refuser prévient l'hôte. L'entité est le code de la partie.
-  checkers_invitation: "t'invite à une partie de dames",
+  checkers_invitation: "t'invite à une partie de Dames",
+  // Réponse de l'invité, pour l'hôte (script SQL 6 des dames) : « accepté » mène à la partie, « refusé » prévient seulement.
+  checkers_invitation_accepted: "a accepté ton invitation à une partie de Dames",
+  checkers_invitation_declined: "a refusé ton invitation à une partie de Dames",
   // Invitation à un événement privé de BibaCal (SQL 24, décidé par Mehdi le 2026-12-25) : le titre est dans `previewText`, le début dans `postPreview` (JSON { s }).
   private_event_invitation: "t'invite à un événement privé",
   // L'organisateur a changé le début, la fin ou le lieu (SQL 26) : la nouvelle date est dans `postPreview`. Ou il a annulé l'événement : la date prévue y est.
@@ -121,12 +126,16 @@ function timeAgo(iso) {
   return `Il y a ${days} j.`;
 }
 
+// Les lignes qui portent « Jouer à <nom du jeu> » (le refus n'en a pas : il n'y a rien à jouer).
+const CHECKERS_PLAY_TYPES = ["checkers_invitation", "checkers_invitation_accepted"];
+
 export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenCheckersGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
   const [notifications, setNotifications] = useState(null);
   const [pendingBibax, setPendingBibax] = useState([]);
   const [respondedIds, setRespondedIds] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [checkersErrors, setCheckersErrors] = useState({});
+  const checkersName = usePlayGameName("checkers");
   // Code Bibax par identifiant de compte — le fil ne connaît que les identifiants, alors que
   // les fiches s'ouvrent à partir d'un code.
   const [bibroCodes, setBibroCodes] = useState({});
@@ -192,6 +201,18 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
     else if (n.type === "club_invitation" && n.entityId && onOpenClub) onOpenClub(n.entityId);
     // Une invitation à un événement privé ouvre sa fiche (où l'on répond : On Fire !, Rappel ou Nope !) ; une modification ou une annulation aussi.
     else if (PRIVATE_EVENT_TYPES.includes(n.type) && n.entityId && onOpenEvent) onOpenEvent(n.entityId);
+    // « Bob a accepté ton invitation » : toucher la ligne ouvre la partie (la salle d'attente, puis le réglage des règles).
+    else if (n.type === "checkers_invitation_accepted" && n.entityId && onOpenCheckersGame) openCheckersFromFeed(n);
+  };
+
+  const openCheckersFromFeed = async (n) => {
+    if (busyId === n.id) return;
+    setBusyId(n.id);
+    const res = await getCheckersGame(n.entityId);
+    setBusyId(null);
+    if (res.error) notify(res.error === "checkers_network" ? "Connexion impossible" : "Une erreur est survenue", "error");
+    else if (!res.game) notify("Cette partie n'est plus disponible.", "error");
+    else onOpenCheckersGame(res.game);
   };
 
   const respondBibax = async (n, accept) => {
@@ -265,9 +286,21 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
       return;
     }
     if (res.gone) return setRespondedIds((prev) => ({ ...prev, [n.id]: "gone" }));
+    // L'hôte reçoit sa ligne dans le fil (écrite par le serveur) et ce Push depuis mon téléphone : il ne reste pas à attendre.
+    notifyCheckersHost(n, !res.declined);
     if (res.declined) return setRespondedIds((prev) => ({ ...prev, [n.id]: "declined" }));
     setRespondedIds((prev) => ({ ...prev, [n.id]: "accepted" }));
     onOpenCheckersGame?.(res.game);
+  };
+
+  const notifyCheckersHost = async (n, accepted) => {
+    try {
+      const code = bibroCodes[n.actorId] || (await loadBibroCodes([n.actorId]))[n.actorId];
+      if (!code) return;
+      await sendPushNotification([code], checkersName, `${myName || "Quelqu'un"} a ${accepted ? "accepté" : "refusé"} ton invitation à une partie de Dames`);
+    } catch (e) {
+      console.error("notifyCheckersHost:", e);
+    }
   };
 
   const respondSalonInvite = async (n, accept) => {
@@ -354,6 +387,11 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
                     <span style={{ fontSize: "14px" }}>
                       <strong>{[n.actorName, n.actorLastName].filter(Boolean).join(" ") || "Quelqu'un"}</strong> {TYPE_LABELS(myGender)[n.type] || n.type}
                     </span>
+                    {CHECKERS_PLAY_TYPES.includes(n.type) && (
+                      <div data-checkers-play-line style={{ fontSize: "13px", color: COLORS.inkSoft, marginTop: "2px" }}>
+                        Jouer à <span style={{ color: COLORS.amber, fontWeight: 700 }}>{checkersName}</span>
+                      </div>
+                    )}
                     <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{timeAgo(n.createdAt)}</div>
                     {n.postPreview && !PRIVATE_EVENT_TYPES.includes(n.type) && (
                       <div style={{ fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

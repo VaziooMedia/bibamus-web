@@ -14,7 +14,7 @@ import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
-import { CheckersOnline } from "./CheckersOnline.jsx";
+import { CheckersOnline, OnlineGamesList } from "./CheckersOnline.jsx";
 import { NAVY, CheckersDisc, SectionTitle, RoundButton, Switch, GameTitle } from "./CheckersParts.jsx";
 import { thinkMove } from "../checkersAIClient.js";
 import { unlockSound, playSound } from "../checkersSound.js";
@@ -1033,7 +1033,8 @@ function CheckersBoard({ mode, onBack, onNewGame, players, online }) {
 // ---------------------------------------------------------------- Le choix du mode, le réglage contre l'ordinateur, et l'écran qui les enchaîne
 
 // Le premier écran du jeu : comment jouer. Une ligne par mode (seuls les modes qui existent sont là).
-function CheckersMenu({ onBack, onLocal, onCpu, onOnline }) {
+function CheckersMenu({ onBack, onLocal, onCpu, onOnline, onOpenGame }) {
+  const [error, setError] = useState("");
   const row = (dataKey, label, onClick) => (
     <button
       key={dataKey}
@@ -1054,6 +1055,9 @@ function CheckersMenu({ onBack, onLocal, onCpu, onOnline }) {
         {row("local", <>2 Biba<span style={{ color: COLORS.amber }}>x</span> - 1 seul téléphone</>, onLocal)}
         {row("cpu", <>vs. <BibAI /></>, onCpu)}
         {row("online", "En ligne", onOnline)}
+        {/* Mes parties en ligne pas finies, tout de suite sur la première page (Mehdi, 2026-12-31 19:40). */}
+        <OnlineGamesList onOpen={onOpenGame} onError={setError} />
+        {error && <div data-checkers-menu-error style={{ fontSize: "12.5px", color: COLORS.pinkFluo, margin: "-4px 0 8px 2px" }}>{error}</div>}
       </div>
       <PageFooterNav onBack={onBack} />
     </div>
@@ -1164,5 +1168,5 @@ export function CheckersScreen({ onBack, players, myName, openGame, onOpenGameUs
       />
     );
   }
-  return <CheckersMenu onBack={onBack} onLocal={() => setView("local")} onCpu={() => setView(cpuGameInProgress() ? "cpu" : "setup")} onOnline={() => setView("online")} />;
+  return <CheckersMenu onBack={onBack} onLocal={() => setView("local")} onCpu={() => setView(cpuGameInProgress() ? "cpu" : "setup")} onOnline={() => setView("online")} onOpenGame={(game) => { setFirstGame(game); setView("online"); }} />;
 }
