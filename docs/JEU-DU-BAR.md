@@ -102,6 +102,13 @@ Une collection terminée : 25 Fizz, une seule fois.
 - Proposé en même temps : 8 heures au maximum par événement, un seul événement par jour, un événement privé compte à partir de 3 personnes « On Fire ! », gain ajouté même si la caisse est pleine.
 - À prévoir : une lecture côté serveur de mes événements passés et en cours avec ma réponse. L'app ne sait lire ma réponse publique qu'événement par événement (`get_event_participation`).
 
+### S'associer entre Bibax (idée de Mehdi, 2026-12-31, 18:14 ; POUR PLUS TARD, rien de codé)
+
+- Au minimum **3 associés** pour gérer un ou plusieurs bars. Chacun met un **apport égal en Fizz**.
+- Chaque **décision stratégique** est soumise au vote, avec **2 choix possibles** (d'où les 3 associés : pas d'égalité).
+- Propositions de Claude, à trancher : 3 ou 5 associés (à 4, l'égalité est possible) ; décision prise dès que la majorité est atteinte, sinon après 24 heures avec les votes reçus ; pas de vote pour les petites améliorations ; règle de départ d'un associé à prévoir ; chacun garde son bar personnel.
+- Demande un bar gardé par le serveur : à faire après les Fizz et le portefeuille.
+
 **Durée mesurée par simulation** (premier jet, sans le personnel, un joueur qui achète toujours le moins cher) :
 
 | Visites par jour | Contribution régulière (4 Fizz par jour) |
