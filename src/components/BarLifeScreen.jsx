@@ -1,6 +1,6 @@
 // ============================================================
 // BarLife (BibaPlay) : l'essai du jeu du bar qui grandit (Mehdi, 2026-12-31). Règles : docs/JEU-DU-BAR.md ; calcul : barLife.js ; dessins : BarLifeScenes.jsx.
-// Trois vues (Plan, Bar, Jeux une fois la salle ouverte), la caisse qui se remplit même app fermée, 12 objets à améliorer. Ni Fizz ni serveur : la partie reste sur l'appareil.
+// Trois vues (Plan, Bar, Jeux une fois la salle ouverte), la caisse qui se remplit même app fermée, 12 objets à améliorer. La partie est gardée sur l'appareil ET sur le serveur (data/barLifeSave.js) ; la Terrasse et la Cuisine s'ouvrent avec des Fizz.
 // Affiché dans BibaPlay depuis le 2026-12-31 (avant : caché) ; son état, sa place, son nom et son texte se règlent dans la Gestion (table `play_games`, clé `barLife`).
 // Pour le retirer : supprimer ce fichier, BarLifeScenes.jsx, BarLifeGamesRoom.jsx et barLife.js, puis les lignes « barLife » / « BarLife » de App.jsx, bottomNav.js et BibaPlayHubScreen.jsx.
 // ============================================================
@@ -9,11 +9,15 @@ import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx";
 import { PillTabs } from "./PillTabs.jsx";
 import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
+import { KitchenScene, TerraceScene } from "./BarLifeFizzRooms.jsx";
+import { FizzToken } from "./WalletScreen.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
+import { currentUserId, loadServerBar, openServerRoom, saveServerBar } from "../data/barLifeSave.js";
 import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { usePlayGames } from "../data/playGames.js";
 import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
-import { CAP_HOURS, CROWD_BONUS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, collectEvent, currentEvent, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, hire, isAvailable, isComplete, isFull, levelOf, newBar, nextHire, objectFactor, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameStaff, staffFactor, staffSales } from "../barLife.js";
+import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, collectEvent, crewReady, currentEvent, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, hasRoom, hire, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCrew, renameStaff, staffFactor, staffSales, upgradesDone, withRooms } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -27,7 +31,13 @@ const safe = (fn, fallback) => {
     return fallback; // stockage indisponible : sans importance
   }
 };
-const load = () => safe(() => readBar(JSON.parse(localStorage.getItem(BAR_KEY)), Date.now()), null);
+const OWNER_KEY = "bibamus.barlife.owner"; // le compte à qui appartient la partie de cet appareil
+const REV_KEY = "bibamus.barlife.rev"; // la dernière version enregistrée sur le serveur depuis cet appareil
+const getItem = (key) => safe(() => localStorage.getItem(key), null);
+const setItem = (key, value) => safe(() => localStorage.setItem(key, String(value)));
+let clockOffset = 0; // écart avec l'heure du serveur : avancer l'horloge du téléphone ne remplit pas la caisse
+const clock = () => Date.now() + clockOffset;
+const load = () => safe(() => readBar(JSON.parse(localStorage.getItem(BAR_KEY)), clock()), null);
 const save = (bar) => safe(() => localStorage.setItem(BAR_KEY, JSON.stringify(bar)));
 
 export function BarLifeName() {
@@ -68,7 +78,7 @@ function NameSheet({ title, value, onSave, onClose }) {
 
 function RulesSheet({ onClose }) {
   const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 20px" };
-  const maxHours = CAP_HOURS + HOURS_PER_STAFF * (STAFF.length - 1);
+  const maxHours = CAP_HOURS + HOURS_PER_STAFF * (STAFF.length - 1 + Object.keys(ROOM_STAFF).length);
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div role="dialog" aria-label="Comment jouer" data-bar-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0" }}>
@@ -113,11 +123,21 @@ function RulesSheet({ onClose }) {
             <br />
             Tu y installes un kicker, un flipper, un billard et une borne d'arcade.
           </p>
+          <SectionTitle>La Terrasse et la Cuisine</SectionTitle>
+          <p style={text}>
+            Ces deux pièces s'ouvrent depuis le Plan avec des Fizz.
+            <br />
+            La Terrasse coûte {FIZZ_ROOMS.terrace.fizz} Fizz et la Cuisine {FIZZ_ROOMS.kitchen.fizz}.
+            <br />
+            Tu gagnes des Fizz avec tes checks, tes notes et tes contributions à BibAtlas.
+          </p>
           <SectionTitle>Le personnel</SectionTitle>
           <p style={text}>
             Tu commences avec un barman.
             <br />
             Tu peux engager une barmaid au niveau {STAFF[1].level}, puis un serveur au niveau {STAFF[2].level}.
+            <br />
+            La Terrasse a sa serveuse (niveau {ROOM_STAFF.terrace.level}) et la Cuisine son cuisinier (niveau {ROOM_STAFF.kitchen.level}).
             <br />
             Chaque personne engagée fait vendre {STAFF_BONUS * 100} % de plus et fait tourner la caisse {HOURS_PER_STAFF} heures de plus, jusqu'à {maxHours} heures.
             <br />
@@ -153,10 +173,104 @@ function RulesSheet({ onClose }) {
   );
 }
 
+// La partie : celle de l'appareil tout de suite, puis celle du serveur. Règles à l'ouverture : la partie de l'appareil gagne si elle part de la dernière version enregistrée
+// (ou si elle n'a jamais été enregistrée et qu'elle est plus avancée) ; sinon, celle du serveur (jouée sur un autre appareil). Une partie d'un autre compte n'est jamais reprise.
+const SAVE_DELAY = 1200;
+function useBarSave() {
+  const [bar, setBar] = useState(null); // null = en train de lire
+  const [balance, setBalance] = useState(null); // mes Fizz ; null = serveur absent, les pièces à Fizz ne se proposent pas
+  const net = useRef({ on: false, rev: 0, sent: "", timer: null, busy: false });
+  const latest = useRef(null);
+  latest.current = bar;
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const user = await currentUserId();
+      const srv = await Promise.race([user ? loadServerBar() : null, new Promise((done) => setTimeout(() => done(null), 5000))]);
+      if (!alive) return;
+      if (srv && Number.isFinite(srv.now)) clockOffset = Math.abs(srv.now - Date.now()) > 60000 ? srv.now - Date.now() : 0;
+      const owner = getItem(OWNER_KEY);
+      const mine = !owner || !user || owner === user;
+      const local = mine ? load() : null;
+      let chosen = local;
+      if (srv) {
+        const saved = srv.state ? readBar(srv.state, clock()) : null;
+        const known = mine ? getItem(REV_KEY) : null;
+        if (saved && !(local && (known === null ? upgradesDone(local) > upgradesDone(saved) : Number(known) === srv.rev))) chosen = saved;
+        net.current = { ...net.current, on: true, rev: srv.rev, sent: chosen === saved && saved ? JSON.stringify(withRooms(saved, srv.rooms)) : "" };
+        setItem(REV_KEY, srv.rev);
+        setBalance(srv.balance);
+      }
+      if (user) setItem(OWNER_KEY, user);
+      const start = chosen || newBar(clock());
+      setBar(srv ? withRooms(start, srv.rooms) : start);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const push = async () => {
+    const n = net.current;
+    clearTimeout(n.timer);
+    n.timer = null;
+    const text = JSON.stringify(latest.current);
+    if (!n.on || n.busy || !latest.current || text === n.sent) return;
+    n.busy = true;
+    const res = await saveServerBar(latest.current, n.rev);
+    n.busy = false;
+    if (!res) return; // réseau absent : la partie reste sur l'appareil, le prochain changement réessaie
+    n.rev = res.rev;
+    setItem(REV_KEY, res.rev);
+    if (res.ok) {
+      n.sent = text;
+      if (JSON.stringify(latest.current) !== text) push(); // un changement pendant l'envoi
+      return;
+    }
+    const other = readBar(res.state, clock()); // un autre appareil a joué entre-temps : on reprend sa partie
+    if (other) {
+      const next = withRooms(other, res.rooms);
+      n.sent = JSON.stringify(next);
+      setBar(next);
+    }
+  };
+  const pushRef = useRef(push);
+  pushRef.current = push;
+  useEffect(() => {
+    if (!bar) return;
+    save(bar);
+    clearTimeout(net.current.timer);
+    net.current.timer = setTimeout(() => pushRef.current(), SAVE_DELAY);
+  }, [bar]);
+  // En quittant le jeu ou l'app : enregistrer tout de suite.
+  useEffect(() => {
+    const flush = () => document.visibilityState === "hidden" && pushRef.current();
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      pushRef.current();
+    };
+  }, []);
+  return { bar, setBar, balance, setBalance };
+}
+
 export function BarLifeScreen({ onBack, firstName }) {
+  const store = useBarSave();
+  if (!store.bar) {
+    return (
+      <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+        <PageHeader onBack={onBack} />
+        <p style={{ fontSize: "13px", color: COLORS.inkSoft, textAlign: "center", marginTop: "40px" }}>Ouverture du bar...</p>
+      </div>
+    );
+  }
+  return <BarLifeGame {...store} onBack={onBack} firstName={firstName} />;
+}
+
+function BarLifeGame({ bar, setBar, balance, setBalance, onBack, firstName }) {
   const gameName = usePlayGames().names.barLife; // le nom réglé dans la Gestion, s'il y en a un
-  const [bar, setBar] = useState(() => load() || newBar(Date.now()));
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => clock());
   const [view, setView] = useState("bar");
   const [selected, setSelected] = useState(null);
   const [gain, setGain] = useState(null); // { n, key } : le montant qui vient d'être encaissé
@@ -164,10 +278,9 @@ export function BarLifeScreen({ onBack, firstName }) {
   const [rules, setRules] = useState(false);
   const [naming, setNaming] = useState(() => (bar.name ? null : "bar")); // "bar", ou le numéro de la personne à nommer ; un bar sans nom le demande à l'ouverture
 
-  useEffect(() => save(bar), [bar]);
   // La caisse avance chaque seconde à l'écran ; au retour dans l'app, elle rattrape le temps passé.
   useEffect(() => {
-    const tick = () => setNow(Date.now());
+    const tick = () => setNow(clock());
     const t = setInterval(tick, 1000);
     document.addEventListener("visibilitychange", tick);
     return () => {
@@ -198,14 +311,14 @@ export function BarLifeScreen({ onBack, firstName }) {
   };
   const doCollectEvent = () => {
     const next = collectEvent(bar, past);
-    showGain(next.cash - bar.cash, Date.now());
+    showGain(next.cash - bar.cash, clock());
     setBar(next);
   };
 
   const pending = pendingAt(bar, now);
   const full = isFull(bar, now);
   const doCollect = () => {
-    const t = Date.now();
+    const t = clock();
     const next = collect(bar, t);
     if (next === bar) return;
     showGain(next.cash - bar.cash, t);
@@ -213,19 +326,35 @@ export function BarLifeScreen({ onBack, firstName }) {
     setNow(t);
   };
   const doBuy = () => {
-    const t = Date.now();
+    const t = clock();
     setBar(buy(bar, selected, t));
     setNow(t);
   };
 
   const doHire = () => {
-    const t = Date.now();
-    const next = hire(bar, t);
+    const t = clock();
+    const next = crewRoom ? hireCrew(bar, crewRoom, t) : hire(bar, t);
     if (next === bar) return;
     setBar(next);
     setNow(t);
-    setNaming(next.staff.length - 1); // on lui donne tout de suite un prénom
+    setNaming(crewRoom || next.staff.length - 1); // on lui donne tout de suite un prénom
   };
+  const [opening, setOpening] = useState(false);
+  const doOpenFizz = async (room) => {
+    const { name, fizz } = FIZZ_ROOMS[room];
+    if (opening || !(await askConfirm({ title: `Ouvrir la ${name} ?`, message: `${fizz} Fizz seront retirés de ton portefeuille.`, confirmLabel: "Ouvrir" }))) return;
+    setOpening(true);
+    const res = await openServerRoom(room);
+    setOpening(false);
+    if (!res) return setFizzError(true);
+    setFizzError(false);
+    setBalance(res.balance);
+    setBar((b) => withRooms(b, res.rooms));
+    if (!res.ok) return;
+    setSelected(null);
+    setView(room);
+  };
+  const [fizzError, setFizzError] = useState(false);
   const doOpenGames = () => {
     const next = openGames(bar);
     if (next === bar) return;
@@ -234,13 +363,21 @@ export function BarLifeScreen({ onBack, firstName }) {
     setView("games");
   };
   const saveName = (name) => {
-    setBar(naming === "bar" ? renameBar(bar, name) : renameStaff(bar, naming, name));
+    setBar(naming === "bar" ? renameBar(bar, name) : ROOM_STAFF[naming] ? renameCrew(bar, naming, name) : renameStaff(bar, naming, name));
     setNaming(null);
   };
   const barName = bar.name || (firstName ? `Chez ${firstName}` : "Mon bar");
   const upcoming = nextHire(bar);
   const person = selected && selected.startsWith("staff") ? Number(selected.slice(5)) : null;
   const staffLabel = (i) => bar.staff[i] || STAFF[i].role;
+  // La personne choisie : quelqu'un du Bar (staff0, staff1…) ou d'une pièce (crew_terrace, crew_kitchen).
+  const crewRoom = selected && selected.startsWith("crew_") ? selected.slice(5) : null;
+  const who = crewRoom
+    ? { ...ROOM_STAFF[crewRoom], key: crewRoom, hired: bar.crew[crewRoom] !== undefined, name: bar.crew[crewRoom], sales: staffSales(bar, 1) }
+    : person !== null
+      ? { ...STAFF[person], key: person, hired: person < bar.staff.length, name: bar.staff[person], sales: staffSales(bar, person) }
+      : null;
+  const roomProps = (room) => ({ bar, selected, onSelect: (id) => setSelected(selected === id ? null : id), hiring: crewReady(bar, room), names: (id) => (OBJECT[id] ? OBJECT[id].name : bar.crew[room] || ROOM_STAFF[room].role), available: (id) => isAvailable(bar, id) });
   const pencil = (label, onClick) => (
     <button type="button" aria-label={label} title={label} onClick={onClick} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "inline-flex", flexShrink: 0 }}>
       <NavIcon name="pencil" size={15} color={COLORS.inkSoft} />
@@ -279,10 +416,14 @@ export function BarLifeScreen({ onBack, firstName }) {
           {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}>+ {fmt(gain.n)}</div>}
         </div>
       </div>
-      <PillTabs tabs={[{ key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(bar.games ? [{ key: "games", label: "Jeux" }] : [])]} active={view} onChange={(v) => { setView(v); setSelected(null); }} marginBottom="0" />
+      <PillTabs tabs={[{ key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { setView(v); setSelected(null); }} marginBottom="0" />
       <div style={{ margin: "0 -20px" }}>
         {view === "plan" ? (
-          <BarPlanScene bar={bar} onOpenBar={() => { setSelected(null); setView("bar"); }} gamesReady={gamesReady(bar)} gamesSelected={selected === "games"} onGames={() => (bar.games ? setView("games") : setSelected(selected === "games" ? null : "games"))} />
+          <BarPlanScene bar={bar} onOpenBar={() => { setSelected(null); setView("bar"); }} gamesReady={gamesReady(bar)} selected={selected} fizz={balance !== null} onFizzRoom={(room) => { setFizzError(false); if (hasRoom(bar, room)) { setSelected(null); setView(room); } else setSelected(selected === room ? null : room); }} onGames={() => (bar.games ? setView("games") : setSelected(selected === "games" ? null : "games"))} />
+        ) : view === "terrace" ? (
+          <TerraceScene {...roomProps("terrace")} />
+        ) : view === "kitchen" ? (
+          <KitchenScene {...roomProps("kitchen")} />
         ) : view === "games" ? (
           <GamesRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
         ) : (
@@ -301,27 +442,46 @@ export function BarLifeScreen({ onBack, firstName }) {
               {bar.cash >= GAMES_ROOM.price ? `Ouvrir pour ${fmt(GAMES_ROOM.price)}` : `Il manque ${fmt(Math.ceil(GAMES_ROOM.price - bar.cash))}`}
             </button>
           </>
-        ) : person !== null ? (
+        ) : FIZZ_ROOMS[selected] ? (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-             <div>
-              <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "2px" }}>
-                <span data-bar-person>{staffLabel(person)}</span>
-                {person < bar.staff.length && pencil("Changer le prénom", () => setNaming(person))}
+              <div>
+                <div style={{ fontWeight: 700, fontSize: "16px" }}>{FIZZ_ROOMS[selected].name}</div>
+                <div style={{ ...small, marginTop: "2px" }}>{selected === "terrace" ? "Quatre objets et une serveuse" : "Quatre objets et un cuisinier"}</div>
               </div>
-              <div style={{ ...small, marginTop: "2px" }}>{person === 0 ? `Tient le bar, coûte ${STAFF[0].wage} par heure` : `Rapporte ${fmt(staffSales(bar, person))} par heure, coûte ${STAFF[person].wage}`}</div>
-              {person > 0 && <div style={{ ...small, marginTop: "2px" }}>{person < bar.staff.length ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`}</div>}
-             </div>
-             {person > 0 && (
-               <div style={{ textAlign: "right", flexShrink: 0 }}>
-                 <div data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: COLORS.amber }}>+ {fmt(staffSales(bar, person) - STAFF[person].wage)}</div>
-                 <div style={small}>par heure</div>
-               </div>
-             )}
+              <div data-bar-fizz={balance} style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0, fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: COLORS.amber }}>
+                <FizzToken size={20} />
+                {fmt(balance || 0)}
+              </div>
             </div>
-            {person >= bar.staff.length && upcoming && (
-              <button type="button" data-bar-hire={upcoming.price} disabled={bar.cash < upcoming.price} onClick={doHire} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: bar.cash >= upcoming.price ? YELLOW : COLORS.paperAlt, color: bar.cash >= upcoming.price ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: bar.cash >= upcoming.price ? "pointer" : "default" }}>
-                {bar.cash >= upcoming.price ? `Engager pour ${fmt(upcoming.price)}` : `Il manque ${fmt(Math.ceil(upcoming.price - bar.cash))}`}
+            {balance >= FIZZ_ROOMS[selected].fizz ? (
+              <PrimaryButton onClick={() => doOpenFizz(selected)} disabled={opening} style={{ width: "100%" }}><span data-bar-open-fizz={selected}>Ouvrir pour {FIZZ_ROOMS[selected].fizz} Fizz</span></PrimaryButton>
+            ) : (
+              <PrimaryButton disabled style={{ width: "100%" }}>Il manque {FIZZ_ROOMS[selected].fizz - (balance || 0)} Fizz</PrimaryButton>
+            )}
+            {fizzError && <div role="alert" style={{ ...small, color: COLORS.pinkFluo, textAlign: "center", marginTop: "8px" }}>La pièce n'a pas pu s'ouvrir. Réessaie dans un instant.</div>}
+          </>
+        ) : who ? (
+          <>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "2px" }}>
+                  <span data-bar-person>{who.name || who.role}</span>
+                  {who.hired && pencil("Changer le prénom", () => setNaming(who.key))}
+                </div>
+                <div style={{ ...small, marginTop: "2px" }}>{who.key === 0 ? `Tient le bar, coûte ${who.wage} par heure` : `Rapporte ${fmt(who.sales)} par heure, coûte ${who.wage}`}</div>
+                {who.key !== 0 && <div style={{ ...small, marginTop: "2px" }}>{who.hired ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`}</div>}
+              </div>
+              {who.key !== 0 && (
+                <div style={{ textAlign: "right", flexShrink: 0 }}>
+                  <div data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: COLORS.amber }}>+ {fmt(who.sales - who.wage)}</div>
+                  <div style={small}>par heure</div>
+                </div>
+              )}
+            </div>
+            {!who.hired && (
+              <button type="button" data-bar-hire={who.price} disabled={bar.cash < who.price} onClick={doHire} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: bar.cash >= who.price ? YELLOW : COLORS.paperAlt, color: bar.cash >= who.price ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: bar.cash >= who.price ? "pointer" : "default" }}>
+                {bar.cash >= who.price ? `Engager pour ${fmt(who.price)}` : `Il manque ${fmt(Math.ceil(who.price - bar.cash))}`}
               </button>
             )}
           </>
@@ -364,14 +524,14 @@ export function BarLifeScreen({ onBack, firstName }) {
               </div>
             )}
             {!party && <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
-              {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : view === "bar" ? "Touche un objet pour l'améliorer" : view === "games" ? "Touche un jeu pour l'améliorer" : bar.games ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
+              {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : isMaxed(bar) ? "Ouvre une nouvelle pièce depuis le Plan" : view === "bar" || view === "terrace" || view === "kitchen" ? "Touche un objet pour l'améliorer" : view === "games" ? "Touche un jeu pour l'améliorer" : bar.games || bar.rooms.length > 0 ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
             </div>}
             <PrimaryButton onClick={doCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-bar-pending={pending}>{pending < 1 ? "La caisse se remplit" : `Encaisser ${fmt(pending)}`}</span></PrimaryButton>
           </>
         )}
       </div>
       {rules && <RulesSheet onClose={() => setRules(false)} />}
-      {naming !== null && <NameSheet key={naming} title={naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "bar" ? bar.name : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
+      {naming !== null && <NameSheet key={naming} title={naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
       <style>{`
         @keyframes barGain { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
         @media (prefers-reduced-motion: reduce) { @keyframes barGain { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }

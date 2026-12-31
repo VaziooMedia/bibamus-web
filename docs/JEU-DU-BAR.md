@@ -41,7 +41,7 @@ Noms proposés par Mehdi le 2026-12-31 (15:48) : **BarLife** (« Bar » en blanc
 - **Principe** : à chaque lecture du portefeuille, le serveur inscrit les nouveaux gains trouvés dans les tables existantes (`drink_checkins`, `solo_checkins`, notes de `drinks_directory`, `venue_checkins`, `venue_ratings`, fiches `created_via = 'app'` passées à `complete`, `entity_reports` à `resolved`), puis rend le solde.
 - **Départ à 0** : tout ce qui existait au lancement du script est inscrit avec 0 Fizz et ne sera jamais payé.
 - Au-delà de 10 dans la journée, l'action est inscrite avec 0 : elle ne sera pas payée le lendemain.
-- **Pas encore fait** : dépenser des Fizz, la notification « Ta fiche est validée », les collections, les réglages des montants dans la Gestion (les montants sont écrits dans la fonction SQL et dans `GAINS` de `WalletScreen.jsx`).
+- **Pas encore fait** : la notification « Ta fiche est validée », les collections, les réglages des montants dans la Gestion (les montants sont écrits dans la fonction SQL et dans `GAINS` de `WalletScreen.jsx`).
 - App : `src/data/wallet.js`, `src/components/WalletScreen.jsx`. Sans le script, la ligne du portefeuille n'apparaît pas.
 
 ## 3. Gagner des Fizz
@@ -103,6 +103,15 @@ Une collection terminée : 25 Fizz, une seule fois.
 - Un **investissement** qui rapporte ensuite, parce que les jeux sont **payants** et qu'ils **ramènent du monde**.
 - **Salle de jeux** : s'ouvre depuis le Plan au niveau 6 pour 8 000. Kicker, flipper, billard, borne d'arcade, 5 niveaux chacun. Les fléchettes restent dans la pièce Bar.
 - Chiffres proposés : chaque jeu rapporte sa base × son niveau par heure (parties payées), et chaque jeu installé, fléchettes comprises, fait vendre **5 % de plus** aux objets de la pièce Bar.
+
+### Terrasse et Cuisine, bar gardé sur le serveur (accord de Mehdi du 2026-12-31, 19:27)
+
+- **Terrasse : 25 Fizz, Cuisine : 60 Fizz**, à ouvrir depuis le Plan, avec une confirmation. Quatre objets de 5 niveaux chacune (tables de jardin, parasols, guirlande lumineuse, brasero ; fourneau, friteuse, four à pizza, frigo).
+- **Personnel de pièce** : une serveuse en Terrasse (niveau 9, 20 000, salaire 150), un cuisinier en Cuisine (niveau 10, 30 000, salaire 200). Même effet que les autres : 20 % de ventes et 2 heures de caisse en plus (16 heures avec toute l'équipe). Rentables dans 800 000 parties tirées au hasard (bénéfice minimum mesuré : 150 et 192 par heure).
+- **Script** `bibamus-sql-barlife-2-terrasse-cuisine.sql` (tenu de côté, testé sur un Postgres 16 local, **à lancer par Mehdi**) : table fermée `bar_saves` (une partie par compte), fonctions `get_my_bar()`, `save_my_bar(p_state, p_rev)`, `open_bar_room(p_room)`, `bar_rooms` (interne) ; `get_my_wallet` reprise pour nommer la pièce achetée. Le prix et le solde sont vérifiés par le serveur ; les pièces ouvertes se lisent dans `fizz_ledger` (`barLife:terrace`, `barLife:kitchen`), jamais dans la partie envoyée.
+- **Sauvegarde** : sur l'appareil à chaque changement, sur le serveur 1,2 s après et en quittant. Deux appareils : la version la plus récente du serveur gagne (`rev`). Une partie d'un autre compte n'est jamais reprise (`bibamus.barlife.owner`). Horloge du téléphone décalée de plus d'une minute : celle du serveur est utilisée.
+- **Limite connue** : la caisse et les niveaux envoyés par le téléphone ne sont pas recalculés par le serveur. Sans classement ni duel, sans importance ; à revoir avant les associés.
+- **Durée mesurée** (Terrasse au 3e jour, Cuisine au 14e) : environ 15 jours à 2 visites par jour, 18 à 1 visite.
 
 ### Événements BibaCal (idée de Mehdi, 17:55 ; chiffres acceptés à 17:58)
 
@@ -179,7 +188,7 @@ Les checks faits dans les tournées de BibaRoom ne sont pas comptés en premièr
 - **Chiffres de l'essai** (différents de la section 4, pour qu'une seule pièce suffise à juger) : 700 au départ, prix d'un niveau = ce que ce niveau rapporte en 2 h (Comptoir) à 40 h (Juke-box). Durée mesurée le 2026-12-31 avec le personnel : environ 6 jours à 2 visites par jour, 12 à 13 jours à 1 visite ; avec la Salle de jeux : 8 jours et 16 à 17 jours.
 - **Ajouts demandés par Mehdi (16:48)** : bouton « ? » avec les règles, nom du bar, personnel avec prénoms. Un barman dès le départ, une barmaid au niveau 4 (2 000), un serveur au niveau 8 (15 000). Une partie commencée avant est conservée : le jeu demande seulement le nom du bar.
 - **Fichiers** : `src/barLife.js` (calcul), `src/components/BarLifeScreen.jsx`, `src/components/BarLifeScenes.jsx`, `src/components/BarLifeGamesRoom.jsx`.
-- **Connu** : avancer l'horloge du téléphone remplit la caisse. Sans importance pour l'essai, à calculer par le serveur ensuite.
+- **Horloge** : avancer celle du téléphone ne remplit plus la caisse quand le serveur répond (2026-12-31).
 
 ## 9. Ordre de construction proposé
 
