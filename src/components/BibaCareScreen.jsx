@@ -146,7 +146,7 @@ function StartSheet({ care, endDay, plan, caffeine = false, title = "Jours sans 
         {!plan && !caffeine && title !== "Lendemain de sortie" && <AlcoholFreeNote zero={!!endDay} strict={strict} onStrict={endDay ? setStrict : undefined} style={{ marginBottom: "14px" }} />}
         {plan && <p style={{ ...text, color: COLORS.inkSoft }}>{"Besoin d'un coup de main ?\nTon médecin ou ton pharmacien peut t'aider."}</p>}
         {caffeine && <CaffeineNote style={{ marginBottom: "14px" }} />}
-        {caffeine && <p data-care-caffeine-tip style={{ ...text, color: COLORS.inkSoft }}>{"Maux de tête ou fatigue les premiers jours\u00a0?\nC'est fréquent quand on arrête d'un coup.\nDiminuer petit à petit peut aider."}</p>}
+        {caffeine && <p data-care-caffeine-tip style={{ ...text, borderLeft: `3px solid ${COLORS.pinkFluo}`, paddingLeft: "11px" }}>{"Maux de tête ou fatigue les premiers jours\u00a0?\nC'est fréquent quand on arrête d'un coup.\nDiminuer petit à petit peut aider."}</p>}
         {endDay && !plan && !caffeine && (
           <p data-care-warning style={{ ...text, borderLeft: `3px solid ${COLORS.pinkFluo}`, paddingLeft: "11px" }}>{"Tu bois tous les jours ou presque ?\nParles-en à ton médecin avant d'arrêter.\nUn arrêt brutal peut être dangereux."}</p>
         )}

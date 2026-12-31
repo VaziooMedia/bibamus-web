@@ -1,6 +1,6 @@
 // ============================================================
-// BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : sept tables fermées (`care_settings`, `care_free_days`, `care_smoke_days`, `care_pauses`, `care_breaks`, `care_day_after`, `care_zero`),
-// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql`, `-3-suspendre.sql`, `-4-lendemain.sql` `-5-bibazero.sql` et `-6-strict.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
+// BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : huit tables fermées (`care_settings`, `care_free_days`, `care_smoke_days`, `care_caffeine_days`, `care_pauses`, `care_breaks`, `care_day_after`, `care_zero`),
+// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql`, `-3-suspendre.sql`, `-4-lendemain.sql` `-5-bibazero.sql`, `-6-strict.sql` et `-7-cafeine.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
 // Une journée va de 6 h à 6 h, comme dans BibaSolo et Mon Historique : c'est le serveur qui donne le jour en cours (`today`).
 // Les jours sont des textes « AAAA-MM-JJ ».
 // ============================================================
@@ -31,6 +31,7 @@ async function call(name, args) {
 }
 
 // { today, consent, reminderOn, reminderTime, freeDays: Set, alcoholDays: Set, smokeDays: { jour: nombre de cigarettes, 0 = sans fumer },
+//   caffeineDays: { jour: vrai = avec, faux = sans } (la réponse de la personne), caffeineDrunk: Set (les jours où une boisson avec caféine est encodée),
 //   pauses: [{ id, kind, start, end, closed, strict, per_day, pack_cents, pack_size, breaks: [{ from, to }] }] }, ou null si la lecture échoue.
 export async function loadMyCare() {
   const { data } = await call("get_my_care", { p_tz: deviceTz() });

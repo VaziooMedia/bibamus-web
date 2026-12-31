@@ -34,6 +34,18 @@ Décisions de Mehdi le 2026-12-30 :
 - **Un seul rappel du soir pour les deux pauses**, avec le même texte discret, s'il manque la journée de l'une ou de l'autre. Le toucher mène à la pause à remplir ; si les deux manquent, à l'accueil de BibaCare (vue `reminder`).
 - Arrêter la pause : les économies repartent de zéro.
 
+## Pause caféine (décisions de Mehdi, 2026-12-31, 15:15 et 15:23)
+
+> Écrans validés par Mehdi sur captures. Base : `bibamus-sql-bibacare-7-cafeine.sql`, à lancer AVANT de publier l'app. PAS encore en ligne.
+
+- **Zéro caféine pour le moment** (pas de limite par jour ni d'heure) ; mêmes durées, suspension, arrêt et rappel du soir que les autres pauses ; elle peut tourner en même temps qu'elles. Icône : tasse barrée. Place à l'accueil : entre Pause cigarette et Lendemain de sortie.
+- **Café, thé, cola et energy drink encodés** (BibaSolo, BibaRoom, DrinkChecks) notent la journée « avec » tout seuls, sauf si la fiche dit « Caffeine Free » ou « Decaf ». Infusions, chocolat chaud, chicorée : non.
+- **La réponse de la personne l'emporte** sur une boisson encodée (contrairement à l'alcool) : une fiche peut se tromper. Toucher « Aujourd'hui » corrige en « sans ».
+- **S'il craque**, la journée est « avec » et la pause continue. Ni tasses comptées, ni économies.
+- Démarrage : barre rose devant le conseil sur les maux de tête, comme l'avertissement de la Pause alcool.
+- Reconnaissance (`care_has_caffeine`) : caractéristiques, puis sous-catégorie (`cafe`, `the`, `energy`) et styles (`soda_cola`, `soda_iced_tea`, `soda_mate`…), puis le nom si la fiche n'est pas classée. Choix de Claude : thé glacé, maté et cocktails au cola, au café ou au thé comptent aussi. Un dérivé (bière + cola) n'est pas reconnu.
+- Données : `care_caffeine_days` (`had`), `care_pauses.kind = 'caffeine'`. La détection ne regarde rien avant la première Pause caféine.
+
 ## Arrêter ou mettre en pause (Mehdi, 2026-12-31)
 
 > Validé par Mehdi sur captures. Base : `bibamus-sql-bibacare-3-suspendre.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 01:40 : quatre `true`). **App EN LIGNE le 2026-12-31** (PR 675, déploiement vert).
