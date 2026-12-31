@@ -124,7 +124,7 @@ Les checks faits dans les tournées de BibaRoom ne sont pas comptés en premièr
 
 1. Au lancement, tout le monde part de zéro Fizz, mais les produits déjà checkés sont à la carte du bar.
 2. Pas de récompense pour une marque ou un producteur : un utilisateur ne peut pas en ajouter. Ils sont toujours créés dans la Gestion, à partir des produits suggérés.
-3. BarLife et Fizz sur les maquettes, avec des bulles comme symbole des Fizz.
+3. BarLife et Fizz sur les maquettes, avec un jeton vert fluo marqué « F » comme symbole des Fizz (choix B, 15:59, « le plus épuré »).
 
 ## 9. Ordre de construction proposé
 
