@@ -4188,7 +4188,25 @@ export default function App() {
             {screen === "checkers" && <CheckersScreen onBack={() => setScreen("games")} myName={profile.name} openGame={checkersOpenGame} onOpenGameUsed={() => setCheckersOpenGame(null)} />}
             {screen === "bibaNox" && <BibaNoxScreen onBack={() => setScreen("games")} />}
             {screen === "wallet" && <WalletScreen onBack={() => setScreen(walletBack)} />}
-            {screen === "barLife" && <BarLifeScreen onBack={() => setScreen("games")} firstName={profile.name} />}
+            {screen === "barLife" && (
+              <BarLifeScreen
+                onBack={() => setScreen("games")}
+                firstName={profile.name}
+                onOpenDrink={(id) => {
+                  setScreenBeforeDrinkDetail("barLife");
+                  setViewedDrinkId(id);
+                  setScreen("drinkDetail");
+                }}
+                onDiscover={(category) => {
+                  setScreenBeforeDrinksDirectory("barLife");
+                  if (category) setDrinksDirCategory(category);
+                  setDrinksDirTagFilter(null);
+                  setDrinksDirLetter(null);
+                  setDrinksDirQuery("");
+                  setScreen("drinksDirectory");
+                }}
+              />
+            )}
             {screen === "predictHub" && (
               <PredictHubScreen
                 onBack={() => setScreen("games")}

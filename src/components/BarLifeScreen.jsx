@@ -13,11 +13,14 @@ import { KitchenScene, TerraceScene } from "./BarLifeFizzRooms.jsx";
 import { FizzToken } from "./WalletScreen.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { currentUserId, loadServerBar, openServerRoom, saveServerBar } from "../data/barLifeSave.js";
+import { BarMenu } from "./BarLifeMenu.jsx";
+import { loadMyBarMenu, menuPoints } from "../data/barLifeMenu.js";
+import { notify } from "./MessageToast.jsx";
 import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { usePlayGames } from "../data/playGames.js";
 import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
-import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, collectEvent, crewReady, currentEvent, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, hasRoom, hire, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCrew, renameStaff, staffFactor, staffSales, upgradesDone, withRooms } from "../barLife.js";
+import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, collectEvent, crewReady, currentEvent, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, hasRoom, hire, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCrew, renameStaff, staffFactor, staffSales, upgradesDone, withMenu, withRooms } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -149,6 +152,18 @@ function RulesSheet({ onClose }) {
             <br />
             Touche quelqu'un pour lui donner un prénom.
           </p>
+          <SectionTitle>La carte et les collections</SectionTitle>
+          <p style={text}>
+            Chaque boisson que tu checkes dans Bibamus entre à la carte de ton bar.
+            <br />
+            Elle peut avoir 3 points : checkée, notée, fiche complétée par toi.
+            <br />
+            Chaque point rapporte {MENU_POINT} de plus par heure.
+            <br />
+            Une collection terminée te donne 25 Fizz, une seule par jour.
+            <br />
+            Les boissons sans alcool comptent autant que les autres.
+          </p>
           <SectionTitle>Les événements</SectionTitle>
           <p style={text}>
             Réponds « On Fire ! » à un événement de BibaCal et ton bar se remplit pendant l'événement.
@@ -255,7 +270,8 @@ function useBarSave() {
   return { bar, setBar, balance, setBalance };
 }
 
-export function BarLifeScreen({ onBack, firstName }) {
+let comeBack = null; // en ouvrant une fiche depuis la carte : l'étagère à retrouver au retour
+export function BarLifeScreen({ onBack, firstName, onOpenDrink, onDiscover }) {
   const store = useBarSave();
   if (!store.bar) {
     return (
@@ -265,13 +281,38 @@ export function BarLifeScreen({ onBack, firstName }) {
       </div>
     );
   }
-  return <BarLifeGame {...store} onBack={onBack} firstName={firstName} />;
+  return <BarLifeGame {...store} onBack={onBack} firstName={firstName} onOpenDrink={onOpenDrink} onDiscover={onDiscover} />;
 }
 
-function BarLifeGame({ bar, setBar, balance, setBalance, onBack, firstName }) {
+function BarLifeGame({ bar, setBar, balance, setBalance, onBack, firstName, onOpenDrink, onDiscover }) {
   const gameName = usePlayGames().names.barLife; // le nom réglé dans la Gestion, s'il y en a un
   const [now, setNow] = useState(() => clock());
-  const [view, setView] = useState("bar");
+  const [view, setView] = useState(() => (comeBack ? "menu" : "bar"));
+  // La carte des boissons : lue à l'ouverture du jeu (elle paie la collection terminée) ; ses points comptent dans les ventes.
+  const [menu, setMenu] = useState(null);
+  const [menuFailed, setMenuFailed] = useState(false);
+  const [shelf, setShelf] = useState(() => comeBack && comeBack.shelf);
+  useEffect(() => {
+    comeBack = null;
+    let alive = true;
+    loadMyBarMenu().then((m) => {
+      if (!alive) return;
+      setMenuFailed(!m);
+      if (!m) return;
+      setMenu(m);
+      setBalance((b) => (b === null ? b : m.balance));
+      setBar((b) => withMenu(b, menuPoints(m.items), clock()));
+      if (m.won) notify(`Collection terminée : ${m.won}.\n+ 25 Fizz`, "info");
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const leaveTo = (go) => {
+    comeBack = { shelf };
+    go();
+  };
   const [selected, setSelected] = useState(null);
   const [gain, setGain] = useState(null); // { n, key } : le montant qui vient d'être encaissé
   const gainTimer = useRef(null);
@@ -416,7 +457,11 @@ function BarLifeGame({ bar, setBar, balance, setBalance, onBack, firstName }) {
           {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}>+ {fmt(gain.n)}</div>}
         </div>
       </div>
-      <PillTabs tabs={[{ key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { setView(v); setSelected(null); }} marginBottom="0" />
+      <PillTabs tabs={[{ key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
+      {view === "menu" ? (
+        <BarMenu menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id))} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
+      ) : (
+      <>
       <div style={{ margin: "0 -20px" }}>
         {view === "plan" ? (
           <BarPlanScene bar={bar} onOpenBar={() => { setSelected(null); setView("bar"); }} gamesReady={gamesReady(bar)} selected={selected} fizz={balance !== null} onFizzRoom={(room) => { setFizzError(false); if (hasRoom(bar, room)) { setSelected(null); setView(room); } else setSelected(selected === room ? null : room); }} onGames={() => (bar.games ? setView("games") : setSelected(selected === "games" ? null : "games"))} />
@@ -530,6 +575,8 @@ function BarLifeGame({ bar, setBar, balance, setBalance, onBack, firstName }) {
           </>
         )}
       </div>
+      </>
+      )}
       {rules && <RulesSheet onClose={() => setRules(false)} />}
       {naming !== null && <NameSheet key={naming} title={naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
       <style>{`

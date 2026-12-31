@@ -65,6 +65,7 @@ const REASONS = {
   new_venue: "Nouveau lieu validé",
   new_shop: "Nouveau shop validé",
   report: "Suggestion acceptée",
+  collection: "Collection terminée",
   game: "Jeu",
 };
 function dayText(at) {
@@ -80,6 +81,7 @@ function dayText(at) {
 const GAINS = [
   ["Checks et notes, la première fois", [["Checker un lieu", 2], ["Checker un produit", 1], ["Noter un lieu", 1], ["Noter un produit", 1]]],
   ["Contributions à BibAtlas, une fois validées", [["Nouveau produit", 20], ["Nouveau lieu", 20], ["Nouveau shop", 15], ["Suggestion acceptée", 5]]],
+  ["Collections de BarLife", [["Collection terminée", 25]]],
 ];
 function GainsSheet({ cap, onClose }) {
   const text = { fontSize: "13px", lineHeight: 1.5, color: COLORS.inkSoft, margin: "8px 0 20px" };
@@ -109,8 +111,10 @@ function GainsSheet({ cap, onClose }) {
                     <br />
                     Les cafés et les softs comptent aussi.
                   </>
-                ) : (
+                ) : i === 1 ? (
                   "Sans maximum par jour."
+                ) : (
+                  "Une collection payée par jour."
                 )}
               </p>
             </div>

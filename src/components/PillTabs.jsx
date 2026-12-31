@@ -18,6 +18,7 @@
 // `marginBottom` : espace sous la barre (16 px par défaut).
 // `medium` : taille intermédiaire entre la normale et la fine (voir MEDIUM_PILL) — les trois onglets de Mon Profil.
 // `tight` : pastilles plus serrées (écart de 5 px, 6 px sur les côtés), pour cinq onglets sur un petit téléphone (BarLife).
+// `scroll` : la rangée défile sur le côté quand elle ne tient pas (BarLife, six onglets).
 // STATS_PILL (exportée) : la taille des trois rangées de pastilles de l'onglet Biba360 de Mon Profil, entre la intermédiaire et la fine (22 px de haut).
 // `fine`  : pastilles plus fines (contour de 1 px, texte de 11,5 px, moins de hauteur) — voir FINE_PILL, qu'une autre rangée de pastilles peut reprendre pour avoir
 //           exactement la même taille (la page « DrinkChecks » : ses catégories et ses classements ; Mon Profil : ses trois onglets). Sans `fine`, l'aspect est celui de toute l'app.
@@ -55,22 +56,25 @@ export const venuePillStyle = (selected, withAvatar = false) => ({
   textAlign: "left",
 });
 
-export function PillTabs({ tabs, active, onChange, marginBottom = "16px", fine = false, medium = false, tight = false }) {
+export function PillTabs({ tabs, active, onChange, marginBottom = "16px", fine = false, medium = false, tight = false, scroll = false }) {
   const size = fine ? FINE_PILL : medium ? MEDIUM_PILL : NORMAL_PILL;
   return (
     <div style={{ marginBottom }}>
       <div style={{ height: "1px", background: COLORS.paperAlt, marginBottom: "10px" }} />
-      <div style={{ display: "flex", gap: tight ? "5px" : "8px" }}>
+      <div style={{ display: "flex", gap: tight ? "5px" : "8px", ...(scroll ? { overflowX: "auto", scrollbarWidth: "none", margin: "0 -20px", padding: "0 20px" } : null) }}>
         {tabs.map((t) => {
           const isActive = active === t.key;
           const { label } = t;
           return (
             <button
               key={t.key}
-              onClick={() => onChange(t.key)}
+              onClick={(e) => {
+                if (scroll) e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+                onChange(t.key);
+              }}
               style={{
                 position: "relative",
-                flex: 1,
+                flex: scroll ? "1 0 auto" : 1,
                 background: isActive ? COLORS.amber : "none",
                 color: isActive ? COLORS.paper : COLORS.ink,
                 border: `${size.borderWidth} solid ${isActive ? COLORS.amber : COLORS.paperAlt}`,
