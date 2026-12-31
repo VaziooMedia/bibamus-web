@@ -522,7 +522,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
         say("");
       } else {
         setSel([]);
-        say(mustCapture ? "Prise obligatoire" : "Cette pièce ne peut pas bouger");
+        say(mustCapture ? "Prise obligatoire" : "Ce pion ne peut pas bouger");
       }
       return;
     }
