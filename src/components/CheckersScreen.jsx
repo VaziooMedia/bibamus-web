@@ -54,7 +54,7 @@ const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
 const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true, mandatory: true, cells: "blue" }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre ; mandatory : la prise est obligatoire (éteint : facultative) ; cells : les cases où l'on joue, « blue » (bleues) ou « black » (noires)
 const BOARD_BLUE = "#33557D"; // le bleu du damier
 const LAST_ON_BLUE = "#2B5A5E"; // les deux cases du dernier coup quand on joue sur les cases bleues
-const LAST_ON_BLACK = "#1F7A4D"; // idem sur les cases noires : un vrai vert (l'ancien vert sourd y ressemblait trop à du gris)
+const LAST_ON_BLACK = "#2563EB"; // idem sur les cases noires : un bleu franc (l'ancien vert sourd y ressemblait trop à du gris ; le vert franc essayé ensuite a été remplacé par ce bleu à la demande de Mehdi)
 const BOARD_BLACK = "#0F1C2E"; // le noir du damier (réglage « Cases de jeu » : on joue sur l'une des deux couleurs, l'autre est celle des cases où l'on ne joue pas)
 
 // Le coup de l'adversaire (BibAI, plus tard un joueur en ligne) se montre lentement : la pièce se soulève, glisse d'atterrissage en atterrissage, puis se repose. Les pièces prises s'effacent au passage.
