@@ -5,11 +5,12 @@
 // prochains blocs.
 // ============================================================
 import React, { useState, useEffect } from "react";
-import { NavigationContext, ProfileNavContext } from "./contexts.js";
+import { NavigationContext, ProfileNavContext, CareZeroContext } from "./contexts.js";
 import { EVENT_TYPES } from "./events.js";
 import { mergeConfirmedBibax } from "./bibaxListMerge.js";
 import { isHomeCheckScreen } from "./checkFlow.js";
 import { BottomNav } from "./components/ui.jsx";
+import { useCareZero } from "./hooks/useCareZero.js";
 import { useHideOnScroll } from "./hooks/useHideOnScroll.js";
 import { useDrinkReturnMemo } from "./hooks/useDrinkReturnMemo.js";
 import { useProfilePosition } from "./hooks/useProfilePosition.js";
@@ -789,6 +790,7 @@ export default function App() {
   const [activeFriendId, setActiveFriendId] = useState(null);
 
   const currentEvent = events.find((e) => e.id === activeEventId) || null;
+  const careZero = useCareZero({ code: session?.user ? profile.myBibroCode : null, name: profile.name, event: currentEvent, setEvents });
 
   // Synchronisation en direct : dès qu'un autre Bibax modifie ce salon (nouvelle tournée, quelqu'un
   // qui rejoint...), on le voit apparaître ici automatiquement, sans devoir rafraîchir.
@@ -2402,6 +2404,7 @@ export default function App() {
     (bibagoTourManual || (bibagoTourClosedFor !== session.user.id && shouldShowBibaGoTour(session.user.id, profile.registeredAt, profile.bibagoTourSeenAt)));
 
   return (
+    <CareZeroContext.Provider value={careZero}>
     <NavigationContext.Provider value={() => setScreen("home")}>
       <ProfileNavContext.Provider
         value={{
@@ -4504,5 +4507,6 @@ export default function App() {
         />
       )}
     </NavigationContext.Provider>
+    </CareZeroContext.Provider>
   );
 }

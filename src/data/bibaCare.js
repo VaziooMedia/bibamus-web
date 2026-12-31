@@ -1,6 +1,6 @@
 // ============================================================
-// BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : six tables fermées (`care_settings`, `care_free_days`, `care_smoke_days`, `care_pauses`, `care_breaks`, `care_day_after`),
-// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql`, `-3-suspendre.sql` et `-4-lendemain.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
+// BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : sept tables fermées (`care_settings`, `care_free_days`, `care_smoke_days`, `care_pauses`, `care_breaks`, `care_day_after`, `care_zero`),
+// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql`, `-3-suspendre.sql`, `-4-lendemain.sql` et `-5-bibazero.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
 // Une journée va de 6 h à 6 h, comme dans BibaSolo et Mon Historique : c'est le serveur qui donne le jour en cours (`today`).
 // Les jours sont des textes « AAAA-MM-JJ ».
 // ============================================================
@@ -16,9 +16,16 @@ const deviceTz = () => {
   }
 };
 
+// Prévient l'app qu'une pause a commencé, fini ou changé : BibaZERO suit (hooks/useCareZero.js).
+export const CARE_CHANGED = "bibacare-changed";
+const CHANGES_PAUSE = new Set(["care_start_pause", "care_close_pause", "care_suspend_pause", "care_resume_pause", "care_delete_all"]);
+
 async function call(name, args) {
   const { data, error } = await supabase.rpc(name, args);
-  if (!error) return { ok: true, data };
+  if (!error) {
+    if (CHANGES_PAUSE.has(name)) window.dispatchEvent(new Event(CARE_CHANGED));
+    return { ok: true, data };
+  }
   console.error(`${name}:`, error);
   return { error: "failed" };
 }
@@ -67,6 +74,12 @@ export async function loadDayAfter() {
   };
 }
 export const setDayAfter = (water, mood) => call("care_set_day_after", { p_water: water, p_mood: mood, p_tz: deviceTz() });
+// BibaZERO automatique pendant une Pause alcool : { active, soloOff, rooms: { code du salon: "auto" ou "off" } }, ou null si la lecture échoue.
+export async function loadCareZero() {
+  const { data } = await call("get_my_care_zero", { p_tz: deviceTz() });
+  return data ? { active: data.active === true, soloOff: data.solo_off === true, rooms: data.rooms || {} } : null;
+}
+export const setCareZero = (scope, state) => call("care_set_zero", { p_scope: scope, p_state: state, p_tz: deviceTz() });
 export const setCareReminder = (on, time) => call("set_care_reminder", { p_on: on === true, p_time: time, p_tz: deviceTz() });
 
 // L'accord, puis la reprise des jours cochés dans l'ancien bloc de Mes Statistiques (effacés de l'appareil une fois dans le compte ; un échec les y laisse).
