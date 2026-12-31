@@ -18,7 +18,7 @@ import { notify } from "./MessageToast.jsx";
 import { CalendarPanel } from "./DatePicker.jsx";
 import { formatMoney, parsePriceText, sanitizeDigitsText, sanitizeDecimalText } from "../utils.js";
 import beerIconUrl from "../assets/brand/beer.svg";
-import { loadMyCare, setCareFreeDays, startCarePause, closeCarePause, giveCareConsent, addDays, daysBetween, formatCareDay, isFreeDay, careStreaks, openCarePause, startTobaccoPause, setCareSmokeDay, tobaccoValue } from "../data/bibaCare.js";
+import { loadMyCare, setCareFreeDays, startCarePause, closeCarePause, giveCareConsent, addDays, daysBetween, formatCareDay, isFreeDay, careStreaks, openCarePause, startTobaccoPause, setCareSmokeDay, tobaccoValue, suspendCarePause, resumeCarePause, isSuspendedDay, activePart } from "../data/bibaCare.js";
 
 const FAILED = "Impossible pour le moment.\nRéessaie dans un instant.";
 const cardStyle = { background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "14px", padding: "16px" };
@@ -166,14 +166,43 @@ function PauseChoice({ care, onStart, ready = true, children }) {
   );
 }
 
-function Ring({ value, total }) {
+// En bas à droite : mettre en pause (ou reprendre) et arrêter. La croix n'est plus dans le titre, où elle semblait fermer l'écran (Mehdi, 2026-12-31).
+function CareActions({ suspended, onSuspend, onStop }) {
+  const round = (color) => ({ width: "46px", height: "46px", boxSizing: "border-box", padding: 0, borderRadius: "50%", border: `2px solid ${color}`, background: COLORS.surface, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" });
+  return (
+    <div data-care-actions style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "auto", paddingTop: "20px" }}>
+      {onSuspend && !suspended && (
+        <button type="button" onClick={onSuspend} title="Mettre en pause" aria-label="Mettre en pause" style={round(COLORS.amber)}>
+          <NavIcon name="pause" size={18} color={COLORS.amber} />
+        </button>
+      )}
+      <button type="button" onClick={onStop} title="Arrêter la pause" aria-label="Arrêter la pause" style={round(COLORS.pinkFluo)}>
+        <NavIcon name="x" size={20} color={COLORS.pinkFluo} />
+      </button>
+    </div>
+  );
+}
+
+// Pause en suspens : depuis quand, et le bouton pour reprendre.
+function Suspended({ care, pause, busy, onResume }) {
+  return (
+    <div data-care-suspended style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px", marginTop: "18px" }}>
+      <span style={{ fontSize: "14px", color: COLORS.inkSoft, textAlign: "center" }}>En pause depuis {pause.suspendedFrom >= care.today ? "aujourd'hui" : <span style={{ whiteSpace: "nowrap" }}>le {formatCareDay(pause.suspendedFrom)}</span>}</span>
+      <PrimaryButton onClick={onResume} disabled={busy} style={{ padding: "10px 20px", fontSize: "14px" }}>
+        Reprendre
+      </PrimaryButton>
+    </div>
+  );
+}
+
+function Ring({ value, total, off = false }) {
   const r = 50;
   const length = 2 * Math.PI * r;
   return (
     <div role="img" aria-label={`Jour ${value} sur ${total}`} style={{ position: "relative", width: "120px", height: "120px", flexShrink: 0 }}>
       <svg width="120" height="120" style={{ transform: "rotate(-90deg)" }}>
         <circle cx="60" cy="60" r={r} fill="none" stroke={COLORS.paperAlt} strokeWidth="9" />
-        <circle cx="60" cy="60" r={r} fill="none" stroke={COLORS.amber} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(length * value) / total} ${length}`} />
+        <circle cx="60" cy="60" r={r} fill="none" stroke={off ? COLORS.inkSoft : COLORS.amber} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(length * value) / total} ${length}`} />
       </svg>
       <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
         <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "34px", lineHeight: 1 }}>{value}</span>
@@ -195,14 +224,15 @@ function DayPill({ care, day, label, onToggle }) {
   );
 }
 
-function PauseProgress({ care, pause, onToggle, onNew }) {
+function PauseProgress({ care, pause, busy, onToggle, onNew, onResume }) {
   const yesterday = addDays(care.today, -1);
-  const askYesterday = yesterday >= pause.start && yesterday <= pause.end && !care.freeDays.has(yesterday) && !care.alcoholDays.has(yesterday);
+  const askYesterday = yesterday >= pause.start && yesterday <= pause.end && !isSuspendedDay(pause, yesterday) && !care.freeDays.has(yesterday) && !care.alcoholDays.has(yesterday);
   const line = { display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" };
   return (
     <>
-      <div style={{ ...cardStyle, display: "flex", alignItems: "center", gap: "20px" }}>
-        <Ring value={pause.dayNumber} total={pause.total} />
+      <div style={cardStyle}>
+        <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
+          <Ring value={pause.dayNumber} total={pause.total} off={!!pause.suspendedFrom} />
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "9px" }}>
           <div style={line}>
             <Tick />
@@ -218,7 +248,12 @@ function PauseProgress({ care, pause, onToggle, onNew }) {
               </span>
             </div>
           )}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "5px" }}>
+        </div>
+        </div>
+        {pause.suspendedFrom ? (
+          <Suspended care={care} pause={pause} busy={busy} onResume={onResume} />
+        ) : (
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px 14px", marginTop: "18px" }}>
             {askYesterday && <DayPill care={care} day={yesterday} label="Hier" onToggle={onToggle} />}
             {pause.finished ? (
               <PrimaryButton onClick={onNew} style={{ padding: "10px 16px", fontSize: "14px" }}>
@@ -228,7 +263,7 @@ function PauseProgress({ care, pause, onToggle, onNew }) {
               <DayPill care={care} day={care.today} label="Aujourd'hui" onToggle={onToggle} />
             )}
           </div>
-        </div>
+        )}
       </div>
       <p style={{ fontSize: "13px", color: COLORS.inkSoft, textAlign: "center", margin: "12px 0 0" }}>
         Du {formatCareDay(pause.start)} au {formatCareDay(pause.end)}
@@ -237,6 +272,7 @@ function PauseProgress({ care, pause, onToggle, onNew }) {
   );
 }
 
+const SUSPENDED_CELL = { background: COLORS.paperAlt, color: COLORS.inkSoft, opacity: 1 }; // un jour suspendu, en gris
 const monthOf = (day) => day.slice(0, 7);
 const shiftMonth = (month, n) => {
   const [y, m] = month.split("-").map(Number);
@@ -245,6 +281,8 @@ const shiftMonth = (month, n) => {
 // Les deux calendriers de BibaCare sont celui de BibaCal (`CalendarPanel`), adapté.
 function Calendar({ care, onToggle }) {
   const thisMonth = monthOf(care.today);
+  const open = openCarePause(care);
+  const pauses = care.pauses.filter((p) => p.kind === "alcohol").map((p) => (open && p.id === open.id ? open : p));
   return (
     <CalendarPanel
       bare
@@ -253,9 +291,15 @@ function Calendar({ care, onToggle }) {
       min={null}
       today={care.today}
       firstMonth={shiftMonth(thisMonth, -36)}
-      lastMonth={care.pauses.filter((p) => p.kind === "alcohol").reduce((max, p) => (monthOf(p.end) > max ? monthOf(p.end) : max), thisMonth)}
+      lastMonth={pauses.reduce((max, p) => (monthOf(p.end) > max ? monthOf(p.end) : max), thisMonth)}
       onPick={onToggle}
-      bandOf={(d) => care.pauses.find((p) => p.kind === "alcohol" && d >= p.start && d <= p.end)}
+      bandOf={(d) => {
+        for (const p of pauses) {
+          const part = activePart(p, d);
+          if (part) return part;
+        }
+        return null;
+      }}
       dayLook={(d) => {
         const drank = care.alcoholDays.has(d);
         const free = isFreeDay(care, d);
@@ -266,7 +310,7 @@ function Calendar({ care, onToggle }) {
           pressed: free,
           label: drank ? "avec alcool" : free ? "sans alcool" : "",
           attrs: { "data-care-cell": d },
-          style: { display: "flex", alignItems: "center", justifyContent: "center", ...(drank ? { background: "#3D2C14", opacity: 1, cursor: "default" } : free ? { background: "#16301F" } : null), ...(d === care.today ? { border: `1.5px solid ${COLORS.amber}` } : null) },
+          style: { display: "flex", alignItems: "center", justifyContent: "center", ...(drank ? { background: "#3D2C14", opacity: 1, cursor: "default" } : free ? { background: "#16301F" } : pauses.some((p) => d <= care.today && isSuspendedDay(p, d)) ? SUSPENDED_CELL : null), ...(d === care.today ? { border: `1.5px solid ${COLORS.amber}` } : null) },
         };
       }}
     />
@@ -377,31 +421,32 @@ function SmokeCalendar({ care, pause, onCount }) {
       firstMonth={monthOf(pause.start)}
       lastMonth={monthOf(pause.end)}
       onPick={onCount}
-      bandOf={(d) => (d >= pause.start && d <= pause.end ? pause : null)}
+      bandOf={(d) => activePart(pause, d)}
       dayLook={(d) => {
         const inside = d >= pause.start && d <= pause.end;
-        const n = inside ? smokedOn(care, d) : undefined;
+        const off = isSuspendedDay(pause, d);
+        const n = inside && !off ? smokedOn(care, d) : undefined;
         return {
           content: n > 0 ? <b style={{ color: COLORS.pinkFluo }}>{n}</b> : n === 0 ? <Tick size={17} /> : undefined,
-          disabled: !inside || d > care.today,
-          label: n > 0 ? cigarettes(n) : n === 0 ? "sans fumer" : "",
+          disabled: !inside || off || d > care.today,
+          label: off && d <= care.today ? "suspendu" : n > 0 ? cigarettes(n) : n === 0 ? "sans fumer" : "",
           attrs: { "data-care-smoke-cell": d },
-          style: { display: "flex", alignItems: "center", justifyContent: "center", ...(n > 0 ? { background: "#3A1530" } : n === 0 ? { background: "#16301F" } : null), ...(pause.finished ? { border: "none" } : d === care.today ? { border: `1.5px solid ${COLORS.amber}` } : null) },
+          style: { display: "flex", alignItems: "center", justifyContent: "center", ...(n > 0 ? { background: "#3A1530" } : n === 0 ? { background: "#16301F" } : off && d <= care.today ? SUSPENDED_CELL : null), ...(pause.finished ? { border: "none" } : d === care.today ? { border: `1.5px solid ${COLORS.amber}` } : null) },
         };
       }}
     />
   );
 }
 
-function TobaccoProgress({ care, pause, onSet, onCount, onNew }) {
+function TobaccoProgress({ care, pause, busy, onSet, onCount, onNew, onResume }) {
   const yesterday = addDays(care.today, -1);
-  const askYesterday = yesterday >= pause.start && yesterday <= pause.end && smokedOn(care, yesterday) === undefined;
+  const askYesterday = yesterday >= pause.start && yesterday <= pause.end && !isSuspendedDay(pause, yesterday) && smokedOn(care, yesterday) === undefined;
   const line = { display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" };
   return (
     <>
       <div style={{ ...cardStyle, marginBottom: "14px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
-          <Ring value={pause.dayNumber} total={pause.total} />
+          <Ring value={pause.dayNumber} total={pause.total} off={!!pause.suspendedFrom} />
           <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "7px" }}>
             <div data-care-saved style={{ marginBottom: "4px" }}>
               <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "clamp(21px, 6.9vw, 27px)", lineHeight: 1.1, color: COLORS.amber }}>
@@ -425,16 +470,20 @@ function TobaccoProgress({ care, pause, onSet, onCount, onNew }) {
             )}
           </div>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px 14px", marginTop: "18px" }}>
-          {askYesterday && <SmokePill care={care} day={yesterday} label="Hier" onSet={onSet} onCount={onCount} />}
-          {pause.finished ? (
-            <PrimaryButton onClick={onNew} style={{ padding: "10px 16px", fontSize: "14px" }}>
-              Nouvelle pause
-            </PrimaryButton>
-          ) : (
-            <SmokePill care={care} day={care.today} label="Aujourd'hui" onSet={onSet} onCount={onCount} />
-          )}
-        </div>
+        {pause.suspendedFrom ? (
+          <Suspended care={care} pause={pause} busy={busy} onResume={onResume} />
+        ) : (
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px 14px", marginTop: "18px" }}>
+            {askYesterday && <SmokePill care={care} day={yesterday} label="Hier" onSet={onSet} onCount={onCount} />}
+            {pause.finished ? (
+              <PrimaryButton onClick={onNew} style={{ padding: "10px 16px", fontSize: "14px" }}>
+                Nouvelle pause
+              </PrimaryButton>
+            ) : (
+              <SmokePill care={care} day={care.today} label="Aujourd'hui" onSet={onSet} onCount={onCount} />
+            )}
+          </div>
+        )}
       </div>
       <div style={cardStyle}>
         <SmokeCalendar care={care} pause={pause} onCount={(d) => onCount(d, true)} />
@@ -571,7 +620,7 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
     if (view !== "reminder" || !(care || failed)) return;
     const missing = [];
     if (care) {
-      const inside = (p) => p && !p.finished;
+      const inside = (p) => p && !p.finished && !p.suspendedFrom;
       if (inside(pause) && !care.freeDays.has(care.today) && !care.alcoholDays.has(care.today)) missing.push("pause");
       if (inside(tobacco) && smokedOn(care, care.today) === undefined) missing.push("tobacco");
       if (missing.length === 0 && !!pause !== !!tobacco) missing.push(pause ? "pause" : "tobacco");
@@ -580,7 +629,7 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
   }, [view, care, failed]);
 
   const streak = care ? careStreaks(care).current : 0;
-  const lineOf = (p) => (!care ? "" : !p ? "7, 14, 30 jours ou plus" : p.finished ? "Terminée" : `Jour ${p.dayNumber} sur ${p.total}`);
+  const lineOf = (p) => (!care ? "" : !p ? "7, 14, 30 jours ou plus" : p.suspendedFrom ? "En pause" : p.finished ? "Terminée" : `Jour ${p.dayNumber} sur ${p.total}`);
   const back = view === "hub" ? onBack : () => onNavigate("hub");
 
   return (
@@ -593,12 +642,12 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
         </FeatureTitle>
       )}
       {view === "pause" && (
-        <SectionTitle icon="pause" onClose={pause ? () => closePause(pause, "Tes jours cochés restent.") : undefined} closeLabel={pause?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
+        <SectionTitle icon="pause">
           {pause?.finished ? "Terminée !" : "Pause alcool"}
         </SectionTitle>
       )}
       {view === "tobacco" && (
-        <SectionTitle icon="cigarette-off" iconSize={27} onClose={tobacco ? () => closePause(tobacco, "Tes économies repartent de zéro.") : undefined} closeLabel={tobacco?.finished ? "Fermer le bilan" : "Arrêter la pause"}>
+        <SectionTitle icon="cigarette-off" iconSize={27}>
           {tobacco?.finished ? "Terminée !" : "Pause cigarette"}
         </SectionTitle>
       )}
@@ -621,12 +670,14 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
           <SectionRow dataKey="dayafter" title="Lendemain de sortie" subtitle="Le bilan de ta soirée" />
         </>
       )}
-      {view === "pause" && care && (pause ? <PauseProgress care={care} pause={pause} onToggle={toggleDay} onNew={() => run(() => closeCarePause(pause.id))} /> : <PauseChoice care={care} onStart={(endDay) => setSheet({ endDay })} />)}
+      {view === "pause" && care && (pause ? <PauseProgress care={care} pause={pause} busy={busy} onResume={() => run(() => resumeCarePause(pause.id))} onToggle={toggleDay} onNew={() => run(() => closeCarePause(pause.id))} /> : <PauseChoice care={care} onStart={(endDay) => setSheet({ endDay })} />)}
       {view === "tobacco" && care && (tobacco ? (
-        <TobaccoProgress care={care} pause={tobacco} onSet={setSmokeDay} onCount={(day, fromCalendar) => setSmokeSheet({ day, start: fromCalendar ? 0 : 1 })} onNew={() => run(() => closeCarePause(tobacco.id))} />
+        <TobaccoProgress care={care} pause={tobacco} busy={busy} onResume={() => run(() => resumeCarePause(tobacco.id))} onSet={setSmokeDay} onCount={(day, fromCalendar) => setSmokeSheet({ day, start: fromCalendar ? 0 : 1 })} onNew={() => run(() => closeCarePause(tobacco.id))} />
       ) : (
         <TobaccoChoice care={care} onStart={(endDay, plan) => setSheet({ endDay, plan })} />
       ))}
+      {view === "pause" && pause && !pause.finished && <CareActions suspended={!!pause.suspendedFrom} onSuspend={() => run(() => suspendCarePause(pause.id))} onStop={() => closePause(pause, "Tes jours cochés restent.")} />}
+      {view === "tobacco" && tobacco && !tobacco.finished && <CareActions suspended={!!tobacco.suspendedFrom} onSuspend={() => run(() => suspendCarePause(tobacco.id))} onStop={() => closePause(tobacco, "Tes économies repartent de zéro.")} />}
       {view === "days" && care && <DaysView care={care} onToggle={toggleDay} />}
 
       {sheet && care && <StartSheet care={care} endDay={sheet.endDay} plan={sheet.plan} busy={busy} onConfirm={confirmSheet} onCancel={cancelSheet} />}
