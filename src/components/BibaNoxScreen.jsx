@@ -317,7 +317,8 @@ const MEMO = [
 const MULT = Object.fromEntries(COMBOS.map((c) => [c.id, c.mult]));
 function Memo({ possible, current }) {
   return (
-    <div data-nox-memo style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "2px 6px", marginTop: "14px" }}>
+    <div data-nox-memo style={{ position: "relative", display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "2px 11px", marginTop: "14px", padding: "8px 6px", border: `1px solid ${COLORS.paperAlt}`, borderRadius: "12px", background: NAVY }}>
+      <span aria-hidden="true" data-nox-memo-bar style={{ position: "absolute", top: "10px", bottom: "10px", left: "50%", width: "1px", marginLeft: "-0.5px", background: COLORS.paperAlt }} />
       {MEMO.map(([id, label]) => {
         const on = current === id;
         const can = on || possible.has(id);
