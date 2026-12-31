@@ -931,6 +931,19 @@ Textes de Mehdi (2026-12-30) : 19:14 « Tu es capable de mettre en place un jeu 
 - **Gestion** (Chromium simulé, faux serveur ; 15 contrôles, tous bons, capture `c-735`) : 7 blocs dans l'ordre, nom et texte d'origine, joueurs « 2 », état « Masqué », pas de crayon, absent de l'aperçu téléphone tant que masqué, « Actif » écrit `status` sur `checkers`, ligne absente : message rouge et repli « Masqué ». `vite build` OK dans les deux dépôts.
 - **Non essayé** : un vrai iPhone (toucher réel, taille réelle des cases), la vraie base. **À essayer pour de vrai** après lancement du SQL et mise en ligne : activer le jeu dans la Gestion, jouer une partie sur l'iPhone.
 
+## BibaNox (jeu de cartes solo, à l'essai)
+
+> Demande de Mehdi du 2026-12-31 (03:07) : un jeu pour Bibamus, solo ou en ligne, « plus complexe et addictif », où l'on progresse seul. Accord du 03:10 : « Tu peux le faire sur Bibamus. Au pire, si ça ne va pas, on supprimera ». Prototype écrit et simulé en local le 2026-12-31, **pas encore en ligne**.
+
+- **Principe** : 6 soirées, un objectif de points par soirée (240, 450, 700, 1200, 1900, 2850). 40 cartes (4 familles de 1 à 10), 7 en main, 4 services et 3 changements. Un service = 1 à 4 cartes : somme des points × Ambiance. L'Ambiance part de la combinaison, les Habitués la font monter. Entre deux soirées : un Habitué au choix parmi 3. Une soirée spéciale aux soirées 3 et 6.
+- **Progression** : 10 Habitués au départ, 4 à débloquer (un par partie finie qui atteint la soirée 3), record. Tout reste sur l'appareil (`bibamus.nox.run.v1`, `bibamus.nox.profile.v1`), aucun SQL.
+- **Choix** : rien ne se débloque en buvant (aucun lien avec les checks) ; des styles de boissons, jamais des marques.
+- **Fichiers** : `src/bibaNox.js` (règles, calcul pur, hasard à graine), `src/components/BibaNoxScreen.jsx` (écrans).
+- **Difficulté mesurée** par parties automatiques : un joueur automatique simple gagne environ 20 % des parties, un joueur automatique qui trouve toujours le meilleur service 30 % au départ et 59 % avec tous les Habitués.
+- **Gestion** : pas de ligne `nox` dans `play_games`, donc pas réglable depuis la Gestion ; le jeu est actif d'origine dans le code.
+- **Pas construit** : « La Soirée du jour » (mêmes cartes pour tous, classement entre Bibax), le duel, les niveaux de difficulté, le son.
+- **Pour le retirer** : supprimer les deux fichiers ci-dessus, puis les lignes `nox` / `bibaNox` de `App.jsx`, `bottomNav.js`, `data/playGames.js` et `BibaPlayHubScreen.jsx`.
+
 ## Connu comme incomplet / non construit
 
 - Pas d'autre jeu que Predict, The Coin Flip, The Lucky Spin, The Dice Roll, The Number Draw et The Fortune Wheel (EN LIGNE le 2026-12-29, app PR 638, Gestion PR 140 ; masqué tant qu'il n'est pas mis « Actif ») ; plus de carte « D'autres jeux : Bientôt »

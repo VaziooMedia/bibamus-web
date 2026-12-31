@@ -2,10 +2,10 @@
 import { chooseMove } from "./checkersAI.js";
 
 self.onmessage = (e) => {
-  const { id, board, side, level } = e.data;
+  const { id, board, side, level, mandatory } = e.data;
   let move = null;
   try {
-    move = chooseMove(board, side, { level });
+    move = chooseMove(board, side, { level, mandatory });
   } catch {
     move = null;
   }

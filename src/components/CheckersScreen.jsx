@@ -51,9 +51,9 @@ const PIECE_COLORS = {
   pink: { name: "Roses", text: "#EF007C", fill: "radial-gradient(circle at 38% 32%, #FF6AB0 0%, #EF007C 58%, #A8005A 100%)", rim: "#8C004B", edge: "#FF4FA6", crown: "#FFFFFF" },
 };
 const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
-const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre
-const BOARD_DARK = "#33557D"; // les cases où l'on joue
-const BOARD_LIGHT = "#0F1C2E"; // les cases où l'on ne joue pas
+const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true, mandatory: true, cells: "blue" }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre ; mandatory : la prise est obligatoire (éteint : facultative) ; cells : les cases où l'on joue, « blue » (bleues) ou « black » (noires)
+const BOARD_BLUE = "#33557D"; // le bleu du damier
+const BOARD_BLACK = "#0F1C2E"; // le noir du damier (réglage « Cases de jeu » : on joue sur l'une des deux couleurs, l'autre est celle des cases où l'on ne joue pas)
 
 // Le coup de l'adversaire (BibAI, plus tard un joueur en ligne) se montre lentement : la pièce se soulève, glisse d'atterrissage en atterrissage, puis se repose. Les pièces prises s'effacent au passage.
 const LIFT_MS = 140; // la pièce se soulève avant de bouger
@@ -69,7 +69,7 @@ function loadSettings() {
     const first = COLOR_KEYS.includes(d.first) ? d.first : DEFAULT_SETTINGS.first;
     let second = COLOR_KEYS.includes(d.second) ? d.second : DEFAULT_SETTINGS.second;
     if (second === first) second = COLOR_KEYS.find((k) => k !== first);
-    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false, hints: d.hints !== false };
+    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false, hints: d.hints !== false, mandatory: d.mandatory !== false, cells: d.cells === "black" ? "black" : "blue" };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -93,7 +93,7 @@ function replay(moves, end) {
     if (p) ids[sq] = sq;
   });
   for (const path of moves) {
-    const move = completedMove(legalMoves(game.board, game.turn), path);
+    const move = completedMove(legalMoves(game.board, game.turn, { mandatory: false }), path); // le plus large : un coup joué quand la prise était facultative reste valable si le réglage change ensuite
     if (!move) break; // une sauvegarde abîmée : on s'arrête là
     const from = move.path[0];
     const to = move.path[move.path.length - 1];
@@ -301,7 +301,7 @@ function Switch({ on, onClick, label }) {
 }
 
 // La feuille « Réglages » : posée en bas de l'écran (le damier reste visible au-dessus : on voit les couleurs changer).
-function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, onLevel }) {
+function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, cpuLevel, onLevel }) {
   const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px" };
   const label = { fontSize: "13.5px", fontWeight: 600, color: COLORS.ink };
   const sectionMargin = "22px 0 10px"; // plus d'air au-dessus d'un titre qu'entre le titre et son contenu : le titre reste groupé avec ce qu'il annonce
@@ -333,7 +333,7 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, 
       role="dialog"
       aria-label="Réglages"
       data-checkers-settings
-      style={{ position: "fixed", left: 0, right: 0, bottom: 0, margin: "0 auto", width: "100%", maxWidth: "430px", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", boxShadow: "0 -8px 28px rgba(0,0,0,0.5)", padding: "16px 20px calc(18px + env(safe-area-inset-bottom, 0px))", zIndex: 60 }}
+      style={{ position: "fixed", left: 0, right: 0, bottom: 0, margin: "0 auto", width: "100%", maxWidth: "430px", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", boxShadow: "0 -8px 28px rgba(0,0,0,0.5)", padding: "16px 20px calc(18px + env(safe-area-inset-bottom, 0px))", zIndex: 60, maxHeight: "calc(100dvh - 48px)", overflowY: "auto" }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "2px" }}>
         <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", color: COLORS.ink, margin: 0, display: "flex", alignItems: "center", gap: "10px" }}>
@@ -360,8 +360,31 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, 
       {picker("first", names.first)}
       {picker("second", names.second)}
       <div style={row}>
+        <span style={label}>Cases de jeu</span>
+        <div style={{ display: "flex", gap: "12px", flexShrink: 0 }}>
+          {[["blue", BOARD_BLUE, "bleues"], ["black", BOARD_BLACK, "noires"]].map(([k, color, word]) => {
+            const selected = settings.cells === k;
+            return (
+              <button
+                key={k}
+                type="button"
+                data-checkers-cells={k}
+                aria-label={`Jouer sur les cases ${word}`}
+                aria-pressed={selected}
+                onClick={() => onCells(k)}
+                style={{ width: "32px", height: "32px", padding: 0, boxSizing: "border-box", border: `1px solid ${COLORS.inkSoft}`, borderRadius: "8px", background: color, cursor: "pointer", boxShadow: selected ? `0 0 0 2px ${COLORS.surface}, 0 0 0 4px ${COLORS.amber}` : "none", flexShrink: 0 }}
+              />
+            );
+          })}
+        </div>
+      </div>
+      <div style={row}>
         <span style={label}>Glisser les pions</span>
         <Switch on={settings.drag} onClick={() => onToggle("drag")} label="Glisser les pions d'une case à l'autre, en plus de les toucher" />
+      </div>
+      <div style={row}>
+        <span style={label}>Prise obligatoire</span>
+        <Switch on={settings.mandatory} onClick={() => onToggle("mandatory")} label="Prise obligatoire : on doit prendre quand c'est possible" />
       </div>
       <div style={row}>
         <span style={label}>Montrer les pions qui peuvent prendre</span>
@@ -412,8 +435,8 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const result = game.result || drawReason(game, settings); // la fin décidée ou constatée, sinon une nulle automatique si les réglages la veulent
   const over = !!result;
   const cpuTurn = isCpu && !over && game.turn === cpuSide; // c'est à l'ordinateur de jouer : l'écran n'accepte aucun geste du joueur
-  const legal = useMemo(() => (over ? [] : legalMoves(game.board, game.turn)), [game, over]);
-  const mustCapture = legal.length > 0 && legal[0].captured.length > 0;
+  const legal = useMemo(() => (over ? [] : legalMoves(game.board, game.turn, { mandatory: settings.mandatory })), [game, over, settings.mandatory]);
+  const mustCapture = settings.mandatory && legal.length > 0 && legal[0].captured.length > 0; // la prise est obligatoire ET il y en a une
   const colorOf = { [WHITE]: settings.first, [BLACK]: settings.second };
   // Le nom de chaque joueur : « Joueur 1 » et « Joueur 2 » (sur un même téléphone) ; `players` ({ first, second }) y mettra leur vrai nom quand le jeu en ligne existera.
   // Contre l'ordinateur, le joueur garde « Joueur 1 » ou « Joueur 2 » selon son camp et l'autre camp s'appelle « BibAI ».
@@ -453,7 +476,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     const len = moves.length;
     const timers = [];
     const board = game.board;
-    const job = thinkMove({ board, side: cpuSide, level: cpu.level, delay: 350 });
+    const job = thinkMove({ board, side: cpuSide, level: cpu.level, mandatory: settings.mandatory, delay: 350 });
     const slowTimer = setTimeout(() => setSlowThink(true), 700);
     timers.push(slowTimer);
     const play = (path) => {
@@ -461,7 +484,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
       setMoves((list) => (list.length === len ? [...list, path] : list));
     };
     job.promise.then((move) => {
-      const path = (move || legalMoves(board, cpuSide)[0] || { path: null }).path;
+      const path = (move || legalMoves(board, cpuSide, { mandatory: settings.mandatory })[0] || { path: null }).path;
       if (!path) return;
       clearTimeout(slowTimer);
       setSlowThink(false); // BibAI a choisi son coup : sa pièce qui bouge suffit à le dire
@@ -488,14 +511,15 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
       job.cancel();
       timers.forEach(clearTimeout);
       setSlowThink(false);
+      setSel([]); // un coup montré à moitié ne reste pas affiché si BibAI recommence
     };
-  }, [cpuTurn, moves.length, level]); // si le niveau change pendant que BibAI réfléchit, il recommence avec le nouveau
+  }, [cpuTurn, moves.length, level, settings.mandatory]); // si le niveau ou la prise obligatoire change pendant que BibAI réfléchit, il recommence avec le nouveau
 
   // Ce qu'on voit pendant une rafle en cours : la pièce déjà posée sur son dernier atterrissage, les pièces sautées assombries.
   const partial = sel.length > 1 ? movesStartingWith(legal, sel)[0] : null;
   const jumped = partial ? partial.captured.slice(0, sel.length - 1) : [];
   const steps = sel.length && !cpuTurn ? nextSteps(legal, sel) : [];
-  const capturers = useMemo(() => (mustCapture && !cpuTurn && settings.hints ? new Set(legal.map((m) => m.path[0])) : new Set()), [legal, mustCapture, cpuTurn, settings.hints]); // le cercle vert des pièces qui peuvent prendre : un réglage (la prise reste obligatoire, une autre pièce est refusée)
+  const capturers = useMemo(() => (!cpuTurn && settings.hints ? new Set(legal.filter((m) => m.captured.length > 0).map((m) => m.path[0])) : new Set()), [legal, cpuTurn, settings.hints]); // le cercle vert des pièces qui peuvent prendre : un réglage (prise obligatoire : une autre pièce est refusée ; prise facultative : il montre ce qu'on peut prendre)
 
   const commit = (path) => {
     setMoves((list) => [...list, path]);
@@ -553,7 +577,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
         const proposed = await askConfirm({ title: "Proposer la nulle ?", message: `${CPU_NAME} accepte ou refuse.`, confirmLabel: "Proposer" });
         const g = gameRef.current;
         if (!proposed || g.result) return;
-        if (acceptsDraw(g.board, g.turn, cpuSide, cpu.level)) {
+        if (acceptsDraw(g.board, g.turn, cpuSide, cpu.level, { mandatory: settings.mandatory })) {
           setSel([]);
           say("");
           setEnd({ reason });
@@ -603,7 +627,11 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
       return { ...s, [which]: color };
     });
   };
-  const toggleRule = (key) => setSettings((s) => ({ ...s, [key]: !s[key] }));
+  const toggleRule = (key) => {
+    setSettings((s) => ({ ...s, [key]: !s[key] }));
+    if (key === "mandatory") setSel([]); // les coups permis changent : le chemin en cours ne vaut plus
+  };
+  const pickCells = (cells) => setSettings((s) => (s.cells === cells ? s : { ...s, cells }));
   // Le niveau de BibAI se change en cours de partie (le coup suivant en tient compte) ; le dernier niveau choisi devient celui proposé à la prochaine partie.
   const changeLevel = (k) => {
     setLevel(k);
@@ -697,6 +725,8 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const resultTitle = result ? (result.winner === 0 ? "Partie nulle" : `${nameOf(result.winner)} gagne`) : "";
   const resultReason = result ? REASONS[result.reason](result.winner, nameOf, isCpu) : "";
 
+  const playColor = settings.cells === "black" ? BOARD_BLACK : BOARD_BLUE; // les cases où l'on joue
+  const otherColor = settings.cells === "black" ? BOARD_BLUE : BOARD_BLACK; // les cases où l'on ne joue pas
   const squares = [];
   const grabbable = new Set(over || cpuTurn || settingsOpen || !settings.drag ? [] : sel.length > 1 ? [sel[sel.length - 1]] : legal.map((m) => m.path[0])); // là où une pièce peut être prise en main
   const dropSq = drag ? squareAt(drag.x, drag.y) : null;
@@ -715,7 +745,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
           tap(sq);
         }}
         onPointerDown={(e) => pointerDown(e, sq)}
-        style={{ position: "absolute", width: "10%", height: "10%", ...place(sq), background: isLast ? "#2B5A5E" : BOARD_DARK, cursor: over ? "default" : grabbable.has(sq) ? "grab" : "pointer", touchAction: grabbable.has(sq) ? "none" : undefined, boxShadow: isSel ? `inset 0 0 0 2px ${COLORS.amber}` : "none" }}
+        style={{ position: "absolute", width: "10%", height: "10%", ...place(sq), background: isLast ? "#2B5A5E" : playColor, cursor: over ? "default" : grabbable.has(sq) ? "grab" : "pointer", touchAction: grabbable.has(sq) ? "none" : undefined, boxShadow: isSel ? `inset 0 0 0 2px ${COLORS.amber}` : "none" }}
       >
         {isStep && <span style={{ position: "absolute", left: "34%", top: "34%", width: "32%", height: "32%", borderRadius: "50%", background: COLORS.amber, opacity: 0.9 }} />}
         {moving === sq && <span style={{ position: "absolute", left: "11%", top: "11%", width: "78%", height: "78%", borderRadius: "50%", boxSizing: "border-box", border: `2px dashed ${COLORS.inkSoft}` }} />}
@@ -730,7 +760,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
 
       <div style={{ width: "100%", maxWidth: "420px", margin: "0 auto", display: "flex", flexDirection: "column" }}>
         <SideStrip place="top" side={topSide} color={colorOf[topSide]} name={stripName(topSide)} count={counts[topSide]} turn={game.turn} over={over} />
-        <div ref={boardRef} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} data-checkers-board data-flipped={flipped ? "1" : "0"} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", background: BOARD_LIGHT, borderRadius: "6px", overflow: "hidden", boxShadow: `0 0 0 2px ${COLORS.paperAlt}`, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
+        <div ref={boardRef} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} data-checkers-board data-flipped={flipped ? "1" : "0"} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", background: otherColor, borderRadius: "6px", overflow: "hidden", boxShadow: `0 0 0 2px ${COLORS.paperAlt}`, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
           {squares}
           {shown.map(({ id, sq, value }) => {
             const at = moving === sq ? movingTo : sq;
@@ -803,7 +833,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
         </div>
       </div>
 
-      {settingsOpen && <SettingsSheet settings={settings} names={names} onColor={pickColor} onToggle={toggleRule} onClose={() => setSettingsOpen(false)} cpuLevel={isCpu ? level : null} onLevel={changeLevel} />}
+      {settingsOpen && <SettingsSheet settings={settings} names={names} onColor={pickColor} onToggle={toggleRule} onCells={pickCells} onClose={() => setSettingsOpen(false)} cpuLevel={isCpu ? level : null} onLevel={changeLevel} />}
 
       <PageFooterNav onBack={onBack} />
     </div>

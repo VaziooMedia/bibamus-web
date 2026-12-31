@@ -33,7 +33,7 @@ function dropWorker(broken) {
 
 // Demande un coup : renvoie { promise, cancel }. `promise` donne le coup ({ path, captured }) ou null ; elle ne répond pas si la demande est annulée.
 // `delay` : une courte attente avant de commencer (le coup ne tombe pas à la même seconde que le dernier coup du joueur).
-export function thinkMove({ board, side, level, delay = 0 }) {
+export function thinkMove({ board, side, level, mandatory = true, delay = 0 }) {
   let cancelled = false;
   let done = false;
   let timer = null;
@@ -50,7 +50,7 @@ export function thinkMove({ board, side, level, delay = 0 }) {
     timer = setTimeout(() => {
       let move = null;
       try {
-        move = chooseMove(board, side, { level });
+        move = chooseMove(board, side, { level, mandatory });
       } catch {
         move = null;
       }
@@ -83,7 +83,7 @@ export function thinkMove({ board, side, level, delay = 0 }) {
     };
     w.addEventListener("message", onMessage);
     w.addEventListener("error", onError);
-    w.postMessage({ id, board, side, level });
+    w.postMessage({ id, board, side, level, mandatory });
   };
 
   timer = setTimeout(run, delay);
