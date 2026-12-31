@@ -45,7 +45,7 @@ Décisions de Mehdi le 2026-12-30 :
 
 ## Lendemain de sortie (décisions de Mehdi, 2026-12-31)
 
-> Écrit et simulé en local. Base : `bibamus-sql-bibacare-4-lendemain.sql`, à lancer AVANT de publier l'app.
+> Validé par Mehdi sur captures. Base : `bibamus-sql-bibacare-4-lendemain.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 02:18 : trois `true`).
 
 - Version « Lendemain 1 » (trois chiffres puis la liste), avec « Comment te sens-tu ? » (trois visages) de la version 2.
 - **Rien à remplir pour les verres** : ceux de la veille, de 6 h à 6 h (BibaSolo, BibaRoom, DrinkChecks), sans les snacks. Il faut au moins un verre alcoolisé, sinon « Pas de sortie hier ». La page se vide au 6 h suivant.
