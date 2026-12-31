@@ -53,7 +53,7 @@ const PIECE_COLORS = {
 const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
 const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true, last: true, mandatory: true, cells: "blue" }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre ; last : colorer les deux cases du dernier coup (départ et arrivée) ; mandatory : la prise est obligatoire (éteint : facultative) ; cells : les cases où l'on joue, « blue » (bleues) ou « black » (noires)
 const BOARD_BLUE = "#33557D"; // le bleu du damier
-const LAST_ON_BLUE = "#2B5A5E"; // les deux cases du dernier coup quand on joue sur les cases bleues
+const LAST_ON_BLUE = "#2E9E5F"; // les deux cases du dernier coup quand on joue sur les cases bleues : un vert qui se voit (l'ancien vert sourd #2B5A5E ne ressortait presque pas sur le bleu)
 const LAST_ON_BLACK = "#2563EB"; // idem sur les cases noires : un bleu franc (l'ancien vert sourd y ressemblait trop à du gris ; le vert franc essayé ensuite a été remplacé par ce bleu à la demande de Mehdi)
 const BOARD_BLACK = "#0F1C2E"; // le noir du damier (réglage « Cases de jeu » : on joue sur l'une des deux couleurs, l'autre est celle des cases où l'on ne joue pas)
 
