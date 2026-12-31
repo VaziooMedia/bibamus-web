@@ -5,6 +5,7 @@
 // Marque tout comme lu à l'ouverture.
 // ============================================================
 import React, { useState, useEffect } from "react";
+import { FizzToken } from "./WalletScreen.jsx";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, EntityAvatar } from "./ui.jsx";
@@ -109,6 +110,37 @@ function PrivateEventRestoredRow({ n, onOpenEvent }) {
   );
 }
 
+// Une contribution validée dans la Gestion (type `fizz_credit`, 2026-12-31, accord de Mehdi à 19:45) : pas de personne derrière, le jeton Fizz ; `previewText` = le nom de la fiche (vide pour une
+// suggestion), `postPreview` = JSON { n: les Fizz gagnés, r: la raison }. Y toucher ouvre le portefeuille.
+const FIZZ_TEXTS = { new_drink: ["Ton produit", "est validé"], new_venue: ["Ton lieu", "est validé"], new_shop: ["Ton shop", "est validé"], report: ["Ta suggestion", "est acceptée"] };
+function FizzCreditRow({ n, onOpenWallet }) {
+  let info = {};
+  try {
+    info = JSON.parse(n.postPreview || "{}") || {};
+  } catch (e) {
+    info = {};
+  }
+  const [what, done] = FIZZ_TEXTS[info.r] || ["Ta contribution", "est validée"];
+  return (
+    <div
+      data-fizz-credit={n.id}
+      onClick={() => onOpenWallet && onOpenWallet()}
+      style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "14px", textAlign: "left", cursor: "pointer", color: COLORS.ink, opacity: n.read ? 0.7 : 1, boxSizing: "border-box" }}
+    >
+      <FizzToken size={40} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: "14px", overflowWrap: "anywhere" }}>
+          {what} {n.previewText && <strong>« {n.previewText} » </strong>}
+          {done}.
+        </span>
+        {Number(info.n) > 0 && <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, color: COLORS.amber, marginTop: "2px" }}>+ {Number(info.n)} Fizz</span>}
+        <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{timeAgo(n.createdAt)}</div>
+      </span>
+      {!n.read && <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0 }} />}
+    </div>
+  );
+}
+
 // Le début de l'événement d'une invitation privée : `postPreview` est un JSON { s } ; rend un Date, ou null s'il est illisible.
 const inviteStart = (n) => {
   const info = parseReminderInfo(n.postPreview);
@@ -129,7 +161,7 @@ function timeAgo(iso) {
 // Les lignes qui portent « Jouer à <nom du jeu> » (le refus n'en a pas : il n'y a rien à jouer).
 const CHECKERS_PLAY_TYPES = ["checkers_invitation", "checkers_invitation_accepted"];
 
-export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenCheckersGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
+export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenCheckersGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
   const [notifications, setNotifications] = useState(null);
   const [pendingBibax, setPendingBibax] = useState([]);
   const [respondedIds, setRespondedIds] = useState({});
@@ -347,6 +379,7 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
             {notifications.map((n, i) => {
               // Rappel BibaCal : une ligne à part (titre de l'événement, jour et heure, trois gestes), sans personne derrière la notification.
               if (n.type === "event_reminder") return <EventReminderRow key={n.id} n={n} timeAgo={timeAgo} onOpenEvent={onOpenEvent} />;
+              if (n.type === "fizz_credit") return <FizzCreditRow key={n.id} n={n} onOpenWallet={onOpenWallet} />;
               if (n.type === "private_event_hidden") return <PrivateEventHiddenRow key={n.id} n={n} onOpenEvent={onOpenEvent} />;
               if (n.type === "private_event_restored") return <PrivateEventRestoredRow key={n.id} n={n} onOpenEvent={onOpenEvent} />;
               const pendingRequest = n.type === "bibax_request" ? pendingBibax.find((r) => r.userId === n.actorId) : null;
