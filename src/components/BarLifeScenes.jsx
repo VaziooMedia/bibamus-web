@@ -1,0 +1,282 @@
+// ============================================================
+// BarLife (BibaPlay) : les dessins. `BarRoomScene` = la pièce « Bar » vue de face, où chaque objet se touche ; `BarPlanScene` = le domaine vu du haut.
+// Tout est dessiné en SVG ici, sans image. L'aspect d'un objet dépend de son niveau (0 = pas encore là).
+// ============================================================
+import React from "react";
+import { COLORS } from "../constants.js";
+import { levelOf, upgradesDone } from "../barLife.js";
+
+const GREEN = COLORS.amber;
+const DARK = "#0D1B2A";
+const BOTTLES = ["#8A4B22", "#D98236", "#2B7A50", "#7A1F36", "#00A5D6", "#F2C94C", "#EF007C", "#B79BE8"];
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+
+// Les clients : peau, cheveux, habit.
+const PEOPLE = [
+  ["#E9B48C", "#F2C94C", "#00A5D6"],
+  ["#C98A5E", "#20140E", "#EF007C"],
+  ["#A86B45", "#17110E", "#F2F2E8"],
+  ["#E9B48C", "#B5432B", "#6B4FA0"],
+  ["#C98A5E", "#3B2418", "#F27A45"],
+  ["#E9B48C", "#5B6880", "#2BA35A"],
+  ["#A86B45", "#17110E", "#F2C94C"],
+];
+function Person({ x, y, who, s = 1 }) {
+  const [skin, hair, cloth] = PEOPLE[who % PEOPLE.length];
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <circle cx="0" cy="-44" r="10" fill={skin} />
+      <path d="M-10-45a10 10 0 0 1 20 0z" fill={hair} />
+      <rect x="-12" y="-33" width="24" height="33" rx="9" fill={cloth} />
+    </g>
+  );
+}
+
+// Où se trouve chaque objet (zone à toucher), dans un dessin de 390 × 430.
+const ZONES = {
+  shelf: [52, 44, 178, 98],
+  darts: [262, 48, 56, 60],
+  coffee: [44, 176, 52, 54],
+  tap: [176, 172, 50, 58],
+  counter: [98, 176, 76, 134],
+  stools: [36, 312, 206, 58],
+  jukebox: [322, 188, 58, 124],
+  tables: [250, 314, 130, 106],
+};
+
+export function BarRoomScene({ bar, selected, onSelect, names, available }) {
+  const L = (id) => levelOf(bar, id);
+  const total = upgradesDone(bar);
+  const stools = Math.min(5, L("stools"));
+  const seatsAtBar = range(stools).map((i) => 58 + i * 41);
+  const seatsAtTable = L("tables") ? [[272, 402], [358, 402]].slice(0, L("tables") >= 2 ? 2 : 1) : [];
+  const guests = Math.min(seatsAtBar.length + seatsAtTable.length, 1 + Math.floor(total / 5));
+  const atTable = Math.min(seatsAtTable.length, Math.floor(guests / 3));
+  const atBar = Math.min(seatsAtBar.length, guests - atTable);
+  const barSeats = [1, 3, 0, 4, 2].filter((i) => i < stools).slice(0, atBar);
+  const wood = ["#6B452F", "#7A4E33", "#8A5A3B", "#96613D", "#A56A41"][Math.max(0, L("counter") - 1)];
+  const top = ["#A87B4F", "#B98755", "#D9A066", "#E0AE72", "#F2C94C"][Math.max(0, L("counter") - 1)];
+  const wall = total >= 28 ? "#5B2F4A" : total >= 14 ? "#5A3530" : "#46302D";
+  const wallLow = total >= 28 ? "#472339" : total >= 14 ? "#472925" : "#382623";
+  const seat = L("stools") >= 5 ? GREEN : L("stools") >= 3 ? "#F2C94C" : "#8792A6";
+  return (
+    <svg viewBox="0 0 390 430" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="La pièce Bar">
+      {/* toucher le décor referme l'objet choisi */}
+      <g onClick={() => onSelect(null)} data-bar-decor>
+      <rect width="390" height="430" fill={wall} />
+      <rect y="230" width="390" height="85" fill={wallLow} />
+      <rect y="312" width="390" height="118" fill="#74492F" />
+      <path d="M0 312h390M0 338h390M0 366h390M0 396h390" stroke="#5D3A25" strokeWidth="2" />
+      <path d="M70 312v26M210 312v26M330 312v26M130 338v28M280 338v28M50 366v30M200 366v30M320 366v30M120 396v34M250 396v34" stroke="#5D3A25" strokeWidth="2" />
+      </g>
+      {/* lampes : une ampoule, puis de vraies suspensions */}
+      {(total >= 8 ? [100, 200, 300] : [200]).map((x) => (
+        <g key={x}>
+          <path d={`M${x} 0v18`} stroke={DARK} strokeWidth="2" />
+          {total >= 8 ? <path d={`M${x - 15} 30a15 13 0 0 1 30 0z`} fill="#F2C94C" /> : <circle cx={x} cy="23" r="6" fill="#F2C94C" />}
+          <circle cx={x} cy="30" r="34" fill="#F2C94C" opacity="0.1" />
+        </g>
+      ))}
+
+      {/* étagère : plus de bouteilles à chaque niveau, puis une deuxième planche */}
+      {L("shelf") > 0 && (
+        <g>
+          {range(L("shelf") >= 3 ? 2 : 1).map((r) => (
+            <g key={r}>
+              <rect x="60" y={92 + r * 44} width="162" height="5" fill="#D9A066" />
+              {range(L("shelf") >= 3 ? (r === 0 || L("shelf") >= 5 ? 9 : L("shelf") === 4 ? 6 : 3) : L("shelf") * 4).map((i) => (
+                <path key={i} d={`M${66 + i * 17} ${92 + r * 44}v-19q0-5 3-7v-9h5v9q3 2 3 7v19z`} fill={BOTTLES[(i * 3 + r * 2) % BOTTLES.length]} />
+              ))}
+            </g>
+          ))}
+        </g>
+      )}
+
+      {/* fléchettes */}
+      {L("darts") > 0 && (
+        <g>
+          {L("darts") >= 3 && <rect x="265" y="50" width="50" height="56" rx="4" fill={L("darts") >= 5 ? "#F2C94C" : "#8A5A3B"} />}
+          <circle cx="290" cy="78" r="21" fill={DARK} />
+          <circle cx="290" cy="78" r="16" fill={COLORS.pinkFluo} />
+          <circle cx="290" cy="78" r="11" fill="#F2F2E8" />
+          <circle cx="290" cy="78" r="6" fill="#2BA35A" />
+          <circle cx="290" cy="78" r="2.500" fill={COLORS.pinkFluo} />
+          {range(Math.min(3, L("darts") - 1)).map((i) => <path key={i} d={`M${286 + i * 6} ${74 + i * 5}l11-9`} stroke="#F2C94C" strokeWidth="2.500" strokeLinecap="round" />)}
+        </g>
+      )}
+
+      {/* juke-box */}
+      {L("jukebox") > 0 && (
+        <g>
+          {L("jukebox") >= 3 && <circle cx="351" cy="245" r="54" fill={COLORS.pinkFluo} opacity="0.12" />}
+          <path d="M328 312v-84a23 26 0 0 1 46 0v84z" fill="#7A1F36" />
+          <path d="M334 306v-76a17 20 0 0 1 34 0v76z" fill={L("jukebox") >= 2 ? COLORS.pinkFluo : "#9C3450"} />
+          <path d="M340 262v-30a11 14 0 0 1 22 0v30z" fill={L("jukebox") >= 4 ? GREEN : "#F2C94C"} />
+          <circle cx="351" cy="240" r="7" fill={DARK} />
+          <circle cx="351" cy="240" r="2" fill="#F2F2E8" />
+          <path d="M340 272h22M340 280h22M340 288h22" stroke={DARK} strokeWidth="3" />
+          {L("jukebox") >= 5 && <path d="M331 200l3 7M351 192v8M371 200l-3 7" stroke="#F2C94C" strokeWidth="3" strokeLinecap="round" />}
+        </g>
+      )}
+
+      {/* le barman, derrière le comptoir */}
+      <g>
+        <circle cx="136" cy="186" r="13" fill="#E9B48C" />
+        <path d="M123 185a13 13 0 0 1 26 0z" fill="#8A4B22" />
+        <path d="M127 192q9 8 18 0v5q-9 8-18 0z" fill="#8A4B22" />
+        <rect x="119" y="200" width="34" height="46" rx="11" fill="#F2F2E8" />
+        <rect x="126" y="212" width="20" height="30" fill={DARK} />
+      </g>
+
+      {/* comptoir */}
+      <rect x="38" y="230" width="202" height="10" rx="4" fill={top} />
+      <rect x="45" y="240" width="188" height="72" fill={wood} />
+      <path d="M92 240v72M139 240v72M186 240v72" stroke="rgba(0,0,0,0.22)" strokeWidth="2" />
+      {L("counter") >= 3 && <path d="M45 302h188" stroke={top} strokeWidth="4" />}
+      {L("counter") >= 5 && <path d="M45 244h188" stroke={GREEN} strokeWidth="3" />}
+
+      {/* machine à café */}
+      {L("coffee") > 0 && (
+        <g>
+          <rect x="50" y={L("coffee") >= 3 ? 186 : 196} width="40" height={L("coffee") >= 3 ? 44 : 34} rx="4" fill={["#8792A6", "#A3AEC0", "#C9D3E0", "#E2564F", "#F2C94C"][L("coffee") - 1]} />
+          <rect x="55" y="206" width="30" height="16" rx="2" fill={DARK} />
+          <path d="M64 206v5M76 206v5" stroke="#C9D3E0" strokeWidth="3" />
+          <path d="M60 214h8v6h-8zM72 214h8v6h-8z" fill="#F2F2E8" />
+          {L("coffee") >= 2 && <path d="M62 180q-4-5 0-10M76 180q-4-5 0-10" fill="none" stroke="#F2F2E8" strokeWidth="2" strokeLinecap="round" opacity="0.6" />}
+        </g>
+      )}
+
+      {/* pompe : un bec de plus à chaque niveau, jusqu'à 4 */}
+      {L("tap") > 0 && (
+        <g>
+          <path d="M183 230v-26h36v26" fill="none" stroke={L("tap") >= 5 ? "#F2C94C" : "#C9D3E0"} strokeWidth="6" />
+          {range(Math.min(4, L("tap"))).map((i) => {
+            const n = Math.min(4, L("tap"));
+            const x = 201 + (i - (n - 1) / 2) * 10;
+            return <path key={i} d={`M${x} 202v-13`} stroke={[GREEN, "#F2C94C", COLORS.pinkFluo, COLORS.jetonFluo][i]} strokeWidth="6" strokeLinecap="round" />;
+          })}
+        </g>
+      )}
+
+      {/* tabourets et clients */}
+      {seatsAtBar.map((x) => (
+        <g key={x}>
+          <path d={`M${x - 8} 326l-4 40M${x + 8} 326l4 40M${x - 10} 350h20`} stroke="#C9D3E0" strokeWidth="3" />
+          <rect x={x - 15} y="320" width="30" height="7" rx="3" fill={seat} />
+        </g>
+      ))}
+      {barSeats.map((i, n) => <Person key={i} x={seatsAtBar[i]} y={321} who={n} s={1.15} />)}
+      {barSeats.map((i, n) => (i === 1 || i === 2) && <path key={i} d={`M${seatsAtBar[i] + 13} 230v-13h8v13z`} fill={["#F2C94C", "#F27A45", "#F2F2E8"][n % 3]} />)}
+
+      {/* tables */}
+      {L("tables") > 0 && (
+        <g>
+          <path d="M315 372v42M299 416h32" stroke="#8A5A3B" strokeWidth="6" />
+          {seatsAtTable.map(([x]) => <path key={x} d={`M${x - 13} 398h26M${x - 10} 398v22M${x + 10} 398v22`} stroke={L("tables") >= 4 ? "#F2C94C" : "#8792A6"} strokeWidth="4" />)}
+          {seatsAtTable.slice(0, atTable).map(([x], n) => <Person key={x} x={x} y={398} who={n + 5} s={1.1} />)}
+          <rect x="284" y="364" width="62" height="8" rx="4" fill={L("tables") >= 3 ? "#D9A066" : "#A87B4F"} />
+          {L("tables") >= 3 && <path d="M311 364v-9h8v9z" fill="#F2F2E8" />}
+          {L("tables") >= 3 && <path d="M315 355q-4-5 0-10 4 5 0 10z" fill="#F27A45" />}
+          {L("tables") >= 5 && <path d="M284 372h62l-5 12h-52z" fill={COLORS.pinkFluo} />}
+        </g>
+      )}
+
+      {/* zones à toucher : emplacement libre en pointillé pour le prochain objet, cadre vert pour l'objet choisi */}
+      {Object.entries(ZONES).map(([id, [x, y, w, h]]) => {
+        const empty = L(id) === 0;
+        if (empty && !available(id)) return null;
+        const on = selected === id;
+        return (
+          <g
+            key={id}
+            role="button"
+            tabIndex={0}
+            aria-label={names(id)}
+            aria-pressed={on}
+            data-bar-zone={id}
+            onClick={() => onSelect(id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect(id);
+              }
+            }}
+            style={{ cursor: "pointer", outline: "none" }}
+          >
+            <rect x={x} y={y} width={w} height={h} rx="10" fill={empty ? DARK : GREEN} fillOpacity={empty ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : empty ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={empty && !on ? "6 5" : "none"} />
+            {empty && <path d={`M${x + w / 2} ${y + h / 2 - 8}v16M${x + w / 2 - 8} ${y + h / 2}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+// Un client vu du haut.
+const Top = ({ x, y, who, turn }) => (
+  <g transform={`translate(${x} ${y}) rotate(${turn ? 90 : 0})`}>
+    <ellipse rx="11" ry="6" fill={PEOPLE[who % 7][2]} />
+    <circle r="6" fill={PEOPLE[who % 7][1]} />
+  </g>
+);
+
+export function BarPlanScene({ bar, onOpenBar }) {
+  const L = (id) => levelOf(bar, id);
+  const total = upgradesDone(bar);
+  const guests = 1 + Math.floor(total / 5);
+  const stools = L("stools");
+  const lots = [
+    ["Brasserie", 12, 14, 88, 150],
+    ["Cuisine", 112, 14, 80, 150],
+    ["Jeux", 198, 14, 80, 150],
+    ["Concerts", 290, 14, 88, 150],
+    ["Jardin", 12, 176, 88, 190],
+    ["Terrasse", 290, 176, 88, 190],
+  ];
+  return (
+    <svg viewBox="0 0 390 460" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="Le plan, vu du haut">
+      <rect width="390" height="460" fill="#12332C" />
+      {lots.map(([n, x, y, w, h]) => (
+        <g key={n}>
+          <rect x={x} y={y} width={w} height={h} rx="6" fill="#0E2824" stroke="#8FB3A6" strokeWidth="1.500" strokeDasharray="6 5" />
+          <text x={x + w / 2} y={y + h / 2 + 4} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#C4D6CF">{n}</text>
+        </g>
+      ))}
+      <g role="button" tabIndex={0} aria-label="Ouvrir le Bar" data-bar-plan onClick={onOpenBar} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onOpenBar()} style={{ cursor: "pointer", outline: "none" }}>
+        <rect x="112" y="176" width="166" height="190" fill="#8A5A3B" />
+        <path d={range(9).map((i) => `M112 ${195 + i * 19}h166`).join("")} stroke="#7A4E33" strokeWidth="1.500" />
+        {L("shelf") > 0 && <rect x="122" y="181" width="106" height="9" fill="#4E3222" />}
+        {range(Math.min(10, L("shelf") * 2)).map((i) => <circle key={i} cx={129 + i * 10} cy="185.500" r="3" fill={BOTTLES[(i * 3) % 8]} />)}
+        <path d="M118 214h118v-34h14v48H118z" fill={L("counter") >= 5 ? "#F2C94C" : "#D9A066"} />
+        <ellipse cx="172" cy="203" rx="12" ry="6" fill="#F2F2E8" />
+        <circle cx="172" cy="203" r="6.500" fill="#8A4B22" />
+        {L("coffee") > 0 && <rect x="123" y="216" width="18" height="9" rx="2" fill="#C9D3E0" />}
+        {L("tap") > 0 && <rect x="196" y="217" width="18" height="7" rx="2" fill={GREEN} />}
+        {range(stools).map((i) => <circle key={i} cx={130 + i * 25} cy="239" r="6" fill="#F2C94C" />)}
+        {[1, 3, 0, 4, 2].filter((i) => i < stools).slice(0, guests).map((i, n) => <Top key={i} x={130 + i * 25} y={239} who={n} />)}
+        {range(L("tables") >= 3 ? 2 : L("tables") ? 1 : 0).map((i) => (
+          <g key={i} transform={`translate(${158 + i * 72} ${294 + i * 6})`}>
+            <path d="M-29-6h11v12h-11zM18-6h11v12H18z" fill="#4E3222" />
+            <circle r="15" fill="#D9A066" />
+            <circle cx="-4" cy="-3" r="3.500" fill="#F2C94C" />
+            {guests >= 4 + i && <Top x={-24} y={0} who={5 + i} turn />}
+          </g>
+        ))}
+        {L("darts") > 0 && <rect x="272" y="258" width="5" height="22" fill={COLORS.pinkFluo} />}
+        {L("jukebox") > 0 && <rect x="252" y="330" width="20" height="26" rx="5" fill={COLORS.pinkFluo} />}
+        <path d="M109 173h172v196h-50M109 173v196h84" fill="none" stroke="#C9D3E0" strokeWidth="6" />
+        <rect x="122" y="336" width="40" height="22" rx="6" fill={COLORS.paper} />
+        <text x="142" y="351.500" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="700" fill="#F2F2E8">Bar</text>
+      </g>
+      <rect y="378" width="390" height="18" fill="#5B6880" />
+      <rect y="396" width="390" height="64" fill="#202B3C" />
+      <path d="M0 428h390" stroke="#F2F2E8" strokeWidth="3" strokeDasharray="24 18" opacity="0.7" />
+      <g fill={DARK}>
+        <rect x="262" y="400" width="58" height="24" rx="8" fill="#00A5D6" />
+        <rect x="274" y="403" width="10" height="18" rx="3" />
+        <rect x="302" y="403" width="8" height="18" rx="3" />
+      </g>
+      <Top x={214} y={387} who={1} />
+    </svg>
+  );
+}

@@ -1,6 +1,7 @@
 # BarLife (jeu du bar qui grandit) et Fizz (monnaie de BibaPlay)
 
-> Règles proposées, **à relire par Mehdi**. Écrit le 2026-12-31. **Rien n'est codé.**
+> Règles proposées, **à relire par Mehdi**. Écrit le 2026-12-31. Seul un essai sans Fizz est codé.
+> Un essai jouable existe (voir « Essai jouable »).
 > Tous les chiffres sont des propositions de départ, à régler après essai.
 
 ## 1. L'idée
@@ -125,6 +126,16 @@ Les checks faits dans les tournées de BibaRoom ne sont pas comptés en premièr
 1. Au lancement, tout le monde part de zéro Fizz, mais les produits déjà checkés sont à la carte du bar.
 2. Pas de récompense pour une marque ou un producteur : un utilisateur ne peut pas en ajouter. Ils sont toujours créés dans la Gestion, à partir des produits suggérés.
 3. BarLife et Fizz sur les maquettes, avec un jeton vert fluo marqué « F » comme symbole des Fizz (choix B, 15:59, « le plus épuré »).
+
+## Essai jouable (accord de Mehdi du 2026-12-31, 15:59)
+
+Écrit et simulé en local le 2026-12-31, **pas encore en ligne**.
+
+- **Contenu** : le plan (seul le Bar est construit, le reste en pointillé), la pièce Bar avec 8 objets de 5 niveaux dessinés à chaque niveau, la caisse qui se remplit 8 heures au plus. Pas de Fizz, pas de SQL, partie gardée sur l'appareil (`bibamus.barlife.v1`).
+- **Caché** : maintenir le doigt 2 secondes sur le titre « BibaPlay » affiche BarLife sur cet appareil (`bibamus.barlife.shown`) ; le refaire le cache. Ce n'est pas lié à un compte.
+- **Chiffres de l'essai** (différents de la section 4, pour qu'une seule pièce suffise à juger) : 700 au départ, prix d'un niveau = ce que ce niveau rapporte en 2 h (Comptoir) à 40 h (Juke-box). Durée mesurée : environ 9 jours à 2 visites par jour, 17 jours à 1 visite.
+- **Fichiers** : `src/barLife.js` (calcul), `src/components/BarLifeScreen.jsx`, `src/components/BarLifeScenes.jsx`.
+- **Connu** : avancer l'horloge du téléphone remplit la caisse. Sans importance pour l'essai, à calculer par le serveur ensuite.
 
 ## 9. Ordre de construction proposé
 

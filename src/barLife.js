@@ -1,0 +1,77 @@
+// ============================================================
+// BarLife (BibaPlay) : le jeu du bar qui grandit. ESSAI (2026-12-31), règles complètes proposées dans docs/JEU-DU-BAR.md.
+// Ici : le calcul pur (aucun affichage, aucun stockage). L'écran est dans components/BarLifeScreen.jsx.
+//
+// L'essai ne contient que la pièce « Bar » : 8 objets, 5 niveaux chacun. Pas de Fizz, pas de serveur : tout reste sur l'appareil.
+// Un objet rapporte (base × niveau) par heure. La caisse se remplit pendant 8 heures au plus après le dernier encaissement.
+// `now` (millisecondes) est toujours donné par l'appelant : le calcul ne lit jamais l'horloge lui-même.
+// ============================================================
+
+export const MAX_LEVEL = 5;
+export const CAP_HOURS = 8;
+const HOUR = 3600 * 1000;
+
+// `hours` : le prix d'un niveau = ce que ce niveau rapporte en `hours` heures. Plus on avance, plus c'est long à rembourser.
+export const OBJECTS = [
+  { id: "counter", name: "Comptoir", base: 30, hours: 2 },
+  { id: "stools", name: "Tabourets", base: 40, hours: 3 },
+  { id: "shelf", name: "Étagère à boissons", base: 55, hours: 5 },
+  { id: "tap", name: "Pompe", base: 75, hours: 8 },
+  { id: "coffee", name: "Machine à café", base: 100, hours: 12 },
+  { id: "tables", name: "Tables", base: 135, hours: 18 },
+  { id: "darts", name: "Fléchettes", base: 180, hours: 27 },
+  { id: "jukebox", name: "Juke-box", base: 240, hours: 40 },
+];
+export const OBJECT = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
+
+export function newBar(now) {
+  return { v: 1, cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now };
+}
+
+export const levelOf = (bar, id) => bar.levels[id] || 0;
+export const ratePerHour = (bar) => OBJECTS.reduce((sum, o) => sum + o.base * levelOf(bar, o.id), 0);
+export const upgradesDone = (bar) => OBJECTS.reduce((sum, o) => sum + levelOf(bar, o.id), 0);
+export const barLevel = (bar) => 1 + Math.floor((upgradesDone(bar) - 1) / 3);
+export const isComplete = (bar) => OBJECTS.every((o) => levelOf(bar, o.id) >= MAX_LEVEL);
+export const priceOf = (bar, id) => (levelOf(bar, id) >= MAX_LEVEL ? null : OBJECT[id].base * (levelOf(bar, id) + 1) * OBJECT[id].hours);
+// Un objet s'installe quand le précédent est là.
+export const isAvailable = (bar, id) => {
+  const i = OBJECTS.findIndex((o) => o.id === id);
+  return i === 0 || levelOf(bar, OBJECTS[i - 1].id) > 0;
+};
+export const canBuy = (bar, id) => isAvailable(bar, id) && priceOf(bar, id) !== null && bar.cash >= priceOf(bar, id);
+
+// Ajoute à la caisse ce qui a été gagné depuis le dernier calcul. Une horloge reculée ne retire rien.
+function settle(bar, now) {
+  const end = Math.min(now, bar.from + CAP_HOURS * HOUR);
+  const gained = Math.max(0, end - bar.last);
+  return { ...bar, pending: bar.pending + (ratePerHour(bar) * gained) / HOUR, last: Math.max(bar.last, end) };
+}
+export const pendingAt = (bar, now) => Math.floor(settle(bar, now).pending);
+export const isFull = (bar, now) => now >= bar.from + CAP_HOURS * HOUR;
+
+export function collect(bar, now) {
+  const s = settle(bar, now);
+  const got = Math.floor(s.pending);
+  if (got < 1) return bar;
+  return { ...s, cash: s.cash + got, pending: 0, from: now, last: now };
+}
+export function buy(bar, id, now) {
+  if (!canBuy(bar, id)) return bar;
+  const s = settle(bar, now); // ce qui est déjà gagné l'est à l'ancien tarif
+  return { ...s, cash: s.cash - priceOf(bar, id), levels: { ...s.levels, [id]: levelOf(bar, id) + 1 } };
+}
+
+// Relit une partie enregistrée ; null si elle est illisible.
+export function readBar(raw, now) {
+  if (!raw || typeof raw !== "object" || !raw.levels || !Number.isFinite(raw.cash) || !Number.isFinite(raw.from) || !Number.isFinite(raw.last) || !Number.isFinite(raw.pending)) return null;
+  const levels = {};
+  OBJECTS.forEach((o) => {
+    const n = Math.floor(Number(raw.levels[o.id]) || 0);
+    if (n > 0) levels[o.id] = Math.min(MAX_LEVEL, n);
+  });
+  if (!levels.counter) return null;
+  // Dates dans le futur (horloge avancée puis remise) : on repart de maintenant, sans rien perdre d'autre.
+  const from = Math.min(raw.from, now);
+  return { v: 1, cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now) };
+}
