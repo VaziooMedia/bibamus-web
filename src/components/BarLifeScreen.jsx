@@ -1,16 +1,17 @@
 // ============================================================
 // BarLife (BibaPlay) : l'essai du jeu du bar qui grandit (Mehdi, 2026-12-31). Règles : docs/JEU-DU-BAR.md ; calcul : barLife.js ; dessins : BarLifeScenes.jsx.
-// Deux vues (Plan, Bar), la caisse qui se remplit même app fermée, 8 objets à améliorer. Ni Fizz ni serveur : la partie reste sur l'appareil.
+// Trois vues (Plan, Bar, Jeux une fois la salle ouverte), la caisse qui se remplit même app fermée, 12 objets à améliorer. Ni Fizz ni serveur : la partie reste sur l'appareil.
 // Jeu CACHÉ : il n'apparaît dans BibaPlay que sur un appareil où on a maintenu le doigt 2 secondes sur le titre « BibaPlay » (voir BibaPlayHubScreen.jsx).
-// Pour le retirer : supprimer ce fichier, BarLifeScenes.jsx et barLife.js, puis les lignes « barLife » / « BarLife » de App.jsx, bottomNav.js et BibaPlayHubScreen.jsx.
+// Pour le retirer : supprimer ce fichier, BarLifeScenes.jsx, BarLifeGamesRoom.jsx et barLife.js, puis les lignes « barLife » / « BarLife » de App.jsx, bottomNav.js et BibaPlayHubScreen.jsx.
 // ============================================================
 import React, { useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx";
 import { PillTabs } from "./PillTabs.jsx";
 import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
+import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { NavIcon } from "./icons.jsx";
-import { CAP_HOURS, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, hire, isAvailable, isComplete, isFull, levelOf, newBar, nextHire, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameStaff, staffFactor, staffSales } from "../barLife.js";
+import { CAP_HOURS, CROWD_BONUS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, gamesReady, hire, isAvailable, isComplete, isFull, levelOf, newBar, nextHire, objectFactor, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameStaff, staffFactor, staffSales } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -101,7 +102,17 @@ function RulesSheet({ onClose }) {
             <br />
             Chaque niveau rapporte plus par heure.
             <br />
-            Il y a {OBJECTS.length} objets : le suivant apparaît quand le précédent est installé.
+            Il y a {OBJECTS.filter((o) => !o.room).length} objets dans le Bar : le suivant apparaît quand le précédent est installé.
+          </p>
+          <SectionTitle>Les jeux</SectionTitle>
+          <p style={text}>
+            Les clients paient pour jouer, et les jeux amènent du monde.
+            <br />
+            Chaque jeu installé fait vendre {Math.round(CROWD_BONUS * 100)} % de plus au bar, fléchettes comprises.
+            <br />
+            Au niveau {GAMES_ROOM.level}, tu peux ouvrir la Salle de jeux depuis le Plan pour {fmt(GAMES_ROOM.price)}.
+            <br />
+            Tu y installes un kicker, un flipper, un billard et une borne d'arcade.
           </p>
           <SectionTitle>Le personnel</SectionTitle>
           <p style={text}>
@@ -176,6 +187,13 @@ export function BarLifeScreen({ onBack, firstName }) {
     setNow(t);
     setNaming(next.staff.length - 1); // on lui donne tout de suite un prénom
   };
+  const doOpenGames = () => {
+    const next = openGames(bar);
+    if (next === bar) return;
+    setBar(next);
+    setSelected(null);
+    setView("games");
+  };
   const saveName = (name) => {
     setBar(naming === "bar" ? renameBar(bar, name) : renameStaff(bar, naming, name));
     setNaming(null);
@@ -192,7 +210,7 @@ export function BarLifeScreen({ onBack, firstName }) {
 
   const obj = selected && OBJECT[selected];
   const lvl = obj ? levelOf(bar, obj.id) : 0;
-  const sales = (n) => fmt(Math.round(obj.base * n * staffFactor(bar))); // ce que l'objet rapporte avec l'équipe actuelle
+  const sales = (n) => fmt(Math.round(obj.base * n * objectFactor(bar, obj.id) * staffFactor(bar))); // ce que l'objet rapporte avec l'équipe actuelle
   const price = obj ? priceOf(bar, obj.id) : null;
   const ok = obj ? canBuy(bar, obj.id) : false;
   const small = { fontSize: "13px", color: COLORS.inkSoft };
@@ -222,17 +240,29 @@ export function BarLifeScreen({ onBack, firstName }) {
           {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}>+ {fmt(gain.n)}</div>}
         </div>
       </div>
-      <PillTabs tabs={[{ key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }]} active={view} onChange={(v) => { setView(v); setSelected(null); }} marginBottom="0" />
+      <PillTabs tabs={[{ key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(bar.games ? [{ key: "games", label: "Jeux" }] : [])]} active={view} onChange={(v) => { setView(v); setSelected(null); }} marginBottom="0" />
       <div style={{ margin: "0 -20px" }}>
         {view === "plan" ? (
-          <BarPlanScene bar={bar} onOpenBar={() => setView("bar")} />
+          <BarPlanScene bar={bar} onOpenBar={() => { setSelected(null); setView("bar"); }} gamesReady={gamesReady(bar)} gamesSelected={selected === "games"} onGames={() => (bar.games ? setView("games") : setSelected(selected === "games" ? null : "games"))} />
+        ) : view === "games" ? (
+          <GamesRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
         ) : (
           <BarRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}
       </div>
 
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
-        {person !== null ? (
+        {selected === "games" ? (
+          <>
+            <div style={{ marginBottom: "12px" }}>
+              <div style={{ fontWeight: 700, fontSize: "16px" }}>Salle de jeux</div>
+              <div style={{ ...small, marginTop: "2px" }}>Des jeux payants, qui amènent du monde au bar</div>
+            </div>
+            <button type="button" data-bar-open={GAMES_ROOM.price} disabled={bar.cash < GAMES_ROOM.price} onClick={doOpenGames} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: bar.cash >= GAMES_ROOM.price ? YELLOW : COLORS.paperAlt, color: bar.cash >= GAMES_ROOM.price ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: bar.cash >= GAMES_ROOM.price ? "pointer" : "default" }}>
+              {bar.cash >= GAMES_ROOM.price ? `Ouvrir pour ${fmt(GAMES_ROOM.price)}` : `Il manque ${fmt(Math.ceil(GAMES_ROOM.price - bar.cash))}`}
+            </button>
+          </>
+        ) : person !== null ? (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
              <div>
@@ -262,6 +292,7 @@ export function BarLifeScreen({ onBack, firstName }) {
               <div>
                 <div style={{ fontWeight: 700, fontSize: "16px" }}>{obj.name}</div>
                 <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${sales(1)} par heure` : price === null ? `Rapporte ${sales(lvl)} par heure` : `Rapporte ${sales(lvl)} par heure, puis ${sales(lvl + 1)}`}</div>
+                {obj.game && <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? "Fera vendre" : "Fait vendre"} {Math.round(CROWD_BONUS * 100)} % de plus au bar</div>}
               </div>
               <div role="img" aria-label={`Niveau ${lvl} sur ${MAX_LEVEL}`} style={{ display: "flex", gap: "5px", flexShrink: 0 }}>
                 {Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} style={{ width: "10px", height: "10px", borderRadius: "50%", background: i < lvl ? COLORS.amber : COLORS.paperAlt }} />)}
@@ -278,7 +309,7 @@ export function BarLifeScreen({ onBack, firstName }) {
         ) : (
           <>
             <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
-              {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : view === "bar" ? "Touche un objet pour l'améliorer" : "Touche le Bar pour y entrer"}
+              {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : view === "bar" ? "Touche un objet pour l'améliorer" : view === "games" ? "Touche un jeu pour l'améliorer" : bar.games ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
             </div>
             <PrimaryButton onClick={doCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-bar-pending={pending}>{pending < 1 ? "La caisse se remplit" : `Encaisser ${fmt(pending)}`}</span></PrimaryButton>
           </>
