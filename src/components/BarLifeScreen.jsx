@@ -6,10 +6,11 @@
 // ============================================================
 import React, { useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
-import { PageHeader, PageFooterNav, PrimaryButton } from "./ui.jsx";
+import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx";
 import { PillTabs } from "./PillTabs.jsx";
 import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
-import { MAX_LEVEL, OBJECT, barLevel, buy, canBuy, collect, isAvailable, isComplete, isFull, levelOf, newBar, pendingAt, priceOf, ratePerHour, readBar } from "../barLife.js";
+import { NavIcon } from "./icons.jsx";
+import { CAP_HOURS, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, hire, isAvailable, isComplete, isFull, levelOf, newBar, nextHire, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameStaff, staffFactor, staffSales } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -45,6 +46,87 @@ export function BarLifeDisc({ size = 24 }) {
   );
 }
 
+// Donner un nom (au bar, ou à quelqu'un du personnel). En haut de l'écran, pour que le clavier ne le cache pas.
+function NameSheet({ title, value, onSave, onClose }) {
+  const [text, setText] = useState(value);
+  const ok = cleanName(text).length > 0;
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 60, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "calc(16dvh + env(safe-area-inset-top, 0px)) 20px 0" }}>
+      <form role="dialog" aria-label={title} data-bar-name onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (ok) onSave(cleanName(text)); }} style={{ width: "100%", maxWidth: "320px", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "16px", padding: "14px 18px 18px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
+          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "18px", margin: 0 }}>{title}</h2>
+          <button type="button" aria-label="Fermer" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", marginRight: "-6px", cursor: "pointer", display: "flex" }}>
+            <NavIcon name="x" size={20} color={COLORS.inkSoft} />
+          </button>
+        </div>
+        <input aria-label={title} autoFocus value={text} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none", marginBottom: "12px" }} />
+        <PrimaryButton disabled={!ok} style={{ width: "100%" }}>Valider</PrimaryButton>
+      </form>
+    </div>
+  );
+}
+
+function RulesSheet({ onClose }) {
+  const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 20px" };
+  const maxHours = CAP_HOURS + HOURS_PER_STAFF * (STAFF.length - 1);
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div role="dialog" aria-label="Comment jouer" data-bar-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 8px", flexShrink: 0 }}>
+          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0 }}>Comment jouer</h2>
+          <button type="button" aria-label="Fermer les règles" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
+            <NavIcon name="x" size={20} color={COLORS.inkSoft} />
+          </button>
+        </div>
+        <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(14px + env(safe-area-inset-bottom, 0px))" }}>
+          <SectionTitle>Le but</SectionTitle>
+          <p style={text}>
+            Fais grandir ton bar, jour après jour.
+            <br />
+            On ne peut pas perdre.
+          </p>
+          <SectionTitle>La caisse</SectionTitle>
+          <p style={text}>
+            Ton bar gagne de l'argent tout seul, même quand l'app est fermée.
+            <br />
+            Reviens toucher « Encaisser » pour le récupérer.
+            <br />
+            Après {CAP_HOURS} heures, la caisse est pleine et n'augmente plus.
+          </p>
+          <SectionTitle>Les objets</SectionTitle>
+          <p style={text}>
+            Touche un « + » pour installer un nouvel objet.
+            <br />
+            Touche un objet pour l'améliorer, jusqu'au niveau {MAX_LEVEL}.
+            <br />
+            Chaque niveau rapporte plus par heure.
+            <br />
+            Il y a {OBJECTS.length} objets : le suivant apparaît quand le précédent est installé.
+          </p>
+          <SectionTitle>Le personnel</SectionTitle>
+          <p style={text}>
+            Tu commences avec un barman.
+            <br />
+            Tu peux engager une barmaid au niveau {STAFF[1].level}, puis un serveur au niveau {STAFF[2].level}.
+            <br />
+            Chaque personne engagée fait vendre {STAFF_BONUS * 100} % de plus et fait tourner la caisse {HOURS_PER_STAFF} heures de plus, jusqu'à {maxHours} heures.
+            <br />
+            Tout le monde a un salaire par heure, déjà retiré du montant affiché en haut.
+            <br />
+            Quelqu'un que tu engages rapporte toujours plus qu'il ne coûte.
+            <br />
+            Quand la caisse est pleine, les salaires s'arrêtent aussi.
+            <br />
+            Touche quelqu'un pour lui donner un prénom.
+          </p>
+          <SectionTitle>Le niveau du bar</SectionTitle>
+          <p style={text}>Il monte toutes les 3 améliorations.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function BarLifeScreen({ onBack, firstName }) {
   const [bar, setBar] = useState(() => load() || newBar(Date.now()));
   const [now, setNow] = useState(() => Date.now());
@@ -52,6 +134,8 @@ export function BarLifeScreen({ onBack, firstName }) {
   const [selected, setSelected] = useState(null);
   const [gain, setGain] = useState(null); // { n, key } : le montant qui vient d'être encaissé
   const gainTimer = useRef(null);
+  const [rules, setRules] = useState(false);
+  const [naming, setNaming] = useState(() => (bar.name ? null : "bar")); // "bar", ou le numéro de la personne à nommer ; un bar sans nom le demande à l'ouverture
 
   useEffect(() => save(bar), [bar]);
   // La caisse avance chaque seconde à l'écran ; au retour dans l'app, elle rattrape le temps passé.
@@ -84,8 +168,31 @@ export function BarLifeScreen({ onBack, firstName }) {
     setNow(t);
   };
 
+  const doHire = () => {
+    const t = Date.now();
+    const next = hire(bar, t);
+    if (next === bar) return;
+    setBar(next);
+    setNow(t);
+    setNaming(next.staff.length - 1); // on lui donne tout de suite un prénom
+  };
+  const saveName = (name) => {
+    setBar(naming === "bar" ? renameBar(bar, name) : renameStaff(bar, naming, name));
+    setNaming(null);
+  };
+  const barName = bar.name || (firstName ? `Chez ${firstName}` : "Mon bar");
+  const upcoming = nextHire(bar);
+  const person = selected && selected.startsWith("staff") ? Number(selected.slice(5)) : null;
+  const staffLabel = (i) => bar.staff[i] || STAFF[i].role;
+  const pencil = (label, onClick) => (
+    <button type="button" aria-label={label} title={label} onClick={onClick} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "inline-flex", flexShrink: 0 }}>
+      <NavIcon name="pencil" size={15} color={COLORS.inkSoft} />
+    </button>
+  );
+
   const obj = selected && OBJECT[selected];
   const lvl = obj ? levelOf(bar, obj.id) : 0;
+  const sales = (n) => fmt(Math.round(obj.base * n * staffFactor(bar))); // ce que l'objet rapporte avec l'équipe actuelle
   const price = obj ? priceOf(bar, obj.id) : null;
   const ok = obj ? canBuy(bar, obj.id) : false;
   const small = { fontSize: "13px", color: COLORS.inkSoft };
@@ -95,8 +202,19 @@ export function BarLifeScreen({ onBack, firstName }) {
       <PageHeader onBack={onBack} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", margin: "0 0 12px" }}>
         <div style={{ minWidth: 0 }}>
-          <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.1, margin: 0 }}><BarLifeName /></h1>
-          <div style={{ ...small, marginTop: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{firstName ? `Chez ${firstName}, niveau ${barLevel(bar)}` : `Niveau ${barLevel(bar)}`}</div>
+          <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.1, margin: 0, display: "flex", alignItems: "center", gap: "2px" }}>
+            <span><BarLifeName /></span>
+            <button type="button" aria-label="Règles" title="Règles" onClick={() => setRules(true)} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "flex" }}>
+              <NavIcon name="help-circle" size={20} color={COLORS.inkSoft} />
+            </button>
+          </h1>
+          <div style={{ ...small, marginTop: "2px", display: "flex", alignItems: "center" }}>
+            <span data-bar-title style={{ display: "flex", minWidth: 0, whiteSpace: "nowrap" }}>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{barName}</span>
+              <span style={{ flexShrink: 0, whiteSpace: "pre" }}>, niveau {barLevel(bar)}</span>
+            </span>
+            {pencil("Changer le nom du bar", () => setNaming("bar"))}
+          </div>
         </div>
         <div style={{ position: "relative", textAlign: "right", flexShrink: 0 }}>
           <div data-bar-cash={Math.floor(bar.cash)} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1.1, color: YELLOW }}>{fmt(bar.cash)}</div>
@@ -109,17 +227,41 @@ export function BarLifeScreen({ onBack, firstName }) {
         {view === "plan" ? (
           <BarPlanScene bar={bar} onOpenBar={() => setView("bar")} />
         ) : (
-          <BarRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
+          <BarRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}
       </div>
 
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
-        {obj ? (
+        {person !== null ? (
+          <>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
+             <div>
+              <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "2px" }}>
+                <span data-bar-person>{staffLabel(person)}</span>
+                {person < bar.staff.length && pencil("Changer le prénom", () => setNaming(person))}
+              </div>
+              <div style={{ ...small, marginTop: "2px" }}>{person === 0 ? `Tient le bar, coûte ${STAFF[0].wage} par heure` : `Rapporte ${fmt(staffSales(bar, person))} par heure, coûte ${STAFF[person].wage}`}</div>
+              {person > 0 && <div style={{ ...small, marginTop: "2px" }}>{person < bar.staff.length ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`}</div>}
+             </div>
+             {person > 0 && (
+               <div style={{ textAlign: "right", flexShrink: 0 }}>
+                 <div data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: COLORS.amber }}>+ {fmt(staffSales(bar, person) - STAFF[person].wage)}</div>
+                 <div style={small}>par heure</div>
+               </div>
+             )}
+            </div>
+            {person >= bar.staff.length && upcoming && (
+              <button type="button" data-bar-hire={upcoming.price} disabled={bar.cash < upcoming.price} onClick={doHire} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: bar.cash >= upcoming.price ? YELLOW : COLORS.paperAlt, color: bar.cash >= upcoming.price ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: bar.cash >= upcoming.price ? "pointer" : "default" }}>
+                {bar.cash >= upcoming.price ? `Engager pour ${fmt(upcoming.price)}` : `Il manque ${fmt(Math.ceil(upcoming.price - bar.cash))}`}
+              </button>
+            )}
+          </>
+        ) : obj ? (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: "16px" }}>{obj.name}</div>
-                <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${obj.base} par heure` : price === null ? `Rapporte ${obj.base * lvl} par heure` : `Rapporte ${obj.base * lvl} par heure, puis ${obj.base * (lvl + 1)}`}</div>
+                <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${sales(1)} par heure` : price === null ? `Rapporte ${sales(lvl)} par heure` : `Rapporte ${sales(lvl)} par heure, puis ${sales(lvl + 1)}`}</div>
               </div>
               <div role="img" aria-label={`Niveau ${lvl} sur ${MAX_LEVEL}`} style={{ display: "flex", gap: "5px", flexShrink: 0 }}>
                 {Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} style={{ width: "10px", height: "10px", borderRadius: "50%", background: i < lvl ? COLORS.amber : COLORS.paperAlt }} />)}
@@ -142,6 +284,8 @@ export function BarLifeScreen({ onBack, firstName }) {
           </>
         )}
       </div>
+      {rules && <RulesSheet onClose={() => setRules(false)} />}
+      {naming !== null && <NameSheet key={naming} title={naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "bar" ? bar.name : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
       <style>{`
         @keyframes barGain { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
         @media (prefers-reduced-motion: reduce) { @keyframes barGain { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }

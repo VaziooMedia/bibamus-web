@@ -76,10 +76,20 @@ Une collection terminée : 25 Fizz, une seule fois.
 - La Terrasse s'ouvre pour **25 Fizz**, la Cuisine pour **60**.
 - Un objet rapporte « sa base × son niveau » par heure. Le premier rapporte 3 par heure, le dernier environ 50 par niveau.
 - Le premier objet coûte 25. Les derniers coûtent plus de 10 000.
-- Le bar encaisse pendant **8 heures**, puis s'arrête jusqu'à la visite suivante.
+- Le bar encaisse pendant **8 heures**, puis s'arrête jusqu'à la visite suivante (plus longtemps avec du personnel, voir plus bas).
 - Un **coup de feu** double les gains pendant 4 heures, pour 5 Fizz, une fois par jour.
 
-**Durée mesurée par simulation** (premier jet, un joueur qui achète toujours le moins cher) :
+### Nom et personnel (idées de Mehdi, 2026-12-31, 16:48)
+
+- Chaque bar a son **nom**, choisi par le joueur, car il pourra en avoir plusieurs. Le nom s'affiche sur l'enseigne dans la pièce.
+- Le **personnel** grandit avec le bar, et chacun reçoit un **prénom** choisi par le joueur.
+- Le personnel a un **coût par heure** et doit être **rentable** (Mehdi, 17:50).
+- Chiffres proposés : chaque personne engagée fait vendre **20 % de plus** et tourner la caisse **2 heures de plus**. Salaires par heure : barman 10, barmaid 30, serveur 120.
+- Vérifié sur toutes les parties possibles : au niveau d'embauche, la barmaid rapporte au moins 40 par heure de plus que son salaire, le serveur au moins 120.
+- Les salaires s'arrêtent quand la caisse est pleine : une absence ne fait jamais perdre d'argent.
+- Pour la suite (à trancher) : un cuisinier avec la Cuisine, un serveur avec la Terrasse, un gérant pour chaque nouveau bar.
+
+**Durée mesurée par simulation** (premier jet, sans le personnel, un joueur qui achète toujours le moins cher) :
 
 | Visites par jour | Contribution régulière (4 Fizz par jour) |
 |---|---|
@@ -131,9 +141,10 @@ Les checks faits dans les tournées de BibaRoom ne sont pas comptés en premièr
 
 Écrit, simulé, puis mis en ligne (caché) le 2026-12-31, après « Pousse et fusionne » de Mehdi (16:24).
 
-- **Contenu** : le plan (seul le Bar est construit, le reste en pointillé), la pièce Bar avec 8 objets de 5 niveaux dessinés à chaque niveau, la caisse qui se remplit 8 heures au plus. Pas de Fizz, pas de SQL, partie gardée sur l'appareil (`bibamus.barlife.v1`).
+- **Contenu** : le plan (seul le Bar est construit, le reste en pointillé), la pièce Bar avec 8 objets de 5 niveaux dessinés à chaque niveau, la caisse qui se remplit 8 heures au plus (10 puis 12 avec du personnel). Pas de Fizz, pas de SQL, partie gardée sur l'appareil (`bibamus.barlife.v1`).
 - **Caché** : maintenir le doigt 2 secondes sur le titre « BibaPlay » affiche BarLife sur cet appareil (`bibamus.barlife.shown`) ; le refaire le cache. Ce n'est pas lié à un compte.
-- **Chiffres de l'essai** (différents de la section 4, pour qu'une seule pièce suffise à juger) : 700 au départ, prix d'un niveau = ce que ce niveau rapporte en 2 h (Comptoir) à 40 h (Juke-box). Durée mesurée : environ 9 jours à 2 visites par jour, 17 jours à 1 visite.
+- **Chiffres de l'essai** (différents de la section 4, pour qu'une seule pièce suffise à juger) : 700 au départ, prix d'un niveau = ce que ce niveau rapporte en 2 h (Comptoir) à 40 h (Juke-box). Durée mesurée le 2026-12-31 avec le personnel : environ 6 jours à 2 visites par jour, 12 à 13 jours à 1 visite.
+- **Ajouts demandés par Mehdi (16:48)** : bouton « ? » avec les règles, nom du bar, personnel avec prénoms. Un barman dès le départ, une barmaid au niveau 4 (2 000), un serveur au niveau 8 (15 000). Une partie commencée avant est conservée : le jeu demande seulement le nom du bar.
 - **Fichiers** : `src/barLife.js` (calcul), `src/components/BarLifeScreen.jsx`, `src/components/BarLifeScenes.jsx`.
 - **Connu** : avancer l'horloge du téléphone remplit la caisse. Sans importance pour l'essai, à calculer par le serveur ensuite.
 
