@@ -229,6 +229,8 @@ const OPEN_NOTIFICATIONS_AT_START = new URLSearchParams(window.location.search).
 const OPEN_BIBAFLASH_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "flash";
 // Et pour le rappel du soir « BibaCare » : /?ouvrir=care, la page de la pause à remplir.
 const OPEN_BIBACARE_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "care";
+// Et pour des Fizz gagnés (Push « BibaPlay ») : /?ouvrir=fizz, le portefeuille.
+const OPEN_WALLET_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "fizz";
 // Les pages de BibaCare : un seul composant, gardé monté de l'une à l'autre. "reminder" : l'arrivée depuis le Push du soir, qui mène à la pause à remplir.
 const CARE_VIEWS = { bibaCare: "hub", bibaCarePause: "pause", bibaCareDays: "days", bibaCareTobacco: "tobacco", bibaCareCaffeine: "caffeine", bibaCareDayAfter: "dayafter", bibaCareReminder: "reminder" };
 const CARE_SCREENS = { hub: "bibaCare", pause: "bibaCarePause", days: "bibaCareDays", tobacco: "bibaCareTobacco", caffeine: "bibaCareCaffeine", dayafter: "bibaCareDayAfter" };
@@ -247,11 +249,12 @@ export default function App() {
     if (OPEN_NOTIFICATIONS_AT_START) return "notificationsFeed";
     if (OPEN_BIBAFLASH_AT_START) return "bibaFlash";
     if (OPEN_BIBACARE_AT_START) return "bibaCareReminder";
+    if (OPEN_WALLET_AT_START) return "wallet";
     return "home";
   });
   // Après avoir lu l'adresse (une seule fois, plus haut), on la nettoie : un rechargement ne ramènera pas sur les notifications.
   useEffect(() => {
-    if (OPEN_NOTIFICATIONS_AT_START || OPEN_BIBAFLASH_AT_START || OPEN_BIBACARE_AT_START) window.history.replaceState(null, "", "/");
+    if (OPEN_NOTIFICATIONS_AT_START || OPEN_BIBAFLASH_AT_START || OPEN_BIBACARE_AT_START || OPEN_WALLET_AT_START) window.history.replaceState(null, "", "/");
   }, []);
 
   // Changer d'écran ne recharge jamais vraiment la page (tout reste dans le même conteneur
@@ -1460,6 +1463,12 @@ export default function App() {
   const [searchInitialTab, setSearchInitialTab] = useState("lieux");
   // Fiche d'un événement à ouvrir dès l'arrivée sur BibaCal (touche sur une notification de rappel) ; BibaCal le remet à vide une fois l'ouverture tentée.
   const [calOpenEventId, setCalOpenEventId] = useState(null);
+  // Le portefeuille de Fizz s'ouvre depuis BibaPlay, le centre de notifications ou un Push : le retour ramène d'où l'on vient.
+  const [walletBack, setWalletBack] = useState("games");
+  const openWallet = (from) => {
+    setWalletBack(from);
+    setScreen("wallet");
+  };
   // Un Push touché (décidé par Mehdi le 2026-12-27 : le toucher mène à l'événement). Le service worker note la destination dans le téléphone (src/data/pushDestination.js) ; l'app la lit dès qu'elle est prête
   // et revient au premier plan (aussi à son lancement, et quand le service worker la prévient par un message) : alerte d'événement privé -> fiche de l'événement (retrouvé par son titre dans le centre de
   // notifications) ; sinon (rappel, événement introuvable) -> centre de notifications ; BibaFlash -> écran BibaFlash. Sans note lisible, le message du service worker suffit à choisir l'écran.
@@ -1476,6 +1485,7 @@ export default function App() {
           if (fallbackType === "open-notifications-feed") setScreen("notificationsFeed");
           if (fallbackType === "open-bibaflash") setScreen("bibaFlash");
           if (fallbackType === "open-bibacare") setScreen("bibaCareReminder");
+          if (fallbackType === "open-wallet") openWallet("games");
           return;
         }
         if (dest.kind === "bibaflash") {
@@ -1484,6 +1494,10 @@ export default function App() {
         }
         if (dest.kind === "bibacare") {
           setScreen("bibaCareReminder");
+          return;
+        }
+        if (dest.kind === "bibaplay") {
+          openWallet("games");
           return;
         }
         const parsed = parsePrivateEventPush(dest.body);
@@ -4163,7 +4177,7 @@ export default function App() {
                 onSelectCheckers={() => setScreen("checkers")}
                 onSelectNox={() => setScreen("bibaNox")}
                 onSelectBarLife={() => setScreen("barLife")}
-                onSelectWallet={() => setScreen("wallet")}
+                onSelectWallet={() => openWallet("games")}
               />
             )}
             {screen === "coinFlip" && <CoinFlipScreen onBack={() => setScreen("games")} />}
@@ -4173,7 +4187,7 @@ export default function App() {
             {screen === "fortuneWheel" && <FortuneWheelScreen onBack={() => setScreen("games")} />}
             {screen === "checkers" && <CheckersScreen onBack={() => setScreen("games")} myName={profile.name} openGame={checkersOpenGame} onOpenGameUsed={() => setCheckersOpenGame(null)} />}
             {screen === "bibaNox" && <BibaNoxScreen onBack={() => setScreen("games")} />}
-            {screen === "wallet" && <WalletScreen onBack={() => setScreen("games")} />}
+            {screen === "wallet" && <WalletScreen onBack={() => setScreen(walletBack)} />}
             {screen === "barLife" && <BarLifeScreen onBack={() => setScreen("games")} firstName={profile.name} />}
             {screen === "predictHub" && (
               <PredictHubScreen
@@ -4313,6 +4327,7 @@ export default function App() {
                 onRespondSalonInvite={respondSalonInviteFn}
                 myGender={profile.gender}
                 myName={profile.name}
+                onOpenWallet={() => openWallet("notificationsFeed")}
                 onOpenCheckersGame={(game) => {
                   setCheckersOpenGame(game);
                   setScreen("checkers");
