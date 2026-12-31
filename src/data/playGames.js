@@ -12,16 +12,16 @@ import { supabase } from "../supabaseClient.js";
    Tant que la lecture n'a pas répondu, ou si elle échoue (table absente, réseau), la liste garde le dernier état connu de cet appareil, sinon
    l'état d'origine ci-dessous (celui d'avant la table) : jamais de message d'erreur pour la personne. */
 
-export const PLAY_GAME_KEYS = ["predict", "coin", "spin", "dice", "numbers", "fortune", "checkers"];
+export const PLAY_GAME_KEYS = ["predict", "coin", "spin", "dice", "numbers", "fortune", "checkers", "nox"];
 
 // Le nom d'origine de chaque jeu (celui qui s'affiche tant que la table ne dit rien d'autre) : sur la carte de la liste et en titre de l'écran du jeu.
-export const PLAY_GAME_NAMES = { predict: "Predict", coin: "The Coin Flip", spin: "The Lucky Spin", dice: "The Dice Roll", numbers: "The Number Draw", fortune: "The Fortune Wheel", checkers: "The Checkers Game" };
+export const PLAY_GAME_NAMES = { predict: "Predict", coin: "The Coin Flip", spin: "The Lucky Spin", dice: "The Dice Roll", numbers: "The Number Draw", fortune: "The Fortune Wheel", checkers: "The Checkers Game", nox: "BibaNox" };
 
 // Réglage d'origine (celui de la liste avant la table `play_games`) : les cinq premiers jeux actifs, dans cet ordre, aucun texte personnalisé. « The Fortune Wheel » est MASQUÉ tant que la table
 // ne le dit pas actif (il a besoin de roulettes créées dans la Gestion : sans elles, il n'a rien à montrer). « The Checkers Game » est MASQUÉ lui aussi tant que la table ne le dit pas actif
-// (Mehdi le rend actif depuis la Gestion quand il le décide).
+// (Mehdi le rend actif depuis la Gestion quand il le décide). « BibaNox » (jeu à l'essai) est actif d'origine : il n'a pas encore de ligne dans la table.
 export const PLAY_GAME_DEFAULTS = {
-  status: { predict: "active", coin: "active", spin: "active", dice: "active", numbers: "active", fortune: "hidden", checkers: "hidden" },
+  status: { predict: "active", coin: "active", spin: "active", dice: "active", numbers: "active", fortune: "hidden", checkers: "hidden", nox: "active" },
   order: [...PLAY_GAME_KEYS],
   names: {},
   subtitles: {},
