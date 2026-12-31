@@ -365,7 +365,7 @@ function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, c
           </PillGroup>
         </>
       )}
-      <SectionTitle margin={sectionMargin}>Pions</SectionTitle>
+      <SectionTitle margin={sectionMargin}>Visuel</SectionTitle>
       {picker("first", names.first)}
       {picker("second", names.second)}
       <div style={row}>
@@ -387,30 +387,30 @@ function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, c
           })}
         </div>
       </div>
-      <div style={row}>
-        <span style={label}>Glisser les pions</span>
-        <Switch on={settings.drag} onClick={() => onToggle("drag")} label="Glisser les pions d'une case à l'autre, en plus de les toucher" />
-      </div>
+      <SectionTitle margin={sectionMargin}>Partie</SectionTitle>
       <div style={row}>
         <span style={label}>Prise obligatoire</span>
         <Switch on={settings.mandatory} onClick={() => onToggle("mandatory")} label="Prise obligatoire : on doit prendre quand c'est possible" />
+      </div>
+      <div style={row}>
+        <span style={label}>Annuler un coup</span>
+        <Switch on={settings.undo} onClick={() => onToggle("undo")} label="Autoriser le bouton Annuler pour revenir en arrière" />
+      </div>
+      <div style={row}>
+        <span style={label}>Mode suicide</span>
+        <Switch on={settings.suicide} onClick={() => onToggle("suicide")} label="Mode suicide : celui qui perd toutes ses pièces ou ne peut plus jouer gagne" />
+      </div>
+      <div style={row}>
+        <span style={label}>Montrer le dernier coup</span>
+        <Switch on={settings.last} onClick={() => onToggle("last")} label="Colorer les cases de départ et d'arrivée du dernier coup" />
       </div>
       <div style={row}>
         <span style={label}>Montrer les pions qui peuvent prendre</span>
         <Switch on={settings.hints} onClick={() => onToggle("hints")} label="Entourer en vert les pions qui peuvent prendre" />
       </div>
       <div style={row}>
-        <span style={label}>Montrer le dernier coup</span>
-        <Switch on={settings.last} onClick={() => onToggle("last")} label="Colorer les cases de départ et d'arrivée du dernier coup" />
-      </div>
-      <SectionTitle margin={sectionMargin}>Partie</SectionTitle>
-      <div style={row}>
-        <span style={label}>Mode suicide</span>
-        <Switch on={settings.suicide} onClick={() => onToggle("suicide")} label="Mode suicide : celui qui perd toutes ses pièces ou ne peut plus jouer gagne" />
-      </div>
-      <div style={row}>
-        <span style={label}>Annuler un coup</span>
-        <Switch on={settings.undo} onClick={() => onToggle("undo")} label="Autoriser le bouton Annuler pour revenir en arrière" />
+        <span style={label}>Glisser les pions</span>
+        <Switch on={settings.drag} onClick={() => onToggle("drag")} label="Glisser les pions d'une case à l'autre, en plus de les toucher" />
       </div>
       <div style={row}>
         <span style={label}>Bruitage</span>
