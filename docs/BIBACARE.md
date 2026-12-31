@@ -2,12 +2,14 @@
 
 > **Statut : première étape EN LIGNE le 2026-12-30** (PR 662 de bibamus-web, PR 148 de Bibamus-Management, déploiements verts ; « Pousse et fusionne » de Mehdi à 19:23). Base : `bibamus-sql-bibacare-1-base.sql` LANCÉ par Mehdi le 2026-12-30 (contrôle collé à 19:14 : quatre `true`). Écrans validés par Mehdi sur captures, avec « Hier » et « Effacer mes données BibaCare ». **Calendrier de BibaCal repris dans BibaCare : EN LIGNE le 2026-12-30** (PR 663 de bibamus-web, déploiement vert). Premier essai sur l'iPhone : « ça a l'air de marcher » (Mehdi, 19:58). **Reste à essayer** : le vrai Push et l'écran qu'il ouvre (Mehdi le fait le soir du 2026-12-30).
 
+> **Pause cigarette (2026-12-31)** : écrans validés par Mehdi sur captures. Base : `bibamus-sql-bibacare-2-cigarette.sql` LANCÉ par Mehdi (contrôle collé à 00:33 : quatre `true`). **App EN LIGNE le 2026-12-31** (PR 674, déploiement vert). Reste à essayer : le vrai Push sur iPhone.
+
 ## Ce que c'est
 
-Demande de Mehdi (2026-12-30) : « Il s'agira de la partie santé et bien-être de Bibamus. » Trois blocs prévus : **Pause alcool** (construite), **Pause cigarette** et **Lendemain de sortie** (grisées « Soon »). Plus la section **Jours sans alcool**, déplacée de Mes Statistiques.
+Demande de Mehdi (2026-12-30) : « Il s'agira de la partie santé et bien-être de Bibamus. » Trois blocs prévus : **Pause alcool** et **Pause cigarette** (construites), **Lendemain de sortie** (grisé « Soon »). Plus la section **Jours sans alcool**, déplacée de Mes Statistiques.
 
 Décisions de Mehdi le 2026-12-30 :
-- une page par section, pour garder l'accueil léger ; titres en bandeau avec une jeune pousse (la ligne de pouls du départ est passée à BibaPulse, qui avait déjà cette icône), barre verte devant les titres des quatre blocs ;
+- une page par section, pour garder l'accueil léger ; **bandeau sur l'accueil seulement**, titre sobre pour les sections (`SectionTitle`, comme les jeux de BibaPlay ; Mehdi, 2026-12-31) ; bandeau avec une jeune pousse (la ligne de pouls du départ est passée à BibaPulse, qui avait déjà cette icône), barre verte devant les titres des quatre blocs ;
 - **kcal en simple information, jamais « à brûler »** (pour le futur Lendemain de sortie) ;
 - **tout est privé** ; un partage volontaire à ses Bibax viendra peut-être plus tard ;
 - **une journée va de 6 h à 6 h, la même pour tout le monde, et l'utilisateur doit le savoir** : écrit dans la fenêtre de démarrage, sous le calendrier et dans les Paramètres ;
@@ -16,7 +18,7 @@ Décisions de Mehdi le 2026-12-30 :
 ## Règles
 
 - **Durée** : 7, 14, 30 jours, ou « Libre » (une date de fin, 366 jours au plus, touchée dans un calendrier Bibamus et non dans le sélecteur de l'iPhone : décidé par Mehdi le 2026-12-30). L'heure du rappel garde la roue de l'iPhone. Le jour du démarrage compte.
-- **Une seule pause ouverte.** La croix arrête une pause en cours (confirmation) : elle est effacée, les jours cochés restent. Terminée, la croix ou « Nouvelle pause » la range ; elle reste visible au calendrier.
+- **Une seule pause ouverte.** La croix arrête une pause en cours (confirmation) : elle est effacée, les jours cochés restent. Terminée, « Nouvelle pause » la range ; elle reste visible au calendrier.
 - **Un verre alcoolisé encodé l'emporte sur la coche** (BibaSolo, BibaRoom, DrinkChecks ; plus de 0,5 % ABV, sans degré connu selon la catégorie). La pause continue. Le verre supprimé, la coche revient.
 - **Un soft ne coche plus la journée tout seul** (l'ancien bloc le faisait).
 - « Hier » est proposé à côté de « Aujourd'hui » tant que la veille n'est pas renseignée ; les autres jours passés se cochent au calendrier.
@@ -24,9 +26,26 @@ Décisions de Mehdi le 2026-12-30 :
 - **Message de prudence** au démarrage : quelqu'un qui boit tous les jours ou presque doit parler à son médecin avant d'arrêter. À ne pas retirer.
 - **Rappel** : seulement pendant une pause, un par journée, si elle n'est ni cochée ni marquée d'un verre ; entre minuit et midi il concerne la veille (« … ta journée d'hier. ») ; jamais plus d'une heure en retard. Le toucher ouvre la Pause alcool.
 
+## Pause cigarette (décisions de Mehdi, 2026-12-31)
+
+- Au départ : cigarettes par jour, prix du paquet, cigarettes par paquet (**20** d'avance, seul champ rempli). Les valeurs de la dernière pause sont reprises ensuite. Mêmes durées que la Pause alcool ; les deux pauses peuvent tourner ensemble.
+- **S'il craque**, il note le nombre de cigarettes (petite cigarette à côté de la journée, ou calendrier) et la pause continue : elles sont déduites des économies, sans remise à zéro ni morale.
+- **Économies** : (cigarettes d'habitude − fumées) × prix du paquet ÷ cigarettes par paquet, sur les **seules journées renseignées**, jamais en dessous de zéro. Calculées dans l'app (`openCarePause`), rien n'est stocké.
+- **Un seul rappel du soir pour les deux pauses**, avec le même texte discret, s'il manque la journée de l'une ou de l'autre. Le toucher mène à la pause à remplir ; si les deux manquent, à l'accueil de BibaCare (vue `reminder`).
+- Arrêter la pause : les économies repartent de zéro.
+
+## Arrêter ou mettre en pause (Mehdi, 2026-12-31)
+
+> Validé par Mehdi sur captures. Base : `bibamus-sql-bibacare-3-suspendre.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 01:40 : quatre `true`).
+
+- **La croix n'est plus dans le titre** : elle y semblait fermer l'écran. Elle est en bas à droite, rose fluo (`CareActions`), avec confirmation ; rien quand la pause est terminée (« Nouvelle pause » suffit).
+- À côté, un rond vert **met la pause en suspens** : anneau gris, « En pause depuis le… » et « Reprendre ». Pendant ce temps rien ne compte : ni jours, ni économies, ni rappel. Les jours suspendus sont gris au calendrier.
+- **À la reprise, la fin est repoussée** d'autant de jours : 30 jours restent 30 jours. Reprise le jour même : rien ne bouge. Journée déjà renseignée au moment de suspendre : elle compte, la suspension commence le lendemain.
+- « Hier » et « Aujourd'hui » sont sous l'anneau dans les deux pauses.
+
 ## Code
 
-- `src/components/BibaCareScreen.jsx` : les trois pages (`bibaCare`, `bibaCarePause`, `bibaCareDays` dans `App.jsx`, un seul composant).
+- `src/components/BibaCareScreen.jsx` : toutes les pages (`bibaCare`, `bibaCarePause`, `bibaCareDays`, `bibaCareTobacco`, et `bibaCareReminder` pour l'arrivée depuis le Push, dans `App.jsx`, un seul composant).
 - Les deux calendriers (Jours sans alcool, « Libre ») sont **celui de BibaCal** (`CalendarPanel` de `DatePicker.jsx`), avec des options en plus : bande de la pause, coche, chope, dernier jour permis (Mehdi, 2026-12-30 : « que ça soit les mêmes, adapté »).
 - `src/data/bibaCare.js` : lecture, écritures et calculs (séries, pause). Au premier accord, reprend les jours de l'ancien bloc gardés sur le téléphone (`bibamus-alcohol-free-days`).
 - `FeaturesBibaCareScreen` (`FeaturesScreens.jsx`) et la ligne « Rappel BibaCare » de `NotificationsScreen.jsx`.
@@ -34,8 +53,11 @@ Décisions de Mehdi le 2026-12-30 :
 
 ## Base de données
 
-Trois tables fermées (RLS sans règle, aucun droit direct) : `care_settings` (accord, rappel, fuseau), `care_free_days` (jours cochés), `care_pauses` (`kind` `alcohol` ou `tobacco`, seule `alcohol` est acceptée pour l'instant). Supprimées avec le compte.
+Cinq tables fermées (RLS sans règle, aucun droit direct) : `care_settings` (accord, rappel, fuseau), `care_free_days` (jours cochés), `care_smoke_days` (cigarettes par journée, 0 = sans fumer), `care_pauses` (`kind` `alcohol` ou `tobacco` ; `per_day`, `pack_cents`, `pack_size` pour la cigarette seulement). Supprimées avec le compte.
 
-Fonctions de l'app (comptes connectés) : `get_my_care`, `care_give_consent`, `care_start_pause`, `care_close_pause`, `care_set_free_days`, `set_care_reminder`, `care_delete_all`. Internes : `care_tz`, `care_day`, `care_alcohol_days`, `care_user`, `run_care_reminders` (tâche `care-reminders`, toutes les 5 minutes).
+Fonctions de l'app (comptes connectés) : `get_my_care`, `care_give_consent`, `care_start_pause`, `care_close_pause`, `care_set_free_days`, `set_care_reminder`, `care_delete_all`, et à l'étape 2 `care_start_tobacco_pause`, `care_set_smoke_day` ; à l'étape 3 `care_suspend_pause`, `care_resume_pause` (table `care_breaks` : jours suspendus d'une pause). Internes : `care_tz`, `care_day`, `care_alcohol_days`, `care_user`, `run_care_reminders` (tâche `care-reminders`, toutes les 5 minutes).
 
 Testé sur un Postgres 16 local (44 contrôles, relance, retour arrière) ; écrans simulés sur cette même base (41 contrôles). **Pas testé** : le vrai Push et l'iPhone.
+
+Étape 2 : 24 contrôles de base et 37 contrôles d'écran en plus, les anciens (44 et 46) passent toujours.
+Étape 3 : 18 contrôles de base et 28 contrôles d'écran en plus.

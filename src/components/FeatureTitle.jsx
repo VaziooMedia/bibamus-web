@@ -98,6 +98,23 @@ export function FeatureTitle({ icon, iconSize = 22, motif, small = false, childr
   );
 }
 
+// Le titre d'une section à l'intérieur d'une fonctionnalité (Pause alcool, Pause cigarette…) : sobre, comme les jeux de BibaPlay, sans bandeau (Mehdi, 2026-12-31).
+export function SectionTitle({ icon, iconSize = 22, children, onClose, closeLabel }) {
+  return (
+    <div data-section-title style={{ display: "flex", alignItems: "center", gap: "10px", margin: "0 0 22px 0" }}>
+      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
+        <NavIcon name={icon} size={iconSize} color={COLORS.amber} />
+      </span>
+      <h1 style={{ flex: 1, minWidth: 0, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "clamp(22px, 6.7vw, 26px)", lineHeight: 1.1, margin: 0 }}>{children}</h1>
+      {onClose && (
+        <button type="button" onClick={onClose} aria-label={closeLabel} style={{ background: "none", border: "none", padding: "8px", marginRight: "-8px", display: "flex", flexShrink: 0, cursor: "pointer" }}>
+          <NavIcon name="x" size={20} color={COLORS.ink} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 // Le rond vert « + » d'un bandeau : le même partout (BibaCal, BibaPulse, BibaPing), choisi par Mehdi le 2026-12-30.
 export function TitlePlusButton({ onClick, label, ...rest }) {
   return (

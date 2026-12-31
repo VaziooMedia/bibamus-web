@@ -6,7 +6,7 @@
 //  - « BibaCal » (un rappel d'événement, ou une alerte d'événement privé) : l'app ouvre la fiche de l'événement quand c'est une alerte d'événement privé (invitation, modification, annulation, masqué, rétabli),
 //    sinon le centre de notifications, où se trouve la ligne du rappel avec ses gestes (décidé par Mehdi le 2026-12-27 : le toucher doit mener à l'événement) ;
 //  - « BibaFlash » (une nouvelle anecdote) ouvre l'écran BibaFlash ;
-//  - « BibaCare » (le rappel du soir, 2026-12-30) ouvre la page de la Pause alcool.
+//  - « BibaCare » (le rappel du soir, 2026-12-30) ouvre la page de la pause à remplir (alcool ou cigarette ; l'app choisit).
 // Sur un iPhone, ramener l'app au premier plan ne la fait pas toujours naviguer (le toucher la rouvrait sur son dernier écran) : au toucher, ce gestionnaire NOTE donc la destination dans le téléphone
 // (IndexedDB « bibamus-push », magasin « pending », clé « destination » : { kind, body, at } ; mêmes noms que src/data/pushDestination.js) ; l'app la lit dès qu'elle revient au premier plan et décide de l'écran
 // (c'est elle qui retrouve l'événement à partir du texte du Push). Le message et l'adresse ci-dessous restent en secours, quand la note ne peut pas être écrite.

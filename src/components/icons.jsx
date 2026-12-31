@@ -523,6 +523,19 @@ export function NavIcon({ name, size = 20, color = "currentColor", filled = fals
           <path d="M19 1.5c.5 2.6 1.5 3.6 4 4.2-2.5.6-3.5 1.6-4 4.2-.5-2.6-1.5-3.6-4-4.2 2.5-.6 3.5-1.6 4-4.2z" fill={color} stroke="none" />
         </svg>
       );
+    case "cigarette":
+      return (
+        <svg {...common}>
+          <path d="M3 14h14v4H3a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1zM7 14v4M21 14v4M17.5 10.5c0-2.5-2.5-2-2.5-5M21.5 10.5c0-3-2.5-3-2.5-6.5" />
+        </svg>
+      );
+    // Cigarette barrée : la Pause cigarette de BibaCare (2026-12-31).
+    case "cigarette-off":
+      return (
+        <svg {...common}>
+          <path d="M9.8 12.5H3a1 1 0 0 0-1 1V16a1 1 0 0 0 1 1h11.3M15 12.5h2.5v2.3M21.5 12.5V17M19.5 9.5c0-3-3.5-2.5-3.5-6M4 5l16 16" />
+        </svg>
+      );
     case "activity":
       return (
         <svg {...common}>
