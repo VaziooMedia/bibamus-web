@@ -129,7 +129,7 @@ Les checks faits dans les tournées de BibaRoom ne sont pas comptés en premièr
 
 ## Essai jouable (accord de Mehdi du 2026-12-31, 15:59)
 
-Écrit et simulé en local le 2026-12-31, **pas encore en ligne**.
+Écrit, simulé, puis mis en ligne (caché) le 2026-12-31, après « Pousse et fusionne » de Mehdi (16:24).
 
 - **Contenu** : le plan (seul le Bar est construit, le reste en pointillé), la pièce Bar avec 8 objets de 5 niveaux dessinés à chaque niveau, la caisse qui se remplit 8 heures au plus. Pas de Fizz, pas de SQL, partie gardée sur l'appareil (`bibamus.barlife.v1`).
 - **Caché** : maintenir le doigt 2 secondes sur le titre « BibaPlay » affiche BarLife sur cet appareil (`bibamus.barlife.shown`) ; le refaire le cache. Ce n'est pas lié à un compte.
