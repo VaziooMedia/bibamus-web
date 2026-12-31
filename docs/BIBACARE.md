@@ -36,7 +36,7 @@ Décisions de Mehdi le 2026-12-30 :
 
 ## Arrêter ou mettre en pause (Mehdi, 2026-12-31)
 
-> Validé par Mehdi sur captures. Base : `bibamus-sql-bibacare-3-suspendre.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 01:40 : quatre `true`).
+> Validé par Mehdi sur captures. Base : `bibamus-sql-bibacare-3-suspendre.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 01:40 : quatre `true`). **App EN LIGNE le 2026-12-31** (PR 675, déploiement vert).
 
 - **La croix n'est plus dans le titre** : elle y semblait fermer l'écran. Elle est en bas à droite, rose fluo (`CareActions`), avec confirmation ; rien quand la pause est terminée (« Nouvelle pause » suffit).
 - À côté, un rond vert **met la pause en suspens** : anneau gris, « En pause depuis le… » et « Reprendre ». Pendant ce temps rien ne compte : ni jours, ni économies, ni rappel. Les jours suspendus sont gris au calendrier.
