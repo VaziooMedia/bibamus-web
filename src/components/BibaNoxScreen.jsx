@@ -11,7 +11,7 @@ import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx
 import { NavIcon } from "./icons.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { RoundButton } from "./CheckersScreen.jsx";
-import { CHANGES, COMBOS, EVENTS, FAMILIES, HAND_SIZE, LOCKED_IDS, MAX_SERVE, NIGHTS, REGULAR, REGULARS, SERVICES, TARGETS, change, familyOf, isOver, nameOf, newRun, nextUnlock, recruit, scoreServe, serve, valueOf } from "../bibaNox.js";
+import { CHANGES, COMBOS, EVENTS, FAMILIES, HAND_SIZE, LOCKED_IDS, MAX_SERVE, NIGHTS, REGULAR, REGULARS, SERVICES, TARGETS, change, familyOf, guideStep, guidedRun, isOver, nameOf, newRun, nextUnlock, recruit, scoreServe, serve, valueOf } from "../bibaNox.js";
 
 const NAVY = "#0D1B2A";
 const RUN_KEY = "bibamus.nox.run.v1";
@@ -51,7 +51,7 @@ function loadRun() {
 }
 function loadProfile() {
   const p = read(PROFILE_KEY) || {};
-  return { unlocked: Array.isArray(p.unlocked) ? p.unlocked.filter((id) => LOCKED_IDS.includes(id)) : [], record: Number(p.record) || 0, games: Number(p.games) || 0, wins: Number(p.wins) || 0 };
+  return { unlocked: Array.isArray(p.unlocked) ? p.unlocked.filter((id) => LOCKED_IDS.includes(id)) : [], record: Number(p.record) || 0, games: Number(p.games) || 0, wins: Number(p.wins) || 0, guided: !!p.guided };
 }
 const availableIds = (profile) => REGULARS.filter((r) => !r.locked || profile.unlocked.includes(r.id)).map((r) => r.id);
 
@@ -72,7 +72,7 @@ export function NoxDisc({ size = 24 }) {
   );
 }
 
-function Card({ card, selected, onClick, dimmed }) {
+function Card({ card, selected, onClick, dimmed, pointed, locked }) {
   const f = FAMILY[familyOf(card)];
   return (
     <button
@@ -80,8 +80,9 @@ function Card({ card, selected, onClick, dimmed }) {
       data-nox-card={card}
       aria-pressed={selected}
       aria-label={`${f.label} ${valueOf(card)}, ${nameOf(card)}`}
-      onClick={onClick}
-      style={{ width: "calc((100% - 24px) / 4)", height: "94px", boxSizing: "border-box", padding: "6px 4px", borderRadius: "10px", border: `2px solid ${selected ? COLORS.amber : COLORS.paperAlt}`, background: selected ? COLORS.surfaceAlt : COLORS.surface, transform: selected ? "translateY(-7px)" : "none", transition: "transform .12s, border-color .12s", opacity: dimmed ? 0.35 : 1, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", touchAction: "manipulation", WebkitTapHighlightColor: "transparent", animation: "noxDeal .22s ease-out both" }}
+      onClick={locked ? undefined : onClick}
+      disabled={locked}
+      style={{ width: "calc((100% - 24px) / 4)", height: "94px", boxSizing: "border-box", padding: "6px 4px", borderRadius: "10px", border: `2px solid ${selected ? COLORS.amber : COLORS.paperAlt}`, background: selected ? COLORS.surfaceAlt : COLORS.surface, transform: selected ? "translateY(-7px)" : "none", transition: "transform .12s, border-color .12s", opacity: dimmed ? 0.35 : 1, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", touchAction: "manipulation", WebkitTapHighlightColor: "transparent", color: COLORS.ink, animation: pointed ? "noxPoint 1.1s ease-in-out infinite" : "noxDeal .22s ease-out backwards" }}
     >
       <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1, color: f.color }}>{valueOf(card)}</span>
       <span aria-hidden="true" style={{ fontSize: "22px", lineHeight: 1 }}>{f.icon}</span>
@@ -152,6 +153,7 @@ function RulesExample({ cards, regulars = [], title }) {
 }
 
 function RulesSheet({ onClose, available }) {
+  const [regularsOpen, setRegularsOpen] = useState(false);
   const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 10px" };
   const block = { marginTop: "22px" };
   const strong = { fontWeight: 700, color: COLORS.amber };
@@ -248,8 +250,14 @@ function RulesSheet({ onClose, available }) {
             </p>
             <RulesExample cards={EXAMPLE} regulars={["brasseur"]} title="Les 3 mêmes bières, avec Le Brasseur" />
             <p style={text}>Touche le nom d'un Habitué pendant la soirée pour relire ce qu'il fait.</p>
-            {REGULARS.map((h) => (
-              <div key={h.id} data-nox-rule-regular={h.id} style={{ padding: "9px 0", borderTop: `1px solid ${COLORS.paperAlt}` }}>
+            <button type="button" data-nox-regulars-toggle aria-expanded={regularsOpen} onClick={() => setRegularsOpen((o) => !o)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", boxSizing: "border-box", padding: "12px 14px", marginBottom: regularsOpen ? "6px" : 0, borderRadius: "10px", border: `1px solid ${COLORS.paperAlt}`, background: NAVY, color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontSize: "14px", fontWeight: 700, cursor: "pointer" }}>
+              Les {REGULARS.length} Habitués
+              <span style={{ display: "flex", transform: `rotate(${regularsOpen ? -90 : 90}deg)`, transition: "transform .15s" }}>
+                <NavIcon name="chevron-right" size={14} color={COLORS.amber} />
+              </span>
+            </button>
+            {regularsOpen && REGULARS.map((h, i) => (
+              <div key={h.id} data-nox-rule-regular={h.id} style={{ padding: "9px 0", borderTop: i ? `1px solid ${COLORS.paperAlt}` : "none" }}>
                 <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "8px" }}>
                   <span style={{ fontSize: "14px", fontWeight: 700 }}>{h.name}</span>
                   {!available.includes(h.id) && <span style={{ fontSize: "11.5px", color: COLORS.inkSoft }}>À débloquer</span>}
@@ -274,8 +282,29 @@ function RulesSheet({ onClose, available }) {
   );
 }
 
+// La soirée guidée : une bulle à la fois, une phrase par ligne. Les clés viennent de guideStep (bibaNox.js).
+const GUIDE_TEXT = {
+  round: ["Touche les 3 bières.", "3 boissons de la même famille, c'est une Tournée."],
+  extra: ["25 points × 3 d'Ambiance = 75.", "Ajoute le vin 7 : ses points comptent aussi."],
+  "extra-serve": ["Le total monte à 96.", "Touche Servir pour marquer ces points."],
+  discard: ["Ici, pas de Tournée.", "Touche ces 4 petites cartes pour t'en débarrasser."],
+  "discard-change": ["Touche Changer.", "Tu reçois 4 nouvelles cartes, sans perdre de service."],
+  second: ["3 vins : encore une Tournée !", "Touche-les, avec le soft 9 en plus."],
+  "second-serve": ["26 points × 3 d'Ambiance = 78.", "Touche Servir."],
+};
+function GuideBubble({ id, lines, onSkip }) {
+  return (
+    <div data-nox-guide={id} role="status" style={{ display: "flex", alignItems: "flex-start", gap: "10px", boxSizing: "border-box", minHeight: "85px", padding: "11px 13px", margin: "0 0 14px", borderRadius: "12px", border: `2px solid ${COLORS.amber}`, background: COLORS.surface }}>
+      <div style={{ flex: 1, fontSize: "13.5px", lineHeight: 1.45 }}>
+        {lines.map((l, i) => <div key={l} style={{ fontWeight: i ? 400 : 700 }}>{l}</div>)}
+      </div>
+      {onSkip && <button type="button" onClick={onSkip} style={{ background: "none", border: "none", padding: "2px 0 8px 8px", fontSize: "12.5px", color: COLORS.inkSoft, cursor: "pointer", fontFamily: "'Work Sans', sans-serif" }}>Passer</button>}
+    </div>
+  );
+}
+
 // La bande du score d'un service : combinaison, points × Ambiance, total. `by` : l'Habitué qui vient d'agir.
-function ScorePanel({ scoring, step, preview, event }) {
+function ScorePanel({ scoring, step, preview, event, guided }) {
   const s = scoring || preview;
   const box = { height: "92px", boxSizing: "border-box", borderRadius: "12px", background: NAVY, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3px", margin: "10px 0 18px", textAlign: "center", padding: "0 10px" };
   if (!s)
@@ -287,7 +316,7 @@ function ScorePanel({ scoring, step, preview, event }) {
             <span>{EVENTS[event].rule}</span>
           </>
         ) : (
-          "Touche de 1 à 4 cartes"
+          guided ? "Ton score s'affiche ici" : "Touche de 1 à 4 cartes"
         )}
       </div>
     );
@@ -328,9 +357,15 @@ export function BibaNoxScreen({ onBack }) {
   }, [phase, run && run.night]);
 
   const store = (next) => write(RUN_KEY, isOver(next) ? null : next);
-  const start = () => {
-    const next = newRun(Math.floor(Math.random() * 2 ** 31), availableIds(profile));
+  // La toute première partie est guidée. Ensuite, « Soirée guidée » sur l'accueil du jeu permet de la revoir.
+  const start = (guided) => {
+    const next = (guided ? guidedRun : newRun)(Math.floor(Math.random() * 2 ** 31), availableIds(profile));
     store(next);
+    if (guided && !profile.guided) {
+      const p = { ...profile, guided: true };
+      write(PROFILE_KEY, p);
+      setProfile(p);
+    }
     setEndInfo(null);
     setSel([]);
     setOpenRegular(null);
@@ -356,15 +391,23 @@ export function BibaNoxScreen({ onBack }) {
     setSel((list) => (list.includes(card) ? list.filter((c) => c !== card) : list.length < MAX_SERVE ? [...list, card] : list));
   };
 
+  // Après la dernière bulle (« À toi ! »), la première action la fait disparaître.
+  const guideOff = (r) => (r.guide === 1 && r.served >= 2 ? { ...r, guide: 2 } : r);
+  const skipGuide = () => {
+    const next = { ...run, guide: 0 };
+    store(next);
+    setRun(next);
+  };
+
   const doServe = () => {
     if (scoring || !sel.length) return;
-    const next = serve(run, sel);
+    const next = serve(guideOff(run), sel);
     if (next === run) return;
     store(next); // tout de suite : quitter pendant le comptage ne change rien au résultat
     if (isOver(next)) {
       const unlocked = nextUnlock(next, profile.unlocked);
       const record = next.total > profile.record;
-      const p = { unlocked: unlocked ? [...profile.unlocked, unlocked] : profile.unlocked, record: Math.max(profile.record, next.total), games: profile.games + 1, wins: profile.wins + (next.phase === "won" ? 1 : 0) };
+      const p = { ...profile, unlocked: unlocked ? [...profile.unlocked, unlocked] : profile.unlocked, record: Math.max(profile.record, next.total), games: profile.games + 1, wins: profile.wins + (next.phase === "won" ? 1 : 0) };
       write(PROFILE_KEY, p);
       setProfile(p);
       setEndInfo({ unlocked, record });
@@ -374,7 +417,7 @@ export function BibaNoxScreen({ onBack }) {
   };
   const doChange = () => {
     if (scoring || !sel.length) return;
-    const next = change(run, sel);
+    const next = change(guideOff(run), sel);
     if (next === run) return;
     store(next);
     setRun(next);
@@ -396,6 +439,7 @@ export function BibaNoxScreen({ onBack }) {
   const iconButton = { background: "none", border: "none", padding: "8px", cursor: "pointer", display: "flex", flexShrink: 0 };
   const big = { fontFamily: "'Urbanist', sans-serif", fontWeight: 900 };
 
+  const firstTime = !profile.guided && profile.games === 0;
   let body;
   if (!run) {
     body = (
@@ -405,7 +449,10 @@ export function BibaNoxScreen({ onBack }) {
           <br />
           Recrute des Habitués et fais monter l'Ambiance.
         </p>
-        <PrimaryButton onClick={start} style={{ width: "100%" }}>Ouvrir le bar</PrimaryButton>
+        <PrimaryButton onClick={() => start(firstTime)} style={{ width: "100%" }}>Ouvrir le bar</PrimaryButton>
+        {!firstTime && (
+          <button type="button" data-nox-guided onClick={() => start(true)} style={{ display: "block", margin: "6px auto 0", padding: "8px 12px", background: "none", border: "none", color: COLORS.jetonFluo, fontSize: "13.5px", fontWeight: 600, cursor: "pointer", fontFamily: "'Work Sans', sans-serif" }}>Soirée guidée</button>
+        )}
         {profile.games > 0 && (
           <div style={{ display: "flex", justifyContent: "space-around", margin: "20px 0 0", textAlign: "center" }}>
             {[["Record", fmt(profile.record)], ["Parties", profile.games], ["Gagnées", profile.wins]].map(([l, v]) => (
@@ -433,6 +480,7 @@ export function BibaNoxScreen({ onBack }) {
           <div style={{ ...big, fontSize: "26px", color: COLORS.amber }}>Soirée {run.night + 1} réussie !</div>
           <div style={{ fontSize: "13px", color: COLORS.inkSoft, marginTop: "4px" }}>{fmt(run.score)} points sur {fmt(run.target)}</div>
         </div>
+        {run.guide > 0 && <GuideBubble id="recruit" lines={["Choisis un Habitué.", "Il reste au bar et t'aide tout seul jusqu'à la fin.", "Sers ensuite les boissons qui vont avec lui."]} />}
         <SectionTitle>Recrute un Habitué</SectionTitle>
         {run.offer.map((id) => <RegularRow key={id} id={id} onClick={() => doRecruit(id)} />)}
         {nextEvent && (
@@ -467,7 +515,7 @@ export function BibaNoxScreen({ onBack }) {
             <RegularRow id={endInfo.unlocked} isNew />
           </div>
         )}
-        <PrimaryButton onClick={start} style={{ width: "100%" }}>Rejouer</PrimaryButton>
+        <PrimaryButton onClick={() => start(false)} style={{ width: "100%" }}>Rejouer</PrimaryButton>
       </>
     );
   } else {
@@ -476,8 +524,11 @@ export function BibaNoxScreen({ onBack }) {
     const shown = counted ? scoring.next.score : run.score;
     const acting = scoring && !counted ? scoring.s.steps[step].by : null;
     const actionStyle = (on) => ({ flex: 1, padding: "14px 8px", borderRadius: "10px", fontWeight: 700, fontSize: "15.5px", cursor: on ? "pointer" : "default", fontFamily: "'Work Sans', sans-serif" });
-    const canChange = !scoring && sel.length > 0 && run.changes > 0;
-    const canServe = !scoring && sel.length > 0;
+    const guide = scoring ? null : guideStep(run, sel);
+    const strict = guide && guide.id !== "free"; // le guide ne laisse faire que ce qu'il montre
+    const canChange = !scoring && sel.length > 0 && run.changes > 0 && (!strict || guide.action === "change");
+    const canServe = !scoring && sel.length > 0 && (!strict || guide.action === "serve");
+    const guideLines = guide && (strict ? GUIDE_TEXT[guide.id] : ["À toi !", `Il te manque ${fmt(run.target - run.score)} points, avec ${run.services} services et ${run.changes} changements.`]);
     const left = scoring ? scoring.next.services : run.services;
     body = (
       <div onClick={scoring ? finishScoring : undefined}>
@@ -501,13 +552,14 @@ export function BibaNoxScreen({ onBack }) {
           </div>
         )}
         {openRegular && <div style={{ fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "7px" }}>{REGULAR[openRegular].rule}</div>}
-        <ScorePanel scoring={scoring && scoring.s} step={step} preview={preview} event={run.event} />
+        <ScorePanel scoring={scoring && scoring.s} step={step} preview={preview} event={run.event} guided={!!strict} />
+        {guide && <GuideBubble id={guide.id} lines={guideLines} onSkip={strict ? skipGuide : null} />}
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px" }}>
-          {run.hand.map((c) => <Card key={`${run.night}-${c}`} card={c} selected={sel.includes(c)} dimmed={!!scoring && !sel.includes(c)} onClick={() => toggle(c)} />)}
+          {run.hand.map((c) => <Card key={`${run.night}-${c}`} card={c} selected={sel.includes(c)} dimmed={scoring ? !sel.includes(c) : !!strict && !sel.includes(c) && !(guide.cards || []).includes(c)} pointed={!!strict && (guide.cards || []).includes(c)} locked={!!strict && !(guide.cards || []).includes(c)} onClick={() => toggle(c)} />)}
         </div>
         <div style={{ display: "flex", gap: "10px", marginTop: "16px" }}>
-          <button type="button" data-nox-change disabled={!canChange} onClick={doChange} style={{ ...actionStyle(canChange), background: "none", border: `2px solid ${canChange ? COLORS.jetonFluo : COLORS.paperAlt}`, color: canChange ? COLORS.jetonFluo : COLORS.inkSoft }}>Changer ({run.changes})</button>
-          <button type="button" data-nox-serve disabled={!canServe} onClick={doServe} style={{ ...actionStyle(canServe), border: "2px solid transparent", background: canServe ? COLORS.amber : COLORS.paperAlt, color: canServe ? COLORS.paper : COLORS.inkSoft }}>Servir ({left})</button>
+          <button type="button" data-nox-change disabled={!canChange} onClick={doChange} style={{ ...actionStyle(canChange), animation: strict && canChange ? "noxPoint 1.1s ease-in-out infinite" : "none", background: "none", border: `2px solid ${canChange ? COLORS.jetonFluo : COLORS.paperAlt}`, color: canChange ? COLORS.jetonFluo : COLORS.inkSoft }}>Changer ({run.changes})</button>
+          <button type="button" data-nox-serve disabled={!canServe} onClick={doServe} style={{ ...actionStyle(canServe), animation: strict && canServe ? "noxPoint 1.1s ease-in-out infinite" : "none", border: "2px solid transparent", background: canServe ? COLORS.amber : COLORS.paperAlt, color: canServe ? COLORS.paper : COLORS.inkSoft }}>Servir ({left})</button>
         </div>
       </div>
     );
@@ -532,7 +584,8 @@ export function BibaNoxScreen({ onBack }) {
       )}
       {rules && <RulesSheet available={availableIds(profile)} onClose={() => setRules(false)} />}
       <style>{`
-        @keyframes noxDeal { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes noxDeal { from { opacity: 0; } }
+        @keyframes noxPoint { 0%, 100% { box-shadow: 0 0 0 0 rgba(57,255,102,0.75); } 50% { box-shadow: 0 0 0 5px rgba(57,255,102,0.25); } }
         @keyframes noxPop { 0% { transform: scale(0.7); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
         @media (prefers-reduced-motion: reduce) { [data-nox-card], [data-nox-score] * { animation: none !important; } }
       `}</style>

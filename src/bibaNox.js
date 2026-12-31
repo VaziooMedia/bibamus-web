@@ -209,6 +209,37 @@ export function newRun(seed, available) {
   return startNight({ seed, rng: state, night: 0, regulars: [], tales: 0, total: 0, best: 0, events, available: [...available] });
 }
 
+// ---------------------------------------------------------------- La soirée guidée
+// Une vraie partie, dont la première main et les 8 cartes suivantes sont choisies pour montrer une Tournée, un changement, puis une autre Tournée.
+// `guide` : 1 = pendant la première soirée, 2 = le guide a fini de montrer la main (il reste le mot sur les Habitués), 0 = passé.
+const cardOf = (family, value) => FAMILIES.indexOf(family) * 10 + value - 1;
+export const GUIDE = {
+  round: [cardOf("beer", 6), cardOf("beer", 9), cardOf("beer", 10)],
+  extra: cardOf("wine", 7),
+  discard: [cardOf("wine", 1), cardOf("cocktail", 3), cardOf("soft", 4), cardOf("beer", 1)],
+  second: [cardOf("wine", 2), cardOf("wine", 5), cardOf("wine", 10), cardOf("soft", 9)],
+};
+const GUIDE_HAND = [...GUIDE.round, GUIDE.extra, ...GUIDE.discard.slice(0, 3)];
+const GUIDE_DRAWS = [GUIDE.discard[3], cardOf("cocktail", 7), cardOf("soft", 9), cardOf("wine", 10), cardOf("wine", 2), cardOf("wine", 5), cardOf("beer", 3), cardOf("cocktail", 1)];
+export function guidedRun(seed, available) {
+  const run = newRun(seed, available);
+  const fixed = [...GUIDE_HAND, ...GUIDE_DRAWS];
+  const rest = [...run.hand, ...run.deck].filter((c) => !fixed.includes(c));
+  return { ...run, guide: 1, hand: sortHand(GUIDE_HAND), deck: [...GUIDE_DRAWS, ...rest] };
+}
+// Ce que le guide attend maintenant : les cartes à toucher, puis le bouton. Déduit de la partie, donc on peut quitter et revenir.
+export function guideStep(run, sel) {
+  if (run.guide !== 1 || run.phase !== "play" || run.night !== 0) return null;
+  const want = (id, cards, action) => {
+    const missing = cards.filter((c) => !sel.includes(c));
+    return missing.length ? { id, cards: missing } : { id: `${id}-${action}`, action };
+  };
+  if (run.served === 0) return GUIDE.round.some((c) => !sel.includes(c)) ? want("round", GUIDE.round) : want("extra", [GUIDE.extra], "serve");
+  if (run.served === 1 && run.changes === CHANGES) return want("discard", GUIDE.discard, "change");
+  if (run.served === 1) return want("second", GUIDE.second, "serve");
+  return { id: "free" };
+}
+
 function draw(run, used) {
   const hand = run.hand.filter((c) => !used.includes(c));
   const n = Math.min(run.handSize - hand.length, run.deck.length);
@@ -245,7 +276,7 @@ export function serve(run, cards) {
 
 export function recruit(run, id) {
   if (run.phase !== "recruit" || !run.offer.includes(id)) return run;
-  return startNight({ ...run, regulars: [...run.regulars, id], night: run.night + 1 });
+  return startNight({ ...run, guide: 0, regulars: [...run.regulars, id], night: run.night + 1 });
 }
 
 export const isOver = (run) => run.phase === "won" || run.phase === "lost";
