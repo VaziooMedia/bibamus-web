@@ -1,10 +1,11 @@
 // ============================================================
-// BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : cinq tables fermées (`care_settings`, `care_free_days`, `care_smoke_days`, `care_pauses`, `care_breaks`),
-// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql` et `-3-suspendre.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
+// BibaCare (demandé par Mehdi le 2026-12-30) : la partie « santé et bien-être ». Tout est privé : six tables fermées (`care_settings`, `care_free_days`, `care_smoke_days`, `care_pauses`, `care_breaks`, `care_day_after`),
+// lues et écrites seulement par les fonctions ci-dessous (scripts `bibamus-sql-bibacare-1-base.sql`, `-2-cigarette.sql`, `-3-suspendre.sql` et `-4-lendemain.sql`). Rien n'est enregistré sans l'accord de la personne (`care_give_consent`).
 // Une journée va de 6 h à 6 h, comme dans BibaSolo et Mon Historique : c'est le serveur qui donne le jour en cours (`today`).
 // Les jours sont des textes « AAAA-MM-JJ ».
 // ============================================================
 import { supabase } from "../supabaseClient.js";
+import { loadDrinksByIds } from "./sharedDirectories.js";
 
 const LEGACY_KEY = "bibamus-alcohol-free-days"; // les jours cochés dans l'ancien bloc de Mes Statistiques, gardés sur ce seul appareil
 const deviceTz = () => {
@@ -49,6 +50,23 @@ export const closeCarePause = (id) => call("care_close_pause", { p_id: id, p_tz:
 // Mettre une pause en suspens, puis la reprendre (la fin est repoussée d'autant de jours).
 export const suspendCarePause = (id) => call("care_suspend_pause", { p_id: id, p_tz: deviceTz() });
 export const resumeCarePause = (id) => call("care_resume_pause", { p_id: id, p_tz: deviceTz() });
+// Le Lendemain de sortie : { today, day, kcal, kcalMissing, water, mood, drinks: [{ key, name, variantCode, volumeCl, n, alcohol }] } (`drinks` vide : pas de sortie hier), ou null si la lecture échoue.
+export async function loadDayAfter() {
+  const { data } = await call("get_my_day_after", { p_tz: deviceTz() });
+  if (!data) return null;
+  const rows = data.drinks || [];
+  const names = Object.fromEntries((rows.length > 0 ? await loadDrinksByIds(rows.map((r) => r.drink_id)) : []).map((d) => [d.id, d.name]));
+  return {
+    today: data.today,
+    day: data.day,
+    kcal: data.kcal,
+    kcalMissing: data.kcal_missing || 0,
+    water: data.water || 0,
+    mood: data.mood ?? null,
+    drinks: rows.map((r) => ({ key: `${r.drink_id}/${r.variant || ""}/${r.volume_cl ?? ""}`, name: names[r.drink_id] || "Boisson", variantCode: r.variant || null, volumeCl: r.volume_cl, n: r.n, alcohol: r.alcohol === true })),
+  };
+}
+export const setDayAfter = (water, mood) => call("care_set_day_after", { p_water: water, p_mood: mood, p_tz: deviceTz() });
 export const setCareReminder = (on, time) => call("set_care_reminder", { p_on: on === true, p_time: time, p_tz: deviceTz() });
 
 // L'accord, puis la reprise des jours cochés dans l'ancien bloc de Mes Statistiques (effacés de l'appareil une fois dans le compte ; un échec les y laisse).
@@ -86,6 +104,7 @@ export const addDays = (day, n) => {
   return d.toISOString().slice(0, 10);
 };
 export const daysBetween = (a, b) => Math.round((toUtc(b) - toUtc(a)) / 86400000);
+export const careWeekday = (day) => new Intl.DateTimeFormat("fr-BE", { timeZone: "UTC", weekday: "long" }).format(toUtc(day));
 export const formatCareDay = (day, withYear = false) => new Intl.DateTimeFormat("fr-BE", { timeZone: "UTC", day: "numeric", month: "long", ...(withYear ? { year: "numeric" } : null) }).format(toUtc(day));
 
 // Un verre encodé l'emporte toujours sur une coche.

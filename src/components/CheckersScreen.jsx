@@ -51,10 +51,14 @@ const PIECE_COLORS = {
   pink: { name: "Roses", text: "#EF007C", fill: "radial-gradient(circle at 38% 32%, #FF6AB0 0%, #EF007C 58%, #A8005A 100%)", rim: "#8C004B", edge: "#FF4FA6", crown: "#FFFFFF" },
 };
 const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
-const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true }; // drag : glisser les pièces (en plus de les toucher), réglable
+const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre
 const BOARD_DARK = "#33557D"; // les cases où l'on joue
 const BOARD_LIGHT = "#0F1C2E"; // les cases où l'on ne joue pas
 
+// Le coup de l'adversaire (BibAI, plus tard un joueur en ligne) se montre lentement : la pièce se soulève, glisse d'atterrissage en atterrissage, puis se repose. Les pièces prises s'effacent au passage.
+const LIFT_MS = 140; // la pièce se soulève avant de bouger
+const MOVE_MS = 460; // elle glisse jusqu'à son atterrissage
+const LEG_MS = 660; // le temps de tout le trajet d'un atterrissage (soulever, glisser, un court arrêt) avant le suivant
 const DRAG_LIFT = 8; // au doigt, la pièce traînée est montrée un peu au-dessus (en % du damier) pour que le doigt ne la cache pas
 
 function loadSettings() {
@@ -65,7 +69,7 @@ function loadSettings() {
     const first = COLOR_KEYS.includes(d.first) ? d.first : DEFAULT_SETTINGS.first;
     let second = COLOR_KEYS.includes(d.second) ? d.second : DEFAULT_SETTINGS.second;
     if (second === first) second = COLOR_KEYS.find((k) => k !== first);
-    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false };
+    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false, hints: d.hints !== false };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -352,12 +356,16 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, 
           </PillGroup>
         </>
       )}
-      <SectionTitle margin={sectionMargin}>Pièces</SectionTitle>
+      <SectionTitle margin={sectionMargin}>Pions</SectionTitle>
       {picker("first", names.first)}
       {picker("second", names.second)}
       <div style={row}>
-        <span style={label}>Glisser les pièces</span>
-        <Switch on={settings.drag} onClick={() => onToggle("drag")} label="Glisser les pièces d'une case à l'autre, en plus de les toucher" />
+        <span style={label}>Glisser les pions</span>
+        <Switch on={settings.drag} onClick={() => onToggle("drag")} label="Glisser les pions d'une case à l'autre, en plus de les toucher" />
+      </div>
+      <div style={row}>
+        <span style={label}>Montrer les pions qui peuvent prendre</span>
+        <Switch on={settings.hints} onClick={() => onToggle("hints")} label="Entourer en vert les pions qui peuvent prendre" />
       </div>
       <SectionTitle margin={sectionMargin}>Nulle automatique</SectionTitle>
       <div style={row}>
@@ -446,7 +454,8 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     const timers = [];
     const board = game.board;
     const job = thinkMove({ board, side: cpuSide, level: cpu.level, delay: 350 });
-    timers.push(setTimeout(() => setSlowThink(true), 700));
+    const slowTimer = setTimeout(() => setSlowThink(true), 700);
+    timers.push(slowTimer);
     const play = (path) => {
       setSel([]);
       setMoves((list) => (list.length === len ? [...list, path] : list));
@@ -454,22 +463,26 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     job.promise.then((move) => {
       const path = (move || legalMoves(board, cpuSide)[0] || { path: null }).path;
       if (!path) return;
-      if (path.length <= 2) {
+      clearTimeout(slowTimer);
+      setSlowThink(false); // BibAI a choisi son coup : sa pièce qui bouge suffit à le dire
+      if (path.length <= 2 && reduceMotion) {
         play(path);
         return;
       }
+      // Tout coup, même d'une seule case, se montre atterrissage après atterrissage avant d'être joué pour de bon (le même trajet servira au coup d'un joueur en ligne).
+      const legMs = reduceMotion ? 320 : LEG_MS;
       let shown = 2;
       setSel(path.slice(0, shown));
       const next = () => {
-        shown++;
         if (shown < path.length) {
+          shown++;
           setSel(path.slice(0, shown));
-          timers.push(setTimeout(next, 320));
+          timers.push(setTimeout(next, legMs));
         } else {
           play(path);
         }
       };
-      timers.push(setTimeout(next, 320));
+      timers.push(setTimeout(next, legMs));
     });
     return () => {
       job.cancel();
@@ -482,7 +495,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const partial = sel.length > 1 ? movesStartingWith(legal, sel)[0] : null;
   const jumped = partial ? partial.captured.slice(0, sel.length - 1) : [];
   const steps = sel.length && !cpuTurn ? nextSteps(legal, sel) : [];
-  const capturers = useMemo(() => (mustCapture && !cpuTurn ? new Set(legal.map((m) => m.path[0])) : new Set()), [legal, mustCapture, cpuTurn]);
+  const capturers = useMemo(() => (mustCapture && !cpuTurn && settings.hints ? new Set(legal.map((m) => m.path[0])) : new Set()), [legal, mustCapture, cpuTurn, settings.hints]); // le cercle vert des pièces qui peuvent prendre : un réglage (la prise reste obligatoire, une autre pièce est refusée)
 
   const commit = (path) => {
     setMoves((list) => [...list, path]);
@@ -509,7 +522,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
         say("");
       } else {
         setSel([]);
-        say(mustCapture ? "Prise obligatoire" : "Cette pièce ne peut pas bouger");
+        say(mustCapture ? "Prise obligatoire" : "Ce pion ne peut pas bouger");
       }
       return;
     }
@@ -725,6 +738,8 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
             const dim = jumped.includes(sq);
             const canCapture = !sel.length && capturers.has(sq);
             const dragged = !!drag && drag.pieceSq === sq;
+            const lifted = cpuTurn && moving === sq; // la pièce que l'adversaire déplace
+            const taken = cpuTurn && dim; // une pièce qu'il vient de prendre
             return (
               <div
                 key={id}
@@ -738,12 +753,19 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
                   height: "10%",
                   ...place(at),
                   ...(dragged ? { left: `${drag.x - 5}%`, top: `${drag.y - 5}%`, zIndex: 5, transform: "scale(1.15)", filter: "drop-shadow(0 3px 4px rgba(0,0,0,.55))" } : null),
+                  ...(lifted ? { zIndex: 4, transform: "scale(1.14)", filter: "drop-shadow(0 3px 4px rgba(0,0,0,.55))" } : null),
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   pointerEvents: "none",
-                  opacity: dim ? 0.3 : 1,
-                  transition: reduceMotion || dragged ? "none" : "left .2s ease, top .2s ease, opacity .2s ease, transform .2s ease",
+                  opacity: dim ? (taken ? 0 : 0.3) : 1,
+                  transition: reduceMotion || dragged
+                    ? "none"
+                    : lifted
+                      ? `left ${MOVE_MS}ms ease-in-out ${LIFT_MS}ms, top ${MOVE_MS}ms ease-in-out ${LIFT_MS}ms, transform ${LIFT_MS}ms ease, filter ${LIFT_MS}ms ease`
+                      : taken
+                        ? `opacity 260ms ease ${LIFT_MS + MOVE_MS / 2}ms`
+                        : "left .2s ease, top .2s ease, opacity .2s ease, transform .2s ease, filter .2s ease",
                 }}
               >
                 <span style={{ display: "block", width: "80%", height: "80%", borderRadius: "50%", boxShadow: canCapture ? `0 0 0 1.5px ${NAVY}, 0 0 0 3.5px ${COLORS.amber}` : "none" }}>

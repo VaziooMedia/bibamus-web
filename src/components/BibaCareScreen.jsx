@@ -1,14 +1,15 @@
 // ============================================================
 // BibaCare (demandé par Mehdi le 2026-12-30) : une page par section, pour que l'accueil reste léger quand les fonctionnalités s'ajouteront.
-//   - `view` "hub"   : l'accueil, une ligne par section (Pause alcool, Jours sans alcool, Pause cigarette ; Lendemain de sortie est grisé « Soon ») ;
+//   - `view` "hub"   : l'accueil, une ligne par section (Pause alcool, Jours sans alcool, Pause cigarette, Lendemain de sortie) ;
 //   - `view` "pause" : la Pause alcool (choix de la durée, puis l'anneau de progression, puis le bilan) ;
 //   - `view` "days"  : les Jours sans alcool (série, record, calendrier du mois), déplacés de Mes Statistiques ;
 //   - `view` "tobacco" : la Pause cigarette (2026-12-31) : durée, consommation et prix du paquet, puis l'anneau, l'argent économisé et le calendrier de la pause ;
+//   - `view` "dayafter" : le Lendemain de sortie (2026-12-31) : les verres de la veille (déjà encodés ailleurs), les kcal en simple information, l'eau et la forme du jour ;
 //   - `view` "reminder" : l'arrivée depuis le Push du soir, qui mène à la pause dont la journée manque (l'accueil si les deux manquent).
 // Seul l'accueil a le bandeau (jeune pousse) ; les sections ont un titre sobre, comme les jeux de BibaPlay (Mehdi, 2026-12-31). Un verre alcoolisé encodé dans l'app marque le jour d'une chope et l'emporte sur la coche.
 // L'accord (données de santé) est demandé une seule fois, à la première pause ou à la première coche ; la case n'est jamais cochée d'avance.
 // ============================================================
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { FeatureTitle, SectionTitle } from "./FeatureTitle.jsx";
@@ -16,9 +17,11 @@ import { PageHeader, PageFooterNav, PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { notify } from "./MessageToast.jsx";
 import { CalendarPanel } from "./DatePicker.jsx";
-import { formatMoney, parsePriceText, sanitizeDigitsText, sanitizeDecimalText } from "../utils.js";
+import { formatMoney, parsePriceText, sanitizeDigitsText, sanitizeDecimalText, formatQuantity } from "../utils.js";
+import { derivativeName } from "../beerDerivatives.js";
+import { useBeerDerivativeList } from "../hooks/useBeerDerivatives.js";
 import beerIconUrl from "../assets/brand/beer.svg";
-import { loadMyCare, setCareFreeDays, startCarePause, closeCarePause, giveCareConsent, addDays, daysBetween, formatCareDay, isFreeDay, careStreaks, openCarePause, startTobaccoPause, setCareSmokeDay, tobaccoValue, suspendCarePause, resumeCarePause, isSuspendedDay, activePart } from "../data/bibaCare.js";
+import { loadMyCare, setCareFreeDays, startCarePause, closeCarePause, giveCareConsent, addDays, daysBetween, formatCareDay, isFreeDay, careStreaks, openCarePause, startTobaccoPause, setCareSmokeDay, tobaccoValue, suspendCarePause, resumeCarePause, isSuspendedDay, activePart, loadDayAfter, setDayAfter, careWeekday } from "../data/bibaCare.js";
 
 const FAILED = "Impossible pour le moment.\nRéessaie dans un instant.";
 const cardStyle = { background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "14px", padding: "16px" };
@@ -76,7 +79,7 @@ function SectionRow({ title, subtitle, onClick, dataKey }) {
 }
 
 // La fenêtre de démarrage d'une pause (`endDay` ; `plan` pour la cigarette), ou de la seule demande d'accord (première coche, sans pause).
-function StartSheet({ care, endDay, plan, busy, onConfirm, onCancel }) {
+function StartSheet({ care, endDay, plan, title = "Jours sans alcool", busy, onConfirm, onCancel }) {
   const [accepted, setAccepted] = useState(false);
   const needConsent = !care.consent;
   const ready = !busy && (!needConsent || accepted);
@@ -92,7 +95,7 @@ function StartSheet({ care, endDay, plan, busy, onConfirm, onCancel }) {
       <div onClick={(e) => e.stopPropagation()} style={{ background: COLORS.surface, borderRadius: "16px 16px 0 0", padding: "20px 20px calc(24px + env(safe-area-inset-bottom, 0px))", width: "100%", maxWidth: "480px", maxHeight: "90vh", overflowY: "auto", boxSizing: "border-box" }}>
         <h2 id="care-sheet-title" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", margin: "0 0 12px", display: "flex", alignItems: "center", gap: "10px" }}>
           <Bar height={18} />
-          {endDay ? `Pause ${plan ? "cigarette" : "alcool"} de ${plural(days, "jour")}` : "Jours sans alcool"}
+          {endDay ? `Pause ${plan ? "cigarette" : "alcool"} de ${plural(days, "jour")}` : title}
         </h2>
         {endDay && (
           <p style={text}>
@@ -539,6 +542,113 @@ function SmokeSheet({ care, day, start, busy, onSave, onCancel }) {
   );
 }
 
+/* ---------- Lendemain de sortie ---------- */
+const WATER_BLUE = "#00C8FF";
+const Drop = () => (
+  <svg width="26" height="26" viewBox="0 0 24 24" fill={WATER_BLUE} aria-hidden="true">
+    <path d="M12 3c4 4.6 6.5 8 6.5 11.3a6.5 6.5 0 0 1-13 0C5.5 11 8 7.6 12 3z" />
+  </svg>
+);
+const MOODS = [
+  { value: 1, label: "Pas bien", mouth: "M8 16.5c2-2.5 6-2.5 8 0" },
+  { value: 2, label: "Bof", mouth: "M8 15.5h8" },
+  { value: 3, label: "Bien", mouth: "M8 14.5c2 2.7 6 2.7 8 0" },
+];
+const BlockTitle = ({ children }) => (
+  <h2 style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, fontSize: "14px", margin: "0 0 14px" }}>
+    <Bar />
+    {children}
+  </h2>
+);
+
+function DayAfterView({ data, onChange }) {
+  const { drinks, water, mood } = data;
+  const derivatives = useBeerDerivativeList();
+  const labelOf = (d) => [d.name, d.variantCode && derivativeName(derivatives, d.variantCode)].filter(Boolean).join(" · ");
+  const sum = (list) => list.reduce((total, d) => total + d.n, 0);
+  const stat = (value, label, color = COLORS.ink) => (
+    <div style={{ flex: 1, minWidth: 0, textAlign: "center" }}>
+      <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "28px", lineHeight: 1.1, color }}>{value}</div>
+      <div style={{ fontSize: "11.5px", fontWeight: 600, color: COLORS.inkSoft, marginTop: "2px" }}>{label}</div>
+    </div>
+  );
+  const separator = <span style={{ width: "1px", height: "34px", background: COLORS.paperAlt, flexShrink: 0 }} />;
+  const round = (disabled) => ({ width: "42px", height: "42px", boxSizing: "border-box", padding: 0, borderRadius: "50%", border: `2px solid ${COLORS.paperAlt}`, background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.4 : 1 });
+  if (drinks.length === 0) {
+    return (
+      <div data-care-no-outing style={{ ...cardStyle, textAlign: "center" }}>
+        <p style={{ fontWeight: 700, fontSize: "14px", margin: "0 0 6px" }}>Pas de sortie hier</p>
+        <p style={{ fontSize: "13px", lineHeight: 1.5, color: COLORS.inkSoft, margin: 0 }}>Le bilan apparaît le lendemain, avec les verres encodés dans Bibamus.</p>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p data-care-outing style={{ fontSize: "14px", color: COLORS.inkSoft, margin: "-8px 0 16px" }}>
+        Sortie du {careWeekday(data.day)} {formatCareDay(data.day)}
+      </p>
+      <div style={{ ...cardStyle, marginBottom: "14px", paddingBottom: "8px" }}>
+        <div style={{ display: "flex", alignItems: "center", marginBottom: "14px" }}>
+          {stat(sum(drinks), sum(drinks) > 1 ? "verres" : "verre")}
+          {separator}
+          {stat(sum(drinks.filter((d) => d.alcohol)), "avec alcool", COLORS.amber)}
+          {data.kcal !== null && separator}
+          {data.kcal !== null && stat(formatQuantity(data.kcal), data.kcalMissing > 0 ? "kcal connues" : "kcal")}
+        </div>
+        {drinks.map((d) => (
+          <div key={d.key} data-care-drink style={{ display: "flex", alignItems: "baseline", gap: "10px", fontSize: "14px", padding: "8px 0", borderTop: `1px solid ${COLORS.paperAlt}` }}>
+            <b style={{ fontFamily: "'Urbanist', sans-serif", color: COLORS.amber, minWidth: "26px", whiteSpace: "nowrap" }}>{d.n} ×</b>
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+              {labelOf(d)}
+            </span>
+            {d.volumeCl != null && <span style={{ fontSize: "12.5px", color: COLORS.inkSoft, whiteSpace: "nowrap" }}>{formatQuantity(d.volumeCl)} cl</span>}
+          </div>
+        ))}
+      </div>
+      <div style={{ ...cardStyle, marginBottom: "14px" }}>
+        <BlockTitle>Comment te sens-tu ?</BlockTitle>
+        <div role="radiogroup" aria-label="Comment te sens-tu ?" style={{ display: "flex", justifyContent: "center", gap: "20px" }}>
+          {MOODS.map((m) => {
+            const on = mood === m.value;
+            return (
+              <button key={m.value} type="button" role="radio" aria-checked={on} aria-label={m.label} title={m.label} data-care-mood={m.value} onClick={() => onChange({ mood: on ? null : m.value })} style={{ width: "50px", height: "50px", boxSizing: "border-box", padding: 0, borderRadius: "50%", border: `2px solid ${on ? COLORS.amber : COLORS.paperAlt}`, background: on ? `${COLORS.amber}22` : "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={on ? COLORS.amber : COLORS.inkSoft} strokeWidth="2" strokeLinecap="round">
+                  <path d={`M8.5 9v.5M15.5 9v.5${m.mouth}`} />
+                </svg>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div style={{ ...cardStyle, marginBottom: "16px" }}>
+        <BlockTitle>Eau aujourd'hui</BlockTitle>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <button type="button" aria-label="Un verre d'eau de moins" disabled={water === 0} onClick={() => onChange({ water: water - 1 })} style={round(water === 0)}>
+            <NavIcon name="minus" size={18} color={COLORS.amber} />
+          </button>
+          <div style={{ flex: 1, minWidth: 0, textAlign: "center" }}>
+            {water > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "4px", marginBottom: "4px" }}>
+                {Array.from({ length: water }, (_, i) => (
+                  <Drop key={i} />
+                ))}
+              </div>
+            )}
+            <span data-care-water style={{ fontSize: "13px", color: COLORS.inkSoft }}>
+              <b style={{ color: COLORS.ink }}>{water}</b> verre{water > 1 ? "s" : ""}
+            </span>
+          </div>
+          <button type="button" aria-label="Un verre d'eau de plus" disabled={water >= 30} onClick={() => onChange({ water: water + 1 })} style={round(water >= 30)}>
+            <NavIcon name="plus" size={18} color={COLORS.amber} />
+          </button>
+        </div>
+      </div>
+      {/* Ni taux d'alcool ni heure de reprise du volant : trop peu fiable, quelqu'un pourrait s'y fier. */}
+      <p data-care-driving style={{ fontSize: "13px", lineHeight: 1.5, whiteSpace: "pre-line", borderLeft: `3px solid ${COLORS.pinkFluo}`, paddingLeft: "11px", margin: 0 }}>{"Le matin, l'alcool n'est pas toujours parti.\nEn cas de doute, ne prends pas le volant."}</p>
+    </>
+  );
+}
+
 export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
   const [care, setCare] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -546,8 +656,13 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
   const [smokeSheet, setSmokeSheet] = useState(null); // { day, start } : le nombre de cigarettes d'une journée
   const [sheet, setSheet] = useState(null); // { endDay, plan } (la Pause cigarette), { endDay } (une pause à lancer) ou { day } (une première coche : l'accord d'abord)
 
+  const [dayAfter, setDayAfterState] = useState(null);
+  const pendingDay = useRef(null); // l'eau et la forme touchées mais pas encore enregistrées : { water, mood }
+  const dayTimer = useRef(null);
+
   const reload = useCallback(async () => {
-    const next = await loadMyCare();
+    const [next, after] = await Promise.all([loadMyCare(), loadDayAfter()]);
+    if (after) setDayAfterState(pendingDay.current ? { ...after, ...pendingDay.current } : after);
     if (next) setCare(next);
     setFailed(!next);
     return !!next;
@@ -570,6 +685,32 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
     return !result.error;
   };
 
+  // L'eau et la forme : tout de suite à l'écran, enregistrées après un court arrêt (ou en quittant la page).
+  const flushDay = useCallback(async () => {
+    clearTimeout(dayTimer.current);
+    const next = pendingDay.current;
+    if (!next) return;
+    const result = await setDayAfter(next.water, next.mood);
+    if (pendingDay.current !== next) return; // touché entre-temps : le prochain envoi dira la suite
+    pendingDay.current = null;
+    if (result.error) {
+      notify(FAILED, "error");
+      reload();
+    }
+  }, [reload]);
+  useEffect(() => () => void flushDay(), [flushDay]);
+  const changeDay = (patch) => {
+    const next = { water: dayAfter.water, mood: dayAfter.mood, ...patch };
+    if (!care.consent) {
+      setSheet({ dayAfter: next });
+      return;
+    }
+    setDayAfterState({ ...dayAfter, ...next });
+    pendingDay.current = next;
+    clearTimeout(dayTimer.current);
+    dayTimer.current = setTimeout(flushDay, 500);
+  };
+
   const toggleDay = async (day) => {
     if (busy) return;
     if (!care.consent) {
@@ -585,12 +726,13 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
   };
 
   const confirmSheet = async () => {
-    const { endDay, plan, day } = sheet;
+    const { endDay, plan, day, dayAfter: firstDay } = sheet;
     const ok = await run(async () => {
       if (!care.consent) {
         const consent = await giveCareConsent(care.today);
         if (consent.error) return consent;
       }
+      if (firstDay) return setDayAfter(firstDay.water, firstDay.mood);
       if (plan) return startTobaccoPause(endDay, plan);
       return endDay ? startCarePause(endDay) : setCareFreeDays([day], true);
     });
@@ -651,6 +793,7 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
           {tobacco?.finished ? "Terminée !" : "Pause cigarette"}
         </SectionTitle>
       )}
+      {view === "dayafter" && <SectionTitle icon="sunrise" iconSize={24}>Lendemain de sortie</SectionTitle>}
       {view === "days" && <SectionTitle icon="calendar">Jours sans alcool</SectionTitle>}
 
       {failed && !care && (
@@ -667,7 +810,7 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
           <SectionRow dataKey="pause" title="Pause alcool" subtitle={lineOf(pause)} onClick={() => onNavigate("pause")} />
           <SectionRow dataKey="days" title="Jours sans alcool" subtitle={care ? `${plural(streak, "jour")} d'affilée` : ""} onClick={() => onNavigate("days")} />
           <SectionRow dataKey="tobacco" title="Pause cigarette" subtitle={tobacco && tobacco.saved > 0 ? <>{lineOf(tobacco)} · <Euros value={tobacco.saved} /></> : lineOf(tobacco)} onClick={() => onNavigate("tobacco")} />
-          <SectionRow dataKey="dayafter" title="Lendemain de sortie" subtitle="Le bilan de ta soirée" />
+          <SectionRow dataKey="dayafter" title="Lendemain de sortie" subtitle={dayAfter?.drinks.length > 0 ? `Sortie du ${formatCareDay(dayAfter.day)}` : "Le bilan de ta soirée"} onClick={() => onNavigate("dayafter")} />
         </>
       )}
       {view === "pause" && care && (pause ? <PauseProgress care={care} pause={pause} busy={busy} onResume={() => run(() => resumeCarePause(pause.id))} onToggle={toggleDay} onNew={() => run(() => closeCarePause(pause.id))} /> : <PauseChoice care={care} onStart={(endDay) => setSheet({ endDay })} />)}
@@ -678,9 +821,10 @@ export function BibaCareScreen({ view = "hub", onNavigate, onBack }) {
       ))}
       {view === "pause" && pause && !pause.finished && <CareActions suspended={!!pause.suspendedFrom} onSuspend={() => run(() => suspendCarePause(pause.id))} onStop={() => closePause(pause, "Tes jours cochés restent.")} />}
       {view === "tobacco" && tobacco && !tobacco.finished && <CareActions suspended={!!tobacco.suspendedFrom} onSuspend={() => run(() => suspendCarePause(tobacco.id))} onStop={() => closePause(tobacco, "Tes économies repartent de zéro.")} />}
+      {view === "dayafter" && care && dayAfter && <DayAfterView data={dayAfter} onChange={changeDay} />}
       {view === "days" && care && <DaysView care={care} onToggle={toggleDay} />}
 
-      {sheet && care && <StartSheet care={care} endDay={sheet.endDay} plan={sheet.plan} busy={busy} onConfirm={confirmSheet} onCancel={cancelSheet} />}
+      {sheet && care && <StartSheet care={care} endDay={sheet.endDay} plan={sheet.plan} title={sheet.dayAfter ? "Lendemain de sortie" : undefined} busy={busy} onConfirm={confirmSheet} onCancel={cancelSheet} />}
       {smokeSheet && care && <SmokeSheet key={smokeSheet.day} care={care} {...smokeSheet} busy={busy} onSave={async (day, n) => (await setSmokeDay(day, n)) && setSmokeSheet(null)} onCancel={cancelSmoke} />}
       <PageFooterNav onBack={back} />
     </div>
