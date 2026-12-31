@@ -40,6 +40,7 @@ const ERRORS = {
   checkers_network: "Connexion impossible",
   checkers_invite_refused: "Tu ne peux pas inviter cette personne",
   checkers_invite_limit: "Tu as envoyé trop d'invitations pour cette partie",
+  checkers_not_host: "Seul celui qui a créé la partie choisit les règles",
 };
 const errorText = (code) => ERRORS[code] || "Une erreur est survenue";
 
@@ -69,20 +70,22 @@ function newerView(prev, next) {
 
 export function CheckersOnline({ onBack, myName, renderBoard, initialGame }) {
   const [opened, setOpened] = useState(initialGame || null); // la vue de la partie ouverte (la salle ou le damier), sinon null : l'écran des parties en ligne ; `initialGame` : l'invitation acceptée depuis le centre de notifications
-  if (opened) return <OnlineGame key={opened.code} initial={opened} myName={myName} onLeave={() => setOpened(null)} onSwitch={setOpened} renderBoard={renderBoard} />;
+  // Une partie ouverte d'avance (depuis la première page du jeu ou depuis une invitation) : en la quittant, on revient à la première page ; sinon à l'écran des parties en ligne.
+  if (opened) return <OnlineGame key={opened.code} initial={opened} myName={myName} onLeave={() => (initialGame ? onBack() : setOpened(null))} onSwitch={setOpened} renderBoard={renderBoard} />;
   return <OnlineHome onBack={onBack} myName={myName} onOpen={setOpened} />;
 }
 
 // ---------------------------------------------------------------- L'écran des parties en ligne
 
-function OnlineHome({ onBack, myName, onOpen }) {
-  const [list, setList] = useState(null);
-  const [joining, setJoining] = useState(false); // le champ du code est ouvert
-  const [code, setCode] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const name = myName || "Joueur";
+const ROW_STYLE = { display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "16px", marginBottom: "12px", textAlign: "left", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink };
+const BAR = <span aria-hidden="true" style={{ width: "4px", height: "18px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />;
+const STATUS_TEXT = { waiting: "En attente d'un adversaire", setup: "Réglage des règles", playing: "Partie en cours" };
 
+// « Parties en cours » : mes parties pas finies (reprendre, ou supprimer celles qui n'ont pas commencé). Sur la première page du jeu et sur l'écran « En ligne » ; rien tant qu'il n'y en a pas.
+// `onOpen(vue)` ouvre la partie ; `onError(texte)` reçoit les messages d'erreur (la page les affiche où elle veut).
+export function OnlineGamesList({ onOpen, onError }) {
+  const [list, setList] = useState(null);
+  const [busy, setBusy] = useState(false);
   const load = async () => {
     const res = await myCheckersGames();
     setList(res.games || []);
@@ -90,6 +93,74 @@ function OnlineHome({ onBack, myName, onOpen }) {
   useEffect(() => {
     load();
   }, []);
+  const resume = async (g) => {
+    if (busy) return;
+    setBusy(true);
+    onError?.("");
+    const res = await getCheckersGame(g.code);
+    setBusy(false);
+    if (res.error) onError?.(errorText(res.error));
+    else if (!res.game) {
+      onError?.("Cette partie n'existe plus");
+      load();
+    } else onOpen(res.game);
+  };
+  const remove = async (g) => {
+    const ok = await askConfirm({ title: "Supprimer cette partie ?", message: g.status === "waiting" ? "" : `${opponentName(g)} ne pourra plus la rejoindre.`, confirmLabel: "Supprimer", danger: true });
+    if (!ok) return;
+    const res = await deleteCheckersGame(g.code);
+    if (res.error) onError?.(errorText(res.error));
+    load();
+  };
+  if (!list || list.length === 0) return null;
+  return (
+    <>
+      <SectionTitle margin="14px 0 10px">Parties en cours</SectionTitle>
+      {list.map((g) => (
+        <div
+          key={g.code}
+          role="button"
+          tabIndex={0}
+          data-checkers-online-game={g.code}
+          onClick={() => resume(g)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") resume(g);
+          }}
+          style={{ ...ROW_STYLE, padding: "12px 12px 12px 16px", cursor: "pointer" }}
+        >
+          {BAR}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.status === "waiting" ? "Ta partie" : opponentName(g)}</div>
+            <div style={{ fontSize: "11.5px", fontWeight: 600, color: COLORS.inkSoft, marginTop: "2px" }}>{STATUS_TEXT[g.status]}</div>
+          </div>
+          <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", letterSpacing: "3px", color: COLORS.inkSoft, flexShrink: 0 }}>{g.code}</span>
+          {g.status !== "playing" && (
+            <button
+              type="button"
+              data-checkers-online-delete={g.code}
+              aria-label="Supprimer cette partie"
+              title="Supprimer"
+              onClick={(e) => {
+                e.stopPropagation();
+                remove(g);
+              }}
+              style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex", flexShrink: 0 }}
+            >
+              <NavIcon name="x" size={18} color={COLORS.inkSoft} />
+            </button>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function OnlineHome({ onBack, myName, onOpen }) {
+  const [joining, setJoining] = useState(false); // le champ du code est ouvert
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const name = myName || "Joueur";
 
   const create = async () => {
     if (busy) return;
@@ -110,29 +181,8 @@ function OnlineHome({ onBack, myName, onOpen }) {
     if (res.error) setError(errorText(res.error));
     else onOpen(res.game);
   };
-  const resume = async (g) => {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    const res = await getCheckersGame(g.code);
-    setBusy(false);
-    if (res.error) setError(errorText(res.error));
-    else if (!res.game) {
-      setError("Cette partie n'existe plus");
-      load();
-    } else onOpen(res.game);
-  };
-  const remove = async (g) => {
-    const ok = await askConfirm({ title: "Supprimer cette partie ?", message: g.status === "waiting" ? "" : `${opponentName(g)} ne pourra plus la rejoindre.`, confirmLabel: "Supprimer", danger: true });
-    if (!ok) return;
-    const res = await deleteCheckersGame(g.code);
-    if (res.error) setError(errorText(res.error));
-    load();
-  };
-
-  const row = { display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "16px", marginBottom: "12px", textAlign: "left", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink };
-  const bar = <span aria-hidden="true" style={{ width: "4px", height: "18px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />;
-  const statusText = { waiting: "En attente d'un adversaire", setup: "Réglage des règles", playing: "Partie en cours" };
+  const row = ROW_STYLE;
+  const bar = BAR;
 
   return (
     <div style={page}>
@@ -178,46 +228,7 @@ function OnlineHome({ onBack, myName, onOpen }) {
         )}
         <div data-checkers-online="error" style={{ minHeight: "18px", fontSize: "12.5px", color: COLORS.pinkFluo, margin: "-4px 0 8px 2px" }}>{error}</div>
 
-        {list && list.length > 0 && (
-          <>
-            <SectionTitle margin="14px 0 10px">Parties en cours</SectionTitle>
-            {list.map((g) => (
-              <div
-                key={g.code}
-                role="button"
-                tabIndex={0}
-                data-checkers-online-game={g.code}
-                onClick={() => resume(g)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") resume(g);
-                }}
-                style={{ ...row, padding: "12px 12px 12px 16px", cursor: "pointer" }}
-              >
-                {bar}
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.status === "waiting" ? "Ta partie" : opponentName(g)}</div>
-                  <div style={{ fontSize: "11.5px", fontWeight: 600, color: COLORS.inkSoft, marginTop: "2px" }}>{statusText[g.status]}</div>
-                </div>
-                <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", letterSpacing: "3px", color: COLORS.inkSoft, flexShrink: 0 }}>{g.code}</span>
-                {g.status !== "playing" && (
-                  <button
-                    type="button"
-                    data-checkers-online-delete={g.code}
-                    aria-label="Supprimer cette partie"
-                    title="Supprimer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      remove(g);
-                    }}
-                    style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex", flexShrink: 0 }}
-                  >
-                    <NavIcon name="x" size={18} color={COLORS.inkSoft} />
-                  </button>
-                )}
-              </div>
-            ))}
-          </>
-        )}
+        <OnlineGamesList onOpen={onOpen} onError={setError} />
       </div>
       <PageFooterNav onBack={onBack} />
     </div>
@@ -314,7 +325,7 @@ function WaitingRoom({ view, api, myName, onBack }) {
     if (res.error) return errorText(res.error);
     setPicking(false);
     if (bibax.bibroCode) {
-      Promise.resolve(sendPushNotification([bibax.bibroCode], gameName, `${myName || "Un de tes Bibax"} t'invite à une partie de dames`)).catch(() => {});
+      Promise.resolve(sendPushNotification([bibax.bibroCode], gameName, `${myName || "Un de tes Bibax"} t'invite à une partie de Dames`)).catch(() => {});
     }
     return null;
   };
@@ -420,6 +431,7 @@ function SetupRoom({ view, api, onBack }) {
   const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px" };
   const label = { fontSize: "13.5px", fontWeight: 600, color: COLORS.ink };
   const myReady = view.me === "host" ? view.host_ready : view.guest_ready;
+  const isHost = view.me === "host"; // celui qui a créé la partie choisit seul les règles ; l'autre les voit changer en direct (interrupteurs grisés) et touche « Prêt » quand il est d'accord
   const players = [
     { who: "host", name: view.host_name, ready: view.host_ready },
     { who: "guest", name: view.guest_name, ready: view.guest_ready },
@@ -436,13 +448,14 @@ function SetupRoom({ view, api, onBack }) {
             {p.ready ? <NavIcon name="check" size={20} color={COLORS.amber} /> : <span aria-hidden="true" style={{ width: "16px", height: "16px", boxSizing: "border-box", borderRadius: "50%", border: `2px solid ${COLORS.paperAlt}`, margin: "0 2px" }} />}
           </div>
         ))}
+        <div data-checkers-rules-owner style={{ fontSize: "12px", color: COLORS.inkSoft, margin: "4px 0 0" }}>{isHost ? "Tu choisis les règles" : `${view.host_name} choisit les règles`}</div>
         {RULE_SECTIONS.map((section) => (
           <React.Fragment key={section.title}>
             <SectionTitle margin="22px 0 6px">{section.title}</SectionTitle>
             {section.rules.map(([key, text, aria]) => (
               <div key={key} style={row}>
                 <span style={label}>{text}</span>
-                <Switch on={ruleOn(view.rules, key)} onClick={() => api.setRule(key, !ruleOn(view.rules, key))} label={aria} />
+                <Switch on={ruleOn(view.rules, key)} onClick={() => api.setRule(key, !ruleOn(view.rules, key))} label={aria} locked={!isHost} />
               </div>
             ))}
           </React.Fragment>

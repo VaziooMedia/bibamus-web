@@ -3,7 +3,7 @@
 // Predict (pronostics sportifs) est le premier jeu ; d'autres
 // arriveront plus tard, chacun avec sa propre fiche ici.
 // ============================================================
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { FeatureTitle } from "./FeatureTitle.jsx";
@@ -18,11 +18,64 @@ import { NoxDisc, NoxName } from "./BibaNoxScreen.jsx";
 import { BarLifeDisc, BarLifeName } from "./BarLifeScreen.jsx";
 import { WalletCard } from "./WalletScreen.jsx";
 import { usePlayGames, PLAY_GAME_NAMES } from "../data/playGames.js";
+import { myCheckersGames } from "../data/checkersGames.js";
+
+// Le cadre vert fluo qui tourne autour du bloc d'un jeu dont une partie n'est pas finie : une couche qui dépasse de 3 px derrière le bloc, découpée en rectangle arrondi, dans laquelle un grand carré à dégradé conique tourne (comète : queue pâle, tête vive).
+// Avec « réduire les animations » : un cadre fixe, uni.
+function RotatingFrame() {
+  return (
+    <>
+      <style>{`
+        @keyframes bxFrameSpin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { [data-rotating-frame-spin] { animation: none !important; background: ${COLORS.amber} !important; } }
+      `}</style>
+      <div data-rotating-frame aria-hidden="true" style={{ position: "absolute", top: "-3px", right: "-3px", bottom: "-3px", left: "-3px", borderRadius: "15px", overflow: "hidden", pointerEvents: "none" }}>
+        <div
+          data-rotating-frame-spin
+          style={{
+            position: "absolute",
+            top: "50%",
+            left: "50%",
+            width: "160%",
+            height: 0,
+            paddingTop: "160%",
+            transform: "translate(-50%, -50%)",
+            background: `conic-gradient(from 0deg, ${COLORS.amber}4D 0%, ${COLORS.amber}4D 35%, ${COLORS.amber} 100%)`,
+            animation: "bxFrameSpin 3.2s linear infinite",
+          }}
+        />
+      </div>
+    </>
+  );
+}
 
 export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife, onSelectWallet }) {
   // État de chaque jeu (Actif / Grisé / Masqué), leur ordre, leur nom et leur texte explicatif, réglés depuis la plateforme de gestion (Fonctionnalités → BibaPlay) pour tous les pays :
   // le dernier état connu de cet appareil s'affiche tout de suite, puis la lecture le met à jour ; si elle échoue, rien ne change (et sans rien d'enregistré, c'est l'état d'origine).
   const playGames = usePlayGames(0); // 0 : la liste relit la table à chacune de ses ouvertures
+  // Une partie de dames pas finie (en attente d'un adversaire, en réglage ou en cours) : le bloc du jeu est entouré d'un cadre vert fluo qui tourne (Mehdi, 2026-12-31 19:40). Une erreur de lecture (pas connecté, réseau) = pas de cadre.
+  const [checkersInProgress, setCheckersInProgress] = useState(false);
+  const checkersLive = playGames.status.checkers === "active";
+  useEffect(() => {
+    if (!checkersLive) {
+      setCheckersInProgress(false);
+      return undefined;
+    }
+    let alive = true;
+    const check = async () => {
+      const res = await myCheckersGames();
+      if (alive) setCheckersInProgress(!res.error && (res.games || []).length > 0);
+    };
+    check();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [checkersLive]);
   const gameCards = {
     predict: { name: PLAY_GAME_NAMES.predict, subtitle: "Pronostics sportifs entre amis, sans argent réel", icon: <img src={predictIconUrl} alt="" style={{ width: "24px", height: "24px", display: "block" }} />, onClick: onSelectPredict },
     coin: { name: PLAY_GAME_NAMES.coin, subtitle: "Lance une pièce, le hasard décide", icon: <CoinFaceDisc side="face" size={24} />, onClick: onSelectCoin },
@@ -49,8 +102,10 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
       {/* Les jeux : leur état (Actif / Grisé « Soon » / Masqué), leur ordre, leur nom et leur texte explicatif viennent de la plateforme de gestion (Fonctionnalités → BibaPlay). */}
       {games.map((g) => {
         const live = playGames.status[g.key] === "active";
+        const framed = g.key === "checkers" && live && checkersInProgress;
         return (
-          <div key={g.key} data-game-card={g.key} data-live={live ? "1" : "0"} style={{ position: "relative", marginBottom: "12px" }}>
+          <div key={g.key} data-game-card={g.key} data-live={live ? "1" : "0"} data-in-progress={framed ? "1" : undefined} style={{ position: "relative", marginBottom: "12px" }}>
+            {framed && <RotatingFrame />}
             <button
               onClick={live ? g.onClick : undefined}
               disabled={!live}
@@ -67,6 +122,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
                 cursor: live ? "pointer" : "not-allowed",
                 opacity: live ? 1 : 0.55,
                 textAlign: "left",
+                position: "relative", // au-dessus du cadre qui tourne derrière lui
               }}
             >
               {g.icon}
