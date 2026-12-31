@@ -1015,7 +1015,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players, online }) {
             <RoundButton dataKey="draw" icon="peace" label="Nulle" title="Proposer la nulle" onClick={() => finishBy("agreement")} />
           )}
           {isOnline && over ? (
-            <RoundButton dataKey="rematch" icon="refresh" label="Revanche" title="Proposer la revanche" onClick={() => online.rematch()} active hidden={!rematchOpen || rematchByMe} />
+            <RoundButton dataKey="rematch" icon="repeat" label="Revanche" title="Proposer la revanche" onClick={() => online.rematch()} active hidden={!rematchOpen || rematchByMe} />
           ) : (
             <RoundButton dataKey="resign" icon="x" label="Abandon" title="Abandonner" onClick={() => finishBy("resign")} hidden={over} />
           )}
