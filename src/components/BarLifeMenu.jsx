@@ -181,7 +181,7 @@ export function BarMenu({ menu, failed, shelf, onShelf, onOpenDrink, onDiscover 
                 <rect y="82" width="366" height="22" fill="#D9A066" />
                 <rect y="102" width="366" height="4" fill="#A87B4F" />
                 <text x="16" y="98" fontFamily="'Work Sans', sans-serif" fontSize="13.500" fontWeight="700" fill="#2A1710">{f.name}</text>
-                <text x="350" y="98" textAnchor="end" fontFamily="'Urbanist', sans-serif" fontSize="14.500" fontWeight="900" fill="#2A1710">{tier ? `${items.length} / ${tier.goal}` : items.length}</text>
+                <text x="350" y="98" textAnchor="end" fontFamily="'Urbanist', sans-serif" fontSize="14.500" fontWeight="900" fill="#2A1710">{tier && tier.have < tier.goal ? `${items.length} / ${tier.goal}` : items.length}</text>
               </svg>
             </button>
           );
