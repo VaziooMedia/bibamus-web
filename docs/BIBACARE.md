@@ -56,7 +56,7 @@ Décisions de Mehdi le 2026-12-30 :
 
 ## BibaZERO pendant une Pause alcool (Mehdi, 2026-12-31)
 
-> Base : `bibamus-sql-bibacare-5-bibazero.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 10:13 : trois `true`). App prête en local, PAS encore en ligne : attend « Pousse et fusionne ».
+> Base : `bibamus-sql-bibacare-5-bibazero.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 10:13 : trois `true`). **App EN LIGNE le 2026-12-31** (PR 695, déploiement vert). Reste à essayer : deux vrais téléphones dans un même BibaRoom. Suite acceptée par Mehdi (10:54) : mode « 0,0 % strict » au choix au démarrage de la pause.
 
 - **BibaZERO s'active tout seul** tant que la Pause alcool compte (ni finie, ni arrêtée, ni en suspens), pour tout le monde, sans réglage : dans BibaSolo, et dans chaque BibaRoom que la personne ouvre, crée ou rejoint.
 - **Pas de code PIN** : « Désactiver » demande une simple confirmation, « Réactiver » se fait d'un geste. Coupé, il le reste jusqu'au 6 h suivant dans BibaSolo, et pour ce BibaRoom. La pause continue ; les verres alcoolisés comptent comme d'habitude.
