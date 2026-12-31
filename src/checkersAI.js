@@ -1,6 +1,6 @@
 // ============================================================
 // BibaPlay : The Checkers Game, l'ordinateur (calcul pur, sans écran).
-// Il joue avec le moteur de règles de checkers.js (mêmes coups permis, même prise obligatoire et majoritaire).
+// Il joue avec le moteur de règles de checkers.js (mêmes coups permis, même prise obligatoire et majoritaire). Au « mode suicide » (qui perd gagne) il cherche à perdre ses pièces : celui qui ne peut plus jouer gagne.
 // Recherche « négamax » avec élagage alpha-bêta, approfondie coup après coup tant que le temps le permet,
 // prolongée quand une prise est obligatoire (on ne s'arrête pas au milieu d'un échange).
 // Trois niveaux : « easy » (Facile), « medium » (Moyen), « hard » (Difficile).
@@ -26,6 +26,18 @@ const MAN = 100;
 const KING = 330;
 const MATE = 100000;
 const INF = 1e9;
+
+// Le score du damier pour `side` au mode suicide : seule compte la matière, à l'envers (avoir moins de pièces que l'autre est mieux ; une dame, difficile à perdre, pèse plus).
+function evaluateSuicide(board, side) {
+  let score = 0;
+  for (let sq = 0; sq < SIZE * SIZE; sq++) {
+    const p = board[sq];
+    if (!p) continue;
+    const v = p === 2 || p === -2 ? KING : MAN;
+    score += (p > 0 ? WHITE : -WHITE) === side ? -v : v;
+  }
+  return score;
+}
 
 // Le score du damier pour `side` (positif : il est mieux placé). Les pions valent 100, les dames 330 ; un petit bonus pour l'avancée, le centre et la rangée de départ.
 export function evaluate(board, side) {
@@ -57,14 +69,14 @@ function search(ctx, board, side, depth, alpha, beta, ply, ext) {
   if ((++ctx.nodes & 511) === 0 && Date.now() > ctx.deadline) ctx.timeout = true;
   if (ctx.timeout) return 0;
   const moves = legalMoves(board, side, ctx.rules);
-  if (moves.length === 0) return -(MATE - ply); // celui qui ne peut plus jouer a perdu
+  if (moves.length === 0) return ctx.rules.suicide ? MATE - ply : -(MATE - ply); // celui qui ne peut plus jouer a perdu (au mode suicide : gagné)
   if (depth <= 0) {
     // une prise obligatoire : on regarde la suite de l'échange avant de juger (au plus 3 prolongations)
     if (moves[0].captured.length > 0 && ext < 3) {
       depth = 1;
       ext++;
     } else {
-      return evaluate(board, side);
+      return ctx.rules.suicide ? evaluateSuicide(board, side) : evaluate(board, side);
     }
   }
   let best = -INF;
@@ -88,7 +100,7 @@ function shuffle(list, rng) {
 }
 
 // Le coup choisi (un des coups de `legalMoves(board, side)`), ou null s'il n'y en a pas.
-// `options` : { level, rng (tire un nombre entre 0 et 1, pour les essais), timeMs, maxDepth, mandatory (faux : la prise est facultative, il peut la refuser) }.
+// `options` : { level, rng (tire un nombre entre 0 et 1, pour les essais), timeMs, maxDepth, mandatory (faux : la prise est facultative, il peut la refuser), suicide (vrai : qui perd gagne) }.
 export function chooseMove(board, side, options = {}) {
   const level = LEVELS.includes(options.level) ? options.level : "medium";
   const rng = options.rng || Math.random;
@@ -98,7 +110,7 @@ export function chooseMove(board, side, options = {}) {
   if (options.margin !== undefined) p.margin = options.margin;
   if (options.blunder !== undefined) p.blunder = options.blunder;
 
-  const rules = { mandatory: options.mandatory !== false };
+  const rules = { mandatory: options.mandatory !== false, suicide: !!options.suicide };
   const moves = legalMoves(board, side, rules);
   if (moves.length === 0) return null;
   if (moves.length === 1) return moves[0]; // un coup forcé : inutile de réfléchir
