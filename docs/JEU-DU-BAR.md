@@ -161,6 +161,7 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
 - Une étagère par famille : boissons chaudes, softs et eaux, bières et cidres, vins et bulles, cocktails et mocktails, spiritueux. Les produits génériques, les snacks et les doublons n'y sont pas. Les boissons sans alcool sont en premier.
 - **Collections** : 5, 10 puis 20 boissons différentes par famille, plus Sans alcool (10), Made in Belgique (10), Tour du monde (8 pays), Fiches complètes (5 produits à 3 points). **Pas de collection de spiritueux.** 25 Fizz chacune, **une seule payée par jour** (sinon, checker des fiches à la chaîne contournerait le maximum de 10 par jour). 19 collections, 475 Fizz en tout.
 - Les collections déjà terminées au lancement du script sont inscrites à 0.
+- Le même script limite les « suggestions acceptées » aux fiches de BibAtlas (`entity_type` drink, venue, shop, brand, producer) : un signalement d'événement ou de contenu traité par la modération ne rapporte rien (repéré dans la vraie base : 6 signalements d'événements privés).
 - **Pas construit** : le 3e point en confirmant qu'une fiche déjà complète est juste.
 - App : `src/data/barLifeMenu.js`, `src/components/BarLifeMenu.jsx` ; onglet « Carte », absent tant que le script n'est pas lancé. Toucher une boisson ouvre sa fiche, le retour ramène à l'étagère.
 
