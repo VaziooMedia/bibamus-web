@@ -53,6 +53,8 @@ const PIECE_COLORS = {
 const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
 const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true, mandatory: true, cells: "blue" }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre ; mandatory : la prise est obligatoire (éteint : facultative) ; cells : les cases où l'on joue, « blue » (bleues) ou « black » (noires)
 const BOARD_BLUE = "#33557D"; // le bleu du damier
+const LAST_ON_BLUE = "#2B5A5E"; // les deux cases du dernier coup quand on joue sur les cases bleues
+const LAST_ON_BLACK = "#1F7A4D"; // idem sur les cases noires : un vrai vert (l'ancien vert sourd y ressemblait trop à du gris)
 const BOARD_BLACK = "#0F1C2E"; // le noir du damier (réglage « Cases de jeu » : on joue sur l'une des deux couleurs, l'autre est celle des cases où l'on ne joue pas)
 
 // Le coup de l'adversaire (BibAI, plus tard un joueur en ligne) se montre lentement : la pièce se soulève, glisse d'atterrissage en atterrissage, puis se repose. Les pièces prises s'effacent au passage.
@@ -727,6 +729,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
 
   const playColor = settings.cells === "black" ? BOARD_BLACK : BOARD_BLUE; // les cases où l'on joue
   const otherColor = settings.cells === "black" ? BOARD_BLUE : BOARD_BLACK; // les cases où l'on ne joue pas
+  const lastColor = settings.cells === "black" ? LAST_ON_BLACK : LAST_ON_BLUE; // les deux cases du dernier coup
   const squares = [];
   const grabbable = new Set(over || cpuTurn || settingsOpen || !settings.drag ? [] : sel.length > 1 ? [sel[sel.length - 1]] : legal.map((m) => m.path[0])); // là où une pièce peut être prise en main
   const dropSq = drag ? squareAt(drag.x, drag.y) : null;
@@ -745,7 +748,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
           tap(sq);
         }}
         onPointerDown={(e) => pointerDown(e, sq)}
-        style={{ position: "absolute", width: "10%", height: "10%", ...place(sq), background: isLast ? "#2B5A5E" : playColor, cursor: over ? "default" : grabbable.has(sq) ? "grab" : "pointer", touchAction: grabbable.has(sq) ? "none" : undefined, boxShadow: isSel ? `inset 0 0 0 2px ${COLORS.amber}` : "none" }}
+        style={{ position: "absolute", width: "10%", height: "10%", ...place(sq), background: isLast ? lastColor : playColor, cursor: over ? "default" : grabbable.has(sq) ? "grab" : "pointer", touchAction: grabbable.has(sq) ? "none" : undefined, boxShadow: isSel ? `inset 0 0 0 2px ${COLORS.amber}` : "none" }}
       >
         {isStep && <span style={{ position: "absolute", left: "34%", top: "34%", width: "32%", height: "32%", borderRadius: "50%", background: COLORS.amber, opacity: 0.9 }} />}
         {moving === sq && <span style={{ position: "absolute", left: "11%", top: "11%", width: "78%", height: "78%", borderRadius: "50%", boxSizing: "border-box", border: `2px dashed ${COLORS.inkSoft}` }} />}
