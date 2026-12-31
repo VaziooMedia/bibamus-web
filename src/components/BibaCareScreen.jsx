@@ -12,6 +12,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
+import { BibaName } from "./BibaName.jsx";
 import { FeatureTitle, SectionTitle } from "./FeatureTitle.jsx";
 import { PageHeader, PageFooterNav, PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
@@ -41,15 +42,23 @@ const Euros = ({ value }) => (
 
 // « Sans alcool » = 0,5 % ou moins, pas strictement 0,0 % (demande de Mehdi, 2026-12-31 : à signaler clairement, certains se lancent le défi du 0,0 % strict).
 // « 0.0% » est la pastille des produits à 0,0 % (getAlcoholTierBadge, utils.js).
-function AlcoholFreeNote({ style }) {
+// `zero` : au démarrage d'une pause, la même note annonce aussi que BibaZERO s'active tout seul.
+function AlcoholFreeNote({ zero = false, style }) {
   return (
-    <div data-care-alcohol-free style={{ display: "flex", alignItems: "center", gap: "14px", background: COLORS.paper, border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "12px 14px", textAlign: "left", ...style }}>
-      <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "21px", lineHeight: 1, color: COLORS.amber, whiteSpace: "nowrap", flexShrink: 0 }}>≤ 0,5 %</span>
-      <span style={{ fontSize: "12.5px", lineHeight: 1.5 }}>
-        <b>« Sans alcool » veut dire 0,5 % ou moins, pas strictement 0,0 %.</b>
-        <br />
-        <span style={{ color: COLORS.inkSoft }}>Ton défi est à 0,0 % ? Choisis les produits avec la pastille « 0.0% ».</span>
-      </span>
+    <div data-care-alcohol-free style={{ background: COLORS.paper, border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "12px 14px", textAlign: "left", ...style }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+        <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "21px", lineHeight: 1, color: COLORS.amber, whiteSpace: "nowrap", flexShrink: 0 }}>≤ 0,5 %</span>
+        <span style={{ fontSize: "12.5px", lineHeight: 1.5 }}>
+          <b>« Sans alcool » veut dire 0,5 % ou moins, pas strictement 0,0 %.</b>
+          <br />
+          <span style={{ color: COLORS.inkSoft }}>Ton défi est à 0,0 % ? Choisis les produits avec la pastille « 0.0% ».</span>
+        </span>
+      </div>
+      {zero && (
+        <p data-care-zero-info style={{ fontSize: "12.5px", lineHeight: 1.5, margin: "11px 0 0", paddingTop: "11px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
+          <BibaName name="BibaZERO" /> s'active tout seul dans <BibaName name="BibaSolo" /> et tes <BibaName name="BibaRoom" />.
+        </p>
+      )}
     </div>
   );
 }
@@ -123,8 +132,7 @@ function StartSheet({ care, endDay, plan, title = "Jours sans alcool", busy, onC
           </p>
         )}
         <p style={{ ...text, color: COLORS.inkSoft }}>{plan ? CARE_SMOKE_RULE : CARE_DAY_RULE}</p>
-        {!plan && title !== "Lendemain de sortie" && <AlcoholFreeNote style={{ marginBottom: "14px" }} />}
-        {endDay && !plan && <p data-care-zero-info style={text}>BibaZERO s'active tout seul dans BibaSolo et tes BibaRoom.</p>}
+        {!plan && title !== "Lendemain de sortie" && <AlcoholFreeNote zero={!!endDay} style={{ marginBottom: "14px" }} />}
         {plan && <p style={{ ...text, color: COLORS.inkSoft }}>{"Besoin d'un coup de main ?\nTon médecin ou ton pharmacien peut t'aider."}</p>}
         {endDay && !plan && (
           <p data-care-warning style={{ ...text, borderLeft: `3px solid ${COLORS.pinkFluo}`, paddingLeft: "11px" }}>{"Tu bois tous les jours ou presque ?\nParles-en à ton médecin avant d'arrêter.\nUn arrêt brutal peut être dangereux."}</p>

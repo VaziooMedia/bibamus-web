@@ -643,7 +643,7 @@ export function EventDashboardScreen({ event, venue, onNewRound, onServeHomeDrin
             }}
           >
             {zeroFromCare || (!myBibaBob && careZeroState === "off") ? (
-              <CareZeroMenu on={zeroFromCare} where="ce BibaRoom" until="jusqu'à la fin" onOff={() => careZero.roomOff(event)} onOn={() => careZero.roomOn(event)} onDone={() => setBibaZeroMenuOpen(false)} />
+              <CareZeroMenu on={zeroFromCare} where="BibaRoom" until="jusqu'à la fin" onOff={() => careZero.roomOff(event)} onOn={() => careZero.roomOn(event)} onDone={() => setBibaZeroMenuOpen(false)} />
             ) : myBibaBob ? (
               <>
                 <p style={{ fontSize: "12px", color: COLORS.inkSoft, margin: 0 }}>
