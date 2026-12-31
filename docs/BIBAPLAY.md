@@ -933,7 +933,8 @@ Textes de Mehdi (2026-12-30) : 19:14 « Tu es capable de mettre en place un jeu 
 
 ## BibaNox (jeu de cartes solo, à l'essai)
 
-> Demande de Mehdi du 2026-12-31 (03:07) : un jeu pour Bibamus, solo ou en ligne, « plus complexe et addictif », où l'on progresse seul. Accord du 03:10 : « Tu peux le faire sur Bibamus. Au pire, si ça ne va pas, on supprimera ». Prototype écrit et simulé en local le 2026-12-31, **pas encore en ligne**.
+> Demande de Mehdi du 2026-12-31 (03:07) : un jeu pour Bibamus, solo ou en ligne, « plus complexe et addictif », où l'on progresse seul. Accord du 03:10 : « Tu peux le faire sur Bibamus. Au pire, si ça ne va pas, on supprimera ». Prototype **EN LIGNE le 2026-12-31** (app : PR 683, déploiement vert).
+> Retouches demandées par Mehdi le 2026-12-31 (03:36), simulées puis mises en ligne le même jour (« Pousse et fusionne », 03:42) : le « ? » explique le jeu pas à pas avec des exemples en cartes (totaux calculés par le moteur), et la croix d'abandon quitte le haut de l'écran (elle donnait l'impression de fermer la fenêtre) pour le bouton rond « Abandon » du bas, celui de The Checkers Game (`RoundButton`, maintenant exporté).
 
 - **Principe** : 6 soirées, un objectif de points par soirée (240, 450, 700, 1200, 1900, 2850). 40 cartes (4 familles de 1 à 10), 7 en main, 4 services et 3 changements. Un service = 1 à 4 cartes : somme des points × Ambiance. L'Ambiance part de la combinaison, les Habitués la font monter. Entre deux soirées : un Habitué au choix parmi 3. Une soirée spéciale aux soirées 3 et 6.
 - **Progression** : 10 Habitués au départ, 4 à débloquer (un par partie finie qui atteint la soirée 3), record. Tout reste sur l'appareil (`bibamus.nox.run.v1`, `bibamus.nox.profile.v1`), aucun SQL.

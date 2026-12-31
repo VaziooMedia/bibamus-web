@@ -10,7 +10,8 @@ import { COLORS, DRINK_CATEGORY_ICONS } from "../constants.js";
 import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
-import { COMBOS, EVENTS, LOCKED_IDS, MAX_SERVE, NIGHTS, REGULAR, REGULARS, change, familyOf, isOver, nameOf, newRun, nextUnlock, recruit, scoreServe, serve, valueOf } from "../bibaNox.js";
+import { RoundButton } from "./CheckersScreen.jsx";
+import { CHANGES, COMBOS, EVENTS, FAMILIES, HAND_SIZE, LOCKED_IDS, MAX_SERVE, NIGHTS, REGULAR, REGULARS, SERVICES, TARGETS, change, familyOf, isOver, nameOf, newRun, nextUnlock, recruit, scoreServe, serve, valueOf } from "../bibaNox.js";
 
 const NAVY = "#0D1B2A";
 const RUN_KEY = "bibamus.nox.run.v1";
@@ -103,31 +104,161 @@ function RegularRow({ id, onClick, locked, isNew }) {
   );
 }
 
+// Une petite carte d'exemple pour les règles (non cliquable).
+function MiniCard({ card, small }) {
+  const f = FAMILY[familyOf(card)];
+  return (
+    <span aria-label={`${f.label} ${valueOf(card)}`} style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: small ? "1px" : "3px", width: small ? "26px" : "44px", height: small ? "36px" : "58px", borderRadius: small ? "5px" : "8px", border: `1.5px solid ${COLORS.paperAlt}`, background: COLORS.surfaceAlt, flexShrink: 0 }}>
+      <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: small ? "13px" : "19px", lineHeight: 1, color: f.color }}>{valueOf(card)}</span>
+      <span aria-hidden="true" style={{ fontSize: small ? "11px" : "16px", lineHeight: 1 }}>{f.icon}</span>
+    </span>
+  );
+}
+
+// Les exemples des règles. Une carte = famille × 10 + (nombre - 1) ; les totaux sont calculés par le moteur, jamais écrits à la main.
+const ex = (family, value) => FAMILIES.indexOf(family) * 10 + value - 1;
+const EXAMPLE = [ex("beer", 6), ex("beer", 9), ex("beer", 10)];
+const EXAMPLE_PLUS = [...EXAMPLE, ex("wine", 7)];
+const exampleRun = (regulars) => ({ regulars, event: null, services: 3, served: 1, tales: 0 });
+const COMBO_EXAMPLES = {
+  royale: [ex("beer", 5), ex("beer", 6), ex("beer", 7), ex("beer", 8)],
+  carre: [ex("beer", 7), ex("wine", 7), ex("cocktail", 7), ex("soft", 7)],
+  suite4: [ex("beer", 5), ex("wine", 6), ex("soft", 7), ex("beer", 8)],
+  tournee4: [ex("wine", 2), ex("wine", 5), ex("wine", 8), ex("wine", 9)],
+  brelan: [ex("beer", 8), ex("wine", 8), ex("soft", 8)],
+  doublepaire: [ex("beer", 4), ex("soft", 4), ex("wine", 9), ex("cocktail", 9)],
+  suite3: [ex("cocktail", 5), ex("beer", 6), ex("wine", 7)],
+  tournee3: [ex("cocktail", 3), ex("cocktail", 6), ex("cocktail", 10)],
+  plateau: [ex("beer", 2), ex("wine", 5), ex("cocktail", 8), ex("soft", 10)],
+  paire: [ex("wine", 6), ex("cocktail", 6)],
+  service: [ex("soft", 10)],
+};
+
+function RulesExample({ cards, regulars = [], title }) {
+  const s = scoreServe(exampleRun(regulars), cards);
+  return (
+    <div data-nox-example={s.total} style={{ background: NAVY, borderRadius: "12px", padding: "11px 12px", margin: "10px 0" }}>
+      <div style={{ fontSize: "12.5px", fontWeight: 700, marginBottom: "8px" }}>{title}</div>
+      <div style={{ display: "flex", gap: "6px" }}>{cards.map((c) => <MiniCard key={c} card={c} />)}</div>
+      <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", marginTop: "9px", display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "6px" }}>
+        <span>{fmt(s.points)}</span>
+        <span style={{ fontSize: "12px", color: COLORS.inkSoft }}>points ×</span>
+        <span style={{ color: COLORS.pinkFluo }}>{fmt(s.mult)}</span>
+        <span style={{ fontSize: "12px", color: COLORS.inkSoft }}>d'Ambiance</span>
+        <span style={{ color: COLORS.amber }}>= {fmt(s.total)}</span>
+      </div>
+    </div>
+  );
+}
+
 function RulesSheet({ onClose }) {
+  const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 10px" };
+  const block = { marginTop: "22px" };
+  const strong = { fontWeight: 700, color: COLORS.amber };
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div role="dialog" aria-label="Règles" data-nox-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "86dvh", overflowY: "auto", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", padding: "16px 20px calc(18px + env(safe-area-inset-bottom, 0px))" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
-          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", margin: 0 }}>Règles</h2>
+      <div role="dialog" aria-label="Comment jouer" data-nox-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 8px", flexShrink: 0 }}>
+          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0 }}>Comment jouer</h2>
           <button type="button" aria-label="Fermer les règles" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
             <NavIcon name="x" size={20} color={COLORS.inkSoft} />
           </button>
         </div>
-        <p style={{ fontSize: "13px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 16px" }}>
-          Sers de 1 à {MAX_SERVE} cartes.
-          <br />
-          Leurs points s'additionnent, puis sont multipliés par l'Ambiance.
-          <br />
-          Atteins l'objectif avant ton dernier service.
-        </p>
-        <SectionTitle>Ambiance de départ</SectionTitle>
-        {COMBOS.map((c) => (
-          <div key={c.id} style={{ display: "flex", alignItems: "baseline", gap: "8px", padding: "5px 0", fontSize: "13px" }}>
-            <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{c.name}</span>
-            <span style={{ flex: 1, color: COLORS.inkSoft, fontSize: "12px" }}>{c.rule}</span>
-            <span style={{ fontWeight: 800, color: COLORS.amber, whiteSpace: "nowrap" }}>× {c.mult}</span>
+        <div data-nox-rules-scroll style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(24px + env(safe-area-inset-bottom, 0px))" }}>
+          <SectionTitle>Le but</SectionTitle>
+          <p style={text}>
+            Tu tiens un bar pendant {NIGHTS} soirées.
+            <br />
+            Chaque soirée a un objectif de points, de plus en plus haut ({fmt(TARGETS[0])} pour la première).
+            <br />
+            Objectif atteint : tu passes à la soirée suivante.
+            <br />
+            Objectif manqué : la partie est finie.
+          </p>
+
+          <div style={block}>
+            <SectionTitle>À toi de jouer</SectionTitle>
+            <p style={text}>
+              Tu as {HAND_SIZE} cartes en main.
+              <br />
+              Touche de 1 à {MAX_SERVE} cartes, puis choisis :
+            </p>
+            <p style={text}>
+              <span style={strong}>Servir</span> : tu marques les points de ces cartes.
+              <br />
+              Tu as {SERVICES} services par soirée.
+            </p>
+            <p style={text}>
+              <span style={{ ...strong, color: COLORS.jetonFluo }}>Changer</span> : tu jettes ces cartes et tu en reçois d'autres.
+              <br />
+              Tu ne marques rien, mais tu ne perds pas de service.
+              <br />
+              Tu as {CHANGES} changements par soirée.
+            </p>
+            <p style={{ ...text, margin: 0 }}>Le nombre entre parenthèses sur chaque bouton dit combien il t'en reste.</p>
           </div>
-        ))}
+
+          <div style={block}>
+            <SectionTitle>Compter les points</SectionTitle>
+            <p style={text}>
+              Le nombre sur une carte, ce sont ses points.
+              <br />
+              On les additionne, puis on multiplie par l'Ambiance.
+              <br />
+              Plus tes boissons vont bien ensemble, plus l'Ambiance est haute.
+            </p>
+            <RulesExample cards={EXAMPLE} title="3 bières : une Tournée" />
+            <RulesExample cards={EXAMPLE_PLUS} title="La même, avec un vin en plus" />
+            <p style={{ ...text, margin: 0 }}>
+              Toutes les cartes servies comptent : s'il te reste de la place, ajoute une carte haute.
+              <br />
+              Le total s'affiche avant de servir : essaie plusieurs choix et garde le meilleur.
+            </p>
+          </div>
+
+          <div style={block}>
+            <SectionTitle>Les Habitués</SectionTitle>
+            <p style={text}>
+              Après chaque soirée réussie, tu recrutes un Habitué parmi 3.
+              <br />
+              Il reste jusqu'à la fin de la partie et t'aide tout seul.
+              <br />
+              Joue ensuite les cartes qui vont avec lui.
+            </p>
+            <RulesExample cards={EXAMPLE} regulars={["brasseur"]} title="Les 3 mêmes bières, avec Le Brasseur" />
+            <p style={{ ...text, margin: 0 }}>Touche le nom d'un Habitué pendant la soirée pour relire ce qu'il fait.</p>
+          </div>
+
+          <div style={block}>
+            <SectionTitle>Les soirées spéciales</SectionTitle>
+            <p style={{ ...text, margin: 0 }}>
+              Les soirées 3 et 6 ont une règle en plus.
+              <br />
+              Elle est annoncée quand tu recrutes : choisis ton Habitué en conséquence.
+            </p>
+          </div>
+
+          <div style={block}>
+            <SectionTitle>Ce qui va ensemble</SectionTitle>
+            <p style={text}>
+              De la plus forte à la plus faible.
+              <br />
+              Seule la meilleure compte.
+              <br />
+              Pour débuter, vise les Tournées : ce sont les plus faciles.
+            </p>
+            {COMBOS.map((c) => (
+              <div key={c.id} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 0", borderTop: `1px solid ${COLORS.paperAlt}` }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: "13.5px", fontWeight: 700 }}>{c.name}</div>
+                  <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>{c.rule}</div>
+                </div>
+                <span style={{ display: "flex", gap: "3px" }}>{COMBO_EXAMPLES[c.id].map((k) => <MiniCard key={k} card={k} small />)}</span>
+                <span style={{ width: "34px", textAlign: "right", fontWeight: 800, fontSize: "14px", color: COLORS.amber, whiteSpace: "nowrap", flexShrink: 0 }}>× {c.mult}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -246,7 +377,7 @@ export function BibaNoxScreen({ onBack }) {
     setRun(next);
   };
   const quit = async () => {
-    if (!(await askConfirm({ title: "Abandonner la partie ?", message: "Ta soirée en cours sera perdue.", confirmLabel: "Abandonner", danger: true }))) return;
+    if (!(await askConfirm({ title: "Abandonner la partie ?", message: "Toute la partie sera perdue.", confirmLabel: "Abandonner", danger: true }))) return;
     write(RUN_KEY, null);
     setSel([]);
     setRun(null);
@@ -381,13 +512,14 @@ export function BibaNoxScreen({ onBack }) {
         <button type="button" aria-label="Règles" title="Règles" onClick={() => setRules(true)} style={iconButton}>
           <NavIcon name="help-circle" size={22} color={COLORS.inkSoft} />
         </button>
-        {run && !isOver(run) && !scoring && (
-          <button type="button" aria-label="Abandonner la partie" title="Abandonner la partie" onClick={quit} style={iconButton}>
-            <NavIcon name="x" size={22} color={COLORS.inkSoft} />
-          </button>
-        )}
       </div>
       <div style={{ flex: 1 }}>{body}</div>
+      {/* Abandonner : en bas, avec son titre, le même bouton que dans The Checkers Game. En haut à droite, la croix donnait l'impression de fermer la fenêtre (Mehdi, 2026-12-31). */}
+      {run && !isOver(run) && (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "22px" }}>
+          <RoundButton dataKey="nox-quit" icon="x" label="Abandon" title="Abandonner la partie" onClick={quit} disabled={!!scoring} />
+        </div>
+      )}
       {rules && <RulesSheet onClose={() => setRules(false)} />}
       <style>{`
         @keyframes noxDeal { from { opacity: 0; } to { opacity: 1; } }
