@@ -37,7 +37,7 @@ Noms proposés par Mehdi le 2026-12-31 (15:48) : **BarLife** (« Bar » en blanc
 
 **Construit le 2026-12-31** (demande de Mehdi, 18:38 ; fixe en haut de BibaPlay, 18:55) :
 
-- Script `bibamus-sql-fizz-1-portefeuille.sql` (tenu de côté, testé sur un Postgres 16 local, **à lancer par Mehdi**) : table fermée `fizz_ledger` (un mouvement par ligne, `unique (user_id, reason, ref)` : la même action n'est jamais payée deux fois) et fonctions `get_my_wallet(p_limit, p_offset)` (comptes connectés), `fizz_candidates` et `fizz_day` (internes). Aucune table existante ni aucun déclencheur modifié.
+- Script `bibamus-sql-fizz-1-portefeuille.sql` (tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Mehdi le 2026-12-31**, contrôle collé à 19:06 : 0 / 3 / false / true / false, 128 actions inscrites à 0, conforme) : table fermée `fizz_ledger` (un mouvement par ligne, `unique (user_id, reason, ref)` : la même action n'est jamais payée deux fois) et fonctions `get_my_wallet(p_limit, p_offset)` (comptes connectés), `fizz_candidates` et `fizz_day` (internes). Aucune table existante ni aucun déclencheur modifié.
 - **Principe** : à chaque lecture du portefeuille, le serveur inscrit les nouveaux gains trouvés dans les tables existantes (`drink_checkins`, `solo_checkins`, notes de `drinks_directory`, `venue_checkins`, `venue_ratings`, fiches `created_via = 'app'` passées à `complete`, `entity_reports` à `resolved`), puis rend le solde.
 - **Départ à 0** : tout ce qui existait au lancement du script est inscrit avec 0 Fizz et ne sera jamais payé.
 - Au-delà de 10 dans la journée, l'action est inscrite avec 0 : elle ne sera pas payée le lendemain.
