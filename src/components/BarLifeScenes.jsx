@@ -4,7 +4,7 @@
 // ============================================================
 import React from "react";
 import { COLORS } from "../constants.js";
-import { levelOf, upgradesDone } from "../barLife.js";
+import { OBJECTS, levelOf, upgradesDone } from "../barLife.js";
 
 const GREEN = COLORS.amber;
 const DARK = "#0D1B2A";
@@ -21,7 +21,7 @@ const PEOPLE = [
   ["#E9B48C", "#5B6880", "#2BA35A"],
   ["#A86B45", "#17110E", "#F2C94C"],
 ];
-function Person({ x, y, who, s = 1 }) {
+export function Person({ x, y, who, s = 1 }) {
   const [skin, hair, cloth] = PEOPLE[who % PEOPLE.length];
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -71,9 +71,19 @@ function Crew({ x, y, skin, hair, beard, long, tray }) {
   );
 }
 
+// Une zone à toucher : en pointillé avec un « + » si l'emplacement est libre, cadre vert si elle est choisie.
+export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect }) {
+  return (
+    <g role="button" tabIndex={0} aria-label={label} aria-pressed={on} data-bar-zone={id} onClick={() => onSelect(id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(id); } }} style={{ cursor: "pointer", outline: "none" }}>
+      <rect x={x} y={y} width={w} height={h} rx="10" fill={free ? DARK : GREEN} fillOpacity={free ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : free ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={free && !on ? "6 5" : "none"} />
+      {free && <path d={`M${x + w / 2} ${y + h / 2 - 8}v16M${x + w / 2 - 8} ${y + h / 2}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
+    </g>
+  );
+}
+
 export function BarRoomScene({ bar, selected, onSelect, names, available, hiring }) {
   const L = (id) => levelOf(bar, id);
-  const total = upgradesDone(bar);
+  const total = OBJECTS.reduce((n, o) => n + (o.room ? 0 : L(o.id)), 0); // la pièce Bar seulement
   const stools = Math.min(5, L("stools"));
   const seatsAtBar = range(stools).map((i) => 58 + i * 41);
   const seatsAtTable = L("tables") ? [[272, 402], [358, 402]].slice(0, L("tables") >= 2 ? 2 : 1) : [];
@@ -217,42 +227,14 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
         const free = k === bar.staff.length;
         if (k > bar.staff.length || (free && !hiring)) return null;
         const id = `staff${k}`;
-        const on = selected === id;
-        const [x, y, w, h] = c.zone;
-        return (
-          <g key={id} role="button" tabIndex={0} aria-label={names(id)} aria-pressed={on} data-bar-zone={id} onClick={() => onSelect(id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(id); } }} style={{ cursor: "pointer", outline: "none" }}>
-            <rect x={x} y={y} width={w} height={h} rx="10" fill={free ? DARK : GREEN} fillOpacity={free ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : free ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={free && !on ? "6 5" : "none"} />
-            {free && <path d={`M${x + w / 2} ${y + h / 2 - 8}v16M${x + w / 2 - 8} ${y + h / 2}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
-          </g>
-        );
+        return <Zone key={id} id={id} box={c.zone} free={free} on={selected === id} label={names(id)} onSelect={onSelect} />;
       })}
 
       {/* zones à toucher : emplacement libre en pointillé pour le prochain objet, cadre vert pour l'objet choisi */}
-      {Object.entries(ZONES).map(([id, [x, y, w, h]]) => {
+      {Object.entries(ZONES).map(([id, box]) => {
         const empty = L(id) === 0;
         if (empty && !available(id)) return null;
-        const on = selected === id;
-        return (
-          <g
-            key={id}
-            role="button"
-            tabIndex={0}
-            aria-label={names(id)}
-            aria-pressed={on}
-            data-bar-zone={id}
-            onClick={() => onSelect(id)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelect(id);
-              }
-            }}
-            style={{ cursor: "pointer", outline: "none" }}
-          >
-            <rect x={x} y={y} width={w} height={h} rx="10" fill={empty ? DARK : GREEN} fillOpacity={empty ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : empty ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={empty && !on ? "6 5" : "none"} />
-            {empty && <path d={`M${x + w / 2} ${y + h / 2 - 8}v16M${x + w / 2 - 8} ${y + h / 2}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
-          </g>
-        );
+        return <Zone key={id} id={id} box={box} free={empty} on={selected === id} label={names(id)} onSelect={onSelect} />;
       })}
     </svg>
   );
@@ -266,7 +248,7 @@ const Top = ({ x, y, who, turn }) => (
   </g>
 );
 
-export function BarPlanScene({ bar, onOpenBar }) {
+export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, gamesSelected }) {
   const L = (id) => levelOf(bar, id);
   const total = upgradesDone(bar);
   const guests = 1 + Math.floor(total / 5);
@@ -282,12 +264,28 @@ export function BarPlanScene({ bar, onOpenBar }) {
   return (
     <svg viewBox="0 0 390 460" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="Le plan, vu du haut">
       <rect width="390" height="460" fill="#12332C" />
-      {lots.map(([n, x, y, w, h]) => (
+      {lots.filter(([n]) => n !== "Jeux" || (!bar.games && !gamesReady)).map(([n, x, y, w, h]) => (
         <g key={n}>
           <rect x={x} y={y} width={w} height={h} rx="6" fill="#0E2824" stroke="#8FB3A6" strokeWidth="1.500" strokeDasharray="6 5" />
           <text x={x + w / 2} y={y + h / 2 + 4} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#C4D6CF">{n}</text>
         </g>
       ))}
+      {/* la Salle de jeux : en pointillé avec un « + » quand on peut l'ouvrir, dessinée une fois ouverte */}
+      {bar.games && (
+        <g>
+          <rect x="198" y="14" width="80" height="150" fill="#454B6B" stroke="#C9D3E0" strokeWidth="5" />
+          {L("kicker") > 0 && <g><rect x="206" y="104" width="32" height="20" rx="2" fill="#1E7A46" stroke="#D9A066" strokeWidth="3" /><path d="M213 101v26M222 101v26M231 101v26" stroke="#F2F2E8" strokeWidth="1.500" /></g>}
+          {L("pool") > 0 && <g><rect x="244" y="78" width="26" height="46" rx="2" fill="#1C5FA8" stroke="#A56A41" strokeWidth="4" /><circle cx="254" cy="92" r="2.500" fill="#F2C94C" /><circle cx="260" cy="106" r="2.500" fill="#F2F2E8" /></g>}
+          {L("pinball") > 0 && <rect x="250" y="22" width="18" height="34" rx="3" fill="#00A5D6" stroke="#6B4FA0" strokeWidth="3" />}
+          {L("arcade") > 0 && <rect x="208" y="22" width="20" height="24" rx="3" fill={COLORS.pinkFluo} />}
+          {L("kicker") > 0 && <Top x={222} y={92} who={1} />}
+          <rect x="206" y="136" width="44" height="20" rx="6" fill={COLORS.paper} />
+          <text x="228" y="150.500" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="700" fill="#F2F2E8">Jeux</text>
+          <rect x="198" y="14" width="80" height="150" fill="transparent" role="button" tabIndex={0} aria-label="Ouvrir la Salle de jeux" data-bar-plan-games onClick={onGames} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onGames()} style={{ cursor: "pointer", outline: "none" }} />
+        </g>
+      )}
+      {!bar.games && gamesReady && <Zone id="games" box={[198, 14, 80, 150]} free on={gamesSelected} label="Salle de jeux" onSelect={onGames} />}
+      {!bar.games && gamesReady && <text x="238" y="122" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#F2F2E8" pointerEvents="none">Jeux</text>}
       <g role="button" tabIndex={0} aria-label="Ouvrir le Bar" data-bar-plan onClick={onOpenBar} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onOpenBar()} style={{ cursor: "pointer", outline: "none" }}>
         <rect x="112" y="176" width="166" height="190" fill="#8A5A3B" />
         <path d={range(9).map((i) => `M112 ${195 + i * 19}h166`).join("")} stroke="#7A4E33" strokeWidth="1.500" />

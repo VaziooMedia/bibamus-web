@@ -89,6 +89,26 @@ Une collection terminée : 25 Fizz, une seule fois.
 - Les salaires s'arrêtent quand la caisse est pleine : une absence ne fait jamais perdre d'argent.
 - Pour la suite (à trancher) : un cuisinier avec la Cuisine, un serveur avec la Terrasse, un gérant pour chaque nouveau bar.
 
+### Jeux de bar (idée de Mehdi, 2026-12-31, 17:58)
+
+- Un **investissement** qui rapporte ensuite, parce que les jeux sont **payants** et qu'ils **ramènent du monde**.
+- **Salle de jeux** : s'ouvre depuis le Plan au niveau 6 pour 8 000. Kicker, flipper, billard, borne d'arcade, 5 niveaux chacun. Les fléchettes restent dans la pièce Bar.
+- Chiffres proposés : chaque jeu rapporte sa base × son niveau par heure (parties payées), et chaque jeu installé, fléchettes comprises, fait vendre **5 % de plus** aux objets de la pièce Bar.
+
+### Événements BibaCal (idée de Mehdi, 17:55 ; chiffres acceptés à 17:58, PAS ENCORE CODÉ)
+
+- Pendant un événement auquel le joueur participe, le bar est plein : ventes **× 2 pour un événement privé, × 3 pour un public**.
+- « On Fire ! » donne la **moitié du bonus**, un **check du lieu pendant l'événement** donne le reste. Événement public sans fiche de Lieu : « On Fire ! » donne tout.
+- Proposé en même temps : 8 heures au maximum par événement, un seul événement par jour, un événement privé compte à partir de 3 personnes « On Fire ! », gain ajouté même si la caisse est pleine.
+- À prévoir : une lecture côté serveur de mes événements passés et en cours avec ma réponse. L'app ne sait lire ma réponse publique qu'événement par événement (`get_event_participation`).
+
+### S'associer entre Bibax (idée de Mehdi, 2026-12-31, 18:14 ; POUR PLUS TARD, rien de codé)
+
+- Au minimum **3 associés** pour gérer un ou plusieurs bars. Chacun met un **apport égal en Fizz**.
+- Chaque **décision stratégique** est soumise au vote, avec **2 choix possibles** (d'où les 3 associés : pas d'égalité).
+- Propositions de Claude, à trancher : 3 ou 5 associés (à 4, l'égalité est possible) ; décision prise dès que la majorité est atteinte, sinon après 24 heures avec les votes reçus ; pas de vote pour les petites améliorations ; règle de départ d'un associé à prévoir ; chacun garde son bar personnel.
+- Demande un bar gardé par le serveur : à faire après les Fizz et le portefeuille.
+
 **Durée mesurée par simulation** (premier jet, sans le personnel, un joueur qui achète toujours le moins cher) :
 
 | Visites par jour | Contribution régulière (4 Fizz par jour) |
@@ -143,9 +163,9 @@ Les checks faits dans les tournées de BibaRoom ne sont pas comptés en premièr
 
 - **Contenu** : le plan (seul le Bar est construit, le reste en pointillé), la pièce Bar avec 8 objets de 5 niveaux dessinés à chaque niveau, la caisse qui se remplit 8 heures au plus (10 puis 12 avec du personnel). Pas de Fizz, pas de SQL, partie gardée sur l'appareil (`bibamus.barlife.v1`).
 - **Caché** : maintenir le doigt 2 secondes sur le titre « BibaPlay » affiche BarLife sur cet appareil (`bibamus.barlife.shown`) ; le refaire le cache. Ce n'est pas lié à un compte.
-- **Chiffres de l'essai** (différents de la section 4, pour qu'une seule pièce suffise à juger) : 700 au départ, prix d'un niveau = ce que ce niveau rapporte en 2 h (Comptoir) à 40 h (Juke-box). Durée mesurée le 2026-12-31 avec le personnel : environ 6 jours à 2 visites par jour, 12 à 13 jours à 1 visite.
+- **Chiffres de l'essai** (différents de la section 4, pour qu'une seule pièce suffise à juger) : 700 au départ, prix d'un niveau = ce que ce niveau rapporte en 2 h (Comptoir) à 40 h (Juke-box). Durée mesurée le 2026-12-31 avec le personnel : environ 6 jours à 2 visites par jour, 12 à 13 jours à 1 visite ; avec la Salle de jeux : 8 jours et 16 à 17 jours.
 - **Ajouts demandés par Mehdi (16:48)** : bouton « ? » avec les règles, nom du bar, personnel avec prénoms. Un barman dès le départ, une barmaid au niveau 4 (2 000), un serveur au niveau 8 (15 000). Une partie commencée avant est conservée : le jeu demande seulement le nom du bar.
-- **Fichiers** : `src/barLife.js` (calcul), `src/components/BarLifeScreen.jsx`, `src/components/BarLifeScenes.jsx`.
+- **Fichiers** : `src/barLife.js` (calcul), `src/components/BarLifeScreen.jsx`, `src/components/BarLifeScenes.jsx`, `src/components/BarLifeGamesRoom.jsx`.
 - **Connu** : avancer l'horloge du téléphone remplit la caisse. Sans importance pour l'essai, à calculer par le serveur ensuite.
 
 ## 9. Ordre de construction proposé
