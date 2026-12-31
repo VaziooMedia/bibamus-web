@@ -6,7 +6,7 @@
 // Jouer : on touche une pièce (ses coups possibles s'allument), puis la case où elle va. Pour une rafle (plusieurs prises d'affilée), on touche les cases
 // l'une après l'autre : le coup n'est joué que quand la rafle est complète, les pièces déjà sautées sont assombries, elles disparaissent à la fin.
 // Pour revenir en arrière en cours de rafle : toucher la case de départ (le cercle pointillé).
-// Réglages (bouton « Réglages ») : la couleur des pièces de chaque joueur (blanc, noir, vert fluo, rose fluo) et les nulles automatiques.
+// Réglages (bouton « Réglages ») : la couleur des pièces de chaque joueur (blanc, noir, vert fluo, rose fluo), les cases de jeu, les règles (prise obligatoire, mode suicide « qui perd gagne », retour en arrière), le bruitage et les nulles automatiques.
 // ============================================================
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import { COLORS } from "../constants.js";
@@ -15,6 +15,7 @@ import { NavIcon } from "./icons.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { usePlayGameName } from "../data/playGames.js";
 import { thinkMove } from "../checkersAIClient.js";
+import { unlockSound, playSound } from "../checkersSound.js";
 import { acceptsDraw, LEVELS, LEVEL_NAMES } from "../checkersAI.js";
 import {
   WHITE,
@@ -51,7 +52,7 @@ const PIECE_COLORS = {
   pink: { name: "Roses", text: "#EF007C", fill: "radial-gradient(circle at 38% 32%, #FF6AB0 0%, #EF007C 58%, #A8005A 100%)", rim: "#8C004B", edge: "#FF4FA6", crown: "#FFFFFF" },
 };
 const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
-const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true, last: true, mandatory: true, cells: "blue" }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre ; last : colorer les deux cases du dernier coup (départ et arrivée) ; mandatory : la prise est obligatoire (éteint : facultative) ; cells : les cases où l'on joue, « blue » (bleues) ou « black » (noires)
+const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true, last: true, mandatory: true, suicide: false, undo: true, sound: true, cells: "blue" }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre ; last : colorer les deux cases du dernier coup (départ et arrivée) ; mandatory : la prise est obligatoire (éteint : facultative) ; suicide : « qui perd gagne » (celui qui n'a plus de pièce ou ne peut plus jouer gagne) ; undo : le bouton « Annuler » est permis ; sound : le bruitage ; cells : les cases où l'on joue, « blue » (bleues) ou « black » (noires)
 const BOARD_BLUE = "#33557D"; // le bleu du damier
 const LAST_ON_BLUE = "#2E9E5F"; // les deux cases du dernier coup quand on joue sur les cases bleues : un vert qui se voit (l'ancien vert sourd #2B5A5E ne ressortait presque pas sur le bleu)
 const LAST_ON_BLACK = "#2563EB"; // idem sur les cases noires : un bleu franc (l'ancien vert sourd y ressemblait trop à du gris ; le vert franc essayé ensuite a été remplacé par ce bleu à la demande de Mehdi)
@@ -71,25 +72,30 @@ function loadSettings() {
     const first = COLOR_KEYS.includes(d.first) ? d.first : DEFAULT_SETTINGS.first;
     let second = COLOR_KEYS.includes(d.second) ? d.second : DEFAULT_SETTINGS.second;
     if (second === first) second = COLOR_KEYS.find((k) => k !== first);
-    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false, hints: d.hints !== false, last: d.last !== false, mandatory: d.mandatory !== false, cells: d.cells === "black" ? "black" : "blue" };
+    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false, hints: d.hints !== false, last: d.last !== false, mandatory: d.mandatory !== false, suicide: d.suicide === true, undo: d.undo !== false, sound: d.sound !== false, cells: d.cells === "black" ? "black" : "blue" };
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
 const REASONS = {
-  blocked: (winner, name) => `${name(-winner)} ne peut plus jouer`,
+  blocked: (winner, name, cpu, suicide) => (suicide ? `${name(winner)} ne peut plus jouer : qui perd gagne` : `${name(-winner)} ne peut plus jouer`),
   agreement: (winner, name, cpu) => (cpu ? `${CPU_NAME} accepte la nulle` : "Les joueurs sont d'accord"),
   repetition: () => "Même position trois fois",
   kings: () => "25 coups de dames sans prise",
   resign: (winner, name) => `${name(-winner)} abandonne`,
 };
 
+// Un pion (pièce 1 ou -1) qui s'arrête sur `to` devient-il dame ?
+function promotesAt(piece, to) {
+  return (piece === WHITE && rowOf(to) === 0) || (piece === BLACK && rowOf(to) === SIZE - 1);
+}
+
 // ---------------------------------------------------------------- La partie, rejouée depuis la liste des coups (cases d'arrivée de chaque coup)
 // `moves` : un tableau de chemins ([départ, atterrissage, …]). `end` : null | { reason: "agreement" | "resign", loser? } (fin décidée par les joueurs ; `loser` : le camp qui abandonne, quand ce n'est pas celui dont c'est le tour).
 // Les pièces gardent leur identité (`ids`, la case de départ de chaque pièce) pour que le déplacement soit animé.
-function replay(moves, end) {
-  let game = newGame();
+function replay(moves, end, suicide = false) {
+  let game = newGame({ suicide });
   const ids = new Array(SIZE * SIZE).fill(null);
   game.board.forEach((p, sq) => {
     if (p) ids[sq] = sq;
@@ -146,8 +152,9 @@ function loadCpuSetup() {
 function cpuGameInProgress() {
   const saved = loadSaved("cpu");
   if (!saved) return false;
-  const { game } = replay(saved.moves, saved.end);
-  return !(game.result || drawReason(game, loadSettings()));
+  const settings = loadSettings();
+  const { game } = replay(saved.moves, saved.end, settings.suicide);
+  return !(game.result || drawReason(game, settings));
 }
 
 // ---------------------------------------------------------------- Dessins
@@ -335,7 +342,7 @@ function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, c
       role="dialog"
       aria-label="Réglages"
       data-checkers-settings
-      style={{ position: "fixed", left: 0, right: 0, bottom: 0, margin: "0 auto", width: "100%", maxWidth: "430px", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", boxShadow: "0 -8px 28px rgba(0,0,0,0.5)", padding: "16px 20px calc(18px + env(safe-area-inset-bottom, 0px))", zIndex: 60, maxHeight: "calc(100dvh - 48px)", overflowY: "auto" }}
+      style={{ position: "fixed", left: 0, right: 0, bottom: 0, margin: "0 auto", width: "100%", maxWidth: "430px", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", boxShadow: "0 -8px 28px rgba(0,0,0,0.5)", padding: "16px 20px calc(18px + env(safe-area-inset-bottom, 0px))", zIndex: 60, maxHeight: "min(calc(100dvh - 48px), 650px)", overflowY: "auto" }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "2px" }}>
         <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", color: COLORS.ink, margin: 0, display: "flex", alignItems: "center", gap: "10px" }}>
@@ -396,6 +403,19 @@ function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, c
         <span style={label}>Montrer le dernier coup</span>
         <Switch on={settings.last} onClick={() => onToggle("last")} label="Colorer les cases de départ et d'arrivée du dernier coup" />
       </div>
+      <SectionTitle margin={sectionMargin}>Partie</SectionTitle>
+      <div style={row}>
+        <span style={label}>Mode suicide</span>
+        <Switch on={settings.suicide} onClick={() => onToggle("suicide")} label="Mode suicide : celui qui perd toutes ses pièces ou ne peut plus jouer gagne" />
+      </div>
+      <div style={row}>
+        <span style={label}>Annuler un coup</span>
+        <Switch on={settings.undo} onClick={() => onToggle("undo")} label="Autoriser le bouton Annuler pour revenir en arrière" />
+      </div>
+      <div style={row}>
+        <span style={label}>Bruitage</span>
+        <Switch on={settings.sound} onClick={() => onToggle("sound")} label="Bruitage : petits sons de pose, de prise et de fin de partie" />
+      </div>
       <SectionTitle margin={sectionMargin}>Nulle automatique</SectionTitle>
       <div style={row}>
         <span style={label}>Même position trois fois</span>
@@ -435,7 +455,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const reduceMotion = useMemo(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
 
   const [slowThink, setSlowThink] = useState(false); // l'ordinateur réfléchit depuis un moment : on le dit
-  const { game, ids } = useMemo(() => replay(moves, end), [moves, end]);
+  const { game, ids } = useMemo(() => replay(moves, end, settings.suicide), [moves, end, settings.suicide]); // (le mode suicide ne change pas les coups permis, seulement qui gagne)
   const gameRef = useRef(game);
   gameRef.current = game;
   const result = game.result || drawReason(game, settings); // la fin décidée ou constatée, sinon une nulle automatique si les réglages la veulent
@@ -475,6 +495,23 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     if (text) hintTimer.current = setTimeout(() => setHint(""), 2600);
   };
 
+  // Le bruitage (réglage « Bruitage ») : `beep` joue un son tout de suite, `later` un peu plus tard (promotion en dame, fin de partie) ; ces sons-là ne s'arrêtent qu'en quittant l'écran.
+  const soundOn = useRef(settings.sound);
+  soundOn.current = settings.sound;
+  const soundTimers = useRef([]);
+  const beep = (kind, opts) => {
+    if (soundOn.current) playSound(kind, opts);
+  };
+  const later = (ms, kind) => {
+    soundTimers.current.push(setTimeout(() => beep(kind), ms));
+  };
+  useEffect(() => () => soundTimers.current.forEach(clearTimeout), []);
+  const wasOver = useRef(over); // la fin de partie sonne quand elle arrive pendant qu'on regarde, pas quand on rouvre une partie déjà finie
+  useEffect(() => {
+    if (over && !wasOver.current) later(450, "end");
+    wasOver.current = over;
+  }, [over]);
+
   // Le tour de l'ordinateur : après une courte pause il calcule son coup (dans un worker), puis le joue. Une rafle se montre prise après prise, comme quand on la joue soi-même.
   // Tout s'arrête si le tour change avant la fin (annuler, abandon, quitter l'écran).
   useEffect(() => {
@@ -482,33 +519,42 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     const len = moves.length;
     const timers = [];
     const board = game.board;
-    const job = thinkMove({ board, side: cpuSide, level: cpu.level, mandatory: settings.mandatory, delay: 350 });
+    const job = thinkMove({ board, side: cpuSide, level: cpu.level, mandatory: settings.mandatory, suicide: settings.suicide, delay: 350 });
     const slowTimer = setTimeout(() => setSlowThink(true), 700);
     timers.push(slowTimer);
-    const play = (path) => {
+    const play = (path, promotes) => {
       setSel([]);
       setMoves((list) => (list.length === len ? [...list, path] : list));
+      if (promotes) later(reduceMotion ? 0 : 120, "king");
     };
     job.promise.then((move) => {
-      const path = (move || legalMoves(board, cpuSide, { mandatory: settings.mandatory })[0] || { path: null }).path;
+      const chosen = move || legalMoves(board, cpuSide, { mandatory: settings.mandatory })[0] || null;
+      const path = chosen ? chosen.path : null;
       if (!path) return;
       clearTimeout(slowTimer);
       setSlowThink(false); // BibAI a choisi son coup : sa pièce qui bouge suffit à le dire
+      const kind = chosen.captured.length ? "capture" : "move";
+      const promotes = promotesAt(board[path[0]], path[path.length - 1]);
+      const slideS = reduceMotion ? 0 : MOVE_MS / 1000; // le pion glisse pendant son déplacement, puis le « toc » quand il se pose
+      const startMs = reduceMotion ? 0 : LIFT_MS; // le glissement commence quand la pièce se soulève
       if (path.length <= 2 && reduceMotion) {
-        play(path);
+        beep(kind, { slide: 0 });
+        play(path, promotes);
         return;
       }
       // Tout coup, même d'une seule case, se montre atterrissage après atterrissage avant d'être joué pour de bon (le même trajet servira au coup d'un joueur en ligne).
       const legMs = reduceMotion ? 320 : LEG_MS;
       let shown = 2;
       setSel(path.slice(0, shown));
+      timers.push(setTimeout(() => beep(kind, { slide: slideS }), startMs));
       const next = () => {
         if (shown < path.length) {
           shown++;
           setSel(path.slice(0, shown));
+          timers.push(setTimeout(() => beep(kind, { slide: slideS }), startMs));
           timers.push(setTimeout(next, legMs));
         } else {
-          play(path);
+          play(path, promotes);
         }
       };
       timers.push(setTimeout(next, legMs));
@@ -519,7 +565,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
       setSlowThink(false);
       setSel([]); // un coup montré à moitié ne reste pas affiché si BibAI recommence
     };
-  }, [cpuTurn, moves.length, level, settings.mandatory]); // si le niveau ou la prise obligatoire change pendant que BibAI réfléchit, il recommence avec le nouveau
+  }, [cpuTurn, moves.length, level, settings.mandatory, settings.suicide]); // si le niveau, la prise obligatoire ou le mode suicide change pendant que BibAI réfléchit, il recommence avec le nouveau
 
   // Ce qu'on voit pendant une rafle en cours : la pièce déjà posée sur son dernier atterrissage, les pièces sautées assombries.
   const partial = sel.length > 1 ? movesStartingWith(legal, sel)[0] : null;
@@ -527,7 +573,12 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const steps = sel.length && !cpuTurn ? nextSteps(legal, sel) : [];
   const capturers = useMemo(() => (!cpuTurn && settings.hints ? new Set(legal.filter((m) => m.captured.length > 0).map((m) => m.path[0])) : new Set()), [legal, cpuTurn, settings.hints]); // le cercle vert des pièces qui peuvent prendre : un réglage (prise obligatoire : une autre pièce est refusée ; prise facultative : il montre ce qu'on peut prendre)
 
-  const commit = (path) => {
+  const commit = (path, dragged = false) => {
+    const played = completedMove(legal, path);
+    if (played) {
+      beep(played.captured.length ? "capture" : "move", { slide: dragged ? 0 : 0.18 }); // (déposée au doigt, la pièce est déjà arrivée : seulement le toc)
+      if (promotesAt(game.board[path[0]], path[path.length - 1])) later(150, "king");
+    }
     setMoves((list) => [...list, path]);
     setSel([]);
     say("");
@@ -539,7 +590,10 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     if (sel.length && steps.includes(sq)) {
       const path = [...sel, sq];
       if (completedMove(legal, path)) commit(path);
-      else setSel(path);
+      else {
+        setSel(path);
+        beep("capture", { slide: 0.18 }); // un atterrissage au milieu d'une rafle
+      }
       return;
     }
     if (sel.length > 1) {
@@ -564,7 +618,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     for (let k = moves.length - 1; k >= 0; k--) if ((k % 2 === 0 ? WHITE : BLACK) === humanSide) return k;
     return -1;
   };
-  const canUndo = !!end || (isCpu ? undoTarget() >= 0 : moves.length > 0);
+  const canUndo = settings.undo && (!!end || (isCpu ? undoTarget() >= 0 : moves.length > 0)); // le réglage « Annuler un coup » peut interdire le retour en arrière
   const undo = () => {
     if (!canUndo) return;
     setSel([]);
@@ -583,7 +637,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
         const proposed = await askConfirm({ title: "Proposer la nulle ?", message: `${CPU_NAME} accepte ou refuse.`, confirmLabel: "Proposer" });
         const g = gameRef.current;
         if (!proposed || g.result) return;
-        if (acceptsDraw(g.board, g.turn, cpuSide, cpu.level, { mandatory: settings.mandatory })) {
+        if (acceptsDraw(g.board, g.turn, cpuSide, cpu.level, { mandatory: settings.mandatory, suicide: settings.suicide })) {
           setSel([]);
           say("");
           setEnd({ reason });
@@ -634,6 +688,10 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     });
   };
   const toggleRule = (key) => {
+    if (key === "sound" && !settings.sound) {
+      unlockSound(); // on l'allume : un petit déplacement pour l'entendre tout de suite
+      playSound("move");
+    }
     setSettings((s) => ({ ...s, [key]: !s[key] }));
     if (key === "mandatory") setSel([]); // les coups permis changent : le chemin en cours ne vaut plus
   };
@@ -702,8 +760,11 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     const base = sel.length > 1 ? sel : [d.pieceSq];
     if (target !== null && nextSteps(legal, base).includes(target)) {
       const path = [...base, target];
-      if (completedMove(legal, path)) commit(path);
-      else setSel(path);
+      if (completedMove(legal, path)) commit(path, true);
+      else {
+        setSel(path);
+        beep("capture", { slide: 0 });
+      }
     } else if (sel.length > 1 && target === sel[0]) {
       setSel([]); // lâchée sur la case de départ de la rafle : retour au départ
     }
@@ -729,7 +790,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const topSide = flipped ? WHITE : BLACK;
   const bottomSide = -topSide;
   const resultTitle = result ? (result.winner === 0 ? "Partie nulle" : `${nameOf(result.winner)} gagne`) : "";
-  const resultReason = result ? REASONS[result.reason](result.winner, nameOf, isCpu) : "";
+  const resultReason = result ? REASONS[result.reason](result.winner, nameOf, isCpu, game.suicide) : "";
 
   const playColor = settings.cells === "black" ? BOARD_BLACK : BOARD_BLUE; // les cases où l'on joue
   const otherColor = settings.cells === "black" ? BOARD_BLUE : BOARD_BLACK; // les cases où l'on ne joue pas
@@ -822,7 +883,10 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
               <div style={{ fontSize: "12px", color: COLORS.inkSoft }}>{resultReason}</div>
             </>
           ) : (
-            <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint || (cpuTurn && slowThink ? <BibAIPlaying /> : "")}</div>
+            <>
+              <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint || (cpuTurn && slowThink ? <BibAIPlaying /> : "")}</div>
+              {game.suicide && <div data-checkers-tag style={{ marginTop: "4px", fontSize: "11.5px", fontWeight: 700, color: COLORS.amber, letterSpacing: "0.04em", textTransform: "uppercase" }}>Mode suicide : qui perd gagne</div>}
+            </>
           )}
         </div>
 
@@ -956,6 +1020,12 @@ function CheckersSetup({ onBack, onPlay }) {
 export function CheckersScreen({ onBack, players }) {
   const [view, setView] = useState("menu"); // menu | setup | local | cpu
   const [run, setRun] = useState(0); // change à chaque nouvelle partie contre l'ordinateur (l'écran de la partie repart de zéro)
+  // L'appareil n'autorise le son qu'après un geste : chaque toucher prépare le bruitage (voir checkersSound.js).
+  useEffect(() => {
+    const events = ["pointerup", "touchend", "click", "keydown"];
+    events.forEach((e) => document.addEventListener(e, unlockSound, { passive: true }));
+    return () => events.forEach((e) => document.removeEventListener(e, unlockSound));
+  }, []);
   const startCpu = (setup) => {
     try {
       localStorage.setItem(CPU_SETUP_KEY, JSON.stringify(setup));
