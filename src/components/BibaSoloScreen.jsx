@@ -2285,7 +2285,7 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
               }}
             >
               {zeroFromCare || (!manualZero && careZero.soloOff) ? (
-                <CareZeroMenu on={zeroFromCare} where="BibaSolo" until="jusqu'à demain 6 h" onOff={() => careZero.setSolo(true)} onOn={() => careZero.setSolo(false)} onDone={() => setBibaZeroMenuOpen(false)} />
+                <CareZeroMenu on={zeroFromCare} where="BibaSolo" until={new Date().getHours() < 6 ? "jusqu'à 6 h" : "jusqu'à demain 6 h"} onOff={() => careZero.setSolo(true)} onOn={() => careZero.setSolo(false)} onDone={() => setBibaZeroMenuOpen(false)} />
               ) : bibaZero ? (
                 <>
                   <p style={{ fontSize: "12px", color: COLORS.inkSoft, margin: 0 }}>
