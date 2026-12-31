@@ -85,7 +85,7 @@ export function ConfirmDialogHost() {
           <span>{title}</span>
         </h2>
         {message && (
-          <p id="confirm-dialog-message" style={{ fontSize: "13.5px", color: COLORS.inkSoft, margin: "0 0 14px 14px", lineHeight: 1.4 }}>
+          <p id="confirm-dialog-message" style={{ fontSize: "13.5px", color: COLORS.inkSoft, margin: "0 0 14px 14px", lineHeight: 1.4, whiteSpace: "pre-line" }}>
             {message}
           </p>
         )}

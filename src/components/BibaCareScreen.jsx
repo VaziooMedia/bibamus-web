@@ -39,6 +39,21 @@ const Euros = ({ value }) => (
   </span>
 );
 
+// « Sans alcool » = 0,5 % ou moins, pas strictement 0,0 % (demande de Mehdi, 2026-12-31 : à signaler clairement, certains se lancent le défi du 0,0 % strict).
+// « 0.0% » est la pastille des produits à 0,0 % (getAlcoholTierBadge, utils.js).
+function AlcoholFreeNote({ style }) {
+  return (
+    <div data-care-alcohol-free style={{ display: "flex", alignItems: "center", gap: "14px", background: COLORS.paper, border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "12px 14px", textAlign: "left", ...style }}>
+      <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "21px", lineHeight: 1, color: COLORS.amber, whiteSpace: "nowrap", flexShrink: 0 }}>≤ 0,5 %</span>
+      <span style={{ fontSize: "12.5px", lineHeight: 1.5 }}>
+        <b>« Sans alcool » veut dire 0,5 % ou moins, pas strictement 0,0 %.</b>
+        <br />
+        <span style={{ color: COLORS.inkSoft }}>Ton défi est à 0,0 % ? Choisis les produits avec la pastille « 0.0% ».</span>
+      </span>
+    </div>
+  );
+}
+
 function Tick({ size = 15, color = COLORS.amber }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
@@ -108,6 +123,8 @@ function StartSheet({ care, endDay, plan, title = "Jours sans alcool", busy, onC
           </p>
         )}
         <p style={{ ...text, color: COLORS.inkSoft }}>{plan ? CARE_SMOKE_RULE : CARE_DAY_RULE}</p>
+        {!plan && title !== "Lendemain de sortie" && <AlcoholFreeNote style={{ marginBottom: "14px" }} />}
+        {endDay && !plan && <p data-care-zero-info style={text}>BibaZERO s'active tout seul dans BibaSolo et tes BibaRoom.</p>}
         {plan && <p style={{ ...text, color: COLORS.inkSoft }}>{"Besoin d'un coup de main ?\nTon médecin ou ton pharmacien peut t'aider."}</p>}
         {endDay && !plan && (
           <p data-care-warning style={{ ...text, borderLeft: `3px solid ${COLORS.pinkFluo}`, paddingLeft: "11px" }}>{"Tu bois tous les jours ou presque ?\nParles-en à ton médecin avant d'arrêter.\nUn arrêt brutal peut être dangereux."}</p>
@@ -271,6 +288,7 @@ function PauseProgress({ care, pause, busy, onToggle, onNew, onResume }) {
       <p style={{ fontSize: "13px", color: COLORS.inkSoft, textAlign: "center", margin: "12px 0 0" }}>
         Du {formatCareDay(pause.start)} au {formatCareDay(pause.end)}
       </p>
+      {!pause.finished && <AlcoholFreeNote style={{ marginTop: "16px" }} />}
     </>
   );
 }
@@ -346,6 +364,7 @@ function DaysView({ care, onToggle }) {
       <p data-care-day-rule style={{ fontSize: "12px", lineHeight: 1.5, color: COLORS.inkSoft, whiteSpace: "pre-line", textAlign: "center", margin: "12px 0 0" }}>
         {CARE_DAY_RULE}
       </p>
+      <AlcoholFreeNote style={{ marginTop: "14px" }} />
     </>
   );
 }

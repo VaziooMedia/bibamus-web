@@ -59,6 +59,8 @@ import { derivativeName, kcalPer100mlWithVariant, volumeAfterVariantChange } fro
 import { ServicePill, DerivativePill, serviceLabelOf } from "./ServiceTag.jsx";
 import { slashWhite, periodLabel, PeriodBarMark } from "./PeriodBar.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { CareZeroMenu } from "./CareZeroMenu.jsx";
+import { CareZeroContext } from "../contexts.js";
 import { notify } from "./MessageToast.jsx";
 
 // La « journée » BibaSolo ne change pas à minuit mais à 6 h du matin (heure du téléphone) : une sortie de 22 h à 4 h est une
@@ -1858,12 +1860,17 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
   const [addVenueName, setAddVenueName] = useState(null);
 
   // BibaZERO — même vrai concept qu'en salon (voir BibaBobModal), persisté sur le profil.
-  const [bibaZero, setBibaZero] = useState(null);
+  // Pendant une Pause alcool, il est actif tout seul (`careZero`), sauf si la personne l'a coupé pour la journée ; celui qu'elle a activé à la main passe avant.
+  const careZero = React.useContext(CareZeroContext);
+  const [manualZero, setBibaZero] = useState(null);
+  const zeroFromCare = !manualZero && careZero.soloAuto;
+  const bibaZero = manualZero || (careZero.soloAuto ? { tolerance: "zero", jokerUsed: false } : null);
   const [bibaZeroMenuOpen, setBibaZeroMenuOpen] = useState(false);
   const [bibaBobModalMode, setBibaBobModalMode] = useState(null); // null | "activate" | "deactivate"
   const refreshBibaZero = () => loadMyBibaZeroStatus(myUserId).then(setBibaZero);
   useEffect(() => {
     refreshBibaZero();
+    careZero.refresh();
   }, [myUserId]);
 
   // WaterAlert — même vrai concept qu'en salon.
@@ -2277,7 +2284,9 @@ export function BibaSoloScreen({ myUserId, myBibroCode, onRateDrink, onUnrateDri
                 boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
               }}
             >
-              {bibaZero ? (
+              {zeroFromCare || (!manualZero && careZero.soloOff) ? (
+                <CareZeroMenu on={zeroFromCare} where="BibaSolo" until="jusqu'à demain 6 h" onOff={() => careZero.setSolo(true)} onOn={() => careZero.setSolo(false)} onDone={() => setBibaZeroMenuOpen(false)} />
+              ) : bibaZero ? (
                 <>
                   <p style={{ fontSize: "12px", color: COLORS.inkSoft, margin: 0 }}>
                     <strong style={{ color: COLORS.ink }}>Actif</strong> — {bibaZero.tolerance === "zero" ? "tolérance zéro" : bibaZero.jokerUsed ? "joker déjà utilisé" : "avec 1 joker"}
