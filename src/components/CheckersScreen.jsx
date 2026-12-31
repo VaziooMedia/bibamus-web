@@ -1,7 +1,8 @@
 // ============================================================
-// The Checkers Game (BibaPlay) : le jeu de dames (internationales, 10 × 10), à deux sur le même téléphone ou contre l'ordinateur.
+// The Checkers Game (BibaPlay) : le jeu de dames (internationales, 10 × 10), à deux sur le même téléphone, contre l'ordinateur ou en ligne (deux téléphones, avec un code).
 // Les règles sont dans checkers.js (calcul pur, testé), l'ordinateur dans checkersAI.js. Ici : le choix du mode, le niveau et le camp contre l'ordinateur, le damier,
 // les toucher, les petits boutons, les réglages, la partie gardée sur l'appareil (une partie à deux et une partie contre l'ordinateur, chacune la sienne).
+// En ligne : les écrans d'avant la partie (créer, rejoindre, salle de réglage commune) sont dans CheckersOnline.jsx, les données dans data/checkersGames.js ; le damier ci-dessous sert aussi la partie en ligne (mode « online »).
 //
 // Jouer : on touche une pièce (ses coups possibles s'allument), puis la case où elle va. Pour une rafle (plusieurs prises d'affilée), on touche les cases
 // l'une après l'autre : le coup n'est joué que quand la rafle est complète, les pièces déjà sautées sont assombries, elles disparaissent à la fin.
@@ -13,7 +14,8 @@ import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
-import { usePlayGameName } from "../data/playGames.js";
+import { CheckersOnline } from "./CheckersOnline.jsx";
+import { NAVY, CheckersDisc, SectionTitle, RoundButton, Switch, GameTitle } from "./CheckersParts.jsx";
 import { thinkMove } from "../checkersAIClient.js";
 import { unlockSound, playSound } from "../checkersSound.js";
 import { acceptsDraw, LEVELS, LEVEL_NAMES } from "../checkersAI.js";
@@ -36,7 +38,8 @@ import {
   movesStartingWith,
 } from "../checkers.js";
 
-const NAVY = "#0D1B2A";
+// Ces petits composants, partagés avec les écrans du jeu en ligne, sont dans CheckersParts.jsx ; les deux premiers sont aussi utilisés ailleurs dans l'app.
+export { CheckersDisc, RoundButton };
 const START_PIECES = countPieces(initialBoard(), WHITE).total; // les pièces de chaque joueur au départ (20) : le « /20 » de « 18/20 »
 const STORAGE_KEYS = { local: "bibamus.checkers.v1", cpu: "bibamus.checkers.cpu.v1" }; // la partie en cours, à deux (local) ou contre l'ordinateur (cpu)
 const SETTINGS_KEY = "bibamus.checkers.settings.v1"; // les réglages (restent d'une partie à l'autre)
@@ -44,7 +47,7 @@ const CPU_SETUP_KEY = "bibamus.checkers.cpu.setup.v1"; // le niveau et le camp c
 const CPU_NAME = "BibAI"; // le nom de l'ordinateur (dans les textes en couleur, les lettres « AI » sont en vert fluo : voir BibAI)
 
 // Le joueur 1 (il commence, ses pièces montent depuis le bas du damier) est le camp WHITE du moteur, le joueur 2 est BLACK ; la couleur de leurs pièces se choisit dans les réglages.
-// Le nom d'un joueur est « Joueur 1 » ou « Joueur 2 » ; quand le jeu en ligne existera, la propriété `players` de l'écran portera leur vrai nom. Le nom d'une couleur ne sert qu'aux libellés d'accessibilité.
+// Le nom d'un joueur est « Joueur 1 » ou « Joueur 2 » (en ligne : le nom des deux Bibax, voir `online`). Le nom d'une couleur ne sert qu'aux libellés d'accessibilité.
 const PIECE_COLORS = {
   ivory: { name: "Blancs", text: "#F2F2E8", fill: "radial-gradient(circle at 38% 32%, #FFFFFF 0%, #F2F2E8 55%, #CFCFC2 100%)", rim: "#9AA0A8", edge: "#E7E7DC", crown: COLORS.amber },
   navy: { name: "Noirs", text: "#7C8FAB", fill: "radial-gradient(circle at 38% 32%, #2A3C52 0%, #0A121C 62%, #05090F 100%)", rim: "#5C6F88", edge: "#1B2A3C", crown: COLORS.amber },
@@ -89,6 +92,28 @@ const REASONS = {
 // Un pion (pièce 1 ou -1) qui s'arrête sur `to` devient-il dame ?
 function promotesAt(piece, to) {
   return (piece === WHITE && rowOf(to) === 0) || (piece === BLACK && rowOf(to) === SIZE - 1);
+}
+
+// ---------------------------------------------------------------- En ligne : ce que le serveur garde, traduit pour le moteur
+const AUTO_REASONS = ["blocked", "repetition", "kings"]; // les fins que les deux téléphones constatent eux-mêmes sur le damier (le serveur n'en garde que le résultat)
+
+// Le Joueur 1 (WHITE, il commence) est l'hôte si le tirage l'a désigné, sinon l'invité. `mine` : mon camp ; `host` : le camp de l'hôte.
+function onlineSides(view) {
+  const host = view.host_first ? WHITE : BLACK;
+  return { host, mine: view.me === "host" ? host : -host };
+}
+
+// La fin décidée par les joueurs (nulle d'un commun accord, abandon) en `end` du moteur ; les fins constatées se déduisent de la position.
+function onlineEnd(ending) {
+  if (!ending) return null;
+  if (ending.reason === "agreement") return { reason: "agreement" };
+  if (ending.reason === "resign" && (ending.loser === WHITE || ending.loser === BLACK)) return { reason: "resign", loser: ending.loser };
+  return null;
+}
+
+// Les règles choisies ensemble dans la salle de réglage, au format des réglages du damier.
+function onlineRules(r) {
+  return { mandatory: r.mandatory !== false, suicide: r.suicide === true, repetition: r.repetition !== false, kings: r.kings !== false };
 }
 
 // ---------------------------------------------------------------- La partie, rejouée depuis la liste des coups (cases d'arrivée de chaque coup)
@@ -181,30 +206,6 @@ function Piece({ color, king, size }) {
   );
 }
 
-// La petite icône ronde de la carte du jeu dans BibaPlay (et du titre) : un pion à anneau, sur fond bleu nuit, vert fluo comme les autres.
-export function CheckersDisc({ size = 24 }) {
-  return (
-    <span style={{ display: "block", width: size, height: size, borderRadius: "50%", background: NAVY, flexShrink: 0 }}>
-      <svg viewBox="0 0 200 200" width={size} height={size} style={{ display: "block" }} aria-hidden="true">
-        <circle cx="100" cy="100" r="52" fill="none" stroke={COLORS.amber} strokeWidth="11" />
-        <circle cx="100" cy="100" r="28" fill="none" stroke={COLORS.amber} strokeWidth="9" />
-      </svg>
-    </span>
-  );
-}
-
-// Le titre d'une section (réglage avant la partie, feuille Réglages) : un triangle vert fluo (celui de l'app, tourné vers la droite, comme les flèches-triangles de la Gestion) puis le titre en majuscules blanches, surligné d'une bande vert fluo discrète (la couleur de l'app à 14 %) sur toute la largeur.
-function SectionTitle({ children, margin }) {
-  return (
-    <div data-checkers-section style={{ display: "flex", alignItems: "center", gap: "6px", boxSizing: "border-box", padding: "4px 10px 4px 6px", borderRadius: "6px", background: "rgba(57, 255, 102, 0.14)", fontSize: "11.5px", fontWeight: 700, color: COLORS.ink, letterSpacing: "0.04em", textTransform: "uppercase", margin }}>
-      <span aria-hidden="true" data-checkers-triangle style={{ display: "flex", transform: "scaleX(-1)" }}>
-        <NavIcon name="back-triangle" size={14} color={COLORS.amber} />
-      </span>
-      {children}
-    </div>
-  );
-}
-
 // Le nom de l'ordinateur dans un texte : « Bib » puis « AI » en vert fluo.
 function BibAI() {
   return (
@@ -233,43 +234,6 @@ function BibAIPlaying() {
   );
 }
 
-// Un petit bouton rond du bas (44 px, anneau discret, icône grise ; verte quand le geste est en cours) avec son titre dessous.
-// `mirror` : l'icône est retournée (la flèche ronde de « Annuler » tourne à l'envers de la flèche de rechargement).
-export function RoundButton({ icon, label, title, onClick, disabled, active, mirror, hidden, dataKey, size = 44, labelColor, labelSize = 11 }) {
-  return (
-    <div style={{ flex: "1 1 0", minWidth: 0, maxWidth: `${Math.max(70, size + 2)}px`, display: "flex", flexDirection: "column", alignItems: "center", gap: "5px", visibility: hidden ? "hidden" : "visible" }}>
-      <button
-        type="button"
-        aria-label={title || label}
-        title={title || label}
-        onClick={onClick}
-        disabled={disabled || hidden}
-        data-checkers-button={dataKey}
-        style={{
-          width: `${size}px`,
-          height: `${size}px`,
-          borderRadius: "50%",
-          border: "none",
-          padding: 0,
-          background: NAVY,
-          boxShadow: active ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: disabled ? "default" : "pointer",
-          opacity: disabled ? 0.35 : 1,
-          flexShrink: 0,
-        }}
-      >
-        <span style={{ display: "flex", transform: mirror ? "scaleX(-1)" : "none" }}>
-          <NavIcon name={icon} size={Math.round(size * 0.48)} color={active ? COLORS.amber : COLORS.inkSoft} />
-        </span>
-      </button>
-      <span style={{ fontSize: `${labelSize}px`, lineHeight: 1.15, textAlign: "center", color: labelColor || (disabled ? "rgba(135,146,166,0.5)" : active ? COLORS.amber : COLORS.inkSoft), fontWeight: 600 }}>{label}</span>
-    </div>
-  );
-}
-
 // La bande d'un camp (au-dessus ou en dessous du damier) : un petit pion, son nom, son nombre de pièces ; quand c'est son tour, le nom prend la couleur de ses pièces et un petit bonhomme de profil (l'icône `user` de l'app) apparaît juste après.
 function SideStrip({ side, color, name, count, turn, over, place }) {
   const active = turn === side && !over;
@@ -293,24 +257,8 @@ function SideStrip({ side, color, name, count, turn, over, place }) {
   );
 }
 
-// Un interrupteur (même dessin que les réglages de l'app).
-function Switch({ on, onClick, label }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={onClick}
-      style={{ width: "42px", height: "24px", borderRadius: "999px", border: "none", background: on ? COLORS.amber : COLORS.paperAlt, position: "relative", cursor: "pointer", padding: 0, flexShrink: 0 }}
-    >
-      <span style={{ position: "absolute", top: "3px", left: on ? "21px" : "3px", width: "18px", height: "18px", borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} />
-    </button>
-  );
-}
-
 // La feuille « Réglages » : posée en bas de l'écran (le damier reste visible au-dessus : on voit les couleurs changer).
-function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, cpuLevel, onLevel }) {
+function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, cpuLevel, onLevel, online }) {
   const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px" };
   const label = { fontSize: "13.5px", fontWeight: 600, color: COLORS.ink };
   const sectionMargin = "22px 0 10px"; // plus d'air au-dessus d'un titre qu'entre le titre et son contenu : le titre reste groupé avec ce qu'il annonce
@@ -390,15 +338,17 @@ function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, c
       <SectionTitle margin={sectionMargin}>Partie</SectionTitle>
       <div style={row}>
         <span style={label}>Prise obligatoire</span>
-        <Switch on={settings.mandatory} onClick={() => onToggle("mandatory")} label="Prise obligatoire : on doit prendre quand c'est possible" />
+        <Switch on={settings.mandatory} onClick={() => onToggle("mandatory")} locked={online} label="Prise obligatoire : on doit prendre quand c'est possible" />
       </div>
-      <div style={row}>
-        <span style={label}>Annuler un coup</span>
-        <Switch on={settings.undo} onClick={() => onToggle("undo")} label="Autoriser le bouton Annuler pour revenir en arrière" />
-      </div>
+      {!online && (
+        <div style={row}>
+          <span style={label}>Annuler un coup</span>
+          <Switch on={settings.undo} onClick={() => onToggle("undo")} label="Autoriser le bouton Annuler pour revenir en arrière" />
+        </div>
+      )}
       <div style={row}>
         <span style={label}>Mode suicide</span>
-        <Switch on={settings.suicide} onClick={() => onToggle("suicide")} label="Mode suicide : celui qui perd toutes ses pièces ou ne peut plus jouer gagne" />
+        <Switch on={settings.suicide} onClick={() => onToggle("suicide")} locked={online} label="Mode suicide : celui qui perd toutes ses pièces ou ne peut plus jouer gagne" />
       </div>
       <div style={row}>
         <span style={label}>Montrer le dernier coup</span>
@@ -419,11 +369,11 @@ function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, c
       <SectionTitle margin={sectionMargin}>Nulle automatique</SectionTitle>
       <div style={row}>
         <span style={label}>Même position trois fois</span>
-        <Switch on={settings.repetition} onClick={() => onToggle("repetition")} label="Nulle si la même position revient trois fois" />
+        <Switch on={settings.repetition} onClick={() => onToggle("repetition")} locked={online} label="Nulle si la même position revient trois fois" />
       </div>
       <div style={row}>
         <span style={label}>25 coups de dames sans prise</span>
-        <Switch on={settings.kings} onClick={() => onToggle("kings")} label="Nulle après 25 coups de dames sans prise" />
+        <Switch on={settings.kings} onClick={() => onToggle("kings")} locked={online} label="Nulle après 25 coups de dames sans prise" />
       </div>
     </div>
   );
@@ -432,18 +382,25 @@ function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, c
 // ---------------------------------------------------------------- L'écran
 
 // `mode` : "local" (à deux sur le même téléphone) ou "cpu" (contre l'ordinateur : le niveau et le camp du joueur viennent de la partie gardée, que l'écran de réglage vient d'écrire).
-// `onNewGame` : contre l'ordinateur, « Nouvelle partie » ramène au choix du niveau et du camp.
-function CheckersBoard({ mode, onBack, onNewGame, players }) {
+// `onNewGame` : contre l'ordinateur, « Nouvelle partie » ramène au choix du niveau et du camp ; en ligne, à l'écran des parties en ligne.
+// En ligne (`mode` "online") : `online` porte la partie du serveur (`view`) et les gestes qui lui parlent (play, refresh, offerDraw, answerDraw, resign, report) ; les règles sont celles choisies ensemble avant le départ.
+function CheckersBoard({ mode, onBack, onNewGame, players, online }) {
   const isCpu = mode === "cpu";
-  const saved = useMemo(() => loadSaved(mode), []);
+  const isOnline = mode === "online";
+  const saved = useMemo(() => (isOnline ? null : loadSaved(mode)), []);
+  const sides = isOnline ? onlineSides(online.view) : null;
+  const mySide = sides ? sides.mine : null;
   const [level, setLevel] = useState(saved && saved.level ? saved.level : "medium"); // le niveau de BibAI : choisi avant la partie, modifiable dans les Réglages
   const cpu = isCpu ? { level, side: saved ? saved.side : WHITE } : null;
   const humanSide = cpu ? cpu.side : null;
   const cpuSide = cpu ? -cpu.side : null;
-  const [moves, setMoves] = useState(saved ? saved.moves : []);
-  const [end, setEnd] = useState(saved ? saved.end : null);
-  const [flipped, setFlipped] = useState(saved ? saved.flipped : false);
-  const [settings, setSettings] = useState(loadSettings);
+  const [moves, setMoves] = useState(saved ? saved.moves : isOnline ? online.view.moves : []);
+  const [localEnd, setEnd] = useState(saved ? saved.end : null);
+  const end = isOnline ? onlineEnd(online.view.ending) : localEnd; // en ligne, la fin décidée vient du serveur
+  const [flipped, setFlipped] = useState(saved ? saved.flipped : isOnline ? mySide === BLACK : false); // en ligne, mes pièces sont en bas
+  const [ownSettings, setSettings] = useState(loadSettings);
+  const rulesKey = isOnline ? JSON.stringify(online.view.rules) : "";
+  const settings = useMemo(() => (isOnline ? { ...ownSettings, ...onlineRules(online.view.rules), undo: false } : ownSettings), [ownSettings, isOnline, rulesKey]); // en ligne, les règles de la partie remplacent celles des réglages (et « Annuler un coup » n'existe pas)
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sel, setSel] = useState([]); // le chemin en cours : [case de la pièce, atterrissages déjà choisis…]
   const [hint, setHint] = useState("");
@@ -458,22 +415,29 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const { game, ids } = useMemo(() => replay(moves, end, settings.suicide), [moves, end, settings.suicide]); // (le mode suicide ne change pas les coups permis, seulement qui gagne)
   const gameRef = useRef(game);
   gameRef.current = game;
-  const result = game.result || drawReason(game, settings); // la fin décidée ou constatée, sinon une nulle automatique si les réglages la veulent
+  const serverAuto = isOnline && online.view.ending && AUTO_REASONS.includes(online.view.ending.reason) ? { winner: online.view.ending.winner, reason: online.view.ending.reason } : null; // une fin constatée par l'autre téléphone, avant que le mien l'ait vue
+  const result = game.result || drawReason(game, settings) || serverAuto; // la fin décidée ou constatée, sinon une nulle automatique si les réglages la veulent
   const over = !!result;
   const cpuTurn = isCpu && !over && game.turn === cpuSide; // c'est à l'ordinateur de jouer : l'écran n'accepte aucun geste du joueur
+  const remoteTurn = isOnline && !over && game.turn !== mySide; // en ligne : c'est à l'autre joueur de jouer, l'écran n'accepte aucun geste non plus
+  const waiting = cpuTurn || remoteTurn;
   const legal = useMemo(() => (over ? [] : legalMoves(game.board, game.turn, { mandatory: settings.mandatory })), [game, over, settings.mandatory]);
   const mustCapture = settings.mandatory && legal.length > 0 && legal[0].captured.length > 0; // la prise est obligatoire ET il y en a une
   const colorOf = { [WHITE]: settings.first, [BLACK]: settings.second };
-  // Le nom de chaque joueur : « Joueur 1 » et « Joueur 2 » (sur un même téléphone) ; `players` ({ first, second }) y mettra leur vrai nom quand le jeu en ligne existera.
+  // Le nom de chaque joueur : « Joueur 1 » et « Joueur 2 » (sur un même téléphone ; `players` ({ first, second }) peut y mettre d'autres noms).
   // Contre l'ordinateur, le joueur garde « Joueur 1 » ou « Joueur 2 » selon son camp et l'autre camp s'appelle « BibAI ».
-  const names = isCpu
-    ? { first: humanSide === WHITE ? "Joueur 1" : CPU_NAME, second: humanSide === BLACK ? "Joueur 2" : CPU_NAME }
-    : { first: (players && players.first) || "Joueur 1", second: (players && players.second) || "Joueur 2" };
+  // En ligne, ce sont les noms des deux Bibax.
+  const names = isOnline
+    ? { first: sides.host === WHITE ? online.view.host_name : online.view.guest_name, second: sides.host === BLACK ? online.view.host_name : online.view.guest_name }
+    : isCpu
+      ? { first: humanSide === WHITE ? "Joueur 1" : CPU_NAME, second: humanSide === BLACK ? "Joueur 2" : CPU_NAME }
+      : { first: (players && players.first) || "Joueur 1", second: (players && players.second) || "Joueur 2" };
   const nameOf = (side) => (side === WHITE ? names.first : names.second);
   const stripName = (side) => (isCpu && side === cpuSide ? `${CPU_NAME} (${LEVEL_NAMES[cpu.level]})` : nameOf(side)); // sur la bande, l'ordinateur dit son niveau
 
   // La partie reste sur l'appareil : on la retrouve en revenant sur l'écran. Les réglages aussi, à part.
   useEffect(() => {
+    if (isOnline) return; // en ligne, la partie est sur le serveur
     try {
       localStorage.setItem(STORAGE_KEYS[mode], JSON.stringify(isCpu ? { moves, end, flipped, level: cpu.level, side: cpu.side } : { moves, end, flipped }));
     } catch {
@@ -482,11 +446,11 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   }, [moves, end, flipped, level]);
   useEffect(() => {
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(ownSettings)); // (jamais les règles d'une partie en ligne : elles ne valent que pour elle)
     } catch {
       /* stockage indisponible : sans importance */
     }
-  }, [settings]);
+  }, [ownSettings]);
   useEffect(() => () => clearTimeout(hintTimer.current), []);
 
   const say = (text) => {
@@ -512,6 +476,42 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     wasOver.current = over;
   }, [over]);
 
+  // Le coup de l'adversaire (BibAI ou joueur en ligne) se montre lentement : la pièce se soulève, glisse d'atterrissage en atterrissage, puis le coup est joué pour de bon.
+  // `len` : le nombre de coups quand il commence (si la partie a changé entre-temps, rien n'est ajouté) ; `timers` : ses minuteries, que l'appelant annule s'il faut tout arrêter.
+  const showOpponentMove = (board, chosen, len, timers) => {
+    const path = chosen.path;
+    const play = (promotes) => {
+      setSel([]);
+      setMoves((list) => (list.length === len ? [...list, path] : list));
+      if (promotes) later(reduceMotion ? 0 : 120, "king");
+    };
+    const kind = chosen.captured.length ? "capture" : "move";
+    const promotes = promotesAt(board[path[0]], path[path.length - 1]);
+    const slideS = reduceMotion ? 0 : MOVE_MS / 1000; // le pion glisse pendant son déplacement, puis le « toc » quand il se pose
+    const startMs = reduceMotion ? 0 : LIFT_MS; // le glissement commence quand la pièce se soulève
+    if (path.length <= 2 && reduceMotion) {
+      beep(kind, { slide: 0 });
+      play(promotes);
+      return;
+    }
+    // Tout coup, même d'une seule case, se montre atterrissage après atterrissage avant d'être joué pour de bon.
+    const legMs = reduceMotion ? 320 : LEG_MS;
+    let shown = 2;
+    setSel(path.slice(0, shown));
+    timers.push(setTimeout(() => beep(kind, { slide: slideS }), startMs));
+    const next = () => {
+      if (shown < path.length) {
+        shown++;
+        setSel(path.slice(0, shown));
+        timers.push(setTimeout(() => beep(kind, { slide: slideS }), startMs));
+        timers.push(setTimeout(next, legMs));
+      } else {
+        play(promotes);
+      }
+    };
+    timers.push(setTimeout(next, legMs));
+  };
+
   // Le tour de l'ordinateur : après une courte pause il calcule son coup (dans un worker), puis le joue. Une rafle se montre prise après prise, comme quand on la joue soi-même.
   // Tout s'arrête si le tour change avant la fin (annuler, abandon, quitter l'écran).
   useEffect(() => {
@@ -522,42 +522,12 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     const job = thinkMove({ board, side: cpuSide, level: cpu.level, mandatory: settings.mandatory, suicide: settings.suicide, delay: 350 });
     const slowTimer = setTimeout(() => setSlowThink(true), 700);
     timers.push(slowTimer);
-    const play = (path, promotes) => {
-      setSel([]);
-      setMoves((list) => (list.length === len ? [...list, path] : list));
-      if (promotes) later(reduceMotion ? 0 : 120, "king");
-    };
     job.promise.then((move) => {
       const chosen = move || legalMoves(board, cpuSide, { mandatory: settings.mandatory })[0] || null;
-      const path = chosen ? chosen.path : null;
-      if (!path) return;
+      if (!chosen) return;
       clearTimeout(slowTimer);
       setSlowThink(false); // BibAI a choisi son coup : sa pièce qui bouge suffit à le dire
-      const kind = chosen.captured.length ? "capture" : "move";
-      const promotes = promotesAt(board[path[0]], path[path.length - 1]);
-      const slideS = reduceMotion ? 0 : MOVE_MS / 1000; // le pion glisse pendant son déplacement, puis le « toc » quand il se pose
-      const startMs = reduceMotion ? 0 : LIFT_MS; // le glissement commence quand la pièce se soulève
-      if (path.length <= 2 && reduceMotion) {
-        beep(kind, { slide: 0 });
-        play(path, promotes);
-        return;
-      }
-      // Tout coup, même d'une seule case, se montre atterrissage après atterrissage avant d'être joué pour de bon (le même trajet servira au coup d'un joueur en ligne).
-      const legMs = reduceMotion ? 320 : LEG_MS;
-      let shown = 2;
-      setSel(path.slice(0, shown));
-      timers.push(setTimeout(() => beep(kind, { slide: slideS }), startMs));
-      const next = () => {
-        if (shown < path.length) {
-          shown++;
-          setSel(path.slice(0, shown));
-          timers.push(setTimeout(() => beep(kind, { slide: slideS }), startMs));
-          timers.push(setTimeout(next, legMs));
-        } else {
-          play(path, promotes);
-        }
-      };
-      timers.push(setTimeout(next, legMs));
+      showOpponentMove(board, chosen, len, timers);
     });
     return () => {
       job.cancel();
@@ -567,11 +537,103 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     };
   }, [cpuTurn, moves.length, level, settings.mandatory, settings.suicide]); // si le niveau, la prise obligatoire ou le mode suicide change pendant que BibAI réfléchit, il recommence avec le nouveau
 
+  // En ligne, le serveur fait foi. Un coup de l'adversaire arrive : il se montre comme celui de BibAI. Si ma partie a divergé de celle du serveur (mon coup a été refusé), je reprends la sienne.
+  const serverMovesRef = useRef([]);
+  serverMovesRef.current = isOnline ? online.view.moves : [];
+  const serverLen = isOnline ? online.view.moves.length : 0;
+  useEffect(() => {
+    if (!isOnline) return undefined;
+    const target = serverMovesRef.current;
+    const same = (a, b) => a.length === b.length && a.every((n, i) => n === b[i]);
+    for (let i = 0; i < Math.min(moves.length, target.length); i++) {
+      if (!same(moves[i], target[i])) {
+        setSel([]);
+        setMoves(target);
+        return undefined;
+      }
+    }
+    if (moves.length >= target.length) return undefined; // à jour, ou mon coup n'est pas encore confirmé par le serveur
+    const board = game.board;
+    const chosen = over ? null : completedMove(legalMoves(board, game.turn, { mandatory: false }), target[moves.length]);
+    if (!chosen) {
+      setSel([]);
+      setMoves(target); // la partie est finie (ou le coup ne se joue pas ici) : on prend la partie du serveur sans l'animer
+      return undefined;
+    }
+    const timers = [];
+    showOpponentMove(board, chosen, moves.length, timers);
+    return () => {
+      timers.forEach(clearTimeout);
+      setSel([]);
+    };
+  }, [serverLen, moves.length]);
+
+  // En ligne, une fin constatée sur le damier (plus de coup possible, même position trois fois, 25 coups de dames) est signalée au serveur : le premier téléphone qui la voit suffit ; en cas d'échec, on réessaie.
+  const autoReason = isOnline && result && AUTO_REASONS.includes(result.reason) ? result.reason : null;
+  const autoWinner = autoReason ? result.winner : null;
+  const onlineStatus = isOnline ? online.view.status : null;
+  useEffect(() => {
+    if (!autoReason || onlineStatus !== "playing") return undefined;
+    let stopped = false;
+    let timer = null;
+    const send = async () => {
+      const res = await online.report(autoReason, autoWinner);
+      if (!stopped && res.error) timer = setTimeout(send, 3000);
+    };
+    send();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [autoReason, autoWinner, onlineStatus]);
+
+  // En ligne, la nulle proposée par l'autre joueur : il faut répondre. Celle que j'ai proposée reste affichée jusqu'à la réponse ; un refus se dit.
+  const drawFromOther = isOnline && !over && online.view.status === "playing" && !!online.view.draw_offer && online.view.draw_offer !== online.view.me;
+  const askingDraw = useRef(false);
+  useEffect(() => {
+    if (!drawFromOther || askingDraw.current) return;
+    askingDraw.current = true;
+    (async () => {
+      const accepted = await askConfirm({ title: `${nameOf(-mySide)} propose la nulle`, confirmLabel: "Accepter", cancelLabel: "Refuser" });
+      askingDraw.current = false;
+      await online.answerDraw(accepted);
+    })();
+  }, [drawFromOther]);
+  const offerByMe = isOnline && !over && online.view.status === "playing" && online.view.draw_offer === online.view.me;
+  const myOfferAt = useRef(null); // le nombre de coups du serveur quand j'ai proposé la nulle
+  useEffect(() => {
+    if (!isOnline) return;
+    if (offerByMe) {
+      myOfferAt.current = serverLen;
+    } else if (myOfferAt.current !== null) {
+      if (onlineStatus === "playing" && serverLen === myOfferAt.current) say(`${nameOf(-mySide)} refuse la nulle`); // l'offre a disparu sans coup joué : refusée
+      myOfferAt.current = null;
+    }
+  }, [offerByMe]);
+
   // Ce qu'on voit pendant une rafle en cours : la pièce déjà posée sur son dernier atterrissage, les pièces sautées assombries.
   const partial = sel.length > 1 ? movesStartingWith(legal, sel)[0] : null;
   const jumped = partial ? partial.captured.slice(0, sel.length - 1) : [];
-  const steps = sel.length && !cpuTurn ? nextSteps(legal, sel) : [];
-  const capturers = useMemo(() => (!cpuTurn && settings.hints ? new Set(legal.filter((m) => m.captured.length > 0).map((m) => m.path[0])) : new Set()), [legal, cpuTurn, settings.hints]); // le cercle vert des pièces qui peuvent prendre : un réglage (prise obligatoire : une autre pièce est refusée ; prise facultative : il montre ce qu'on peut prendre)
+  const steps = sel.length && !waiting ? nextSteps(legal, sel) : [];
+  const capturers = useMemo(() => (!waiting && settings.hints ? new Set(legal.filter((m) => m.captured.length > 0).map((m) => m.path[0])) : new Set()), [legal, waiting, settings.hints]); // le cercle vert des pièces qui peuvent prendre : un réglage (prise obligatoire : une autre pièce est refusée ; prise facultative : il montre ce qu'on peut prendre)
+
+  // En ligne : mon coup se joue tout de suite à l'écran, puis part au serveur. S'il est refusé (la partie a changé), je reprends la partie du serveur ; si le réseau manque, je réessaie jusqu'à ce que le serveur le confirme ou dise autre chose.
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  const sendMove = async (path, expectedLen) => {
+    let res = await online.play(expectedLen, path);
+    while (res.error === "checkers_network" && alive.current) {
+      say("Connexion perdue");
+      await new Promise((r) => setTimeout(r, 3000));
+      if (!alive.current) return;
+      res = await online.play(expectedLen, path);
+    }
+    if (!res.error) return;
+    const latest = await online.refresh();
+    setSel([]);
+    if (latest) setMoves(latest.moves);
+    say("");
+  };
 
   const commit = (path, dragged = false) => {
     const played = completedMove(legal, path);
@@ -582,10 +644,11 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     setMoves((list) => [...list, path]);
     setSel([]);
     say("");
+    if (isOnline) sendMove(path, moves.length);
   };
 
   const tap = (sq) => {
-    if (over || cpuTurn) return;
+    if (over || waiting) return;
     const piece = game.board[sq];
     if (sel.length && steps.includes(sq)) {
       const path = [...sel, sq];
@@ -632,6 +695,23 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
 
   const finishBy = async (reason) => {
     if (over) return;
+    if (isOnline) {
+      const other = nameOf(-mySide);
+      if (reason === "agreement") {
+        const proposed = await askConfirm({ title: "Proposer la nulle ?", message: `${other} accepte ou refuse.`, confirmLabel: "Proposer" });
+        if (!proposed || gameRef.current.result) return;
+        const res = await online.offerDraw();
+        if (res.error) say("Connexion perdue");
+        return;
+      }
+      const resigned = await askConfirm({ title: `${nameOf(mySide)} abandonne ?`, message: `${other} gagne la partie.`, confirmLabel: "Abandonner", danger: true });
+      if (!resigned || gameRef.current.result) return;
+      setSel([]);
+      say("");
+      const res = await online.resign();
+      if (res.error) say("Connexion perdue");
+      return;
+    }
     if (isCpu) {
       if (reason === "agreement") {
         const proposed = await askConfirm({ title: "Proposer la nulle ?", message: `${CPU_NAME} accepte ou refuse.`, confirmLabel: "Proposer" });
@@ -664,7 +744,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   };
 
   const restart = async () => {
-    if (isCpu) {
+    if (isCpu || isOnline) {
       onNewGame();
       return;
     }
@@ -720,7 +800,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     return { x: ((e.clientX - rect.left) / rect.width) * 100, y: ((e.clientY - rect.top) / rect.height) * 100 };
   };
   const pointerDown = (e, sq) => {
-    if (over || cpuTurn || settingsOpen || !settings.drag || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (over || waiting || settingsOpen || !settings.drag || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     let pieceSq = null;
     if (sel.length > 1) {
       if (sq === sel[sel.length - 1]) pieceSq = sel[0]; // en pleine rafle, on reprend la pièce là où elle est posée
@@ -789,6 +869,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const counts = { [WHITE]: countPieces(game.board, WHITE).total, [BLACK]: countPieces(game.board, BLACK).total };
   const topSide = flipped ? WHITE : BLACK;
   const bottomSide = -topSide;
+  const onlineNote = !isOnline || over ? "" : offerByMe ? `Nulle proposée à ${nameOf(-mySide)}` : moves.length === 0 ? (mySide === WHITE ? "Tu commences" : `${nameOf(WHITE)} commence`) : ""; // en ligne : la nulle en attente, et au départ qui commence (le tirage est fait par le serveur)
   const resultTitle = result ? (result.winner === 0 ? "Partie nulle" : `${nameOf(result.winner)} gagne`) : "";
   const resultReason = result ? REASONS[result.reason](result.winner, nameOf, isCpu, game.suicide) : "";
 
@@ -796,7 +877,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
   const otherColor = settings.cells === "black" ? BOARD_BLUE : BOARD_BLACK; // les cases où l'on ne joue pas
   const lastColor = settings.cells === "black" ? LAST_ON_BLACK : LAST_ON_BLUE; // les deux cases du dernier coup
   const squares = [];
-  const grabbable = new Set(over || cpuTurn || settingsOpen || !settings.drag ? [] : sel.length > 1 ? [sel[sel.length - 1]] : legal.map((m) => m.path[0])); // là où une pièce peut être prise en main
+  const grabbable = new Set(over || waiting || settingsOpen || !settings.drag ? [] : sel.length > 1 ? [sel[sel.length - 1]] : legal.map((m) => m.path[0])); // là où une pièce peut être prise en main
   const dropSq = drag ? squareAt(drag.x, drag.y) : null;
   for (let sq = 0; sq < SIZE * SIZE; sq++) {
     if (!isDark(sq)) continue;
@@ -836,8 +917,8 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
             const dim = jumped.includes(sq);
             const canCapture = !sel.length && capturers.has(sq);
             const dragged = !!drag && drag.pieceSq === sq;
-            const lifted = cpuTurn && moving === sq; // la pièce que l'adversaire déplace
-            const taken = cpuTurn && dim; // une pièce qu'il vient de prendre
+            const lifted = waiting && moving === sq; // la pièce que l'adversaire déplace
+            const taken = waiting && dim; // une pièce qu'il vient de prendre
             return (
               <div
                 key={id}
@@ -884,7 +965,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
             </>
           ) : (
             <>
-              <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint || (cpuTurn && slowThink ? <BibAIPlaying /> : "")}</div>
+              <div data-checkers-hint style={{ fontSize: "13px", color: COLORS.ink, minHeight: "18px" }}>{hint || onlineNote || (cpuTurn && slowThink ? <BibAIPlaying /> : "")}</div>
               {game.suicide && <div data-checkers-tag style={{ marginTop: "4px", fontSize: "11.5px", fontWeight: 700, color: COLORS.amber, letterSpacing: "0.04em", textTransform: "uppercase" }}>Mode suicide : qui perd gagne</div>}
             </>
           )}
@@ -892,7 +973,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
 
         {/* Les petits boutons ronds, chacun avec son titre dessous. La partie finie, « Nulle » devient « Nouvelle partie » et « Abandon » disparaît (sa place reste réservée). */}
         <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-start", gap: "6px", marginTop: "6px" }}>
-          <RoundButton dataKey="undo" icon="refresh" mirror label="Annuler" title="Annuler le dernier coup" onClick={undo} disabled={!canUndo} />
+          {!isOnline && <RoundButton dataKey="undo" icon="refresh" mirror label="Annuler" title="Annuler le dernier coup" onClick={undo} disabled={!canUndo} />}
           <RoundButton dataKey="flip" icon="sort" label="Retourner" title="Retourner le damier" onClick={() => setFlipped((f) => !f)} active={flipped} />
           {over ? (
             <RoundButton dataKey="new" icon="plus" label="Nouvelle partie" onClick={restart} active />
@@ -904,7 +985,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
         </div>
       </div>
 
-      {settingsOpen && <SettingsSheet settings={settings} names={names} onColor={pickColor} onToggle={toggleRule} onCells={pickCells} onClose={() => setSettingsOpen(false)} cpuLevel={isCpu ? level : null} onLevel={changeLevel} />}
+      {settingsOpen && <SettingsSheet settings={settings} names={names} onColor={pickColor} onToggle={toggleRule} onCells={pickCells} onClose={() => setSettingsOpen(false)} cpuLevel={isCpu ? level : null} onLevel={changeLevel} online={isOnline} />}
 
       <PageFooterNav onBack={onBack} />
     </div>
@@ -913,21 +994,8 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
 
 // ---------------------------------------------------------------- Le choix du mode, le réglage contre l'ordinateur, et l'écran qui les enchaîne
 
-// Le titre du jeu (le nom réglé depuis la Gestion, Fonctionnalités → BibaPlay, sinon « The Checkers Game »), le même sur tous les écrans du jeu.
-function GameTitle() {
-  const gameTitle = usePlayGameName("checkers");
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "0 0 22px 0" }}>
-      <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, flexShrink: 0 }}>
-        <CheckersDisc size={28} />
-      </span>
-      <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0 }}>{gameTitle}</h1>
-    </div>
-  );
-}
-
 // Le premier écran du jeu : comment jouer. Une ligne par mode (seuls les modes qui existent sont là).
-function CheckersMenu({ onBack, onLocal, onCpu }) {
+function CheckersMenu({ onBack, onLocal, onCpu, onOnline }) {
   const row = (dataKey, label, onClick) => (
     <button
       key={dataKey}
@@ -947,6 +1015,7 @@ function CheckersMenu({ onBack, onLocal, onCpu }) {
       <div style={{ width: "100%", maxWidth: "420px", margin: "0 auto" }}>
         {row("local", <>2 Biba<span style={{ color: COLORS.amber }}>x</span> - 1 seul téléphone</>, onLocal)}
         {row("cpu", <>vs. <BibAI /></>, onCpu)}
+        {row("online", "En ligne", onOnline)}
       </div>
       <PageFooterNav onBack={onBack} />
     </div>
@@ -1017,8 +1086,8 @@ function CheckersSetup({ onBack, onPlay }) {
 }
 
 // L'écran du jeu : d'abord le choix du mode ; « À deux » ouvre la partie gardée (ou une nouvelle) ; « Contre l'ordinateur » reprend la partie en cours, sinon demande le niveau et le camp.
-export function CheckersScreen({ onBack, players }) {
-  const [view, setView] = useState("menu"); // menu | setup | local | cpu
+export function CheckersScreen({ onBack, players, myName }) {
+  const [view, setView] = useState("menu"); // menu | setup | local | cpu | online
   const [run, setRun] = useState(0); // change à chaque nouvelle partie contre l'ordinateur (l'écran de la partie repart de zéro)
   // L'appareil n'autorise le son qu'après un geste : chaque toucher prépare le bruitage (voir checkersSound.js).
   useEffect(() => {
@@ -1039,5 +1108,14 @@ export function CheckersScreen({ onBack, players }) {
   if (view === "local") return <CheckersBoard key="local" mode="local" onBack={onBack} players={players} />;
   if (view === "cpu") return <CheckersBoard key={`cpu${run}`} mode="cpu" onBack={onBack} onNewGame={() => setView("setup")} />;
   if (view === "setup") return <CheckersSetup onBack={() => setView("menu")} onPlay={startCpu} />;
-  return <CheckersMenu onBack={onBack} onLocal={() => setView("local")} onCpu={() => setView(cpuGameInProgress() ? "cpu" : "setup")} />;
+  if (view === "online") {
+    return (
+      <CheckersOnline
+        onBack={() => setView("menu")}
+        myName={myName}
+        renderBoard={({ key, online, onBack: leave, onNewGame }) => <CheckersBoard key={`online${key}`} mode="online" online={online} onBack={leave} onNewGame={onNewGame} />}
+      />
+    );
+  }
+  return <CheckersMenu onBack={onBack} onLocal={() => setView("local")} onCpu={() => setView(cpuGameInProgress() ? "cpu" : "setup")} onOnline={() => setView("online")} />;
 }
