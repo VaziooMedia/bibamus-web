@@ -120,12 +120,11 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
 
 Les checks faits dans les tournées de BibaRoom ne sont pas comptés en première version.
 
-## 8. À trancher par Mehdi
+## 8. Tranché par Mehdi le 2026-12-31 (15:51)
 
-1. **Contributions passées** : les récompenser au lancement du jeu, ou partir de zéro ?
-   Proposition : partir de zéro pour les Fizz, mais mettre à la carte les produits déjà checkés.
-2. **Marques et producteurs** ajoutés par un utilisateur : 15 Fizz, comme un shop ?
-3. **Noms** : confirmer BarLife et Fizz.
+1. Au lancement, tout le monde part de zéro Fizz, mais les produits déjà checkés sont à la carte du bar.
+2. Pas de récompense pour une marque ou un producteur : un utilisateur ne peut pas en ajouter. Ils sont toujours créés dans la Gestion, à partir des produits suggérés.
+3. BarLife et Fizz sur les maquettes, avec des bulles comme symbole des Fizz.
 
 ## 9. Ordre de construction proposé
 
