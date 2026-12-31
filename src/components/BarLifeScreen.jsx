@@ -1,7 +1,7 @@
 // ============================================================
 // BarLife (BibaPlay) : l'essai du jeu du bar qui grandit (Mehdi, 2026-12-31). Règles : docs/JEU-DU-BAR.md ; calcul : barLife.js ; dessins : BarLifeScenes.jsx.
 // Trois vues (Plan, Bar, Jeux une fois la salle ouverte), la caisse qui se remplit même app fermée, 12 objets à améliorer. Ni Fizz ni serveur : la partie reste sur l'appareil.
-// Jeu CACHÉ : il n'apparaît dans BibaPlay que sur un appareil où on a maintenu le doigt 2 secondes sur le titre « BibaPlay » (voir BibaPlayHubScreen.jsx).
+// Affiché dans BibaPlay depuis le 2026-12-31 (avant : caché) ; son état, sa place, son nom et son texte se règlent dans la Gestion (table `play_games`, clé `barLife`).
 // Pour le retirer : supprimer ce fichier, BarLifeScenes.jsx, BarLifeGamesRoom.jsx et barLife.js, puis les lignes « barLife » / « BarLife » de App.jsx, bottomNav.js et BibaPlayHubScreen.jsx.
 // ============================================================
 import React, { useEffect, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx
 import { PillTabs } from "./PillTabs.jsx";
 import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
 import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
+import { usePlayGames } from "../data/playGames.js";
 import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
 import { CAP_HOURS, CROWD_BONUS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, cleanName, collect, collectEvent, currentEvent, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, hire, isAvailable, isComplete, isFull, levelOf, newBar, nextHire, objectFactor, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameStaff, staffFactor, staffSales } from "../barLife.js";
@@ -17,7 +18,6 @@ import { CAP_HOURS, CROWD_BONUS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MA
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
 const BAR_KEY = "bibamus.barlife.v1";
-const SHOWN_KEY = "bibamus.barlife.shown";
 const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
 
 const safe = (fn, fallback) => {
@@ -27,8 +27,6 @@ const safe = (fn, fallback) => {
     return fallback; // stockage indisponible : sans importance
   }
 };
-export const isBarLifeShown = () => safe(() => localStorage.getItem(SHOWN_KEY) === "1", false);
-export const setBarLifeShown = (on) => safe(() => (on ? localStorage.setItem(SHOWN_KEY, "1") : localStorage.removeItem(SHOWN_KEY)));
 const load = () => safe(() => readBar(JSON.parse(localStorage.getItem(BAR_KEY)), Date.now()), null);
 const save = (bar) => safe(() => localStorage.setItem(BAR_KEY, JSON.stringify(bar)));
 
@@ -156,6 +154,7 @@ function RulesSheet({ onClose }) {
 }
 
 export function BarLifeScreen({ onBack, firstName }) {
+  const gameName = usePlayGames().names.barLife; // le nom réglé dans la Gestion, s'il y en a un
   const [bar, setBar] = useState(() => load() || newBar(Date.now()));
   const [now, setNow] = useState(() => Date.now());
   const [view, setView] = useState("bar");
@@ -261,7 +260,7 @@ export function BarLifeScreen({ onBack, firstName }) {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", margin: "0 0 12px" }}>
         <div style={{ minWidth: 0 }}>
           <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.1, margin: 0, display: "flex", alignItems: "center", gap: "2px" }}>
-            <span><BarLifeName /></span>
+            <span>{gameName || <BarLifeName />}</span>
             <button type="button" aria-label="Règles" title="Règles" onClick={() => setRules(true)} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "flex" }}>
               <NavIcon name="help-circle" size={20} color={COLORS.inkSoft} />
             </button>

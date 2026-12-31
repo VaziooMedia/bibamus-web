@@ -1124,8 +1124,13 @@ function CheckersSetup({ onBack, onPlay }) {
 }
 
 // L'écran du jeu : d'abord le choix du mode ; « À deux » ouvre la partie gardée (ou une nouvelle) ; « Contre l'ordinateur » reprend la partie en cours, sinon demande le niveau et le camp.
-export function CheckersScreen({ onBack, players, myName }) {
-  const [view, setView] = useState("menu"); // menu | setup | local | cpu | online
+export function CheckersScreen({ onBack, players, myName, openGame, onOpenGameUsed }) {
+  // `openGame` : la vue d'une partie en ligne à ouvrir tout de suite (l'invitation acceptée depuis le centre de notifications) ; on la garde ici le temps de la première visite de l'écran « En ligne ».
+  const [firstGame, setFirstGame] = useState(openGame || null);
+  const [view, setView] = useState(openGame ? "online" : "menu"); // menu | setup | local | cpu | online
+  useEffect(() => {
+    if (openGame) onOpenGameUsed?.();
+  }, []);
   const [run, setRun] = useState(0); // change à chaque nouvelle partie contre l'ordinateur (l'écran de la partie repart de zéro)
   // L'appareil n'autorise le son qu'après un geste : chaque toucher prépare le bruitage (voir checkersSound.js).
   useEffect(() => {
@@ -1149,8 +1154,12 @@ export function CheckersScreen({ onBack, players, myName }) {
   if (view === "online") {
     return (
       <CheckersOnline
-        onBack={() => setView("menu")}
+        onBack={() => {
+          setFirstGame(null);
+          setView("menu");
+        }}
         myName={myName}
+        initialGame={firstGame}
         renderBoard={({ key, online, onBack: leave, onNewGame }) => <CheckersBoard key={`online${key}`} mode="online" online={online} onBack={leave} onNewGame={onNewGame} />}
       />
     );

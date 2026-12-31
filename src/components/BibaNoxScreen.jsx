@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { COLORS, DRINK_CATEGORY_ICONS } from "../constants.js";
 import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
+import { usePlayGames } from "../data/playGames.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { RoundButton } from "./CheckersScreen.jsx";
 import { CHANGES, COMBOS, EVENTS, FAMILIES, HAND_SIZE, LOCKED_IDS, MAX_SERVE, NIGHTS, REGULAR, REGULARS, SERVICES, TARGETS, change, familyOf, guideStep, guidedRun, isOver, nameOf, newRun, nextUnlock, recruit, scoreServe, serve, valueOf } from "../bibaNox.js";
@@ -370,6 +371,7 @@ function ScorePanel({ scoring, step, preview, event, guided }) {
 
 // ---------------------------------------------------------------- L'écran
 export function BibaNoxScreen({ onBack }) {
+  const gameName = usePlayGames().names.nox; // le nom réglé dans la Gestion, s'il y en a un
   const [profile, setProfile] = useState(loadProfile);
   const [run, setRun] = useState(loadRun);
   const [sel, setSel] = useState([]);
@@ -605,7 +607,7 @@ export function BibaNoxScreen({ onBack }) {
       <PageHeader onBack={onBack} />
       <div style={{ display: "flex", alignItems: "center", gap: "10px", margin: "0 0 12px" }}>
         <NoxDisc size={40} />
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0, flex: 1 }}><NoxName /></h1>
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", margin: 0, flex: 1 }}>{gameName || <NoxName />}</h1>
         <button type="button" aria-label="Règles" title="Règles" onClick={() => setRules(true)} style={iconButton}>
           <NavIcon name="help-circle" size={22} color={COLORS.inkSoft} />
         </button>

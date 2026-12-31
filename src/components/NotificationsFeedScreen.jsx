@@ -11,6 +11,7 @@ import { PageHeader, EntityAvatar } from "./ui.jsx";
 import { FeatureTitle } from "./FeatureTitle.jsx";
 import { loadMyNotifications, markAllNotificationsRead, loadPendingBibaxRequests, respondBibaxRequest, respondNotification, getSession, loadMyClubInvitations, loadMyDeclinedClubInvitations, respondClubInvitation, reopenClubInvitation } from "../data/sharedDirectories.js";
 import { loadBibroCodes } from "../data/profiles.js";
+import { answerCheckersInvitation } from "../data/checkersGames.js";
 import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
 import { ProfileNavContext } from "../contexts.js";
 import { notify } from "./MessageToast.jsx";
@@ -26,6 +27,8 @@ const TYPE_LABELS = (myGender) => ({
   salon_invite: "t'invite à rejoindre un BibaRoom",
   salon_invite_accepted: "a rejoint ton BibaRoom",
   club_invitation: "t'invite à rejoindre un BibaClub",
+  // Invitation directe à une partie de dames en ligne (script SQL 5 des dames) : Accepter entre dans la partie et l'ouvre, Refuser prévient l'hôte. L'entité est le code de la partie.
+  checkers_invitation: "t'invite à une partie de dames",
   // Invitation à un événement privé de BibaCal (SQL 24, décidé par Mehdi le 2026-12-25) : le titre est dans `previewText`, le début dans `postPreview` (JSON { s }).
   private_event_invitation: "t'invite à un événement privé",
   // L'organisateur a changé le début, la fin ou le lieu (SQL 26) : la nouvelle date est dans `postPreview`. Ou il a annulé l'événement : la date prévue y est.
@@ -118,11 +121,12 @@ function timeAgo(iso) {
   return `Il y a ${days} j.`;
 }
 
-export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
+export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenCheckersGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
   const [notifications, setNotifications] = useState(null);
   const [pendingBibax, setPendingBibax] = useState([]);
   const [respondedIds, setRespondedIds] = useState({});
   const [busyId, setBusyId] = useState(null);
+  const [checkersErrors, setCheckersErrors] = useState({});
   // Code Bibax par identifiant de compte — le fil ne connaît que les identifiants, alors que
   // les fiches s'ouvrent à partir d'un code.
   const [bibroCodes, setBibroCodes] = useState({});
@@ -250,6 +254,22 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
     if (!cur || new Date(n.createdAt).getTime() > new Date(cur.createdAt).getTime()) latestClubNotifId[n.entityId] = n.id;
   }
 
+  // Invitation à une partie de dames : accepter entre dans la partie et l'ouvre (salle de réglage), refuser prévient l'hôte. « gone » : la partie n'existe plus, est complète ou l'invitation a été remplacée.
+  const respondCheckers = async (n, accept) => {
+    setBusyId(n.id);
+    setCheckersErrors((e) => ({ ...e, [n.id]: null }));
+    const res = await answerCheckersInvitation(n.entityId, accept, myName);
+    setBusyId(null);
+    if (res.error) {
+      setCheckersErrors((e) => ({ ...e, [n.id]: res.error === "checkers_network" ? "Connexion impossible" : "Une erreur est survenue" }));
+      return;
+    }
+    if (res.gone) return setRespondedIds((prev) => ({ ...prev, [n.id]: "gone" }));
+    if (res.declined) return setRespondedIds((prev) => ({ ...prev, [n.id]: "declined" }));
+    setRespondedIds((prev) => ({ ...prev, [n.id]: "accepted" }));
+    onOpenCheckersGame?.(res.game);
+  };
+
   const respondSalonInvite = async (n, accept) => {
     setBusyId(n.id);
     await respondNotification(n.id, accept);
@@ -311,6 +331,9 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
                 else if (clubState !== "pending") clubInfo = { text: "Cette invitation n'est plus en attente.", strong: false };
               }
               const clubBusy = clubInvBusy === n.id;
+              // Invitation à une partie de dames : en attente (boutons), ou refermée (ce que dit le serveur, ou ma réponse à l'instant).
+              const checkersState = n.type === "checkers_invitation" ? respondedIds[n.id] || (n.status === "pending" ? "pending" : n.status === "accepted" ? "accepted" : n.status === "declined" ? "declined" : "gone") : null;
+              const checkersInfo = checkersState && checkersState !== "pending" ? (checkersState === "accepted" ? "Tu as rejoint la partie." : checkersState === "declined" ? "Invitation refusée." : "Cette partie n'est plus disponible.") : null;
               const content = (
                 <>
                   {/* Le rond de profil mène à la fiche de son auteur, quel que soit le type de
@@ -348,7 +371,8 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
                     {clubInfo && (
                       <div style={{ fontSize: "12px", color: clubInfo.strong ? COLORS.amber : COLORS.inkSoft, marginTop: "6px", fontWeight: 600 }}>{clubInfo.text}</div>
                     )}
-                    {responded && (
+                    {checkersInfo && <div style={{ fontSize: "12px", color: checkersState === "gone" ? COLORS.inkSoft : COLORS.amber, marginTop: "6px", fontWeight: 600 }}>{checkersInfo}</div>}
+                    {responded && n.type !== "checkers_invitation" && (
                       <div style={{ fontSize: "12px", color: COLORS.amber, marginTop: "6px", fontWeight: 600 }}>
                         {n.type === "salon_invite"
                           ? responded === "accepted"
@@ -409,6 +433,39 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
                         </button>
                       )}
                       {clubInvErrors[n.id] && <p style={{ fontSize: "11.5px", color: "#FF3B3B", margin: 0 }}>{clubInvErrors[n.id]}</p>}
+                    </div>
+                  </div>
+                );
+              }
+
+              if (checkersState === "pending") {
+                return (
+                  <div
+                    key={n.id}
+                    data-checkers-invitation-row
+                    style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%", boxSizing: "border-box", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "14px", color: COLORS.ink }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>{content}</div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "6px", paddingLeft: "52px" }}>
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        <button
+                          data-checkers-invitation="accept"
+                          onClick={() => respondCheckers(n, true)}
+                          disabled={busyId === n.id}
+                          style={{ flex: 1, background: COLORS.amber, border: "none", borderRadius: "8px", padding: "8px 12px", fontWeight: 700, fontSize: "13px", color: COLORS.paper, cursor: busyId === n.id ? "not-allowed" : "pointer", opacity: busyId === n.id ? 0.6 : 1 }}
+                        >
+                          Accepter
+                        </button>
+                        <button
+                          data-checkers-invitation="decline"
+                          onClick={() => respondCheckers(n, false)}
+                          disabled={busyId === n.id}
+                          style={{ flex: 1, background: "none", border: `2px solid ${COLORS.paperAlt}`, borderRadius: "8px", padding: "8px 12px", fontWeight: 700, fontSize: "13px", color: COLORS.inkSoft, cursor: busyId === n.id ? "not-allowed" : "pointer", opacity: busyId === n.id ? 0.6 : 1 }}
+                        >
+                          Refuser
+                        </button>
+                      </div>
+                      {checkersErrors[n.id] && <p style={{ fontSize: "11.5px", color: "#FF3B3B", margin: 0 }}>{checkersErrors[n.id]}</p>}
                     </div>
                   </div>
                 );
