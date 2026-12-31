@@ -360,12 +360,12 @@ function SettingsSheet({ settings, names, onColor, onToggle, onClose, cpuLevel, 
       {picker("first", names.first)}
       {picker("second", names.second)}
       <div style={row}>
-        <span style={label}>Glisser les pièces</span>
-        <Switch on={settings.drag} onClick={() => onToggle("drag")} label="Glisser les pièces d'une case à l'autre, en plus de les toucher" />
+        <span style={label}>Glisser les pions</span>
+        <Switch on={settings.drag} onClick={() => onToggle("drag")} label="Glisser les pions d'une case à l'autre, en plus de les toucher" />
       </div>
       <div style={row}>
-        <span style={label}>Montrer les pièces qui peuvent prendre</span>
-        <Switch on={settings.hints} onClick={() => onToggle("hints")} label="Entourer en vert les pièces qui peuvent prendre" />
+        <span style={label}>Montrer les pions qui peuvent prendre</span>
+        <Switch on={settings.hints} onClick={() => onToggle("hints")} label="Entourer en vert les pions qui peuvent prendre" />
       </div>
       <SectionTitle margin={sectionMargin}>Nulle automatique</SectionTitle>
       <div style={row}>
