@@ -41,7 +41,9 @@ Noms proposés par Mehdi le 2026-12-31 (15:48) : **BarLife** (« Bar » en blanc
 - **Principe** : à chaque lecture du portefeuille, le serveur inscrit les nouveaux gains trouvés dans les tables existantes (`drink_checkins`, `solo_checkins`, notes de `drinks_directory`, `venue_checkins`, `venue_ratings`, fiches `created_via = 'app'` passées à `complete`, `entity_reports` à `resolved`), puis rend le solde.
 - **Départ à 0** : tout ce qui existait au lancement du script est inscrit avec 0 Fizz et ne sera jamais payé.
 - Au-delà de 10 dans la journée, l'action est inscrite avec 0 : elle ne sera pas payée le lendemain.
-- **Pas encore fait** : la notification « Ta fiche est validée », les collections, les réglages des montants dans la Gestion (les montants sont écrits dans la fonction SQL et dans `GAINS` de `WalletScreen.jsx`).
+- **Notification d'une contribution validée** (accord de Mehdi du 2026-12-31, 19:45) : script `bibamus-sql-fizz-3-notification.sql` (tenu de côté, testé sur un Postgres 16 local, **à lancer par Mehdi**) : colonne `fizz_ledger.notified_at`, fonction fermée `run_fizz_notices()`, tâche `fizz-notices` toutes les 5 minutes. Elle inscrit les contributions validées, ajoute une ligne `fizz_credit` par contribution dans `notifications_feed` (`preview_text` = le nom, `post_preview` = JSON `{n, r}`) et envoie **un seul Push par personne** (titre « BibaPlay »), sauf si `notif_enabled` est faux. Pas de réglage à part en première version. Les checks et les notes ne préviennent pas.
+- Toucher la ligne ou le Push ouvre le portefeuille (service worker : destination `bibaplay`, `/?ouvrir=fizz`). Les montants sont aussi dans cette fonction : à changer aux trois endroits (`fizz_candidates`, `run_fizz_notices`, `GAINS`).
+- **Pas encore fait** : les collections, les réglages des montants dans la Gestion (les montants sont écrits dans la fonction SQL et dans `GAINS` de `WalletScreen.jsx`).
 - App : `src/data/wallet.js`, `src/components/WalletScreen.jsx`. Sans le script, la ligne du portefeuille n'apparaît pas.
 
 ## 3. Gagner des Fizz
