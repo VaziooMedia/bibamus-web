@@ -151,7 +151,7 @@ function RulesExample({ cards, regulars = [], title }) {
   );
 }
 
-function RulesSheet({ onClose }) {
+function RulesSheet({ onClose, available }) {
   const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 10px" };
   const block = { marginTop: "22px" };
   const strong = { fontWeight: 700, color: COLORS.amber };
@@ -217,28 +217,6 @@ function RulesSheet({ onClose }) {
           </div>
 
           <div style={block}>
-            <SectionTitle>Les Habitués</SectionTitle>
-            <p style={text}>
-              Après chaque soirée réussie, tu recrutes un Habitué parmi 3.
-              <br />
-              Il reste jusqu'à la fin de la partie et t'aide tout seul.
-              <br />
-              Joue ensuite les cartes qui vont avec lui.
-            </p>
-            <RulesExample cards={EXAMPLE} regulars={["brasseur"]} title="Les 3 mêmes bières, avec Le Brasseur" />
-            <p style={{ ...text, margin: 0 }}>Touche le nom d'un Habitué pendant la soirée pour relire ce qu'il fait.</p>
-          </div>
-
-          <div style={block}>
-            <SectionTitle>Les soirées spéciales</SectionTitle>
-            <p style={{ ...text, margin: 0 }}>
-              Les soirées 3 et 6 ont une règle en plus.
-              <br />
-              Elle est annoncée quand tu recrutes : choisis ton Habitué en conséquence.
-            </p>
-          </div>
-
-          <div style={block}>
             <SectionTitle>Ce qui va ensemble</SectionTitle>
             <p style={text}>
               De la plus forte à la plus faible.
@@ -257,6 +235,38 @@ function RulesSheet({ onClose }) {
                 <span style={{ width: "34px", textAlign: "right", fontWeight: 800, fontSize: "14px", color: COLORS.amber, whiteSpace: "nowrap", flexShrink: 0 }}>× {c.mult}</span>
               </div>
             ))}
+          </div>
+
+          <div style={block}>
+            <SectionTitle>Les Habitués</SectionTitle>
+            <p style={text}>
+              Après chaque soirée réussie, tu recrutes un Habitué parmi 3.
+              <br />
+              Il reste jusqu'à la fin de la partie et t'aide tout seul.
+              <br />
+              Joue ensuite les cartes qui vont avec lui.
+            </p>
+            <RulesExample cards={EXAMPLE} regulars={["brasseur"]} title="Les 3 mêmes bières, avec Le Brasseur" />
+            <p style={text}>Touche le nom d'un Habitué pendant la soirée pour relire ce qu'il fait.</p>
+            {REGULARS.map((h) => (
+              <div key={h.id} data-nox-rule-regular={h.id} style={{ padding: "9px 0", borderTop: `1px solid ${COLORS.paperAlt}` }}>
+                <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "8px" }}>
+                  <span style={{ fontSize: "14px", fontWeight: 700 }}>{h.name}</span>
+                  {!available.includes(h.id) && <span style={{ fontSize: "11.5px", color: COLORS.inkSoft }}>À débloquer</span>}
+                </div>
+                <div style={{ fontSize: "13px", color: COLORS.amber, marginTop: "1px" }}>{h.rule}</div>
+                <div style={{ fontSize: "12.5px", lineHeight: 1.4, color: COLORS.inkSoft, marginTop: "2px", whiteSpace: "pre-line" }}>{h.tip}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={block}>
+            <SectionTitle>Les soirées spéciales</SectionTitle>
+            <p style={{ ...text, margin: 0 }}>
+              Les soirées 3 et 6 ont une règle en plus.
+              <br />
+              Elle est annoncée quand tu recrutes : choisis ton Habitué en conséquence.
+            </p>
           </div>
         </div>
       </div>
@@ -520,7 +530,7 @@ export function BibaNoxScreen({ onBack }) {
           <RoundButton dataKey="nox-quit" icon="x" label="Abandon" title="Abandonner la partie" onClick={quit} disabled={!!scoring} />
         </div>
       )}
-      {rules && <RulesSheet onClose={() => setRules(false)} />}
+      {rules && <RulesSheet available={availableIds(profile)} onClose={() => setRules(false)} />}
       <style>{`
         @keyframes noxDeal { from { opacity: 0; } to { opacity: 1; } }
         @keyframes noxPop { 0% { transform: scale(0.7); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }

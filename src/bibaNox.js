@@ -40,22 +40,22 @@ export const COMBOS = [
 ];
 const COMBO = Object.fromEntries(COMBOS.map((c) => [c.id, c]));
 
-// Les Habitués. `locked` : à débloquer (un par partie qui atteint la soirée 3), dans cet ordre.
+// Les Habitués. `tip` : un conseil ou un exemple, affiché seulement dans « Comment jouer ». `locked` : à débloquer (un par partie qui atteint la soirée 3), dans cet ordre.
 export const REGULARS = [
-  { id: "brasseur", name: "Le Brasseur", rule: "+3 d'Ambiance par bière servie" },
-  { id: "sommeliere", name: "La Sommelière", rule: "Les vins comptent triple" },
-  { id: "barman", name: "Le Barman", rule: "Ambiance × 2 avec au moins 2 cocktails" },
-  { id: "bob", name: "Bob", rule: "Un soft complète une tournée et donne +2 d'Ambiance" },
-  { id: "jumeaux", name: "Les Jumeaux", rule: "+5 d'Ambiance s'il y a une paire" },
-  { id: "presse", name: "Le Pressé", rule: "Ambiance × 2 au premier service" },
-  { id: "couchetard", name: "Le Couche-tard", rule: "Ambiance × 3 au dernier service" },
-  { id: "discrete", name: "La Discrète", rule: "+6 d'Ambiance si tu sers 3 boissons ou moins" },
-  { id: "serveuse", name: "La Serveuse", rule: "Un service et un changement de plus par soirée" },
-  { id: "conteur", name: "Le Conteur", rule: "+1 d'Ambiance à chaque tournée servie, pour toute la partie" },
-  { id: "dj", name: "La DJ", rule: "+1 d'Ambiance par Habitué présent", locked: true },
-  { id: "voyageuse", name: "La Voyageuse", rule: "Ambiance × 2 avec les 4 familles", locked: true },
-  { id: "matheux", name: "Le Matheux", rule: "+5 points par carte de 1 à 4", locked: true },
-  { id: "funambule", name: "La Funambule", rule: "Ambiance × 2 sur une suite", locked: true },
+  { id: "brasseur", name: "Le Brasseur", rule: "+3 d'Ambiance par bière servie", tip: "3 bières = +9.\nVise les bières, même les petites." },
+  { id: "sommeliere", name: "La Sommelière", rule: "Les vins comptent triple", tip: "Un vin de 8 vaut 24 points.\nGarde tes vins les plus hauts." },
+  { id: "barman", name: "Le Barman", rule: "Ambiance × 2 avec au moins 2 cocktails", tip: "Glisse 2 cocktails dans chaque service." },
+  { id: "bob", name: "Bob", rule: "Un soft complète une tournée et donne +2 d'Ambiance", tip: "2 bières et 1 soft font une Tournée.\nChaque soft servi ajoute +2." },
+  { id: "jumeaux", name: "Les Jumeaux", rule: "+5 d'Ambiance s'il y a une paire", tip: "2 cartes avec le même nombre suffisent.\nÇa marche aussi avec un brelan ou un carré." },
+  { id: "presse", name: "Le Pressé", rule: "Ambiance × 2 au premier service", tip: "Prépare un gros premier service : utilise tes changements avant." },
+  { id: "couchetard", name: "Le Couche-tard", rule: "Ambiance × 3 au dernier service", tip: "Garde tes meilleures cartes pour la fin de la soirée." },
+  { id: "discrete", name: "La Discrète", rule: "+6 d'Ambiance si tu sers 3 boissons ou moins", tip: "3 bières seules peuvent rapporter plus que 3 bières et une autre carte." },
+  { id: "serveuse", name: "La Serveuse", rule: "Un service et un changement de plus par soirée", tip: "Utile avec n'importe quelles cartes." },
+  { id: "conteur", name: "Le Conteur", rule: "+1 d'Ambiance à chaque tournée servie, pour toute la partie", tip: "Plus tu sers de tournées, plus il devient fort.\nÀ recruter tôt." },
+  { id: "dj", name: "La DJ", rule: "+1 d'Ambiance par Habitué présent", tip: "Elle compte aussi : avec 4 Habitués, +4 à chaque service.", locked: true },
+  { id: "voyageuse", name: "La Voyageuse", rule: "Ambiance × 2 avec les 4 familles", tip: "Sers une bière, un vin, un cocktail et un soft ensemble.", locked: true },
+  { id: "matheux", name: "Le Matheux", rule: "+5 points par carte de 1 à 4", tip: "Tes petites cartes deviennent bonnes : un 2 vaut 7 points.", locked: true },
+  { id: "funambule", name: "La Funambule", rule: "Ambiance × 2 sur une suite", tip: "3 nombres qui se suivent suffisent, par exemple 5, 6 et 7.", locked: true },
 ];
 export const REGULAR = Object.fromEntries(REGULARS.map((r) => [r.id, r]));
 export const LOCKED_IDS = REGULARS.filter((r) => r.locked).map((r) => r.id);
