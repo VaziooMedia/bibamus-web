@@ -39,11 +39,12 @@ Décisions de Mehdi le 2026-12-30 :
 > Écrans validés par Mehdi sur captures. Base : `bibamus-sql-bibacare-7-cafeine.sql` LANCÉ par Mehdi le 2026-12-31 (contrôle collé à 15:42 : quatre `true`). App prête en local, PAS encore en ligne : attend « Pousse et fusionne ».
 
 - **Zéro caféine pour le moment** (pas de limite par jour ni d'heure) ; mêmes durées, suspension, arrêt et rappel du soir que les autres pauses ; elle peut tourner en même temps qu'elles. Icône : tasse barrée. Place à l'accueil : entre Pause cigarette et Lendemain de sortie.
-- **Café, thé, cola et energy drink encodés** (BibaSolo, BibaRoom, DrinkChecks) notent la journée « avec » tout seuls, sauf si la fiche dit « Caffeine Free » ou « Decaf ». Infusions, chocolat chaud, chicorée : non.
+- **Une boisson encodée** (BibaSolo, BibaRoom, DrinkChecks) dont la fiche porte la case **« Contient de la caféine »** note la journée « avec » toute seule. **Seule cette case compte** (Mehdi, 15:54 : « elle devrait marcher uniquement grâce à cette case ») : une case vide = pas de caféine.
 - **La réponse de la personne l'emporte** sur une boisson encodée (contrairement à l'alcool) : une fiche peut se tromper. Toucher « Aujourd'hui » corrige en « sans ».
 - **S'il craque**, la journée est « avec » et la pause continue. Ni tasses comptées, ni économies.
 - Démarrage : barre rose devant le conseil sur les maux de tête, comme l'avertissement de la Pause alcool.
-- Reconnaissance (`care_has_caffeine`) : caractéristiques, puis sous-catégorie (`cafe`, `the`, `energy`) et styles (`soda_cola`, `soda_iced_tea`, `soda_mate`…), puis le nom si la fiche n'est pas classée. Choix de Claude : thé glacé, maté et cocktails au cola, au café ou au thé comptent aussi. Un dérivé (bière + cola) n'est pas reconnu.
+- **La case** : colonne `drinks_directory.has_caffeine` (vide = pas répondu), script `bibamus-sql-bibacare-8-case.sql` (à lancer AVANT de publier l'app et la Gestion), softs, boissons chaudes et cocktails seulement. Gestion : Niveau 1 > Caractéristiques, proposée cochée pour une nouvelle fiche ou quand la sous-catégorie, un style ou « Decaf » change (`src/data/caffeine.js`). App : ajout d'un produit, étape du degré d'alcool, décochée au départ. Les produits déjà encodés sont cochés par un script à part, sur une liste vérifiée par Mehdi. `care_has_caffeine` ne sert plus qu'à proposer cette liste.
+- **À faire plus tard (Mehdi)** : indiquer la caféine sur la fiche produit de l'app.
 - Données : `care_caffeine_days` (`had`), `care_pauses.kind = 'caffeine'`. La détection ne regarde rien avant la première Pause caféine.
 
 ## Arrêter ou mettre en pause (Mehdi, 2026-12-31)
