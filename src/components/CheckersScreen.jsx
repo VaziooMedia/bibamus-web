@@ -51,7 +51,7 @@ const PIECE_COLORS = {
   pink: { name: "Roses", text: "#EF007C", fill: "radial-gradient(circle at 38% 32%, #FF6AB0 0%, #EF007C 58%, #A8005A 100%)", rim: "#8C004B", edge: "#FF4FA6", crown: "#FFFFFF" },
 };
 const COLOR_KEYS = ["ivory", "navy", "green", "pink"];
-const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true, mandatory: true, cells: "blue" }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre ; mandatory : la prise est obligatoire (éteint : facultative) ; cells : les cases où l'on joue, « blue » (bleues) ou « black » (noires)
+const DEFAULT_SETTINGS = { first: "green", second: "pink", repetition: true, kings: true, drag: true, hints: true, last: true, mandatory: true, cells: "blue" }; // drag : glisser les pièces (en plus de les toucher), réglable ; hints : entourer en vert les pièces qui peuvent prendre ; last : colorer les deux cases du dernier coup (départ et arrivée) ; mandatory : la prise est obligatoire (éteint : facultative) ; cells : les cases où l'on joue, « blue » (bleues) ou « black » (noires)
 const BOARD_BLUE = "#33557D"; // le bleu du damier
 const LAST_ON_BLUE = "#2B5A5E"; // les deux cases du dernier coup quand on joue sur les cases bleues
 const LAST_ON_BLACK = "#2563EB"; // idem sur les cases noires : un bleu franc (l'ancien vert sourd y ressemblait trop à du gris ; le vert franc essayé ensuite a été remplacé par ce bleu à la demande de Mehdi)
@@ -71,7 +71,7 @@ function loadSettings() {
     const first = COLOR_KEYS.includes(d.first) ? d.first : DEFAULT_SETTINGS.first;
     let second = COLOR_KEYS.includes(d.second) ? d.second : DEFAULT_SETTINGS.second;
     if (second === first) second = COLOR_KEYS.find((k) => k !== first);
-    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false, hints: d.hints !== false, mandatory: d.mandatory !== false, cells: d.cells === "black" ? "black" : "blue" };
+    return { first, second, repetition: d.repetition !== false, kings: d.kings !== false, drag: d.drag !== false, hints: d.hints !== false, last: d.last !== false, mandatory: d.mandatory !== false, cells: d.cells === "black" ? "black" : "blue" };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -391,6 +391,10 @@ function SettingsSheet({ settings, names, onColor, onToggle, onCells, onClose, c
       <div style={row}>
         <span style={label}>Montrer les pions qui peuvent prendre</span>
         <Switch on={settings.hints} onClick={() => onToggle("hints")} label="Entourer en vert les pions qui peuvent prendre" />
+      </div>
+      <div style={row}>
+        <span style={label}>Montrer le dernier coup</span>
+        <Switch on={settings.last} onClick={() => onToggle("last")} label="Colorer les cases de départ et d'arrivée du dernier coup" />
       </div>
       <SectionTitle margin={sectionMargin}>Nulle automatique</SectionTitle>
       <div style={row}>
@@ -737,7 +741,7 @@ function CheckersBoard({ mode, onBack, onNewGame, players }) {
     if (!isDark(sq)) continue;
     const isStep = steps.includes(sq);
     const isSel = (sel.length === 1 && sel[0] === sq) || (drag && dropSq === sq && isStep);
-    const isLast = (sq === lastFrom || sq === lastTo) && !sel.length;
+    const isLast = settings.last && (sq === lastFrom || sq === lastTo) && !sel.length;
     squares.push(
       <div
         key={sq}
