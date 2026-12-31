@@ -35,6 +35,15 @@ Noms proposés par Mehdi le 2026-12-31 (15:48) : **BarLife** (« Bar » en blanc
 - La caisse du bar, elle, reste propre à BarLife.
 - Les Fizz ne donnent pas d'avantage dans un jeu joué contre un autre Bibax (dames, futurs duels) : proposition de Claude, à confirmer.
 
+**Construit le 2026-12-31** (demande de Mehdi, 18:38 ; fixe en haut de BibaPlay, 18:55) :
+
+- Script `bibamus-sql-fizz-1-portefeuille.sql` (tenu de côté, testé sur un Postgres 16 local, **à lancer par Mehdi**) : table fermée `fizz_ledger` (un mouvement par ligne, `unique (user_id, reason, ref)` : la même action n'est jamais payée deux fois) et fonctions `get_my_wallet(p_limit, p_offset)` (comptes connectés), `fizz_candidates` et `fizz_day` (internes). Aucune table existante ni aucun déclencheur modifié.
+- **Principe** : à chaque lecture du portefeuille, le serveur inscrit les nouveaux gains trouvés dans les tables existantes (`drink_checkins`, `solo_checkins`, notes de `drinks_directory`, `venue_checkins`, `venue_ratings`, fiches `created_via = 'app'` passées à `complete`, `entity_reports` à `resolved`), puis rend le solde.
+- **Départ à 0** : tout ce qui existait au lancement du script est inscrit avec 0 Fizz et ne sera jamais payé.
+- Au-delà de 10 dans la journée, l'action est inscrite avec 0 : elle ne sera pas payée le lendemain.
+- **Pas encore fait** : dépenser des Fizz, la notification « Ta fiche est validée », les collections, les réglages des montants dans la Gestion (les montants sont écrits dans la fonction SQL et dans `GAINS` de `WalletScreen.jsx`).
+- App : `src/data/wallet.js`, `src/components/WalletScreen.jsx`. Sans le script, la ligne du portefeuille n'apparaît pas.
+
 ## 3. Gagner des Fizz
 
 ### Crédité automatiquement (10 par jour au maximum)

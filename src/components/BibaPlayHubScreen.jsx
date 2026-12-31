@@ -16,9 +16,10 @@ import { FortuneWheelDisc } from "./FortuneWheelScreen.jsx";
 import { CheckersDisc } from "./CheckersScreen.jsx";
 import { NoxDisc, NoxName } from "./BibaNoxScreen.jsx";
 import { BarLifeDisc, BarLifeName } from "./BarLifeScreen.jsx";
+import { WalletCard } from "./WalletScreen.jsx";
 import { usePlayGames, PLAY_GAME_NAMES } from "../data/playGames.js";
 
-export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife }) {
+export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife, onSelectWallet }) {
   // État de chaque jeu (Actif / Grisé / Masqué), leur ordre, leur nom et leur texte explicatif, réglés depuis la plateforme de gestion (Fonctionnalités → BibaPlay) pour tous les pays :
   // le dernier état connu de cet appareil s'affiche tout de suite, puis la lecture le met à jour ; si elle échoue, rien ne change (et sans rien d'enregistré, c'est l'état d'origine).
   const playGames = usePlayGames(0); // 0 : la liste relit la table à chacune de ses ouvertures
@@ -41,6 +42,9 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
         Biba<span style={{ color: COLORS.amber }}>Play</span>
       </FeatureTitle>
       <p style={{ fontSize: "13px", color: COLORS.inkSoft, margin: "0 0 22px" }}>Jeux et défis autour d'un verre, entre amis.</p>
+
+      {/* Le portefeuille de Fizz : fixe en haut (Mehdi, 2026-12-31, 18:55), hors de la liste triable. */}
+      <WalletCard onOpen={onSelectWallet} />
 
       {/* Les jeux : leur état (Actif / Grisé « Soon » / Masqué), leur ordre, leur nom et leur texte explicatif viennent de la plateforme de gestion (Fonctionnalités → BibaPlay). */}
       {games.map((g) => {
