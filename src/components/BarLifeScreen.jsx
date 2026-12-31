@@ -11,6 +11,7 @@ import { PillTabs } from "./PillTabs.jsx";
 import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
 import { KitchenScene, TerraceScene } from "./BarLifeFizzRooms.jsx";
 import { FizzToken } from "./WalletScreen.jsx";
+import { loadFizzAmounts, useFizzAmounts } from "../data/fizzAmounts.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { currentUserId, loadServerBar, openServerRoom, saveServerBar, startServerRush } from "../data/barLifeSave.js";
 import { BarMenu } from "./BarLifeMenu.jsx";
@@ -80,6 +81,7 @@ function NameSheet({ title, value, onSave, onClose }) {
 }
 
 function RulesSheet({ onClose }) {
+  const amounts = useFizzAmounts();
   const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 20px" };
   const maxHours = CAP_HOURS + HOURS_PER_STAFF * (STAFF.length - 1 + Object.keys(ROOM_STAFF).length);
   return (
@@ -130,13 +132,13 @@ function RulesSheet({ onClose }) {
           <p style={text}>
             Ces deux pièces s'ouvrent depuis le Plan avec des Fizz.
             <br />
-            La Terrasse coûte {FIZZ_ROOMS.terrace.fizz} Fizz et la Cuisine {FIZZ_ROOMS.kitchen.fizz}.
+            La Terrasse coûte {amounts.price_terrace} Fizz et la Cuisine {amounts.price_kitchen}.
             <br />
             Tu gagnes des Fizz avec tes checks, tes notes et tes contributions à BibAtlas.
           </p>
           <SectionTitle>Le coup de feu</SectionTitle>
           <p style={text}>
-            Pour {RUSH.fizz} Fizz, tes ventes doublent pendant {RUSH.hours} heures.
+            Pour {amounts.price_rush} Fizz, tes ventes doublent pendant {RUSH.hours} heures.
             <br />
             Tu peux en lancer un par jour.
             <br />
@@ -168,8 +170,7 @@ function RulesSheet({ onClose }) {
             <br />
             Chaque point rapporte {MENU_POINT} de plus par heure.
             <br />
-            Une collection terminée te donne 25 Fizz, une seule par jour.
-            <br />
+            {amounts.collection > 0 && <>Une collection terminée te donne {amounts.collection} Fizz, une seule par jour.<br /></>}
             Les boissons sans alcool comptent autant que les autres.
           </p>
           <SectionTitle>Les événements</SectionTitle>
@@ -305,14 +306,14 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
   useEffect(() => {
     comeBack = null;
     let alive = true;
-    loadMyBarMenu().then((m) => {
+    Promise.all([loadMyBarMenu(), loadFizzAmounts()]).then(([m, { collection }]) => {
       if (!alive) return;
       setMenuFailed(!m);
       if (!m) return;
       setMenu(m);
       setBalance((b) => (b === null ? b : m.balance));
       setBar((b) => withMenu(b, menuPoints(m.items), clock()));
-      if (m.won) notify(`Collection terminée : ${m.won}.\n+ 25 Fizz`, "info");
+      if (m.won) notify(`Collection terminée : ${m.won}.${collection > 0 ? `\n+ ${collection} Fizz` : ""}`, "info");
     });
     return () => {
       alive = false;
@@ -368,9 +369,13 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
 
   // Le coup de feu.
   const rushing = rushOn(bar, now);
+  const amounts = useFizzAmounts();
+  const priceOfRoom = (room) => amounts[`price_${room}`];
   const [starting, setStarting] = useState(false);
   const doRush = async () => {
-    if (starting || !(await askConfirm({ title: "Lancer un coup de feu ?", message: `Tes ventes doublent pendant ${RUSH.hours} heures.\n${RUSH.fizz} Fizz seront retirés de ton portefeuille.`, confirmLabel: "Lancer" }))) return;
+    if (starting) return;
+    const { price_rush } = await loadFizzAmounts(); // le prix du moment, avant de demander
+    if (!(await askConfirm({ title: "Lancer un coup de feu ?", message: `Tes ventes doublent pendant ${RUSH.hours} heures.\n${price_rush} Fizz seront retirés de ton portefeuille.`, confirmLabel: "Lancer" }))) return;
     setStarting(true);
     const res = await startServerRush();
     setStarting(false);
@@ -411,8 +416,10 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
   };
   const [opening, setOpening] = useState(false);
   const doOpenFizz = async (room) => {
-    const { name, fizz } = FIZZ_ROOMS[room];
-    if (opening || !(await askConfirm({ title: `Ouvrir la ${name} ?`, message: `${fizz} Fizz seront retirés de ton portefeuille.`, confirmLabel: "Ouvrir" }))) return;
+    if (opening) return;
+    const { name } = FIZZ_ROOMS[room];
+    const fizz = (await loadFizzAmounts())[`price_${room}`]; // le prix du moment, avant de demander
+    if (!(await askConfirm({ title: `Ouvrir la ${name} ?`, message: `${fizz} Fizz seront retirés de ton portefeuille.`, confirmLabel: "Ouvrir" }))) return;
     setOpening(true);
     const res = await openServerRoom(room);
     setOpening(false);
@@ -528,10 +535,10 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
                 {fmt(balance || 0)}
               </div>
             </div>
-            {balance >= FIZZ_ROOMS[selected].fizz ? (
-              <PrimaryButton onClick={() => doOpenFizz(selected)} disabled={opening} style={{ width: "100%" }}><span data-bar-open-fizz={selected}>Ouvrir pour {FIZZ_ROOMS[selected].fizz} Fizz</span></PrimaryButton>
+            {balance >= priceOfRoom(selected) ? (
+              <PrimaryButton onClick={() => doOpenFizz(selected)} disabled={opening} style={{ width: "100%" }}><span data-bar-open-fizz={selected}>Ouvrir pour {priceOfRoom(selected)} Fizz</span></PrimaryButton>
             ) : (
-              <PrimaryButton disabled style={{ width: "100%" }}>Il manque {FIZZ_ROOMS[selected].fizz - (balance || 0)} Fizz</PrimaryButton>
+              <PrimaryButton disabled style={{ width: "100%" }}>Il manque {priceOfRoom(selected) - (balance || 0)} Fizz</PrimaryButton>
             )}
             {fizzError && <div role="alert" style={{ ...small, color: COLORS.pinkFluo, textAlign: "center", marginTop: "8px" }}>La pièce n'a pas pu s'ouvrir. Réessaie dans un instant.</div>}
           </>
@@ -614,9 +621,9 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
             ) : rushUsed ? (
               <div data-bar-rush="used" style={{ ...small, textAlign: "center", marginTop: "12px" }}>Prochain coup de feu demain</div>
             ) : rushUsed === false && balance !== null && (
-              <button type="button" data-bar-rush="ready" disabled={balance < RUSH.fizz || starting} onClick={doRush} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", boxSizing: "border-box", marginTop: "10px", padding: "11px 16px", borderRadius: "10px", border: `2px solid ${balance < RUSH.fizz ? COLORS.paperAlt : COLORS.pinkFluo}`, background: "transparent", color: balance < RUSH.fizz ? COLORS.inkSoft : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: balance < RUSH.fizz ? "default" : "pointer" }}>
+              <button type="button" data-bar-rush="ready" disabled={balance < amounts.price_rush || starting} onClick={doRush} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", boxSizing: "border-box", marginTop: "10px", padding: "11px 16px", borderRadius: "10px", border: `2px solid ${balance < amounts.price_rush ? COLORS.paperAlt : COLORS.pinkFluo}`, background: "transparent", color: balance < amounts.price_rush ? COLORS.inkSoft : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: balance < amounts.price_rush ? "default" : "pointer" }}>
                 <span>Coup de feu, × 2 pendant {RUSH.hours} h</span>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "17px", color: balance < RUSH.fizz ? COLORS.inkSoft : COLORS.amber }}><FizzToken size={17} />{RUSH.fizz}</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "17px", color: balance < amounts.price_rush ? COLORS.inkSoft : COLORS.amber }}><FizzToken size={17} />{amounts.price_rush}</span>
               </button>
             )}
           </>

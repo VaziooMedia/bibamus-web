@@ -58,7 +58,7 @@ export const ROOM_STAFF = {
   terrace: { role: "Serveuse", level: 9, price: 20000, wage: 150 },
   kitchen: { role: "Cuisinier", level: 10, price: 30000, wage: 200 },
 };
-export const FIZZ_ROOMS = { terrace: { name: "Terrasse", fizz: 25 }, kitchen: { name: "Cuisine", fizz: 60 } };
+export const FIZZ_ROOMS = { terrace: { name: "Terrasse" }, kitchen: { name: "Cuisine" } }; // leur prix en Fizz : src/data/fizzAmounts.js (réglé dans la Gestion)
 export const hasRoom = (bar, room) => bar.rooms.includes(room);
 export const withRooms = (bar, rooms) => ({ ...bar, rooms: (Array.isArray(rooms) ? rooms : []).filter((r) => FIZZ_ROOMS[r]) });
 export const cleanName = (text) => String(text || "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
@@ -102,9 +102,9 @@ export const canBuy = (bar, id) => isAvailable(bar, id) && priceOf(bar, id) !== 
 
 // Ajoute à la caisse ce qui a été gagné depuis le dernier calcul. Une horloge reculée ne retire rien.
 export const capHours = (bar) => CAP_HOURS + HOURS_PER_STAFF * hiredCount(bar);
-// Le coup de feu (5 Fizz, une fois par jour) : ventes doublées pendant 4 heures. `bar.rush` = { to: sa fin, donnée par le serveur ; at: jusqu'où le gain en plus est déjà compté }.
+// Le coup de feu (payé en Fizz, une fois par jour) : ventes doublées pendant 4 heures. `bar.rush` = { to: sa fin, donnée par le serveur ; at: jusqu'où le gain en plus est déjà compté }.
 // Ce gain s'ajoute à la caisse même si elle est pleine : on ne paie jamais des Fizz pour rien.
-export const RUSH = { fizz: 5, hours: 4 };
+export const RUSH = { hours: 4 }; // son prix en Fizz : src/data/fizzAmounts.js (réglé dans la Gestion)
 export const rushExtra = (bar) => ratePerHour(bar) + wagesPerHour(bar); // les ventes, sans retirer les salaires une deuxième fois
 export const rushOn = (bar, now) => !!bar.rush && now < bar.rush.to;
 export function withRush(bar, to, now) {
