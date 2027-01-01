@@ -193,6 +193,9 @@ async function currentUserId() {
   return id;
 }
 
+// La taille du texte d'une roulette personnelle (colonne `text_scale`, SQL 10) : un entier de 50 à 100 ; absent, vide, hors limites ou pas un entier : 100 (comme les roulettes de la Gestion).
+export const validTextScale = (value) => (Number.isInteger(value) && value >= TEXT_SCALE_MIN && value <= TEXT_SCALE_MAX ? value : TEXT_SCALE_MAX);
+
 // Les roulettes personnelles lues : celles qui sont valides, dans l'ordre choisi par la personne (colonne `sort_order`, SQL 9 : elle les trie à la main) ;
 // à défaut de numéro (colonne pas encore là), de la plus ancienne à la plus récente. L'ordre ne bouge pas quand on en modifie une ; une neuve prend la dernière place.
 export function normalizeMyWheels(rows) {
@@ -203,7 +206,7 @@ export function normalizeMyWheels(rows) {
     if (!title || !Array.isArray(row.slices)) return;
     const slices = row.slices.map((x) => (typeof x === "string" ? x.trim().slice(0, SLICE_MAX) : ""));
     if (slices.length < SLICES_MIN || slices.length > SLICES_MAX || slices.some((x) => !x)) return;
-    out.push({ id: row.id, title, slices, textScale: TEXT_SCALE_MAX, order: Number.isInteger(row.sort_order) && row.sort_order > 0 ? row.sort_order : null, created: typeof row.created_at === "string" ? row.created_at : "" });
+    out.push({ id: row.id, title, slices, textScale: validTextScale(row.text_scale), order: Number.isInteger(row.sort_order) && row.sort_order > 0 ? row.sort_order : null, created: typeof row.created_at === "string" ? row.created_at : "" });
   });
   out.sort((a, b) => (a.order !== null && b.order !== null && a.order !== b.order ? a.order - b.order : 0) || a.created.localeCompare(b.created) || a.id.localeCompare(b.id));
   return out.map(({ id, title, slices, textScale }) => ({ id, title, slices, textScale }));
@@ -252,10 +255,10 @@ function rememberMy(wheels) {
 }
 
 // Une roulette de plus : { wheel } (la roulette enregistrée) ou { error: "limit" | "failed" }.
-export async function createMyPlayWheel(title, slices) {
+export async function createMyPlayWheel(title, slices, textScale = TEXT_SCALE_MAX) {
   const draft = myWheelDraft(title, slices);
   if (!draft.ok) return { error: "failed" };
-  const { data, error } = await supabase.from("user_play_wheels").insert({ title: draft.title, slices: draft.slices }).select("*").single();
+  const { data, error } = await supabase.from("user_play_wheels").insert({ title: draft.title, slices: draft.slices, text_scale: validTextScale(textScale) }).select("*").single();
   if (error) {
     console.error("createMyPlayWheel:", error);
     return { error: typeof error.message === "string" && error.message.includes("user_wheels_limit") ? "limit" : "failed" };
@@ -267,10 +270,10 @@ export async function createMyPlayWheel(title, slices) {
 }
 
 // Une roulette modifiée : { wheel } ou { error: "failed" }.
-export async function updateMyPlayWheel(id, title, slices) {
+export async function updateMyPlayWheel(id, title, slices, textScale = TEXT_SCALE_MAX) {
   const draft = myWheelDraft(title, slices);
   if (!draft.ok) return { error: "failed" };
-  const { data, error } = await supabase.from("user_play_wheels").update({ title: draft.title, slices: draft.slices, updated_at: new Date().toISOString() }).eq("id", id).select("*").single();
+  const { data, error } = await supabase.from("user_play_wheels").update({ title: draft.title, slices: draft.slices, text_scale: validTextScale(textScale), updated_at: new Date().toISOString() }).eq("id", id).select("*").single();
   if (error) {
     console.error("updateMyPlayWheel:", error);
     return { error: "failed" };
