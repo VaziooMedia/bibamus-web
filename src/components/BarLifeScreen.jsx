@@ -22,8 +22,8 @@ import { usePlayGames } from "../data/playGames.js";
 import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
-import { PLACES, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
-import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
+import { CREW, PLACES, POSTS, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
+import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -137,6 +137,10 @@ function RulesSheet({ onClose }) {
             Un objet du thème, ou qui plaît au public du quartier, rapporte 50 % de plus.
             <br />
             Un objet se revend à la moitié de son prix.
+            <br />
+            Touche le comptoir pour engager ton équipe : {POSTS} postes pour {Object.keys(CREW).length} profils, à toi de choisir.
+            <br />
+            Chaque personne a un salaire par heure, et s'engage seulement si elle rapporte plus.
           </p>
           <SectionTitle>La décision du jour</SectionTitle>
           <p style={text}>
@@ -528,7 +532,12 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
   const anyFull = (full && !bar.gone) || bar.city.bars.some((b) => barFull(b, now));
   const nameOf = (b) => b.name || THEME[b.theme].name;
   const namingCity = typeof naming === "string" && naming.startsWith("city:") ? naming.slice(5) : null;
+  const namingCrew = themed && typeof naming === "string" && naming.startsWith("crew:") ? naming.slice(5) : null;
   const saveName = (name) => {
+    if (namingCrew) {
+      setBar(renameCityCrew(bar, themed.id, namingCrew, name));
+      return setNaming(null);
+    }
     if (naming === "group" || namingCity) {
       setBar(namingCity ? renameCityBar(bar, namingCity, name) : renameGroup(bar, name));
       return setNaming(null);
@@ -627,7 +636,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
       {view === "menu" ? (
         <BarMenu menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id))} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
       ) : themed ? (
-        <ThemeBar key={themed.id} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} />
+        <ThemeBar key={themed.id} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} onHire={(role) => act(hireCity(bar, themed.id, role, clock())) && setNaming(`crew:${role}`)} onDismiss={(role) => act(dismissCity(bar, themed.id, role, clock()))} onRename={(role) => setNaming(`crew:${role}`)} />
       ) : inCity ? (
         <>
           <div style={{ margin: "0 -20px" }}><CityScene bar={bar} barName={barName} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
@@ -754,7 +763,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
       </>
       )}
       {rules && <RulesSheet onClose={() => setRules(false)} />}
-      {naming !== null && <NameSheet key={naming} title={naming === "group" ? "Le nom de ton groupe" : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
+      {naming !== null && <NameSheet key={naming} title={namingCrew ? "Son prénom" : naming === "group" ? "Le nom de ton groupe" : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
       <style>{`
         @keyframes barGain { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
         @media (prefers-reduced-motion: reduce) { @keyframes barGain { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }

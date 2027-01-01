@@ -16,7 +16,7 @@
 // ============================================================
 
 
-import { CITY_CAP_HOURS, CITY_OBJECT, DISTRICT, THEME, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, newCity, readCity, settleBar, barFull, barRate } from "./barCity.js";
+import { CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, newCity, readCity, settleBar, barFull, barRate } from "./barCity.js";
 import { BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
 
 export const MAX_LEVEL = 5;
@@ -219,6 +219,24 @@ export function sellCityItem(bar, barId, item, now) {
   delete levels[item];
   return setCityBar({ ...s, cash: s.cash + itemRefund(b, item) }, barId, { ...t, slots: t.slots.map((x) => (x === item ? null : x)), levels });
 }
+// Le personnel d'un bar à thème : un poste libre, de l'argent, et une personne qui rapporte plus qu'elle ne coûte.
+export const canHireCity = (b, role) => !!CREW[role] && b.crew[role] === undefined && hiredIn(b).length < POSTS && crewSales(b, role) > CREW[role].wage;
+export function hireCity(bar, barId, role, now) {
+  const b = cityBar(bar, barId);
+  if (!b || !canHireCity(b, role) || bar.cash < CREW[role].price) return bar;
+  const t = settleBar(b, now);
+  const s = settle(bar, now);
+  return setCityBar({ ...s, cash: s.cash - CREW[role].price }, barId, { ...t, crew: { ...t.crew, [role]: "" }, last: Math.max(t.last, now) }); // les heures déjà perdues ne reviennent pas
+}
+export function dismissCity(bar, barId, role, now) {
+  const b = cityBar(bar, barId);
+  if (!b || b.crew[role] === undefined) return bar;
+  const t = settleBar(b, now);
+  const crew = { ...t.crew };
+  delete crew[role];
+  return setCityBar(settle(bar, now), barId, { ...t, crew });
+}
+export const renameCityCrew = (bar, barId, role, name) => setCityBar(bar, barId, { ...cityBar(bar, barId), crew: { ...cityBar(bar, barId).crew, [role]: cleanName(name) } });
 export function collectCityBar(bar, barId, now) {
   const t = settleBar(cityBar(bar, barId), now);
   const got = Math.floor(t.pending);
@@ -265,7 +283,7 @@ export function decide(bar, choice, now) {
   const b = classic ? s : settleBar(cityBar(s, d.barId), now);
   const full = classic ? isFull(s, now) : barFull(b, now);
   // Une caisse déjà pleine repart : les heures en plus commencent maintenant, celles qui sont perdues le restent.
-  const hours = classic ? capHours({ ...s, longer: 0 }) : CITY_CAP_HOURS;
+  const hours = classic ? capHours({ ...s, longer: 0 }) : cityCap({ ...b, longer: 0 });
   const next = kind === "boost" ? { ...b, boost: { from: now, to: now + BOOST_HOURS * HOUR } } : kind === "renown" ? { ...b, renown: Math.min(RENOWN_MAX, (b.renown || 0) + RENOWN_PCT) } : { ...b, longer: LONGER_HOURS, ...(full ? { from: now - hours * HOUR, last: now } : {}) };
   return classic ? next : setCityBar(s, d.barId, next);
 }

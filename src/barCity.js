@@ -62,20 +62,39 @@ export const CITY_OBJECT = Object.fromEntries(CITY_OBJECTS.map((o) => [o.id, o])
 // Chaque bar de plus coûte plus cher à ouvrir : le prix du thème, puis × 10, puis × 50 (`others` = les bars à thème déjà ouverts).
 const OPENING = [1, 10, 50, 50];
 export const openPrice = (theme, others) => THEME[theme].price * OPENING[Math.min(others, OPENING.length - 1)];
+// Le personnel d'un bar à thème : POSTS postes pour 3 profils, il faut choisir. Salaire fixe par heure : on n'engage que si la personne rapporte plus qu'elle ne coûte ;
+// si des objets sont revendus ensuite, elle peut ne plus être rentable (affiché), et on peut s'en séparer. Rangé dans `b.crew` : { specialist: "prénom", … }.
+export const POSTS = 2;
+export const CREW = {
+  specialist: { price: 20000, wage: 120, theme: 0.3, other: 0, hours: 0 }, // vend mieux les objets du thème
+  host: { price: 15000, wage: 100, theme: 0, other: 0.3, hours: 0 }, // vend mieux les autres objets
+  manager: { price: 25000, wage: 90, theme: 0.1, other: 0.1, hours: 6 }, // un peu de tout, et la caisse tourne plus longtemps
+};
+export const CREW_IDS = Object.keys(CREW);
+const SPECIALIST = { coffee: "Barista", beer: "Spécialiste bières", wine: "Spécialiste vins", spirits: "Mixologue" }; // des noms qui vont à tous les prénoms
+export const roleName = (theme, id) => (id === "specialist" ? SPECIALIST[theme] : id === "host" ? "Responsable d'ambiance" : "Bras droit");
+export const hiredIn = (b) => CREW_IDS.filter((id) => b.crew[id] !== undefined);
 export const newCity = () => ({ group: "", bars: [], sold: [], day: "" });
-export const openedBar = (id, theme, district, now, paid = THEME[theme].price) => ({ id, theme, district, name: "", paid, opened: now, slots: Array(PLACES).fill(null), levels: {}, pending: 0, from: now, last: now, ...NO_EFFECTS });
+export const openedBar = (id, theme, district, now, paid = THEME[theme].price) => ({ id, theme, district, name: "", paid, opened: now, slots: Array(PLACES).fill(null), levels: {}, crew: {}, pending: 0, from: now, last: now, ...NO_EFFECTS });
 
 export const fitOf = (theme, district) => THEME[theme].fits[district];
 export const boosts = (b, id) => ({ theme: CITY_OBJECT[id].theme === b.theme, people: CITY_OBJECT[id].people === DISTRICT[b.district].people });
 export const cityLevel = (b, id) => b.levels[id] || 0;
-// Ce que rapporte un objet de ce bar à un niveau donné.
-export const itemSales = (b, id, level) => {
+// Ce que rapporte un objet de ce bar à un niveau donné, sans puis avec l'équipe.
+const plainSales = (b, id, level) => {
   const x = boosts(b, id);
   return CITY_OBJECT[id].base * level * (1 + (x.theme ? BOOST : 0) + (x.people ? BOOST : 0)) * FIT[fitOf(b.theme, b.district)];
 };
 export const placed = (b) => b.slots.filter(Boolean);
-export const barSales = (b) => Math.round(THEME[b.theme].counter * FIT[fitOf(b.theme, b.district)] + placed(b).reduce((n, id) => n + itemSales(b, id, cityLevel(b, id)), 0));
-export const barRate = (b) => barSales(b) - DISTRICT[b.district].rent; // jamais négatif : le comptoir paie toujours le loyer (vérifié dans les tests)
+const share = (b, role, id) => (CITY_OBJECT[id].theme ? CREW[role].theme : CREW[role].other);
+export const itemSales = (b, id, level) => plainSales(b, id, level) * (1 + hiredIn(b).reduce((n, r) => n + share(b, r, id), 0));
+const counterSales = (b) => THEME[b.theme].counter * FIT[fitOf(b.theme, b.district)];
+const salesWithoutCrew = (b) => counterSales(b) + placed(b).reduce((n, id) => n + plainSales(b, id, cityLevel(b, id)), 0);
+// Ce qu'une personne fait vendre en plus par heure (engagée ou pas encore).
+export const crewSales = (b, role) => Math.round(placed(b).reduce((n, id) => n + plainSales(b, id, cityLevel(b, id)) * share(b, role, id), 0));
+export const crewWages = (b) => hiredIn(b).reduce((n, r) => n + CREW[r].wage, 0);
+export const barSales = (b) => Math.round(salesWithoutCrew(b) + hiredIn(b).reduce((n, r) => n + crewSales(b, r), 0));
+export const barRate = (b) => Math.max(0, barSales(b) - DISTRICT[b.district].rent - crewWages(b)); // jamais négatif : on ne peut pas perdre (sans équipe, le comptoir paie toujours le loyer)
 export const catalogue = (theme) => CITY_OBJECTS.filter((o) => (!o.theme || o.theme === theme) && o.not !== theme); // `not` : pas de coin enfants dans un bar à alcools
 const COST = 6; // le niveau 5 coûte 25 fois le niveau 1 : élargir son bar, ou monter un objet, est un vrai choix
 export const itemPrice = (b, id) => (cityLevel(b, id) >= CITY_MAX_LEVEL ? null : CITY_OBJECT[id].base * CITY_OBJECT[id].hours * COST * (cityLevel(b, id) + 1) ** 2);
@@ -86,13 +105,13 @@ export const barSpent = (b) => b.paid + placed(b).reduce((n, id) => n + itemSpen
 // La valeur : l'investissement × la qualité. Qualité = ce qui reste par heure, comparé au même bar sans aucun bonus (× 0,8). Un bar à peine ouvert ou mal placé se vend à perte.
 export const barWorth = (b) => {
   const plain = THEME[b.theme].counter + placed(b).reduce((n, id) => n + CITY_OBJECT[id].base * cityLevel(b, id), 0);
-  return Math.round((barSpent(b) * 0.8 * (1 + b.renown / 100) * barRate(b)) / plain / 100) * 100;
+  return Math.round((barSpent(b) * 0.8 * (1 + b.renown / 100) * (salesWithoutCrew(b) - DISTRICT[b.district].rent)) / plain / 100) * 100; // sans l'équipe : elle ne part pas avec le bar
 };
 export const daysOpen = (opened, now) => Math.max(0, Math.floor((now - opened) / DAY));
 export const daysToSell = (opened, now) => Math.max(0, Math.ceil((opened + SELL_DAYS * DAY - now) / DAY));
 
 // La caisse de chaque bar, comme au bar classique.
-export const cityCap = (b) => CITY_CAP_HOURS + b.longer;
+export const cityCap = (b) => CITY_CAP_HOURS + hiredIn(b).reduce((n, r) => n + CREW[r].hours, 0) + b.longer;
 export function settleBar(b, now) {
   const end = Math.min(now, b.from + cityCap(b) * HOUR);
   const more = (barSales(b) * (BOOST_PCT / 100) * boostedMs(b.boost, b.last, end)) / HOUR; // la décision du jour
@@ -114,7 +133,7 @@ export function readCity(raw, now, clean) {
     const allowed = new Set(catalogue(b.theme).map((o) => o.id));
     const slots = Array.from({ length: PLACES }, (_, i) => (allowed.has(b.slots[i]) && b.slots.indexOf(b.slots[i]) === i && b.levels[b.slots[i]] > 0 ? b.slots[i] : null));
     const levels = Object.fromEntries(slots.filter(Boolean).map((id) => [id, Math.min(CITY_MAX_LEVEL, Math.floor(b.levels[id]) || 1)]));
-    return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, pending: Math.max(0, b.pending), from: Math.min(b.from, now), last: Math.min(b.last, now), ...readEffects(b) };
+    return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, crew: Object.fromEntries(CREW_IDS.filter((r) => b.crew && typeof b.crew[r] === "string").slice(0, POSTS).map((r) => [r, clean(b.crew[r])])), pending: Math.max(0, b.pending), from: Math.min(b.from, now), last: Math.min(b.last, now), ...readEffects(b) };
   });
   const sold = (Array.isArray(raw.sold) ? raw.sold : []).filter((s) => s && Number.isFinite(s.at) && Number.isFinite(s.opened) && Number.isFinite(s.price)).slice(-20).map((s) => ({ name: clean(s.name), theme: THEME[s.theme] ? s.theme : null, opened: s.opened, at: s.at, price: s.price }));
   return { group: clean(raw.group), bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "" };
