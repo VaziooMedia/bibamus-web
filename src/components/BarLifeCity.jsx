@@ -6,6 +6,7 @@ import { fitText, textWidth } from "../textFit.js";
 import { PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { OpenPayment } from "./BarLifeCompany.jsx";
+import { Help } from "./BarLifeRules.jsx";
 import { NavIcon } from "./icons.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { CREW, CREW_IDS, POSTS, crewSales, hiredIn, roleName } from "../barCity.js";
@@ -182,7 +183,7 @@ export function DistrictPanel({ bar, district, barName, now, pay, onOpen, onEnte
   if (!t) {
     return (
       <div ref={box}>
-        <div style={{ fontWeight: 700, fontSize: "16px" }}>{d.name}</div>
+        <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "8px" }}>{d.name}<Help about="Ouvrir d'autres bars" /></div>
         <div style={{ ...small, margin: "2px 0 12px" }}>Surtout des {PUBLICS[d.people]}</div>
         {THEMES.map((x) => (
           <button key={x.id} type="button" data-city-theme={x.id} aria-pressed={theme === x.id} onClick={() => setTheme(x.id)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "14px", background: COLORS.surface, border: `2px solid ${theme === x.id ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
@@ -231,7 +232,10 @@ export function DistrictPanel({ bar, district, barName, now, pay, onOpen, onEnte
       </div>
       <BarEffects b={classic ? bar : t} now={now} />
       <div data-city-walls={!walls ? "rent" : wallsWorth({ walls }, now)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", fontSize: "14px", marginBottom: "12px" }}>
-        {walls ? `Murs achetés le ${new Date(walls.at).toLocaleDateString("fr-BE", { day: "numeric", month: "long" }).replace(/^1 /, "1er ")}` : "Loyer"}
+        <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          {walls ? `Murs achetés le ${new Date(walls.at).toLocaleDateString("fr-BE", { day: "numeric", month: "long" }).replace(/^1 /, "1er ")}` : "Loyer"}
+          <Help about="Louer ou acheter" size={16} />
+        </span>
         <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: walls ? GREEN : LOSS }}>{walls ? <Fizz n={wallsWorth({ walls }, now)} /> : <Fizz n={rent} unit=" par heure" />}</span>
       </div>
       {!walls && (
@@ -257,10 +261,10 @@ const Choice = ({ text, children, ...rest }) => (
     <span style={{ display: "block", fontSize: "13px", color: GREEN, marginTop: "3px" }}>{children}</span>
   </button>
 );
-const ChoiceCard = ({ title, color, name, text, children, ...rest }) => (
+const ChoiceCard = ({ title, help, color, name, text, children, ...rest }) => (
   <div {...rest} style={{ marginTop: "16px", background: COLORS.surface, border: `2px solid ${color === GREEN ? COLORS.paperAlt : color}`, borderRadius: "14px", padding: "12px 14px 6px" }}>
     <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "13px", marginBottom: "4px" }}>
-      <span style={{ fontWeight: 700, color: color === GREEN ? GREEN : LOSS, whiteSpace: "nowrap" }}>{title}</span>
+      <span style={{ fontWeight: 700, color: color === GREEN ? GREEN : LOSS, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: "8px" }}>{title}<Help about={help} size={16} /></span>
       <span style={{ color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
     </div>
     <div style={{ fontWeight: 700, fontSize: "15px", lineHeight: 1.35, marginBottom: "10px" }}>{text}</div>
@@ -272,7 +276,7 @@ export function DailyCard({ bar, daily, name, onDecide }) {
   const effect = (kind) => (kind === "cash" ? `+ ${fmt(dailyCash(bar, daily.barId))} Fizz tout de suite` : kind === "boost" ? `+ ${BOOST_PCT} % de ventes pendant ${BOOST_HOURS} h` : kind === "longer" ? `La caisse tourne ${LONGER_HOURS} h de plus, une fois` : `+ ${RENOWN_PCT} % sur le prix du bar, pour toujours`);
   const { win, lose } = betOf(bar, daily.barId);
   return (
-    <ChoiceCard data-daily={daily.barId} title="Décision du jour" color={GREEN} name={name} text={daily.text}>
+    <ChoiceCard data-daily={daily.barId} title="Décision du jour" help="La décision du jour" color={GREEN} name={name} text={daily.text}>
       {["a", "b"].map((c) => (
         <Choice key={c} data-daily-choice={daily[c][1]} onClick={() => onDecide(c)} text={daily[c][0]}>
           {daily[c][1] === "bet" ? (
@@ -293,7 +297,7 @@ export function TroubleCard({ bar, name, now, onAnswer }) {
   const ok = bar.cash >= issue.cost;
   const left = Math.min(ANSWER_HOURS, Math.max(1, Math.ceil((issue.at + ANSWER_HOURS * 3600000 - now) / 3600000)));
   return (
-    <ChoiceCard data-trouble={issue.id} title={`Imprévu, encore ${left} h`} color={COLORS.pinkFluo} name={name} text={t.text}>
+    <ChoiceCard data-trouble={issue.id} title={`Imprévu, encore ${left} h`} help="Les imprévus" color={COLORS.pinkFluo} name={name} text={t.text}>
       <Choice data-trouble-answer="pay" disabled={!ok} onClick={() => onAnswer("pay")} text={t.pay[0]}>
         <span style={{ color: LOSS }}>− {fmt(issue.cost)} Fizz</span>
         {!ok && <Missing>{fmt(Math.ceil(issue.cost - bar.cash))} Fizz</Missing>}
@@ -316,7 +320,7 @@ export function GuardList({ price, cash, guards, now, onBuy, onPropose, blocked 
   };
   return (
     <div style={{ marginTop: "20px" }}>
-      <div style={{ fontWeight: 700, fontSize: "14.5px", marginBottom: "6px" }}>Protections</div>
+      <div style={{ fontWeight: 700, fontSize: "14.5px", marginBottom: "6px", display: "flex", alignItems: "center", gap: "8px" }}>Protections<Help about="Les imprévus" size={16} /></div>
       {GUARDS.map((g) => {
         const on = (guards[g.id] || 0) > now;
         const ok = cash >= price && !blocked;
@@ -575,7 +579,7 @@ export function ThemeBar({ trouble = null, bar, b, now, pending, full, onBuy, on
         ) : (
           <>
             <div style={{ ...small, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
-              {full ? "La caisse est pleine !" : <><Dots n={fit} max={3} label={FIT_TEXT[fit]} />{FIT_TEXT[fit]}, {placed(b).length} place{placed(b).length > 1 ? "s" : ""} sur {PLACES}</>}
+              {full ? "La caisse est pleine !" : <><Dots n={fit} max={3} label={FIT_TEXT[fit]} />{FIT_TEXT[fit]}, {placed(b).length} place{placed(b).length > 1 ? "s" : ""} sur {PLACES}<Help about="Les bars à thème" size={15} /></>}
             </div>
             <BarEffects b={b} now={now} />
             <PrimaryButton onClick={onCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-city-pending={pending}>{pending < 1 ? (barRate(b) < 0 ? "Ce bar perd de l'argent" : "La caisse se remplit") : <>Encaisser <Fizz n={pending} /></>}</span></PrimaryButton>
