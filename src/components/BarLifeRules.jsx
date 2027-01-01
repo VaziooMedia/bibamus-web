@@ -112,9 +112,11 @@ const book = (a, lake) => [
       "Une fois par jour, même si ta caisse est pleine.",
     ]],
     ["Les événements BibaCal", [
-      "Réponds « On Fire ! » à un événement : ton bar se remplit pendant qu'il a lieu.",
+      "Quand tu participes à un **vrai** événement, dans la vraie vie, ton bar se remplit aussi dans le jeu.",
+      "Tu comptes y aller ? Réponds « On Fire ! » dans BibaCal, puis checke le lieu une fois sur place.",
+      "Réponds seulement si tu y vas vraiment : l'organisateur compte sur ta réponse.",
+      "« On Fire ! » donne la moitié du bonus, le check sur place donne le reste.",
       "Les ventes montent jusqu'à × 2 pour un événement privé et × 3 pour un public.",
-      "« On Fire ! » donne la moitié du bonus, checker le lieu sur place donne le reste.",
       "Le gain s'encaisse à la fin, même si ta caisse est pleine.",
       "Un seul événement par jour, pour 8 heures au maximum.",
       "Un événement privé compte à partir de 3 personnes « On Fire ! ».",
