@@ -455,6 +455,7 @@ export function FortuneWheelScreen({ onBack }) {
                     onClick={() => setSelected(w)}
                     style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "16px", marginBottom: "12px", cursor: "pointer", textAlign: "left" }}
                   >
+                    <span aria-hidden="true" data-wheel-bar style={{ width: "4px", height: "18px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />
                     <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>{w.title}</div>
                   </button>
                 ))}

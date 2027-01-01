@@ -4,7 +4,7 @@
 // (vide, il invite à créer la première).
 //   MyWheelCards   : la liste (un toucher sur le titre lance la roulette, le crayon la modifie, la croix la supprime après confirmation) et le rond vert « + » ; à 10, plus de « + » mais un message.
 //                    On les trie à la main (Mehdi, 2027-01-01, 21:53 : « L'utilisateur doit pouvoir les trier manuellement en appuyant dessus ») : appui long sur une roulette, puis glisser (même geste que BibaRound et BibaMusic ;
-//                    SQL 9 garde l'ordre). Les deux petites icônes gardent leur rôle ; le toucher bref sur le titre lance toujours la roulette, mais pas celui qui termine un glissement.
+//                    SQL 9 garde l'ordre). Une barre verte devant chaque titre (Mehdi, 2027-01-01, 22:09), comme devant les lignes de The Checkers Game. Les deux petites icônes gardent leur rôle ; le toucher bref sur le titre lance toujours la roulette, mais pas celui qui termine un glissement.
 //   MyWheelEditor  : le titre, l'aperçu de la roue, une case par tranche (« × » pour en retirer, « + » pour en ajouter ; Entrée dans la dernière case en ajoute une), puis le rond vert « ✓ » pour enregistrer.
 // Sobre : petites icônes, pas de texte explicatif, pas d'exemple grisé dans les champs.
 // ============================================================
@@ -109,9 +109,10 @@ export function MyWheelCards({ wheels, onPlay, onEdit, onDelete, onCreate, onMov
               type="button"
               data-wheel-card={w.id}
               onClick={() => onPlay(w)}
-              style={{ flex: 1, minWidth: 0, background: "none", border: "none", padding: "16px", cursor: "pointer", textAlign: "left", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink, overflowWrap: "anywhere" }}
+              style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: "12px", background: "none", border: "none", padding: "16px", cursor: "pointer", textAlign: "left", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}
             >
-              {w.title}
+              <span aria-hidden="true" data-wheel-bar style={{ width: "4px", height: "18px", background: COLORS.amber, borderRadius: "2px", flexShrink: 0 }} />
+              <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{w.title}</span>
             </button>
             <button type="button" data-my-wheel-edit={w.id} title="Modifier la roulette" aria-label="Modifier la roulette" onClick={() => onEdit(w)} style={ICON_BUTTON}>
               <NavIcon name="pencil" size={20} color={COLORS.inkSoft} />
