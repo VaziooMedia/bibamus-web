@@ -16,12 +16,12 @@ export function FizzIcon({ size = 18, color = "currentColor" }) {
     </svg>
   );
 }
-export function Fizz({ n, size = 16, sign = "" }) {
+export function Fizz({ n, size = 16, sign = "", unit = "" }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: `${Math.round(size * 0.28)}px`, whiteSpace: "nowrap", verticalAlign: "bottom" }}>
       {sign}
       <FizzIcon size={size} />
-      {thousands(Math.floor(n))}
+      {thousands(Math.floor(n))}{unit}
     </span>
   );
 }

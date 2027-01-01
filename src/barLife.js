@@ -17,7 +17,7 @@
 // ============================================================
 
 
-import { GROUP_BARS, CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, newCity, readCity, settleBar, barFull } from "./barCity.js";
+import { GROUP_BARS, CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, wallsPrice, newCity, readCity, settleBar, barFull } from "./barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
 import { ANSWER_HOURS, GUARD, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE, draw, firstTrouble, guardPrice, nextTrouble, pickTrouble } from "./barTrouble.js";
 
@@ -86,7 +86,9 @@ export const staffFactor = (bar) => 1 + STAFF_BONUS * hiredCount(bar);
 export const wagesPerHour = (bar) => bar.staff.reduce((sum, _, i) => sum + STAFF[i].wage, 0) + Object.keys(bar.crew).reduce((sum, r) => sum + ROOM_STAFF[r].wage, 0);
 // La carte des boissons aide le bar, elle ne le remplace pas : elle rapporte au plus autant que ses ventes.
 export const menuGain = (bar) => Math.min(Math.floor(MENU_POINT * bar.menu), Math.round(objectSales(bar) * staffFactor(bar)));
-export const ratePerHour = (bar) => Math.round(objectSales(bar) * staffFactor(bar)) + menuGain(bar) - wagesPerHour(bar);
+export const CLASSIC_RENT = 1; // le premier bar paie aussi un loyer, « pour le principe » (Mehdi, 2027-01-01, 20:17) ; ses murs ne s'achètent pas
+export const costsPerHour = (bar) => (bar.gone ? 0 : wagesPerHour(bar) + CLASSIC_RENT);
+export const ratePerHour = (bar) => Math.round(objectSales(bar) * staffFactor(bar)) + menuGain(bar) - costsPerHour(bar);
 // Ce que rapporte et coûte une personne par heure (le premier barman ne fait que tenir le bar : aucune vente en plus).
 export const staffSales = (bar, i) => (i === 0 ? 0 : Math.round(objectSales(bar) * STAFF_BONUS));
 export const upgradesDone = (bar) => OBJECTS.reduce((sum, o) => sum + levelOf(bar, o.id), 0);
@@ -111,7 +113,7 @@ export const capHours = (bar) => CAP_HOURS + HOURS_PER_STAFF * hiredCount(bar) +
 // Le coup de feu (payé par la société, une fois par jour) : ventes doublées pendant RUSH.hours heures. `bar.rush` = { to: sa fin ; at: jusqu'où le gain en plus est déjà compté }.
 // Il coûte RUSH.price heures de ventes, donc il rapporte toujours plus qu'il ne coûte. Ce gain s'ajoute à la caisse même si elle est pleine.
 export const RUSH = { hours: 4, price: 2 };
-export const rushExtra = (bar) => ratePerHour(bar) + wagesPerHour(bar) + citySales(bar.city); // tout le groupe : les ventes, sans retirer les salaires une deuxième fois
+export const rushExtra = (bar) => ratePerHour(bar) + costsPerHour(bar) + citySales(bar.city); // tout le groupe : les ventes, sans retirer les salaires et le loyer une deuxième fois
 export const rushOn = (bar, now) => !!bar.rush && now < bar.rush.to;
 export const rushPrice = (bar) => Math.max(1, Math.round(rushExtra(bar) * RUSH.price));
 export const rushReady = (bar, now) => !rushOn(bar, now) && !(bar.rush && dayKey(bar.rush.to - RUSH.hours * HOUR) === dayKey(now));
@@ -214,11 +216,21 @@ export const renameGroup = (bar, name) => ({ ...bar, city: { ...bar.city, group:
 export const renameCityBar = (bar, id, name) => setCityBar(bar, id, { ...cityBar(bar, id), name: cleanName(name) });
 export const groupProgress = (bar) => upgradesDone(bar) + 100 * bar.city.sold.length + bar.city.bars.reduce((n, b) => n + 10 + Object.values(b.levels).reduce((m, l) => m + l, 0), 0);
 
-export function openCityBar(bar, theme, district, now) {
-  if (!THEME[theme] || !DISTRICT[district] || tenantOf(bar, district) || bar.cash < openPrice(theme, bar.city.bars.length)) return bar;
+// `buy` : acheter les murs en même temps.
+export const openCost = (bar, theme, district, buy) => openPrice(theme, bar.city.bars.length) + (buy ? wallsPrice(district) : 0);
+export function openCityBar(bar, theme, district, now, buy = false) {
+  if (!THEME[theme] || !DISTRICT[district] || tenantOf(bar, district) || bar.cash < openCost(bar, theme, district, buy)) return bar;
   const s = settle(bar, now);
   const paid = openPrice(theme, bar.city.bars.length);
-  return { ...s, cash: s.cash - paid, city: { ...s.city, opened: s.city.opened + 1, big: s.city.big || barCount(s) + 1 >= GROUP_BARS, bars: [...s.city.bars, openedBar(`${district}-${now}`, theme, district, now, paid)] } };
+  return { ...s, cash: s.cash - openCost(bar, theme, district, buy), city: { ...s.city, opened: s.city.opened + 1, big: s.city.big || barCount(s) + 1 >= GROUP_BARS, bars: [...s.city.bars, { ...openedBar(`${district}-${now}`, theme, district, now, paid), walls: buy ? { paid: wallsPrice(district), at: now } : null }] } };
+}
+// Louer d'abord, acheter les murs plus tard.
+export const canBuyWalls = (bar, id) => !!cityBar(bar, id) && !cityBar(bar, id).walls && bar.cash >= wallsPrice(cityBar(bar, id).district);
+export function buyWalls(bar, id, now) {
+  if (!canBuyWalls(bar, id)) return bar;
+  const s = settle(bar, now);
+  const price = wallsPrice(cityBar(bar, id).district);
+  return setCityBar({ ...s, cash: s.cash - price }, id, { ...settleBar(cityBar(s, id), now), walls: { paid: price, at: now } }); // le loyer déjà dû reste compté
 }
 // Installe un objet à la place choisie, ou l'améliore s'il est déjà là.
 export function buyCityItem(bar, barId, item, slot, now) {
@@ -285,7 +297,7 @@ export const classicSpent = (bar) =>
   (bar.games ? GAMES_ROOM.price : 0) +
   bar.rooms.reduce((n, r) => n + (ROOM_WORTH[r] || 0), 0);
 export const classicWorth = (bar, now) => Math.round((Math.max(classicSpent(bar), CLASSIC_HOURS * (ratePerHour(bar) - menuGain(bar))) * (1 + (bar.renown || 0) / 100) * Math.min(1.5, 1.1 + 0.02 * daysOpen(bar.born, now))) / 10) * 10;
-export const worthOf = (bar, id, now) => (id === "classic" ? classicWorth(bar, now) : barWorth(cityBar(bar, id)));
+export const worthOf = (bar, id, now) => (id === "classic" ? classicWorth(bar, now) : barWorth(cityBar(bar, id), now));
 // On garde toujours au moins un bar. La caisse du bar vendu est encaissée au passage.
 export const canSellBar = (bar, id, now) => barCount(bar) > 1 && (id === "classic" ? !bar.gone && daysToSell(bar.born, now) === 0 : !!cityBar(bar, id) && daysToSell(cityBar(bar, id).opened, now) === 0);
 export function sellBar(bar, id, now) {
