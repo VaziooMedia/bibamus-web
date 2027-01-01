@@ -759,8 +759,8 @@ const COUNTDOWN_SEPARATORS = { "sem>j": "-", "j>h": "bar", "h>min": ":", "min>s"
 const COUNTDOWN_LABELS = { sem: "Sem.", j: "Jours", h: "Heures", min: "Min.", s: "Sec." };
 const COUNTDOWN_LABELS_ONE = { j: "Jour", h: "Heure" };
 const countdownLabel = (part) => (part.value === 1 && COUNTDOWN_LABELS_ONE[part.unit]) || COUNTDOWN_LABELS[part.unit];
-// Le chiffre sur deux chiffres (demandé par Mehdi à 22:31 : « 04 : 08 : 59 »), sauf les jours qui restent sur un chiffre sous 10.
-const countdownNumber = (part) => (part.unit === "j" ? String(part.value) : String(part.value).padStart(2, "0"));
+// Le chiffre sur deux chiffres (demandé par Mehdi à 22:31 : « 04 : 08 : 59 ») pour les heures, les minutes et les secondes ; les jours et les semaines restent sur un chiffre sous 10 (22:31 et 22:42).
+const countdownNumber = (part) => (part.unit === "j" || part.unit === "sem" ? String(part.value) : String(part.value).padStart(2, "0"));
 function EventCountdown({ startsAt, onReached }) {
   const left = useCountdown(startsAt, onReached);
   const parts = countdownParts(left);
