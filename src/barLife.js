@@ -170,23 +170,23 @@ export const renameBar = (bar, name) => ({ ...bar, name: cleanName(name) });
 export const renameStaff = (bar, i, name) => ({ ...bar, staff: bar.staff.map((n, k) => (k === i ? cleanName(name) : n)) });
 
 // ---- Les événements BibaCal (idée de Mehdi, 2026-12-31, 17:55 et 17:58) ----
-// Un événement où j'ai répondu « On Fire ! » remplit le bar : ventes × 2 (privé) ou × 3 (public). « On Fire ! » seul donne la moitié du bonus, le check du Lieu pendant
-// l'événement donne le reste ; sans Lieu de BibAtlas, « On Fire ! » donne tout. Le gain se touche À LA FIN de l'événement, en plus de la caisse (jamais perdu si elle est pleine).
+// Privé : « On Fire ! » suffit, ventes × 2 (l'hôte me connaît, Mehdi, 2027-01-01, 21:06). Public : « On Fire ! » ET le check du Lieu pendant l'événement, ventes × 3 ;
+// sans check, ou sans Lieu à checker, rien : répondre « On Fire ! » sans y aller ne doit rien rapporter. Le gain se touche À LA FIN de l'événement, en plus de la caisse (jamais perdu si elle est pleine).
 // Un seul événement par jour, le meilleur. Liste lue par data/barLifeEvents.js : { id, isPublic, title, day, from, to, endsAt, hasVenue, checked }.
 export const EVENT_FACTOR = { public: 3, private: 2 };
-export const eventFull = (ev) => !ev.hasVenue || ev.checked;
+export const eventFull = (ev) => !ev.isPublic || (ev.hasVenue && ev.checked);
 export const eventMax = (ev) => (ev.isPublic ? EVENT_FACTOR.public : EVENT_FACTOR.private);
-export const eventFactor = (ev) => (eventFull(ev) ? eventMax(ev) : 1 + (eventMax(ev) - 1) / 2);
+export const eventFactor = (ev) => (eventFull(ev) ? eventMax(ev) : 1);
 export const eventBonus = (bar, ev) => Math.round(((objectSales(bar) * staffFactor(bar) + citySales(bar.city)) * (eventFactor(ev) - 1) * Math.max(0, ev.to - ev.from)) / HOUR);
 const best = (bar, list) => list.reduce((a, ev) => (!a || eventBonus(bar, ev) > eventBonus(bar, a) ? ev : a), null);
-export const currentEvent = (bar, events, now) => best(bar, events.filter((ev) => !bar.days.includes(ev.day) && ev.from <= now && now < ev.to));
-// Le plus ancien jour dont tous les événements sont finis et pas encore encaissé.
+export const currentEvent = (bar, events, now) => best(bar, events.filter((ev) => (!ev.isPublic || ev.hasVenue) && !bar.days.includes(ev.day) && ev.from <= now && now < ev.to));
+// Le plus ancien jour dont tous les événements sont finis et pas encore encaissé. Un jour sans gain est passé.
 export function eventToCollect(bar, events, now) {
-  const day = [...new Set(events.map((ev) => ev.day))].sort().find((d) => !bar.days.includes(d) && events.every((ev) => ev.day !== d || ev.endsAt <= now));
+  const day = [...new Set(events.map((ev) => ev.day))].sort().find((d) => !bar.days.includes(d) && events.every((ev) => ev.day !== d || ev.endsAt <= now) && events.some((ev) => ev.day === d && eventFull(ev)));
   return day ? best(bar, events.filter((ev) => ev.day === day)) : null;
 }
 export function collectEvent(bar, ev) {
-  if (bar.days.includes(ev.day)) return bar;
+  if (bar.days.includes(ev.day) || !eventFull(ev)) return bar;
   return { ...bar, cash: bar.cash + eventBonus(bar, ev), days: [...bar.days, ev.day].slice(-30) };
 }
 

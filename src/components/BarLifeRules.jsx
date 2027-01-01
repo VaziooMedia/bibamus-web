@@ -10,8 +10,9 @@ import { useFizzAmounts } from "../data/fizzAmounts.js";
 import { BOOST, CREW, PLACES, POSTS, SELL_DAYS, WALLS_DAY_PCT, WALLS_MAX_PCT } from "../barCity.js";
 import { MIN_SHARE } from "../companyLoan.js";
 import { ANSWER_HOURS, GUARD_DAYS, SAFE_DAYS, SLOW_PCT } from "../barTrouble.js";
-import { CAP_HOURS, CLASSIC_RENT, CROWD_BONUS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS } from "../barLife.js";
+import { CAP_HOURS, CLASSIC_RENT, CROWD_BONUS, EVENT_FACTOR, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS } from "../barLife.js";
 
+const FIRE = "«\u00a0**On\u00a0Fire\u00a0!**\u00a0»";
 const pct = (n) => `${n}\u00a0%`;
 const MAX_HOURS = CAP_HOURS + HOURS_PER_STAFF * (STAFF.length - 1 + Object.keys(ROOM_STAFF).length);
 
@@ -112,14 +113,12 @@ const book = (a, lake) => [
       "Une fois par jour, même si ta caisse est pleine.",
     ]],
     ["Les événements BibaCal", [
-      "Quand tu participes à un **vrai** événement, dans la vraie vie, ton bar se remplit aussi dans le jeu.",
-      "Tu comptes y aller ? Réponds « On Fire ! » dans BibaCal, puis checke le lieu une fois sur place.",
-      "Réponds seulement si tu y vas vraiment : l'organisateur compte sur ta réponse.",
-      "« On Fire ! » donne la moitié du bonus, le check sur place donne le reste.",
-      "Les ventes montent jusqu'à × 2 pour un événement privé et × 3 pour un public.",
+      "Quand tu participes physiquement à un événement réel présent sur BibaCal, ton bar BarLife se remplit également dans le jeu, durant l'événement réel.",
+      `Événement privé : réponds ${FIRE} si tu y vas, et tes ventes sont multipliées par ${EVENT_FACTOR.private}.`,
+      `Il compte à partir de 3 personnes ${FIRE}.`,
+      `Événement public : réponds ${FIRE} et checke le lieu une fois sur place, et tes ventes sont multipliées par ${EVENT_FACTOR.public}.`,
       "Le gain s'encaisse à la fin, même si ta caisse est pleine.",
       "Un seul événement par jour, pour 8 heures au maximum.",
-      "Un événement privé compte à partir de 3 personnes « On Fire ! ».",
     ]],
   ]],
   ["Ta ville", [
