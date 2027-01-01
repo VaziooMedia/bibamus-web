@@ -73,11 +73,11 @@ export function Crew({ x, y, skin, hair, beard, long, tray }) {
   );
 }
 
-// La flèche verte : ma société peut améliorer cet objet tout de suite (Mehdi, 2027-01-01, 23:55). Rien si les Fizz manquent, au niveau 5, ou en visite.
+// La flèche rose fluo : ma société peut améliorer cet objet tout de suite (Mehdi, 2027-01-01, 23:55 ; rose le 2027-01-02, pour la distinguer du « + » vert). Rien si les Fizz manquent, au niveau 5, ou en visite.
 export const UpArrow = ({ x, y }) => (
   <g data-bar-up transform={`translate(${x} ${y})`} pointerEvents="none">
-    <circle r="10" fill={GREEN} stroke={DARK} strokeWidth="2.500" />
-    <path d="M0 5v-9M-4-0.500l4-4 4 4" fill="none" stroke={DARK} strokeWidth="2.500" strokeLinecap="round" strokeLinejoin="round" />
+    <circle r="10" fill={COLORS.pinkFluo} stroke={DARK} strokeWidth="2.500" />
+    <path d="M0 5v-9M-4-0.500l4-4 4 4" fill="none" stroke="#F2F2E8" strokeWidth="2.500" strokeLinecap="round" strokeLinejoin="round" />
   </g>
 );
 
