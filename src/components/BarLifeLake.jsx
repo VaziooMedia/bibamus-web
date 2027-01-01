@@ -1,6 +1,7 @@
 // BarLife, le bar commun à trois associés : l'invitation (LakePanel, dans la ville), puis le bar et ses votes (LakeBar). Données et calcul : le serveur (src/data/lake.js).
 import { useEffect, useState } from "react";
 import { COLORS } from "../constants.js";
+import { thousands } from "../thousands.js";
 import { NavIcon } from "./icons.jsx";
 import { EntityAvatar, PrimaryButton } from "./ui.jsx";
 import { Fizz } from "./FizzAmount.jsx";
@@ -14,7 +15,7 @@ import { CITY_MAX_LEVEL, CITY_OBJECT, CREW, CREW_IDS, LAKE, POSTS, THEME, THEMES
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow; // « en attente »
 const GREEN = COLORS.amber;
-const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
+const fmt = (n) => thousands(Math.floor(n));
 const small = { fontSize: "13px", color: COLORS.inkSoft };
 const card = { background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px" };
 const nameOf = (people, id) => (people[id] && people[id].name) || "Un Bibax";

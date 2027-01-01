@@ -30,8 +30,17 @@
 **Limite connue** : la caisse de la société est calculée sur l'appareil. La gonfler ne permet pas de sortir plus que les dividendes.
 
 **Étapes suivantes, dans cet ordre (accord de Mehdi)**
-1. **Acheter ou louer** : acheter les murs coûte environ 6 semaines de loyer en plus de l'ouverture, jamais pour le premier bar ; on peut louer puis acheter ; les murs comptent à la revente.
+1. **Acheter ou louer** : fait, voir « Louer ou acheter » juste en dessous.
 2. **Sa propre bière « à façon »**, débloquée au stade « Group » : nom, style, couleurs, étiquette dessinée, investissement par brassin, plus rentable que celle du fournisseur. Visible par les Bibax en visite, jamais dans BibAtlas.
+
+### Louer ou acheter (Mehdi, 2027-01-01, 20:05 à 20:17)
+
+- Murs = 1.000 heures de loyer (environ 6 semaines), payés par la société : Place du Marché 6.000, Campus 9.000, Gare 10.000, Vieille Ville 12.000. À l'ouverture ou plus tard. Plus de loyer ensuite.
+- Ils prennent 1 % de leur prix par jour, jusqu'à + 30 % (accord de Mehdi) : sinon un objet au même prix rapporte toujours plus. Ils s'ajoutent au prix de vente ; la valeur du bar lui-même se calcule toujours avec le loyer.
+- **Le premier bar paie 1 Fizz de loyer par heure** (« Rien n'est gratuit », « un loyer très raisonnable pour le principe »). Ses murs s'achètent plus tard pour 1.000 Fizz, mêmes règles (accord de Mehdi, 20:34), jamais à la création.
+- La banque ne prête pas pour les murs. Le bar à trois reste loué.
+- Milliers avec un point : « 1.000 » (`thousands.js`). Le jeton Fizz accompagne aussi le loyer.
+- Code : `walls` dans chaque bar de la ville (`barCity.js`), `buyWalls`, `openCost`, `CLASSIC_RENT` (`barLife.js`). Aucun SQL.
 
 ## 1. L'idée
 
@@ -160,7 +169,8 @@ Une collection terminée : 25 Fizz, une seule fois.
 ### Événements BibaCal (idée de Mehdi, 17:55 ; chiffres acceptés à 17:58)
 
 - Pendant un événement auquel le joueur participe, le bar est plein : ventes **× 2 pour un événement privé, × 3 pour un public**.
-- « On Fire ! » donne la **moitié du bonus**, un **check du lieu pendant l'événement** donne le reste. Événement public sans fiche de Lieu : « On Fire ! » donne tout.
+- **Règle remplacée le 2027-01-01 (21:06 à 21:12)** : plus de demi-bonus, pour ne pas pousser à répondre « On Fire ! » sans y aller. Privé : « On Fire ! » suffit (× 2, l'hôte connaît ses invités). Public : « On Fire ! » et check du lieu pendant l'événement (× 3), sinon rien ; un public sans lieu à checker ne rapporte rien.
+- (ancien) « On Fire ! » donne la **moitié du bonus**, un **check du lieu pendant l'événement** donne le reste. Événement public sans fiche de Lieu : « On Fire ! » donne tout.
 - Proposé en même temps : 8 heures au maximum par événement, un seul événement par jour, un événement privé compte à partir de 3 personnes « On Fire ! », gain ajouté même si la caisse est pleine.
 - **Écrit le 2026-12-31** : fonction `get_my_bar_events()` (lecture seule, `security definer`, comptes connectés seulement, visiteur refusé), script `bibamus-sql-barlife-1-evenements.sql` tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Mehdi le 2026-12-31** (contrôle collé à 18:29 : `fonction` 1, `visiteur_peut` false, `connecte_peut` true, `lignes_sans_compte` 0 : conforme). Retour arrière : `drop function if exists public.get_my_bar_events();`. Rend mes événements « On Fire ! » en cours ou finis depuis moins de 7 jours. Sans la fonction, le jeu marche comme avant.
 - Le gain se touche **à la fin de l'événement** par un bouton à part, au tarif du bar à ce moment-là. Le jour encaissé est noté dans la partie (`days`).
