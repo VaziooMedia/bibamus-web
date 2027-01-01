@@ -4,6 +4,7 @@
 // ============================================================
 import React from "react";
 import { COLORS } from "../constants.js";
+import { fitText } from "../textFit.js";
 import { FIZZ_ROOMS, GAMES_ROOM, OBJECTS, STAFF, hasRoom, levelOf, priceOf, upgradesDone } from "../barLife.js";
 
 const GREEN = COLORS.amber;
@@ -85,6 +86,7 @@ export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect, price, 
 }
 
 export function BarRoomScene({ bar, selected, onSelect, names, available, hiring, party }) {
+  const sign = fitText(bar.name || "", { size: 16, max: 124, family: "'Urbanist', sans-serif", weight: 900, small: 13 }); // l'enseigne : 18 caractères au plus
   const L = (id) => levelOf(bar, id);
   const total = OBJECTS.reduce((n, o) => n + (o.room ? 0 : L(o.id)), 0); // la pièce Bar seulement
   const stools = Math.min(5, L("stools"));
@@ -175,7 +177,7 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
       {bar.name && (
         <g data-bar-sign onClick={() => onSelect(null)}>
           <rect x="240" y="122" width="140" height="34" rx="8" fill={DARK} stroke={GREEN} strokeWidth="2" />
-          <text x="310" y="144.500" textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontWeight="900" fontSize="16" fill={GREEN} {...(bar.name.length > 13 ? { textLength: 124, lengthAdjust: "spacingAndGlyphs" } : null)}>{bar.name}</text>
+          {sign.lines.map((l, i) => <text key={i} x="310" y={sign.lines.length > 1 ? 136 + i * 14 : 139 + sign.size * 0.34} textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontWeight="900" fontSize={sign.size} fill={GREEN}>{l}</text>)}
         </g>
       )}
 

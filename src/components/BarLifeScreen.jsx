@@ -82,7 +82,7 @@ function NameSheet({ title, value, onSave, onClose }) {
             <NavIcon name="x" size={20} color={COLORS.inkSoft} />
           </button>
         </div>
-        <input aria-label={title} autoFocus value={text} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none", marginBottom: "12px" }} />
+        <input aria-label={title} autoFocus value={text} placeholder={`${NAME_MAX} caractères max.`} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none", marginBottom: "12px" }} />
         <PrimaryButton disabled={!ok} style={{ width: "100%" }}>Valider</PrimaryButton>
       </form>
     </div>
@@ -93,7 +93,7 @@ function NameSheet({ title, value, onSave, onClose }) {
 function TwoBoxes({ lake }) {
   const box = (name, lines) => (
     <div data-bar-box={name} style={{ display: "grid", gridRow: "span 3", gridTemplateRows: "subgrid", alignContent: "start", minWidth: 0, boxSizing: "border-box", background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "12px" }}>
-      <div style={{ fontWeight: 700, fontSize: "14.5px", lineHeight: 1.3 }}>{name}</div>
+      <div style={{ fontWeight: 700, fontSize: "14.5px", lineHeight: 1.3 }}><BrandWords>{name}</BrandWords></div>
       {lines.map(([label, value]) => (
         <div key={label} style={{ fontSize: "13px", lineHeight: 1.4 }}>
           <div style={{ color: COLORS.inkSoft, fontSize: "12px" }}>{label}</div>
@@ -104,7 +104,7 @@ function TwoBoxes({ lake }) {
   );
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 10px", margin: "12px 0 10px" }}>
-      {box("Ton portefeuille privé", [["Se remplit avec", "Tes checks, tes notes et BibAtlas"], ["Sert à", `Créer ta société, ouvrir un bar${lake ? ", entrer dans un bar à trois" : ""}, rembourser la banque`]])}
+      {box("Ton FizzWallet", [["Se remplit avec", "Tes checks, tes notes et BibAtlas"], ["Sert à", `Créer ta société, ouvrir un bar${lake ? ", entrer dans un bar à trois" : ""}, rembourser la banque`]])}
       {box("Ta société", [["Se remplit avec", "Ce que gagnent tes bars"], ["Sert à", "Acheter, engager, agrandir, payer les imprévus"]])}
     </div>
   );
@@ -129,7 +129,7 @@ function RulesSheet({ onClose, lake }) {
           <p style={text}>
             Fais grandir ton bar, jour après jour.
             <br />
-            Ta société peut perdre des Fizz, mais jamais ton bar ni ton portefeuille privé.
+            Ta société peut perdre des Fizz, mais jamais ton bar ni ton FizzWallet.
           </p>
           <SectionTitle>Tes deux caisses</SectionTitle>
           <TwoBoxes lake={!!lake.view} />
@@ -435,16 +435,16 @@ export function BarLifeScreen({ onBack, firstName, onOpenDrink, onDiscover, star
       </div>
     );
   }
-  if (!isFounded(store.bar)) return <Founding {...store} onBack={onBack} firstName={firstName} />;
+  if (!isFounded(store.bar)) return <Founding {...store} onBack={onBack} />;
   return <BarLifeGame {...store} onBack={onBack} firstName={firstName} onOpenDrink={onOpenDrink} onDiscover={onDiscover} startOnLake={startOnLake} />;
 }
 
 // Ce que le serveur répond quand il refuse une ouverture.
-const WHY = { debt: "Rembourse d'abord la banque.", fizz: "Ton portefeuille privé ne suffit plus.", again: "Ta société a changé sur un autre appareil.\nRouvre le jeu pour la retrouver." };
+const WHY = { debt: "Rembourse d'abord la banque.", fizz: "Ton FizzWallet ne suffit plus.", again: "Ta société a changé sur un autre appareil.\nRouvre le jeu pour la retrouver." };
 const OFFLINE = "Connexion impossible.\nRéessaie dans un instant.";
 
 // La création de la société. `company.opened` > 0 sans partie : elle est déjà payée, il ne reste qu'à la nommer.
-function Founding({ setBar, balance, setBalance, company, setCompany, guest, retry, onBack, firstName }) {
+function Founding({ setBar, balance, setBalance, company, setCompany, guest, retry, onBack }) {
   const gameName = usePlayGames().names.barLife;
   const amounts = useFizzAmounts();
   const paid = !!company && company.opened > 0;
@@ -463,7 +463,7 @@ function Founding({ setBar, balance, setBalance, company, setCompany, guest, ret
       return { ...next, city: { ...next.city, dividends: now.dividends } };
     });
   };
-  return <FoundScreen onBack={onBack} name={gameName || <BarLifeName />} firstName={firstName} balance={company ? balance : null} guest={guest} amounts={amounts} paid={paid} onFound={found} onRetry={retry} />;
+  return <FoundScreen onBack={onBack} name={gameName || <BarLifeName />} balance={company ? balance : null} guest={guest} amounts={amounts} paid={paid} onFound={found} onRetry={retry} />;
 }
 
 function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, flush, onBack, firstName, onOpenDrink, onDiscover, startOnLake }) {

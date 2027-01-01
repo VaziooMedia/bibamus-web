@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { FizzWords } from "./BrandWords.jsx";
 import { COLORS } from "../constants.js";
 
 // ============================================================
@@ -73,7 +74,7 @@ function MessageItem({ item }) {
         overflowWrap: "anywhere",
       }}
     >
-      {item.text}
+      <FizzWords>{item.text}</FizzWords>
     </div>
   );
 }

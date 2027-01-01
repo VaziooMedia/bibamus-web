@@ -1,10 +1,11 @@
 // ============================================================
-// BibaPlay : le portefeuille de Fizz (Mehdi, 2026-12-31). Un seul portefeuille pour tous les jeux : le solde, les checks et notes du jour, les mouvements.
+// BibaPlay : le « FizzWallet », le portefeuille de Fizz (Mehdi, 2026-12-31 ; nom choisi le 2027-01-01). Un seul portefeuille pour tous les jeux : le solde, les checks et notes du jour, les mouvements.
 // Règles des gains : docs/JEU-DU-BAR.md. Il sert à créer sa société dans BarLife, à ouvrir des bars et à rembourser la banque. `FizzToken` = l'icône choisie par Mehdi (le jeton avec un F) ; `WalletCard` = la ligne fixe en haut de BibaPlay.
 // ============================================================
 import React, { useEffect, useState } from "react";
 import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav, SectionTitle } from "./ui.jsx";
+import { BrandWords } from "./BrandWords.jsx";
 import { NavIcon } from "./icons.jsx";
 import { supabase } from "../supabaseClient.js";
 import { loadMyWallet } from "../data/wallet.js";
@@ -51,7 +52,7 @@ export function WalletCard({ onOpen }) {
   return (
     <button type="button" data-wallet-card={wallet.balance} onClick={onOpen} style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.paper, border: `2px solid ${COLORS.amber}`, borderRadius: "12px", padding: "13px 16px", marginBottom: "16px", cursor: "pointer", textAlign: "left" }}>
       <FizzToken size={26} />
-      <span style={{ flex: 1, fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>Portefeuille</span>
+      <span style={{ flex: 1, fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}><BrandWords>FizzWallet</BrandWords></span>
       <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "21px", color: COLORS.amber }}>{fmt(wallet.balance)}</span>
     </button>
   );
@@ -87,6 +88,7 @@ const GAINS = [
   ["Checks et notes, la première fois", [["Checker un lieu", "venue_check"], ["Checker un produit", "drink_check"], ["Noter un lieu", "venue_rating"], ["Noter un produit", "drink_rating"]]],
   ["Checks suivants", [["Un lieu déjà checké", "venue_recheck"], ["Un produit déjà checké", "drink_recheck"]]],
   ["Contributions à BibAtlas, une fois validées", [["Nouveau produit", "new_drink"], ["Nouveau lieu", "new_venue"], ["Nouveau shop", "new_shop"], ["Suggestion acceptée", "report"]]],
+  ["Dividendes de BarLife", [["Par bar ouvert, chaque semaine", "dividend"]]],
   ["Collections de BarLife", [["Collection terminée", "collection"]]],
 ];
 function GainsSheet({ cap, onClose }) {
@@ -97,12 +99,19 @@ function GainsSheet({ cap, onClose }) {
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div role="dialog" aria-label="Gagner des Fizz" data-wallet-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 8px", flexShrink: 0 }}>
-          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0 }}>Gagner des Fizz</h2>
+          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0 }}><BrandWords title>Gagner des Fizz</BrandWords></h2>
           <button type="button" aria-label="Fermer" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
             <NavIcon name="x" size={20} color={COLORS.inkSoft} />
           </button>
         </div>
         <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(14px + env(safe-area-inset-bottom, 0px))" }}>
+          <p data-wallet-source style={{ fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 18px" }}>
+            <BrandWords>
+              Contribution à BibAtlas (checks, notes, ajouts de lieux et de produits manquants)
+              <br />
+              Dividendes de BarLife
+            </BrandWords>
+          </p>
           {groups.map(({ i, title, rows }) => (
             <div key={title}>
               <SectionTitle>{title}</SectionTitle>
@@ -127,6 +136,8 @@ function GainsSheet({ cap, onClose }) {
                   </>
                 ) : i === 2 ? (
                   "Sans maximum par jour."
+                ) : i === 3 ? (
+                  "À sortir toi-même de ta société, dans BarLife."
                 ) : (
                   "Une collection payée par jour."
                 )}
@@ -156,9 +167,9 @@ export function WalletScreen({ onBack }) {
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.1, margin: 0, display: "flex", alignItems: "center", gap: "2px" }}>
-        Portefeuille
-        <button type="button" aria-label="Gagner des Fizz" title="Gagner des Fizz" onClick={() => setRules(true)} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "flex" }}>
+      <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.1, margin: 0, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <BrandWords title>FizzWallet</BrandWords>
+        <button type="button" aria-label="Gagner des Fizz" title="Gagner des Fizz" onClick={() => setRules(true)} style={{ background: "none", border: "none", padding: "6px", margin: "-6px -6px -6px 0", cursor: "pointer", display: "flex" }}>
           <NavIcon name="help-circle" size={20} color={COLORS.inkSoft} />
         </button>
       </h1>
@@ -166,7 +177,7 @@ export function WalletScreen({ onBack }) {
         <p style={{ ...small, textAlign: "center", marginTop: "40px" }}>
           {failed ? (
             <>
-              Impossible de lire ton portefeuille.
+              Impossible de lire ton FizzWallet.
               <br />
               Réessaie dans un instant.
             </>
@@ -180,7 +191,7 @@ export function WalletScreen({ onBack }) {
             <FizzToken size={48} />
             <span data-wallet-balance={wallet.balance} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "64px", lineHeight: 1, color: COLORS.amber }}>{fmt(wallet.balance)}</span>
           </div>
-          <div style={{ textAlign: "center", fontSize: "16px", fontWeight: 700, marginTop: "6px" }}>Fizz</div>
+          <div style={{ textAlign: "center", fontSize: "16px", fontWeight: 700, marginTop: "6px" }}><BrandWords>Fizz</BrandWords></div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13.5px", marginTop: "24px" }}>
             <span>Checks et notes aujourd'hui</span>
             <span data-wallet-today={wallet.today} style={{ fontWeight: 700 }}>
@@ -192,9 +203,11 @@ export function WalletScreen({ onBack }) {
           </div>
           {entries.length === 0 && (
             <p style={{ ...small, textAlign: "center", lineHeight: 1.5, margin: "10px 0" }}>
-              Rien pour le moment.
-              <br />
-              Checke un lieu ou un produit pour gagner tes premiers Fizz.
+              <BrandWords>
+                Rien pour le moment.
+                <br />
+                Checke un lieu ou un produit pour gagner tes premiers Fizz.
+              </BrandWords>
             </p>
           )}
           {entries.map((e) => (

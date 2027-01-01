@@ -57,7 +57,7 @@ export function LoanChoice({ total, balance, own, onOwn, maxRate, label }) {
           <Line label="À rembourser à la banque"><span data-loan-debt={debt} style={{ color: GOLD }}>{fmt(debt)}</span></Line>
         </>
       ) : <Line label="Pas de prêt">{""}</Line>}
-      <Line label="Il te restera dans ton portefeuille"><span style={{ color: GREEN }}>{fmt(balance - own)}</span></Line>
+      <Line label={<BrandWords>Il te restera dans ton FizzWallet</BrandWords>}><span style={{ color: GREEN }}>{fmt(balance - own)}</span></Line>
       <style>{`
         .bar-loan { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 8px; border-radius: 4px; margin: 20px 0 18px; outline: none; cursor: pointer; touch-action: pan-y; }
         .bar-loan::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: #F2F2E8; border: 3px solid ${COLORS.surface}; }
@@ -68,9 +68,9 @@ export function LoanChoice({ total, balance, own, onOwn, maxRate, label }) {
 }
 
 // La création : le nom et la mise de départ. `paid` : déjà payée (l'app s'était fermée au mauvais moment), il ne reste que le nom.
-export function FoundScreen({ onBack, name, firstName, balance, guest, amounts, paid, onFound, onRetry }) {
+export function FoundScreen({ onBack, name, balance, guest, amounts, paid, onFound, onRetry }) {
   const total = amounts.open_1;
-  const [text, setText] = useState(firstName || "");
+  const [text, setText] = useState("");
   const [picked, setPicked] = useState(null);
   const [busy, setBusy] = useState(false);
   const own = picked === null ? firstOwn(total, balance || 0) : picked;
@@ -94,7 +94,7 @@ export function FoundScreen({ onBack, name, firstName, balance, guest, amounts, 
         <form data-bar-found onSubmit={(e) => { e.preventDefault(); if (ok) found(); }} style={{ background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "16px", padding: "18px" }}>
           <h2 style={title}>Crée ta société</h2>
           <p style={{ fontSize: "14px", lineHeight: 1.5, margin: "8px 0 16px" }}>
-            Ta société ouvre tes bars et garde ce qu'ils gagnent.
+            Ta société ouvre tes bars, paie les frais, te verse des dividendes et garde le bénéfice.
             {!paid && <><br />Choisis ce que tu investis et ce que la banque te prête.</>}
           </p>
           {!paid && balance < minOwn(total) ? (
@@ -111,7 +111,7 @@ export function FoundScreen({ onBack, name, firstName, balance, guest, amounts, 
             <>
               <label style={{ display: "block", ...small, marginBottom: "18px" }}>
                 Nom de ta société
-                <input value={text} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: "6px", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: COLORS.paper, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none" }} />
+                <input value={text} placeholder={`${NAME_MAX} caractères max.`} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ display: "block", width: `calc(${NAME_MAX}ch + 28px)`, maxWidth: "100%", boxSizing: "border-box", marginTop: "6px", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: COLORS.paper, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none" }} />
               </label>
               {!paid && <LoanChoice total={total} balance={balance} own={own} onOwn={setPicked} maxRate={amounts.loan_rate} label="Mise de départ" />}
               <PrimaryButton disabled={!ok} style={{ width: "100%", marginTop: "8px" }}><span data-bar-found-go>Créer et ouvrir mon premier bar</span></PrimaryButton>
@@ -139,19 +139,19 @@ export function MoneySheet({ bar, firstName, balance, company, amounts, rate, on
     setBusy(false);
   };
   const take = async () => {
-    const text = toBank === 0 ? `${fmt(dividend)} Fizz passent de ta société à ton portefeuille.` : toBank === dividend ? `${fmt(dividend)} Fizz de ta société remboursent la banque.` : `${fmt(toBank)} Fizz remboursent la banque.\n${fmt(dividend - toBank)} Fizz vont dans ton portefeuille.`;
+    const text = toBank === 0 ? `${fmt(dividend)} Fizz passent de ta société à ton FizzWallet.` : toBank === dividend ? `${fmt(dividend)} Fizz de ta société remboursent la banque.` : `${fmt(toBank)} Fizz remboursent la banque.\n${fmt(dividend - toBank)} Fizz vont dans ton FizzWallet.`;
     if (await askConfirm({ title: "Sortir les dividendes ?", message: `${text}\nC'est possible une fois par semaine.`, confirmLabel: "Sortir" })) run(onDividend);
   };
   const pay = Math.min(due, balance || 0);
   const repay = async () => {
-    if (await askConfirm({ title: `Rembourser ${fmt(pay)} Fizz ?`, message: pay < due ? `Ils viennent de ton portefeuille privé.\nIl restera ${fmt(due - pay)} Fizz à rembourser.` : "Ils viennent de ton portefeuille privé.\nTu ne devras plus rien à la banque.", confirmLabel: "Rembourser" })) run(() => onRepay(pay));
+    if (await askConfirm({ title: `Rembourser ${fmt(pay)} Fizz ?`, message: pay < due ? `Ils viennent de ton FizzWallet.\nIl restera ${fmt(due - pay)} Fizz à rembourser.` : "Ils viennent de ton FizzWallet.\nTu ne devras plus rien à la banque.", confirmLabel: "Rembourser" })) run(() => onRepay(pay));
   };
   const box = (icon, label, sub, n, color = GREEN) => (
     <div style={{ background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "13px 14px", display: "flex", alignItems: "center", gap: "12px" }}>
       {icon}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 700, fontSize: "15px", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</div>
-        <div style={{ ...small, marginTop: "2px" }}>{sub}</div>
+        {sub && <div style={{ ...small, marginTop: "2px" }}>{sub}</div>}
       </div>
       <span style={{ ...number, fontSize: "20px", color }}>{n}</span>
     </div>
@@ -160,10 +160,10 @@ export function MoneySheet({ bar, firstName, balance, company, amounts, rate, on
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div role="dialog" aria-label="Mes Fizz" data-bar-money onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", padding: "14px 20px calc(20px + env(safe-area-inset-bottom, 0px))" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" }}>
-          <h2 style={{ ...title, fontSize: "19px" }}>Mes Fizz</h2>
+          <h2 style={{ ...title, fontSize: "19px" }}><BrandWords title>Mes Fizz</BrandWords></h2>
           <button type="button" aria-label="Fermer" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", marginRight: "-6px", cursor: "pointer", display: "flex" }}><NavIcon name="x" size={20} color={COLORS.inkSoft} /></button>
         </div>
-        {box(<Me size={24} />, "Mon portefeuille privé", <BrandWords>Checks, notes, BibAtlas</BrandWords>, <span data-money-private={balance}>{balance === null ? "?" : <Fizz n={balance} size={19} />}</span>)}
+        {box(<Me size={24} />, <BrandWords>Mon FizzWallet</BrandWords>, null, <span data-money-private={balance}>{balance === null ? "?" : <Fizz n={balance} size={19} />}</span>)}
         {company && (
           <button type="button" data-money-dividend={dividend} disabled={!canTake} onClick={take} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", margin: "10px 0", padding: "10px 12px", borderRadius: "10px", border: `2px solid ${canTake ? GREEN : COLORS.paperAlt}`, background: "none", color: canTake ? GREEN : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: canTake ? "pointer" : "default" }}>
             <Svg size={17}><path d="M12 20V4M5 11l7-7 7 7" /></Svg>
@@ -178,7 +178,7 @@ export function MoneySheet({ bar, firstName, balance, company, amounts, rate, on
               <div style={{ flex: 1 }}><div style={{ fontWeight: 700, fontSize: "15px" }}>Banque</div><div style={{ ...small, marginTop: "2px" }}>À rembourser avant d'ouvrir un autre bar</div></div>
               <span style={{ ...number, fontSize: "20px", color: GOLD }}><Fizz n={due} size={19} /></span>
             </div>
-            <button type="button" data-money-repay={pay} disabled={pay < 1 || busy} onClick={repay} style={{ width: "100%", marginTop: "10px", padding: "10px 12px", borderRadius: "10px", border: `2px solid ${pay < 1 ? COLORS.paperAlt : GOLD}`, background: "none", color: pay < 1 ? COLORS.inkSoft : GOLD, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: pay < 1 ? "default" : "pointer" }}>{pay < 1 ? "Ton portefeuille privé est vide" : `Rembourser ${fmt(pay)} Fizz`}</button>
+            <button type="button" data-money-repay={pay} disabled={pay < 1 || busy} onClick={repay} style={{ width: "100%", marginTop: "10px", padding: "10px 12px", borderRadius: "10px", border: `2px solid ${pay < 1 ? COLORS.paperAlt : GOLD}`, background: "none", color: pay < 1 ? COLORS.inkSoft : GOLD, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: pay < 1 ? "default" : "pointer" }}>{pay < 1 ? "Ton FizzWallet est vide" : `Rembourser ${fmt(pay)} Fizz`}</button>
           </div>
         )}
       </div>
@@ -191,7 +191,7 @@ export function OpenPayment({ total, price, cash, balance, debt, paid, maxRate, 
   const [picked, setPicked] = useState(null);
   const [busy, setBusy] = useState(false);
   const own = picked === null ? firstOwn(total, balance || 0) : picked;
-  const lacks = cash < price ? [price - cash, company] : !paid && balance !== null && balance < minOwn(total) ? [minOwn(total) - balance, "ton portefeuille privé"] : null;
+  const lacks = cash < price ? [price - cash, company] : !paid && balance !== null && balance < minOwn(total) ? [minOwn(total) - balance, "ton FizzWallet"] : null;
   const blocked = !paid && debt > 0;
   const offline = !paid && balance === null;
   const ok = !lacks && !blocked && !offline && !busy;

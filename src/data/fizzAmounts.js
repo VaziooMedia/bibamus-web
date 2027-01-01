@@ -1,4 +1,4 @@
-// Les montants des Fizz : table `fizz_settings` (script bibamus-sql-fizz-5-montants.sql), réglée depuis la Gestion (Fonctionnalités → BibaPlay → Portefeuille).
+// Les montants des Fizz : table `fizz_settings` (script bibamus-sql-fizz-5-montants.sql), réglée depuis la Gestion (Fonctionnalités → BibaPlay → FizzWallet).
 // L'app ne fait que les AFFICHER : c'est le serveur qui paie et qui retire. Tant que la lecture n'a pas répondu, ou si elle échoue : le dernier état connu de cet appareil, sinon les montants d'origine.
 import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient.js";
