@@ -6,6 +6,7 @@
 // Pour retirer le jeu : supprimer ce fichier et bibaNox.js, puis les lignes « nox » / « bibaNox » de App.jsx, bottomNav.js, playGames.js et BibaPlayHubScreen.jsx.
 // ============================================================
 import React, { useEffect, useRef, useState } from "react";
+import { thousands } from "../thousands.js";
 import { COLORS, DRINK_CATEGORY_ICONS } from "../constants.js";
 import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
@@ -26,7 +27,7 @@ const FAMILY = {
   cocktail: { icon: DRINK_CATEGORY_ICONS["Cocktails / Mocktails"], color: COLORS.jetonFluo, label: "Cocktail" },
   soft: { icon: DRINK_CATEGORY_ICONS["Softs & Eaux"], color: COLORS.amber, label: "Soft" },
 };
-const fmt = (n) => Math.round(n).toLocaleString("fr-BE");
+const fmt = (n) => thousands(Math.round(n));
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------------------------------------------------------------- Appareil
