@@ -1,0 +1,210 @@
+// BarLife : les règles, derrière le « ? » (remaniées le 2027-01-01, 20:39). Cinq parties dans l'ordre où le jeu se découvre, des chapitres fermés qu'on ouvre d'un toucher (un seul à la fois).
+// Un texte = une phrase par ligne. Mots choisis : « caisse » = seulement celle d'un bar, à encaisser ; l'argent = « ta société » ou « ton FizzWallet ». Tous les nombres viennent du code ou de la Gestion.
+import { Fragment, useEffect, useRef, useState } from "react";
+import { COLORS } from "../constants.js";
+import { SectionTitle } from "./ui.jsx";
+import { NavIcon } from "./icons.jsx";
+import { BrandWords } from "./BrandWords.jsx";
+import { thousands } from "../thousands.js";
+import { useFizzAmounts } from "../data/fizzAmounts.js";
+import { BOOST, CREW, PLACES, POSTS, SELL_DAYS, WALLS_DAY_PCT, WALLS_MAX_PCT } from "../barCity.js";
+import { MIN_SHARE } from "../companyLoan.js";
+import { ANSWER_HOURS, GUARD_DAYS, SAFE_DAYS, SLOW_PCT } from "../barTrouble.js";
+import { CAP_HOURS, CLASSIC_RENT, CROWD_BONUS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS } from "../barLife.js";
+
+const pct = (n) => `${n}\u00a0%`;
+const MAX_HOURS = CAP_HOURS + HOURS_PER_STAFF * (STAFF.length - 1 + Object.keys(ROOM_STAFF).length);
+
+// Une seule monnaie, deux endroits (Mehdi, 2027-01-01) : côte à côte, mêmes lignes, même ordre.
+function TwoBoxes({ lake }) {
+  const box = (name, lines) => (
+    <div data-bar-box={name} style={{ display: "grid", gridRow: "span 3", gridTemplateRows: "subgrid", alignContent: "start", minWidth: 0, boxSizing: "border-box", background: "#0D1B2A", border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "12px" }}>
+      <div style={{ fontWeight: 700, fontSize: "14.5px", lineHeight: 1.3 }}>{name}</div>
+      {lines.map(([label, value]) => (
+        <div key={label} style={{ fontSize: "13px", lineHeight: 1.4 }}>
+          <div style={{ color: COLORS.inkSoft, fontSize: "12px" }}>{label}</div>
+          {value}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 10px", margin: "2px 0 10px" }}>
+      {box(<BrandWords>Ton FizzWallet</BrandWords>, [["Se remplit avec", <BrandWords key="a">Tes contributions à BibAtlas et tes dividendes</BrandWords>], ["Sert à", `Créer ta société, ouvrir un bar${lake ? ", entrer dans un bar à trois" : ""}, rembourser la banque`]])}
+      {box("Ta société", [["Se remplit avec", "Ce que gagnent tes bars"], ["Sert à", "Acheter, engager, agrandir, payer les imprévus"]])}
+    </div>
+  );
+}
+
+// [partie, [[titre, phrases, avant]]] : `avant` = ce qui se montre au-dessus des phrases.
+const book = (a, lake) => [
+  ["Pour commencer", [
+    ["Le but", [
+      "Fais grandir ton bar, puis ouvres-en d'autres dans la ville.",
+      "Ta société peut perdre des Fizz, mais jamais un bar ni ton FizzWallet.",
+    ]],
+    ["Ton argent", [
+      "Touche le montant en haut pour voir les deux.",
+      `Chaque semaine, tu peux te verser ${a.dividend} Fizz de dividendes par bar.`,
+      "C'est le seul moyen de sortir de l'argent de ta société.",
+    ], <TwoBoxes key="boxes" lake={lake} />],
+    ["La banque", [
+      `Pour ouvrir un bar, tu mets au moins ${pct(100 * MIN_SHARE)} de l'apport et la banque peut prêter le reste.`,
+      `Plus elle prête, plus les intérêts montent, jusqu'à ${pct(a.loan_rate)}.`,
+      "Tes dividendes la remboursent d'abord.",
+      "Rembourse tout avant d'ouvrir un autre bar.",
+    ]],
+    ["La caisse d'un bar", [
+      "Ton bar gagne des Fizz tout seul, même quand l'app est fermée.",
+      "Touche « Encaisser » pour les donner à ta société.",
+      `Après ${CAP_HOURS} heures, la caisse est pleine et le bar ne gagne plus rien.`,
+    ]],
+  ]],
+  ["Ton premier bar", [
+    ["Les objets et le niveau", [
+      "Touche un « + » pour installer un objet, puis touche l'objet pour l'améliorer.",
+      `Un objet va jusqu'au niveau ${MAX_LEVEL}, et chaque niveau rapporte plus par heure.`,
+      `Il y a ${OBJECTS.filter((o) => !o.room).length} objets dans le Bar, dans l'ordre que tu veux.`,
+      "Ton bar gagne un niveau toutes les 3 améliorations.",
+    ]],
+    ["L'équipe", [
+      "Tu commences avec un barman.",
+      `Tu peux engager une barmaid au niveau ${STAFF[1].level} et un serveur au niveau ${STAFF[2].level}.`,
+      `La Terrasse a sa serveuse (niveau ${ROOM_STAFF.terrace.level}) et la Cuisine son cuisinier (niveau ${ROOM_STAFF.kitchen.level}).`,
+      `Chaque personne engagée fait vendre ${pct(STAFF_BONUS * 100)} de plus et fait tourner la caisse ${HOURS_PER_STAFF} heures de plus, jusqu'à ${MAX_HOURS} heures.`,
+      "Les salaires sont déjà retirés du montant par heure affiché en haut.",
+      "Touche quelqu'un pour lui donner un prénom.",
+    ]],
+    ["Les jeux", [
+      `Chaque jeu rapporte et fait vendre ${pct(Math.round(CROWD_BONUS * 100))} de plus au bar, fléchettes comprises.`,
+      `Au niveau ${GAMES_ROOM.level}, ouvre la Salle de jeux depuis le Plan pour ${thousands(GAMES_ROOM.price)} Fizz.`,
+      "Tu y installes un kicker, un flipper, un billard et une borne d'arcade.",
+    ]],
+    ["La Terrasse et la Cuisine", [
+      "Ces deux pièces s'ouvrent depuis le Plan.",
+      `La Terrasse coûte ${thousands(a.price_terrace)} Fizz, la Cuisine ${thousands(a.price_kitchen)}.`,
+    ]],
+    ["La carte et les collections", [
+      "Chaque boisson que tu checkes dans Bibamus entre à la carte de ton bar.",
+      "Elle peut avoir 3 points : checkée, notée, fiche complétée par toi.",
+      `${1 / MENU_POINT} points rapportent 1 Fizz de plus par heure.`,
+      "Ta carte rapporte au maximum autant que les ventes de ton bar.",
+      ...(a.collection > 0 ? [`Une collection terminée te donne ${a.collection} Fizz dans ton FizzWallet, une seule par jour.`] : []),
+      "Les boissons sans alcool comptent autant que les autres.",
+    ]],
+  ]],
+  ["Jour après jour", [
+    ["La décision du jour", [
+      "Chaque jour, un de tes bars te demande de choisir entre deux possibilités.",
+      "L'une est sûre.",
+      "L'autre est risquée : elle peut rapporter plus, ou te coûter des Fizz.",
+      "Tu la trouves dans la Ville.",
+    ]],
+    ["Les imprévus", [
+      "Bagarre, panne, facture : deux ou trois par semaine, et un peu plus avec plusieurs bars.",
+      `Tu peux payer, ou ne rien faire et vendre ${pct(SLOW_PCT)} de moins pendant un jour.`,
+      `Sans réponse après ${ANSWER_HOURS} heures, c'est comme ne rien faire.`,
+      `Une protection évite certains imprévus dans tous tes bars pendant ${GUARD_DAYS} jours.`,
+      `Jamais plus d'un à la fois, et aucun les ${SAFE_DAYS} premiers jours.`,
+    ]],
+    ["Le coup de feu", [
+      `Tes ventes doublent pendant ${RUSH.hours} heures, pour le prix de ${RUSH.price} heures de ventes.`,
+      "Une fois par jour, même si ta caisse est pleine.",
+    ]],
+    ["Les événements BibaCal", [
+      "Réponds « On Fire ! » à un événement : ton bar se remplit pendant qu'il a lieu.",
+      "Les ventes montent jusqu'à × 2 pour un événement privé et × 3 pour un public.",
+      "« On Fire ! » donne la moitié du bonus, checker le lieu sur place donne le reste.",
+      "Le gain s'encaisse à la fin, même si ta caisse est pleine.",
+      "Un seul événement par jour, pour 8 heures au maximum.",
+      "Un événement privé compte à partir de 3 personnes « On Fire ! ».",
+    ]],
+  ]],
+  ["Ta ville", [
+    ["Ouvrir d'autres bars", [
+      `Ton premier bar est dans la Vieille Ville, avec un petit loyer de ${CLASSIC_RENT} Fizz par heure.`,
+      "Dans chaque quartier libre, tu peux ouvrir un bar à thème.",
+      "Chaque quartier a son public et son loyer, chaque thème a ses frais : choisis bien.",
+      "Un bar mal placé ou mal équipé perd de l'argent.",
+      "Chaque bar coûte plus cher que le précédent.",
+      "Au troisième bar, ta société devient un groupe.",
+    ]],
+    ["Les bars à thème", [
+      `Un bar à thème a ${PLACES} places : à toi de choisir tes objets.`,
+      `Un objet du thème, ou qui plaît au public du quartier, rapporte ${pct(100 * BOOST)} de plus.`,
+      "Un objet se revend à la moitié de son prix.",
+      `Touche le comptoir pour engager ${POSTS} personnes parmi ${Object.keys(CREW).length} profils.`,
+      "Une personne s'engage seulement si elle rapporte plus que son salaire.",
+    ]],
+    ["Louer ou acheter", [
+      "Achète les murs d'un bar et tu ne paies plus son loyer.",
+      "Tu peux louer d'abord et acheter plus tard, aussi pour ton premier bar.",
+      `Les murs prennent ${pct(WALLS_DAY_PCT)} par jour, jusqu'à ${pct(WALLS_MAX_PCT)} de plus, et se revendent avec le bar.`,
+      "C'est un placement sûr, mais un bon objet rapporte plus vite.",
+    ]],
+    ["Vendre un bar", [
+      `Un bar se vend après ${SELL_DAYS} jours d'ouverture.`,
+      "Avec de bons choix, il vaut plus que ce qu'il a coûté.",
+      "Ton premier bar prend de la valeur chaque jour.",
+      "Tu gardes toujours au moins un bar.",
+    ]],
+  ]],
+  ["Avec tes Bibax", [
+    ["Les visites", [
+      "Depuis la Ville, visite les bars de tes Bibax et regarde leurs choix.",
+      "Ils peuvent visiter les tiens, sans voir tes Fizz ni les prénoms de ton équipe.",
+      "Laisse un pourboire par jour à chaque Bibax : il est offert par le jeu.",
+      "Un pourboire reçu vaut une heure de gain de tes bars, 5 par jour au maximum.",
+    ]],
+    ...(lake ? [["Le bar à trois", [
+      "Sur le Lac, ouvre un bar avec deux de tes Bibax.",
+      "Chacun met le même apport, et le bar a son propre argent.",
+      "Chacun peut encaisser et améliorer un objet, le reste se vote.",
+      "Deux voix suffisent.",
+      "Après 24 heures, les votes reçus décident, et à égalité le premier l'emporte.",
+      "Si tu pars, le bar te paie ta part, ou il est vendu et l'argent partagé.",
+    ]]] : []),
+  ]],
+];
+
+export function RulesSheet({ onClose, lake }) {
+  const parts = book(useFizzAmounts(), lake);
+  const [open, setOpen] = useState("Le but");
+  const row = useRef(null);
+  useEffect(() => {
+    if (row.current) row.current.scrollIntoView({ block: "nearest" }); // le chapitre du dessus vient de se fermer : garder celui-ci sous les yeux
+  }, [open]);
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div role="dialog" aria-label="Comment jouer" data-bar-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", height: "90dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 8px", flexShrink: 0 }}>
+          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0 }}>Comment jouer</h2>
+          <button type="button" aria-label="Fermer les règles" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
+            <NavIcon name="x" size={20} color={COLORS.inkSoft} />
+          </button>
+        </div>
+        <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(14px + env(safe-area-inset-bottom, 0px))" }}>
+          {parts.map(([part, chapters]) => (
+            <div key={part} style={{ marginBottom: "18px" }}>
+              <SectionTitle>{part}</SectionTitle>
+              {chapters.map(([title, lines, before], i) => (
+                <div key={title} ref={open === title ? row : null} style={{ borderTop: i ? `1px solid ${COLORS.paperAlt}` : "none" }}>
+                  <button type="button" data-rule={title} aria-expanded={open === title} onClick={() => setOpen(open === title ? null : title)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", background: "none", border: "none", padding: "11px 2px", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 600, fontSize: "15px", textAlign: "left", cursor: "pointer" }}>
+                    <span><BrandWords title>{title}</BrandWords></span>
+                    <span style={{ display: "flex", flexShrink: 0, transform: open === title ? "rotate(-90deg)" : "rotate(90deg)" }}><NavIcon name="chevron-right" size={16} color={open === title ? COLORS.amber : COLORS.inkSoft} /></span>
+                  </button>
+                  {open === title && (
+                    <div data-rule-text style={{ fontSize: "13.5px", lineHeight: 1.5, padding: "0 2px 14px" }}>
+                      {before}
+                      {lines.map((l, k) => <Fragment key={l}>{k > 0 && <br />}<BrandWords>{l}</BrandWords></Fragment>)}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
