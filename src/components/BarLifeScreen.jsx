@@ -176,7 +176,7 @@ function useBarSave() {
   return { bar, setBar, balance, setBalance, company, setCompany, guest, retry: () => { setBar(null); setTries((n) => n + 1); }, flush: () => pushRef.current() };
 }
 
-let comeBack = null; // en ouvrant une fiche depuis la carte : l'étagère à retrouver au retour
+let comeBack = null; // en ouvrant une fiche depuis la carte : l'étagère et la boisson à retrouver au retour
 export function BarLifeScreen({ onBack, firstName, onOpenDrink, onDiscover, startOnLake = false }) {
   const store = useBarSave();
   if (!store.bar) {
@@ -258,6 +258,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
   const [menu, setMenu] = useState(null);
   const [menuFailed, setMenuFailed] = useState(false);
   const [shelf, setShelf] = useState(() => comeBack && comeBack.shelf);
+  const [seen] = useState(() => comeBack && comeBack.drink); // la boisson dont je reviens
   useEffect(() => {
     comeBack = null;
     let alive = true;
@@ -275,8 +276,8 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const leaveTo = (go) => {
-    comeBack = { shelf, place };
+  const leaveTo = (go, drink = null) => {
+    comeBack = { shelf, place, drink };
     go();
   };
   const [selected, setSelected] = useState(null);
@@ -606,7 +607,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
       </div>
       <PillTabs tabs={inCity ? [cityTab, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(balance !== null ? [{ key: "visits", label: "Visites" }] : [])] : onLake ? [cityTab, { key: "lakebar", label: "Bar" }, { key: "partners", label: "Associés" }] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
       {view === "menu" ? (
-        <BarMenu bar={bar} menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id))} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
+        <BarMenu bar={bar} menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id), id)} seen={seen} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
       ) : view === "visits" ? (
         <BarVisits />
       ) : onLake ? (
