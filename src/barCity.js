@@ -7,6 +7,8 @@
 // Un bar se revend selon ce qu'on y a investi et la qualité des choix (`barWorth`) : plus-value si les choix sont bons, perte sinon.
 // ============================================================
 
+import { BOOST_PCT, NO_EFFECTS, boostedMs, readEffects } from "./barDaily.js";
+
 export const PLACES = 6;
 export const BOOST = 0.5; // un objet du thème, ou qui plaît au public du quartier : + 50 % chacun
 export const CITY_CAP_HOURS = 8;
@@ -56,8 +58,8 @@ export const CITY_OBJECT = Object.fromEntries(CITY_OBJECTS.map((o) => [o.id, o])
 // Chaque bar de plus coûte plus cher à ouvrir : le prix du thème, puis × 10, puis × 50 (`others` = les bars à thème déjà ouverts).
 const OPENING = [1, 10, 50, 50];
 export const openPrice = (theme, others) => THEME[theme].price * OPENING[Math.min(others, OPENING.length - 1)];
-export const newCity = () => ({ group: "", bars: [], sold: [] });
-export const openedBar = (id, theme, district, now, paid = THEME[theme].price) => ({ id, theme, district, name: "", paid, opened: now, slots: Array(PLACES).fill(null), levels: {}, pending: 0, from: now, last: now });
+export const newCity = () => ({ group: "", bars: [], sold: [], day: "" });
+export const openedBar = (id, theme, district, now, paid = THEME[theme].price) => ({ id, theme, district, name: "", paid, opened: now, slots: Array(PLACES).fill(null), levels: {}, pending: 0, from: now, last: now, ...NO_EFFECTS });
 
 export const fitOf = (theme, district) => THEME[theme].fits[district];
 export const boosts = (b, id) => ({ theme: CITY_OBJECT[id].theme === b.theme, people: CITY_OBJECT[id].people === DISTRICT[b.district].people });
@@ -80,18 +82,20 @@ export const barSpent = (b) => b.paid + placed(b).reduce((n, id) => n + itemSpen
 // La valeur : l'investissement × la qualité. Qualité = ce qui reste par heure, comparé au même bar sans aucun bonus (× 0,8). Un bar à peine ouvert ou mal placé se vend à perte.
 export const barWorth = (b) => {
   const plain = THEME[b.theme].counter + placed(b).reduce((n, id) => n + CITY_OBJECT[id].base * cityLevel(b, id), 0);
-  return Math.round((barSpent(b) * 0.8 * barRate(b)) / plain / 100) * 100;
+  return Math.round((barSpent(b) * 0.8 * (1 + b.renown / 100) * barRate(b)) / plain / 100) * 100;
 };
 export const daysOpen = (opened, now) => Math.max(0, Math.floor((now - opened) / DAY));
 export const daysToSell = (opened, now) => Math.max(0, Math.ceil((opened + SELL_DAYS * DAY - now) / DAY));
 
 // La caisse de chaque bar, comme au bar classique.
+export const cityCap = (b) => CITY_CAP_HOURS + b.longer;
 export function settleBar(b, now) {
-  const end = Math.min(now, b.from + CITY_CAP_HOURS * HOUR);
-  return { ...b, pending: b.pending + (barRate(b) * Math.max(0, end - b.last)) / HOUR, last: Math.max(b.last, end) };
+  const end = Math.min(now, b.from + cityCap(b) * HOUR);
+  const more = (barSales(b) * (BOOST_PCT / 100) * boostedMs(b.boost, b.last, end)) / HOUR; // la décision du jour
+  return { ...b, pending: b.pending + (barRate(b) * Math.max(0, end - b.last)) / HOUR + more, last: Math.max(b.last, end) };
 }
 export const barPending = (b, now) => Math.floor(settleBar(b, now).pending);
-export const barFull = (b, now) => now >= b.from + CITY_CAP_HOURS * HOUR;
+export const barFull = (b, now) => now >= b.from + cityCap(b) * HOUR;
 export const citySales = (city) => city.bars.reduce((n, b) => n + barSales(b), 0);
 
 // Relit la ville d'une partie enregistrée ; ce qui est illisible est laissé de côté.
@@ -106,8 +110,8 @@ export function readCity(raw, now, clean) {
     const allowed = new Set(catalogue(b.theme).map((o) => o.id));
     const slots = Array.from({ length: PLACES }, (_, i) => (allowed.has(b.slots[i]) && b.slots.indexOf(b.slots[i]) === i && b.levels[b.slots[i]] > 0 ? b.slots[i] : null));
     const levels = Object.fromEntries(slots.filter(Boolean).map((id) => [id, Math.min(CITY_MAX_LEVEL, Math.floor(b.levels[id]) || 1)]));
-    return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, pending: Math.max(0, b.pending), from: Math.min(b.from, now), last: Math.min(b.last, now) };
+    return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, pending: Math.max(0, b.pending), from: Math.min(b.from, now), last: Math.min(b.last, now), ...readEffects(b) };
   });
   const sold = (Array.isArray(raw.sold) ? raw.sold : []).filter((s) => s && Number.isFinite(s.at) && Number.isFinite(s.opened) && Number.isFinite(s.price)).slice(-20).map((s) => ({ name: clean(s.name), theme: THEME[s.theme] ? s.theme : null, opened: s.opened, at: s.at, price: s.price }));
-  return { group: clean(raw.group), bars, sold };
+  return { group: clean(raw.group), bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "" };
 }

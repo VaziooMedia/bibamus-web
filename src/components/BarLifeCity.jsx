@@ -4,7 +4,8 @@ import { COLORS } from "../constants.js";
 import { PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
-import { barCount, canSellBar, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
+import { BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
+import { barCount, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -177,6 +178,7 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
           <div style={small}>par heure</div>
         </div>
       </div>
+      <BarEffects b={classic ? bar : t} now={now} />
       <PrimaryButton onClick={() => onEnter(id)} style={{ width: "100%" }}><span data-city-enter={id}>Entrer</span></PrimaryButton>
       {barCount(bar) > 1 && (
         <QuietButton data-city-sell={worth} disabled={!canSellBar(bar, id, now)} onClick={sell}>
@@ -185,6 +187,32 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
       )}
     </div>
   );
+}
+
+// La décision du jour : deux choix, leurs effets bien visibles.
+export function DailyCard({ bar, daily, name, onDecide }) {
+  const effect = (kind) => (kind === "cash" ? `+ ${fmt(Math.max(0, dailyCash(bar, daily.barId)))} tout de suite` : kind === "boost" ? `+ ${BOOST_PCT} % de ventes pendant ${BOOST_HOURS} h` : kind === "longer" ? `La caisse tourne ${LONGER_HOURS} h de plus, une fois` : `+ ${RENOWN_PCT} % sur le prix du bar, pour toujours`);
+  return (
+    <div data-daily={daily.barId} style={{ marginTop: "16px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "14px", padding: "12px 14px 6px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "13px", marginBottom: "4px" }}>
+        <span style={{ fontWeight: 700, color: GREEN, whiteSpace: "nowrap" }}>Décision du jour</span>
+        <span style={{ color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+      </div>
+      <div style={{ fontWeight: 700, fontSize: "15px", lineHeight: 1.35, marginBottom: "10px" }}>{daily.text}</div>
+      {["a", "b"].map((c) => (
+        <button key={c} type="button" data-daily-choice={daily[c][1]} onClick={() => onDecide(c)} style={{ display: "block", width: "100%", boxSizing: "border-box", textAlign: "left", background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", padding: "10px 12px", marginBottom: "8px", cursor: "pointer", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif" }}>
+          <span style={{ display: "block", fontWeight: 700, fontSize: "14.5px" }}>{daily[c][0]}</span>
+          <span style={{ display: "block", fontSize: "13px", color: YELLOW, marginTop: "3px" }}>{effect(daily[c][1])}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+// Ce que les décisions ont changé dans un bar : une ligne, seulement s'il y a quelque chose.
+export function BarEffects({ b, now }) {
+  const left = b.boost ? Math.ceil((b.boost.to - now) / 3600000) : 0;
+  const list = [left > 0 && `Ventes + ${BOOST_PCT} % encore ${left} h`, b.longer > 0 && `Caisse + ${b.longer} h`, b.renown > 0 && `Renommée + ${b.renown} %`].filter(Boolean);
+  return list.length === 0 ? null : <div data-bar-effects style={{ fontSize: "13px", fontWeight: 700, color: GREEN, textAlign: "center", marginBottom: "10px" }}>{list.join(", ")}</div>;
 }
 
 // Les bars vendus : le souvenir reste.
@@ -282,7 +310,7 @@ const why = (b, id) => {
   if (x.theme || x.people) return { good: true, text: `${x.theme ? THEME[b.theme].name : `Plaît aux ${PUBLICS[o.people]}`}, + 50 %` };
   return { good: false, text: `Plaît aux ${PUBLICS[o.people]}` };
 };
-export function ThemeBar({ bar, b, pending, full, onBuy, onSellItem, onCollect }) {
+export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onCollect }) {
   const [slot, setSlot] = useState(null);
   const id = slot === null ? null : b.slots[slot];
   const price = id ? itemPrice(b, id) : null;
@@ -335,6 +363,7 @@ export function ThemeBar({ bar, b, pending, full, onBuy, onSellItem, onCollect }
             <div style={{ ...small, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
               {full ? "La caisse est pleine !" : <><Dots n={fit} max={3} label={FIT_TEXT[fit]} />{FIT_TEXT[fit]}, {placed(b).length} place{placed(b).length > 1 ? "s" : ""} sur {PLACES}</>}
             </div>
+            <BarEffects b={b} now={now} />
             <PrimaryButton onClick={onCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-city-pending={pending}>{pending < 1 ? "La caisse se remplit" : `Encaisser ${fmt(pending)}`}</span></PrimaryButton>
           </>
         )}

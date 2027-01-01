@@ -147,14 +147,17 @@ Une collection terminée : 25 Fizz, une seule fois.
 - **Idée de Mehdi (04:42)** : un bar qui marche peut être **revendu avec une plus-value**.
 - **Tranché par Mehdi (04:46)** : le bar classique **peut aussi se revendre** (« Ce sont même les historiques pour les utilisateurs donc il y a un côté sentimental ») ; un objet se revend à moitié prix ; essai jouable demandé. « Dimensions parallèles » : même plan pour tous, sans concurrence. Restaurants et hôtels plus tard.
 - **Places limitées seulement dans les bars à thème** (Claude) : dans le bar classique, sans thème, il suffirait de garder les objets qui rapportent le plus, donc aucun choix réel. Le classique garde ses objets, avec l'ordre d'achat libre.
-- **Essai jouable écrit le 2027-01-01** (`src/barCity.js`, `src/components/BarLifeCity.jsx`, groupe dans `barLife.js`) ; **aucun SQL** : tout est dans la partie (`bar.city`, `born`, `gone`).
+- **Essai jouable EN LIGNE le 2027-01-01** (PR 724, fusion `8285222a`) (`src/barCity.js`, `src/components/BarLifeCity.jsx`, groupe dans `barLife.js`) ; **aucun SQL** : tout est dans la partie (`bar.city`, `born`, `gone`).
   - 4 quartiers, un local chacun ; le classique est dans la Vieille Ville. 3 thèmes : Coffee bar 15 000, Bar à bières 22 000, Bar à vins 32 000 ; prix × 10 pour le 2e bar à thème ouvert, × 50 pour les suivants.
   - Accord thème et quartier : × 0,7 / 1 / 1,4. Objet du thème ou qui plaît au public : + 50 %. 6 places, 11 objets possibles par bar, 5 niveaux (le niveau 5 coûte 25 fois le niveau 1).
   - Valeur d'un bar à thème = investissement × qualité des choix (ce qui reste par heure comparé au même bar sans bonus, × 0,8) : de - 37 % à + 47 % une fois développé. Pas un simple multiple du gain par heure : acheter puis revendre des petits objets aurait créé de l'argent sans fin.
   - Valeur du classique = 72 heures de gain (sans la carte), + 10 %, + 2 % par jour jusqu'à + 50 % ; ne se rachète pas ; ses pièces à Fizz partent avec lui ; la carte des boissons reste au joueur.
   - Vente après 3 jours ; toujours au moins un bar ; « Tes anciens bars » garde le souvenir. Coup de feu et événements comptent pour tout le groupe.
   - Simulation : premier bar à thème vers le 5e jour, 2e juste après, 3e vers le 12e, tout au maximum vers 6 à 8 semaines (2 à 3 visites par jour).
-  - Pas encore : la décision du jour à 2 choix, le personnel des bars à thème, les autres thèmes, la visite de la ville d'un autre Bibax.
+  - Pas encore : le personnel des bars à thème, les autres thèmes, la visite de la ville d'un autre Bibax.
+- **La décision du jour** (demande de Mehdi, 2027-01-01, 05:04 ; `src/barDaily.js`, `DailyCard` dans `BarLifeCity.jsx` ; aucun SQL) : une situation par jour dans la Ville, pour un seul bar (chacun à son tour), deux choix, sans hasard. Un point rose sur l'onglet « Ville » quand elle attend.
+  - Les deux effets sont toujours de nature différente : 4 heures de gain tout de suite ; + 40 % de ventes pendant 24 h (caisse en marche) ; caisse 8 h plus longue jusqu'au prochain encaissement ; + 3 % sur la valeur du bar pour toujours (30 % au plus). Le meilleur dépend de la façon de jouer.
+  - 19 situations : 8 pour tous, 2 par public, 1 par thème. Jamais la même deux jours de suite. Pensée pour être votée plus tard par les associés.
 - Maquette envoyée le 2027-01-01 (ville, choix du thème, bar à places) ; ses nombres sont des exemples.
 
 ### S'associer entre Bibax (idée de Mehdi, 2026-12-31, 18:14 ; POUR PLUS TARD, rien de codé)
