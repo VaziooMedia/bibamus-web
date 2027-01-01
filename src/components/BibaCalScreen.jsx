@@ -750,15 +750,15 @@ function useCountdown(startsAt, onReached) {
 }
 // Une ligne de plus dans le cadre de la date (choisi par Mehdi le 2027-01-01 parmi une pastille, un bloc à part et cette ligne), sous un trait fin : une colonne par unité,
 // le chiffre en vert fluo et l'unité en petit gris dessous (tout en vert fluo se lisait mal). Entre les colonnes (demandé par Mehdi le même jour) : un « - » entre les semaines et les jours,
-// une barre verticale entre les jours et les heures, des « : » entre les heures, les minutes et les secondes. Pas de mot « Dans » (supprimé à sa demande).
+// une barre verticale entre les jours et les heures (20 px de large : plus d'espace des deux côtés, demandé à 22:48 pour aérer ; l'espace est le même des deux côtés des colonnes, le mot « Jour » plus étroit que sa colonne de 32 px laisse jusqu'à 4 px de plus à gauche), des « : » entre les heures, les minutes et les secondes. Pas de mot « Dans » (supprimé à sa demande).
 // Centrée dans le cadre (choisi par Mehdi le 2027-01-01 parmi centrée et à gauche ; décalée de 32 px comme le texte des lignes du dessus, elle lui paraissait « bizarre »).
 // Pas d'icône : aucune ne convient, on n'en invente pas.
 const COUNTDOWN_SEPARATORS = { "sem>j": "-", "j>h": "bar", "h>min": ":", "min>s": ":" };
 // Le mot écrit sous le chiffre (demandé par Mehdi le 2027-01-01, 22:27) : « Sem. », « Jours », « Heures », « Min. », « Sec. » (la clé est celle de `countdownParts`) ;
-// au singulier quand le chiffre est 1 : « Jour », « Heure » (oui de Mehdi à 22:31 ; « Sem. », « Min. » et « Sec. » ne changent pas).
+// au singulier quand le chiffre est 0 ou 1 : « 0 Jour », « 1 Heure » (oui de Mehdi à 22:31, puis 22:48 : « On avait dit qu'on mettait au singulier » devant « 0 Jours » et « 00 Heures » ; « Sem. », « Min. » et « Sec. » ne changent pas).
 const COUNTDOWN_LABELS = { sem: "Sem.", j: "Jours", h: "Heures", min: "Min.", s: "Sec." };
 const COUNTDOWN_LABELS_ONE = { j: "Jour", h: "Heure" };
-const countdownLabel = (part) => (part.value === 1 && COUNTDOWN_LABELS_ONE[part.unit]) || COUNTDOWN_LABELS[part.unit];
+const countdownLabel = (part) => (part.value <= 1 && COUNTDOWN_LABELS_ONE[part.unit]) || COUNTDOWN_LABELS[part.unit];
 // Le chiffre sur deux chiffres (demandé par Mehdi à 22:31 : « 04 : 08 : 59 ») pour les heures, les minutes et les secondes ; les jours et les semaines restent sur un chiffre sous 10 (22:31 et 22:42).
 const countdownNumber = (part) => (part.unit === "j" || part.unit === "sem" ? String(part.value) : String(part.value).padStart(2, "0"));
 function EventCountdown({ startsAt, onReached }) {
@@ -773,7 +773,7 @@ function EventCountdown({ startsAt, onReached }) {
           return (
             <React.Fragment key={part.unit}>
               {separator === "bar" && (
-                <span data-event-countdown-separator="bar" style={{ width: "8px", flexShrink: 0, display: "flex", justifyContent: "center", padding: "2px 0" }}>
+                <span data-event-countdown-separator="bar" style={{ width: "20px", flexShrink: 0, display: "flex", justifyContent: "center", padding: "2px 0" }}>
                   <span style={{ width: "1px", background: COLORS.inkSoft }} />
                 </span>
               )}
