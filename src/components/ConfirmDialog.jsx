@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { FizzWords } from "./BrandWords.jsx";
 import { COLORS } from "../constants.js";
 
 // ============================================================
@@ -82,11 +83,11 @@ export function ConfirmDialogHost() {
       >
         <h2 id="confirm-dialog-title" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", color: COLORS.ink, margin: message ? "0 0 8px" : "0 0 14px", display: "flex", alignItems: "flex-start", gap: "10px", lineHeight: 1.3 }}>
           <span style={{ width: "4px", alignSelf: "stretch", minHeight: "18px", background: COLORS.amber, borderRadius: "2px", display: "inline-block", flexShrink: 0 }} />
-          <span>{title}</span>
+          <span><FizzWords title>{title}</FizzWords></span>
         </h2>
         {message && (
           <p id="confirm-dialog-message" style={{ fontSize: "13.5px", color: COLORS.inkSoft, margin: "0 0 14px 14px", lineHeight: 1.4, whiteSpace: "pre-line" }}>
-            {message}
+            <FizzWords>{message}</FizzWords>
           </p>
         )}
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
