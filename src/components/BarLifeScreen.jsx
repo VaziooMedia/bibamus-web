@@ -23,12 +23,13 @@ import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
 import { LakeBar, LakePanel, openVotes } from "./BarLifeLake.jsx";
 import { BarVisits } from "./BarLifeVisit.jsx";
+import { loadMyTips } from "../data/barLifeVisit.js";
 import { useLake } from "../data/lake.js";
 import { Caps } from "./CapsIcon.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, Missing, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { CREW, PLACES, POSTS, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
 import { ANSWER_HOURS, GUARD_DAYS, SAFE_DAYS, TROUBLE } from "../barTrouble.js";
-import { answerTrouble, buyGuard, checkTrouble, payLosses, CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
+import { applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -178,6 +179,10 @@ function RulesSheet({ onClose, lake }) {
             Tes Bibax peuvent visiter ta ville aussi.
             <br />
             Personne ne voit tes Caps, tes Fizz ni les prénoms de ton équipe.
+            <br />
+            Tu peux laisser un pourboire par jour à chaque Bibax : il est offert par le jeu.
+            <br />
+            Un pourboire reçu vaut une heure de gain de tes bars, et tu peux en recevoir 5 par jour.
           </p>
           <SectionTitle>Vendre un bar</SectionTitle>
           <p style={text}>
@@ -476,6 +481,28 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
       alive = false;
       document.removeEventListener("visibilitychange", read);
     };
+  }, []);
+  // Les pourboires reçus : lus à l'ouverture et au retour dans l'app.
+  const latestBar = useRef(bar);
+  latestBar.current = bar;
+  useEffect(() => {
+    let alive = true;
+    const read = () => document.visibilityState === "visible" && loadMyTips().then((total) => {
+      if (!alive) return;
+      const before = latestBar.current;
+      const after = applyTips(before, total);
+      if (after === before) return;
+      const n = after.city.tips - before.city.tips;
+      setBar((b) => applyTips(b, total));
+      notify(`${n > 1 ? `${n} pourboires reçus` : "Un pourboire reçu"} de tes Bibax !\n+ ${fmt(after.cash - before.cash)} Caps`, "info");
+    });
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", read);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const party = currentEvent(bar, events, now);
   const past = eventToCollect(bar, events, now);

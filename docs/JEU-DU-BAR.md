@@ -221,6 +221,9 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
 - **Jamais montrés** : Caps, Fizz, gains, prix, prénoms de l'équipe, carte des boissons, imprévus, heure de la dernière partie, associés du Lac. C'est le serveur qui les retire, pas l'app.
 - Seulement entre Bibax acceptés, et pas si l'un a bloqué l'autre.
 - Script `bibamus-sql-barlife-7-visites.sql` (tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Claude le 2027-01-01 dans Supabase avec l'accord de Mehdi**, contrôle 2 / 0) : `get_bar_neighbors()` et `visit_bar_city(uuid)` ouvertes aux comptes connectés, trois fonctions internes, aucune table.
+- **Pourboire** (accord de Mehdi, 08:56) : un par jour et par Bibax, 5 reçus par jour au plus, offert par le jeu. Il vaut une heure de gain du groupe de celui qui le reçoit. Notification `bar_tip`.
+  - Script `bibamus-sql-barlife-8-pourboires.sql` (tenu de côté, testé sur un Postgres 16 local, **PAS ENCORE LANCÉ**) : tables fermées `bar_tips` et `bar_tip_totals`, `leave_bar_tip(uuid)`, `get_my_bar_tips()`, et `tip` dans `get_bar_neighbors()`.
+  - Le serveur tient le nombre total reçu, la partie retient combien sont encaissés (`applyTips`) : rien ne se compte deux fois.
 - App : `src/data/barLifeVisit.js`, `src/components/BarLifeVisit.jsx`.
 
 ## 5. La carte des boissons

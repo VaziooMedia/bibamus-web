@@ -10,7 +10,8 @@ import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { CityScene, Dots, FIT_TEXT, SKILL, ThemeScene } from "./BarLifeCity.jsx";
 import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, PLACES, THEME, cityLevel, fitOf, hiredIn, placed, roleName } from "../barCity.js";
 import { FIZZ_ROOMS, MAX_LEVEL, OBJECT, OBJECTS, ROOM_STAFF, STAFF, barLevel, hasRoom, levelOf, tenantOf } from "../barLife.js";
-import { loadNeighbors, loadVisit } from "../data/barLifeVisit.js";
+import { notify } from "./MessageToast.jsx";
+import { leaveTip, loadNeighbors, loadVisit } from "../data/barLifeVisit.js";
 
 const small = { fontSize: "13px", color: COLORS.inkSoft };
 const note = (text) => <p style={{ ...small, textAlign: "center", margin: "24px 0" }}>{text}</p>;
@@ -81,7 +82,22 @@ function ThemedVisit({ b }) {
   );
 }
 
-function CityVisit({ who, onClose }) {
+// Le pourboire : offert par le jeu, il ne coûte rien à celui qui visite.
+function TipButton({ who, onTip }) {
+  const [busy, setBusy] = useState(false);
+  if (!who.tip) return null;
+  if (who.tip !== "open") return <div data-visit-tip={who.tip} style={{ ...small, textAlign: "center", marginTop: "12px", color: who.tip === "done" ? COLORS.amber : COLORS.inkSoft, fontWeight: 700 }}>{who.tip === "done" ? "Pourboire laissé aujourd'hui" : "Son pot à pourboires est plein aujourd'hui"}</div>;
+  const give = async () => {
+    setBusy(true);
+    const res = await leaveTip(who.id);
+    setBusy(false);
+    if (!res) return notify("Le pourboire n'est pas parti.\nRéessaie dans un instant.");
+    onTip(res.tip);
+    if (res.ok) notify(`${who.name} va recevoir ton pourboire.\nIl est offert par le jeu.`, "info");
+  };
+  return <div style={{ marginTop: "12px" }}><PrimaryButton disabled={busy} onClick={give} style={{ width: "100%" }}><span data-visit-tip="open">Laisser un pourboire</span></PrimaryButton></div>;
+}
+function CityVisit({ who, onClose, onTip }) {
   const [data, setData] = useState(undefined); // undefined : chargement ; null : impossible
   const [district, setDistrict] = useState(null);
   const [inside, setInside] = useState(false);
@@ -113,7 +129,7 @@ function CityVisit({ who, onClose }) {
       <div style={{ marginBottom: "12px" }}><Title left={face} title={groupOf(who)} text={`La ville de ${who.name}`}><Close label="Fermer la visite" onClick={onClose} /></Title></div>
       <div style={{ margin: "0 -20px" }}><CityScene bar={bar} barName={classicName} visit lake={lake ? { name: lake.name, sub: "À trois", open: true } : null} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
-        {!district ? <div style={{ ...small, textAlign: "center" }}>Touche un bar pour y entrer</div> : !t ? (
+        {!district ? <><div style={{ ...small, textAlign: "center" }}>Touche un bar pour y entrer</div><TipButton who={who} onTip={onTip} /></> : !t ? (
           <div style={{ ...small, textAlign: "center" }}>{district === "lake" ? "Le thème n'est pas encore choisi" : `Pas encore de bar, ${DISTRICT[district].name}`}</div>
         ) : (
           <>
@@ -141,7 +157,8 @@ function CityVisit({ who, onClose }) {
 // La liste de mes Bibax qui jouent.
 export function BarVisits() {
   const [list, setList] = useState(undefined);
-  const [who, setWho] = useState(null);
+  const [whoId, setWho] = useState(null);
+  const who = whoId && (list || []).find((n) => n.id === whoId);
   useEffect(() => {
     let alive = true;
     loadNeighbors().then((l) => alive && setList(l));
@@ -149,14 +166,14 @@ export function BarVisits() {
       alive = false;
     };
   }, []);
-  if (who) return <CityVisit who={who} onClose={() => setWho(null)} />;
+  if (who) return <CityVisit who={who} onClose={() => setWho(null)} onTip={(tip) => setList((l) => l.map((n) => (n.id === who.id ? { ...n, tip } : n)))} />;
   if (list === undefined) return note("Chargement...");
   if (list === null) return note("Visites impossibles pour le moment");
   if (list.length === 0) return note("Aucun de tes Bibax n'a encore ouvert de bar");
   return (
     <div style={{ paddingTop: "14px" }}>
       {list.map((n) => (
-        <button key={n.id} type="button" data-visit={n.id} onClick={() => setWho(n)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "12px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
+        <button key={n.id} type="button" data-visit={n.id} onClick={() => setWho(n.id)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "12px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
           <EntityAvatar photoUrl={n.avatarUrl} size={38} />
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: "block", fontWeight: 700, fontSize: "15px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.name}</span>
