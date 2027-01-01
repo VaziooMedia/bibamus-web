@@ -64,7 +64,8 @@ function House({ x, y, wall, roof, awning }) {
 const TREES = [[24, 48], [158, 44], [152, 150], [236, 150], [228, 44], [368, 152], [22, 250], [156, 246], [232, 246], [370, 250], [152, 352], [236, 354], [24, 356], [370, 350]];
 const HOUSE = { beer: ["#D9A066", "#8A5A33"], wine: ["#8E6A86", "#4E2F4B"], coffee: ["#C9B79A", "#6B4A33"], spirits: ["#4F7F86", "#24474D"] };
 // `lake` : le bar commun sur le Lac ({ name, sub, open, alert }), ou null tant que le serveur ne répond pas.
-export function CityScene({ bar, barName, selected, onSelect, lake = null }) {
+// `visit` : la ville d'un autre (BarLifeVisit.jsx), rien à louer.
+export function CityScene({ bar, barName, selected, onSelect, lake = null, visit = false }) {
   const high = lake ? 490 : 440;
   return (
     <svg viewBox={`0 0 390 ${high}`} style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="BibaCity">
@@ -86,8 +87,8 @@ export function CityScene({ bar, barName, selected, onSelect, lake = null }) {
         const [x, y] = SPOTS[d.id];
         const t = tenantOf(bar, d.id);
         const classic = t === "classic";
-        const title = classic ? barName : t ? t.name || THEME[t.theme].name : "À louer";
-        const sub = classic ? "Classique" : t ? THEME[t.theme].name : `loyer ${d.rent} Caps`;
+        const title = classic ? barName : t ? t.name || THEME[t.theme].name : visit ? "Libre" : "À louer";
+        const sub = classic ? "Classique" : t ? THEME[t.theme].name : visit ? "" : `loyer ${d.rent} Caps`;
         const color = classic ? GREEN : t ? THEME_COLOR[t.theme] : CREAM;
         const width = Math.max(title.length * 7.9, sub.length * 6.5) + 24;
         const on = selected === d.id;
@@ -100,11 +101,11 @@ export function CityScene({ bar, barName, selected, onSelect, lake = null }) {
             ) : (
               <>
                 <rect x={x - 39} y={y - 8} width="78" height="54" rx="8" fill="none" stroke={CREAM} strokeWidth="2.5" strokeDasharray="7 6" />
-                <circle cx={x} cy={y + 19} r="15" fill={GREEN} />
-                <path d={`M${x} ${y + 11}v16M${x - 8} ${y + 19}h16`} stroke={NAVY} strokeWidth="3.5" strokeLinecap="round" />
+                {!visit && <circle cx={x} cy={y + 19} r="15" fill={GREEN} />}
+                {!visit && <path d={`M${x} ${y + 11}v16M${x - 8} ${y + 19}h16`} stroke={NAVY} strokeWidth="3.5" strokeLinecap="round" />}
               </>
             )}
-            <rect x={x - width / 2} y={y + 58} width={width} height="40" rx="10" fill={NAVY} stroke={color} strokeWidth={on ? 3 : 2} />
+            <rect x={x - width / 2} y={y + 58} width={width} height={sub ? 40 : 27} rx="10" fill={NAVY} stroke={color} strokeWidth={on ? 3 : 2} />
             <text x={x} y={y + 75} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13.5" fontWeight="700" fill={CREAM}>{title}</text>
             <text x={x} y={y + 90} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="11.5" fontWeight="700" fill={color}>{sub}</text>
           </g>
@@ -401,7 +402,7 @@ const Person = ({ x, hair, shirt, skin = "#E8B58C" }) => (
   </g>
 );
 const LOOK = { specialist: { hair: "#8A4B22", shirt: CREAM }, host: { hair: "#1F1A18", shirt: "#FF7A59", skin: "#B97A52" }, manager: { hair: "#C9A35B", shirt: "#3A4B63" } };
-export function ThemeScene({ b, slot, onSlot, team, onTeam }) {
+export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false }) {
   const hired = hiredIn(b);
   const spots = { 0: [70], 1: [48, 92], 2: [34, 70, 106] }[hired.length];
   const [wall, floor, desk] = ROOM[b.theme];
@@ -426,12 +427,13 @@ export function ThemeScene({ b, slot, onSlot, team, onTeam }) {
         {hired.map((r, i) => <Person key={r} x={spots[i + 1]} {...LOOK[r]} />)}
         <rect x="14" y="174" width="112" height="62" rx="4" fill={desk} />
         <rect x="8" y="166" width="124" height="12" rx="4" fill="#E0B078" />
-        <rect x="22" y="191" width="96" height="28" rx="9" fill={NAVY} stroke={team || hired.length < POSTS ? GREEN : COLORS.paperAlt} strokeWidth="2" />
+        <rect x="22" y="191" width="96" height="28" rx="9" fill={NAVY} stroke={team || (!visit && hired.length < POSTS) ? GREEN : COLORS.paperAlt} strokeWidth="2" />
         <text x="70" y="210" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="700" fill={CREAM}>Équipe {hired.length} / {POSTS}</text>
       </g>
       {SLOT.map(([x, y], i) => {
         const id = b.slots[i];
         const on = slot === i;
+        if (visit && !id) return null;
         return (
           <g key={i} data-city-slot={i} role="button" tabIndex="0" aria-label={id ? `${CITY_OBJECT[id].name}, niveau ${cityLevel(b, id)}` : `Place ${i + 1}, libre`} onClick={() => onSlot(i)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSlot(i)} transform={`translate(${x} ${y - 4})`} style={{ cursor: "pointer", outline: "none" }}>
             <rect x="0" y="-8" width="70" height="102" rx="10" fill={on ? "#FFFFFF" : NAVY} opacity={on ? 0.18 : id ? 0 : 0.5} />
