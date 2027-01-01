@@ -21,6 +21,7 @@ import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { usePlayGames } from "../data/playGames.js";
 import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
+import { Caps } from "./CapsIcon.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, Missing, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { CREW, PLACES, POSTS, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
 import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
@@ -104,7 +105,7 @@ function RulesSheet({ onClose }) {
           </p>
           <SectionTitle>La caisse</SectionTitle>
           <p style={text}>
-            Ton bar gagne de l'argent tout seul, même quand l'app est fermée.
+            L'argent du jeu, ce sont les Caps. Ton bar en gagne tout seul, même quand l'app est fermée.
             <br />
             Reviens toucher « Encaisser » pour le récupérer.
             <br />
@@ -168,7 +169,7 @@ function RulesSheet({ onClose }) {
             <br />
             Chaque jeu installé fait vendre {Math.round(CROWD_BONUS * 100)} % de plus au bar, fléchettes comprises.
             <br />
-            Au niveau {GAMES_ROOM.level}, tu peux ouvrir la Salle de jeux depuis le Plan pour {fmt(GAMES_ROOM.price)}.
+            Au niveau {GAMES_ROOM.level}, tu peux ouvrir la Salle de jeux depuis le Plan pour {fmt(GAMES_ROOM.price)} Caps.
             <br />
             Tu y installes un kicker, un flipper, un billard et une borne d'arcade.
           </p>
@@ -212,7 +213,7 @@ function RulesSheet({ onClose }) {
             <br />
             Elle peut avoir 3 points : checkée, notée, fiche complétée par toi.
             <br />
-            Chaque point rapporte {MENU_POINT} de plus par heure.
+            Chaque point rapporte {MENU_POINT} Caps de plus par heure.
             <br />
             {amounts.collection > 0 && <>Une collection terminée te donne {amounts.collection} Fizz, une seule par jour.<br /></>}
             Les boissons sans alcool comptent autant que les autres.
@@ -576,7 +577,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
               <span style={{ color: COLORS.ink, fontWeight: 700 }}>« {past.title} »</span> a rempli ton bar
             </div>
             <button type="button" data-bar-event={eventBonus(bar, past)} onClick={doCollectEvent} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: YELLOW, color: COLORS.paper, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "16px", cursor: "pointer" }}>
-              Encaisser {fmt(eventBonus(bar, past))}
+              Encaisser <Caps n={eventBonus(bar, past)} />
             </button>
           </>
   );
@@ -626,9 +627,9 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
           </div>
         </div>
         <div style={{ position: "relative", textAlign: "right", flexShrink: 0 }}>
-          <div data-bar-cash={Math.floor(bar.cash)} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1.1, color: YELLOW }}>{fmt(bar.cash)}</div>
-          <div data-bar-rate style={rushing && !themed ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{fmt(themed ? barRate(themed) : (inCity ? allRate : ratePerHour(bar)) + (rushing ? rushExtra(bar) : 0))} par heure</div>
-          {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}>+ {fmt(gain.n)}</div>}
+          <div data-bar-cash={Math.floor(bar.cash)} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1.1, color: YELLOW }}><Caps n={bar.cash} size={20} /></div>
+          <div data-bar-rate style={rushing && !themed ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{fmt(themed ? barRate(themed) : (inCity ? allRate : ratePerHour(bar)) + (rushing ? rushExtra(bar) : 0))} Caps / h</div>
+          {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}><Caps n={gain.n} size={17} sign="+" /></div>}
         </div>
       </div>
       <PillTabs tabs={inCity ? [cityTab, ...(menu ? [{ key: "menu", label: "Carte" }] : [])] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
@@ -647,7 +648,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
             ) : (
               <>
                 {partyPanel || <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: anyFull ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: anyFull ? 700 : 400 }}>{anyFull ? "Une caisse est pleine !" : "Touche un quartier"}</div>}
-                <PrimaryButton onClick={() => doCollectCity(collectAll(bar, clock()))} disabled={allPending < 1} style={{ width: "100%" }}><span data-city-all={allPending}>{allPending < 1 ? "La caisse se remplit" : `Encaisser ${fmt(allPending)}`}</span></PrimaryButton>
+                <PrimaryButton onClick={() => doCollectCity(collectAll(bar, clock()))} disabled={allPending < 1} style={{ width: "100%" }}><span data-city-all={allPending}>{allPending < 1 ? "La caisse se remplit" : <>Encaisser <Caps n={allPending} /></>}</span></PrimaryButton>
                 {daily && <DailyCard bar={bar} daily={daily} name={daily.barId === "classic" ? barName : nameOf(cityBar(bar, daily.barId))} onDecide={doDecide} />}
                 {rushPanel}
                 <SoldBars sold={bar.city.sold} />
@@ -707,13 +708,13 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
                   <span data-bar-person>{who.name || who.role}</span>
                   {who.hired && pencil("Changer le prénom", () => setNaming(who.key))}
                 </div>
-                <div style={{ ...small, marginTop: "2px" }}>{who.key === 0 ? `Tient le bar, coûte ${who.wage} par heure` : `Rapporte ${fmt(who.sales)} par heure, coûte ${who.wage}`}</div>
+                <div style={{ ...small, marginTop: "2px" }}>{who.key === 0 ? `Tient le bar, coûte ${who.wage} Caps par heure` : `Rapporte ${fmt(who.sales)}, coûte ${who.wage}`}</div>
                 {who.key !== 0 && <div style={{ ...small, marginTop: "2px" }}>{who.hired ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`}</div>}
               </div>
               {who.key !== 0 && (
                 <div style={{ textAlign: "right", flexShrink: 0 }}>
                   <div data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: COLORS.amber }}>+ {fmt(who.sales - who.wage)}</div>
-                  <div style={small}>par heure</div>
+                  <div style={small}>Caps par heure</div>
                 </div>
               )}
             </div>
@@ -726,7 +727,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: "16px" }}>{obj.name}</div>
-                <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${sales(1)} par heure` : price === null ? `Rapporte ${sales(lvl)} par heure` : `Rapporte ${sales(lvl)} par heure, puis ${sales(lvl + 1)}`}</div>
+                <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${sales(1)} Caps par heure` : price === null ? `Rapporte ${sales(lvl)} Caps par heure` : `Rapporte ${sales(lvl)} Caps par heure, puis ${sales(lvl + 1)}`}</div>
                 {obj.game && <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? "Fera vendre" : "Fait vendre"} {Math.round(CROWD_BONUS * 100)} % de plus au bar</div>}
               </div>
               <div role="img" aria-label={`Niveau ${lvl} sur ${MAX_LEVEL}`} style={{ display: "flex", gap: "5px", flexShrink: 0 }}>
@@ -748,7 +749,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
               {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : isMaxed(bar) ? "Ouvre une nouvelle pièce depuis le Plan" : view === "bar" || view === "terrace" || view === "kitchen" ? "Touche un objet pour l'améliorer" : view === "games" ? "Touche un jeu pour l'améliorer" : bar.games || bar.rooms.length > 0 ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
             </div>}
             <BarEffects b={bar} now={now} />
-            <PrimaryButton onClick={doCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-bar-pending={pending}>{pending < 1 ? "La caisse se remplit" : `Encaisser ${fmt(pending)}`}</span></PrimaryButton>
+            <PrimaryButton onClick={doCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-bar-pending={pending}>{pending < 1 ? "La caisse se remplit" : <>Encaisser <Caps n={pending} /></>}</span></PrimaryButton>
             {rushPanel}
           </>
         )}

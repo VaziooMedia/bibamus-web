@@ -166,7 +166,7 @@ export function BarMenu({ menu, failed, shelf, onShelf, onOpenDrink, onDiscover 
     <div style={{ paddingTop: "12px" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
         <h2 style={{ fontFamily: "'Work Sans', sans-serif", margin: 0, fontSize: "17px", fontWeight: 700 }}>{total} boisson{total > 1 ? "s" : ""} à la carte</h2>
-        <span data-bar-menu-rate style={{ fontSize: "13.5px", fontWeight: 700, color: GOLD, whiteSpace: "nowrap" }}>+ {menuPoints(menu.items) * MENU_POINT} par heure</span>
+        <span data-bar-menu-rate style={{ fontSize: "13.5px", fontWeight: 700, color: GOLD, whiteSpace: "nowrap" }}>+ {menuPoints(menu.items) * MENU_POINT} Caps par heure</span>
       </div>
       <div style={{ margin: "0 -8px", background: "#6B452F", borderRadius: "8px", padding: "8px 0 6px" }}>
         {MENU_FAMILIES.map((f) => {

@@ -4,6 +4,7 @@ import { COLORS } from "../constants.js";
 import { PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { NavIcon } from "./icons.jsx";
+import { Caps } from "./CapsIcon.jsx";
 import { CREW, CREW_IDS, POSTS, crewSales, hiredIn, roleName } from "../barCity.js";
 import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
 import { BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
@@ -27,8 +28,8 @@ export function MoneyButton({ price, cash, label, onClick, ...rest }) {
   const ok = cash >= price;
   return (
     <button type="button" disabled={!ok} onClick={onClick} {...rest} style={{ width: "100%", padding: ok ? "14px" : "9px 14px", borderRadius: "10px", border: "none", background: ok ? YELLOW : COLORS.paperAlt, color: ok ? COLORS.paper : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: ok ? "pointer" : "default" }}>
-      {label} pour {fmt(price)}
-      {!ok && <Missing>{fmt(Math.ceil(price - cash))}</Missing>}
+      {label} pour <Caps n={price} />
+      {!ok && <Missing>{fmt(Math.ceil(price - cash))} Caps</Missing>}
     </button>
   );
 }
@@ -80,7 +81,7 @@ export function CityScene({ bar, barName, selected, onSelect }) {
         const t = tenantOf(bar, d.id);
         const classic = t === "classic";
         const title = classic ? barName : t ? t.name || THEME[t.theme].name : "À louer";
-        const sub = classic ? "Classique" : t ? THEME[t.theme].name : `loyer ${d.rent}`;
+        const sub = classic ? "Classique" : t ? THEME[t.theme].name : `loyer ${d.rent} Caps`;
         const color = classic ? GREEN : t ? THEME_COLOR[t.theme] : CREAM;
         const width = Math.max(title.length * 7.9, sub.length * 6.5) + 24;
         const on = selected === d.id;
@@ -150,7 +151,7 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
     return (
       <div ref={box}>
         <div style={{ fontWeight: 700, fontSize: "16px" }}>{d.name}</div>
-        <div style={{ ...small, margin: "2px 0 12px" }}>Surtout des {PUBLICS[d.people]}, loyer {d.rent} par heure</div>
+        <div style={{ ...small, margin: "2px 0 12px" }}>Surtout des {PUBLICS[d.people]}, loyer {d.rent} Caps par heure</div>
         {THEMES.map((x) => (
           <button key={x.id} type="button" data-city-theme={x.id} aria-pressed={theme === x.id} onClick={() => setTheme(x.id)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "14px", background: COLORS.surface, border: `2px solid ${theme === x.id ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
             <ThemeIcon id={x.id} />
@@ -158,7 +159,7 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
               <span style={{ display: "block", fontWeight: 700, fontSize: "15px", marginBottom: "5px" }}>{x.name}</span>
               <span style={{ display: "flex", alignItems: "center", gap: "8px", ...small, fontSize: "12.5px" }}><Dots n={x.fits[district]} max={3} label={FIT_TEXT[x.fits[district]]} />{FIT_TEXT[x.fits[district]]}</span>
             </span>
-            <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: YELLOW }}>{fmt(openPrice(x.id, bar.city.bars.length))}</span>
+            <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: YELLOW }}><Caps n={openPrice(x.id, bar.city.bars.length)} /></span>
           </button>
         ))}
         {theme && <MoneyButton data-city-open={theme} price={openPrice(theme, bar.city.bars.length)} cash={bar.cash} label="Ouvrir" onClick={() => onOpen(theme)} />}
@@ -176,7 +177,7 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
     const story = classic
       ? `Ton premier bar, ouvert le ${since(opened)}.${age > 0 ? `\n${days(age)} d'histoire.` : ""}${bar.rooms.length ? "\nSes pièces ouvertes avec des Fizz partent avec lui." : ""}\nTu ne pourras pas le racheter.`
       : `Ouvert le ${since(opened)}.\nTous ses objets partent avec lui.${hiredIn(t).length ? "\nTon équipe aussi." : ""}`;
-    if (await askConfirm({ title: `Vendre ${name} pour ${fmt(worth)} ?`, message: story, confirmLabel: "Vendre" })) onSell(id);
+    if (await askConfirm({ title: `Vendre ${name} pour ${fmt(worth)} Caps ?`, message: story, confirmLabel: "Vendre" })) onSell(id);
   };
   return (
     <div ref={box}>
@@ -187,14 +188,14 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
         </div>
         <div style={{ textAlign: "right", flexShrink: 0 }}>
           <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: YELLOW }}>{fmt(classic ? ratePerHour(bar) : barRate(t))}</div>
-          <div style={small}>par heure</div>
+          <div style={small}>Caps par heure</div>
         </div>
       </div>
       <BarEffects b={classic ? bar : t} now={now} />
       <PrimaryButton onClick={() => onEnter(id)} style={{ width: "100%" }}><span data-city-enter={id}>Entrer</span></PrimaryButton>
       {barCount(bar) > 1 && (
         <QuietButton data-city-sell={worth} disabled={!canSellBar(bar, id, now)} onClick={sell}>
-          {wait > 0 ? `Se vend dans ${days(wait)}` : <>Vendre pour <span style={{ color: YELLOW }}>{fmt(worth)}</span></>}
+          {wait > 0 ? `Se vend dans ${days(wait)}` : <>Vendre pour <span style={{ color: YELLOW }}><Caps n={worth} size={15} /></span></>}
         </QuietButton>
       )}
     </div>
@@ -203,7 +204,7 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
 
 // La décision du jour : deux choix, leurs effets bien visibles.
 export function DailyCard({ bar, daily, name, onDecide }) {
-  const effect = (kind) => (kind === "cash" ? `+ ${fmt(Math.max(0, dailyCash(bar, daily.barId)))} tout de suite` : kind === "boost" ? `+ ${BOOST_PCT} % de ventes pendant ${BOOST_HOURS} h` : kind === "longer" ? `La caisse tourne ${LONGER_HOURS} h de plus, une fois` : `+ ${RENOWN_PCT} % sur le prix du bar, pour toujours`);
+  const effect = (kind) => (kind === "cash" ? `+ ${fmt(Math.max(0, dailyCash(bar, daily.barId)))} Caps tout de suite` : kind === "boost" ? `+ ${BOOST_PCT} % de ventes pendant ${BOOST_HOURS} h` : kind === "longer" ? `La caisse tourne ${LONGER_HOURS} h de plus, une fois` : `+ ${RENOWN_PCT} % sur le prix du bar, pour toujours`);
   return (
     <div data-daily={daily.barId} style={{ marginTop: "16px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "14px", padding: "12px 14px 6px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "13px", marginBottom: "4px" }}>
@@ -236,7 +237,7 @@ export function SoldBars({ sold }) {
       {[...sold].reverse().map((s) => (
         <div key={`${s.opened}-${s.at}`} data-city-sold style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "7px 0", borderTop: `1px solid ${COLORS.paperAlt}`, fontSize: "13.5px" }}>
           <span style={{ minWidth: 0 }}>{s.name || (s.theme ? THEME[s.theme].name : "Mon bar")}<span style={{ color: COLORS.inkSoft }}>, {days(Math.max(1, daysOpen(s.opened, s.at)))}</span></span>
-          <span style={{ color: YELLOW, fontWeight: 700, whiteSpace: "nowrap" }}>{fmt(s.price)}</span>
+          <span style={{ color: YELLOW, fontWeight: 700, whiteSpace: "nowrap" }}><Caps n={s.price} size={14} /></span>
         </div>
       ))}
     </div>
@@ -367,7 +368,7 @@ function TeamPanel({ bar, b, onHire, onDismiss, onRename }) {
           </div>
           <div style={{ textAlign: "right", flexShrink: 0 }}>
             <div data-city-profit={profit} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "18px", lineHeight: 1.1, color: profit > 0 ? GREEN : COLORS.pinkFluo }}>{profit > 0 ? "+" : "−"} {fmt(Math.abs(profit))}</div>
-            <div style={{ ...small, fontSize: "12px" }}>par heure</div>
+            <div style={{ ...small, fontSize: "12px" }}>Caps par heure</div>
             {here && <button type="button" data-city-dismiss={r} aria-label="Te séparer de cette personne" title="Te séparer de cette personne" onClick={() => dismiss(r)} style={{ background: "none", border: "none", padding: "6px", margin: "4px -6px -6px 0", cursor: "pointer", display: "inline-flex" }}><NavIcon name="x" size={17} color={COLORS.inkSoft} /></button>}
           </div>
         </div>
@@ -385,7 +386,7 @@ export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onColl
   const refund = id ? itemRefund(b, id) : 0;
   const fit = fitOf(b.theme, b.district);
   const sell = async () => {
-    if (!(await askConfirm({ title: `Revendre ${CITY_OBJECT[id].name} ?`, message: `Tu récupères ${fmt(refund)}, la moitié de son prix.\nLa place redevient libre.`, confirmLabel: "Revendre" }))) return;
+    if (!(await askConfirm({ title: `Revendre ${CITY_OBJECT[id].name} ?`, message: `Tu récupères ${fmt(refund)} Caps, la moitié de son prix.\nLa place redevient libre.`, confirmLabel: "Revendre" }))) return;
     onSellItem(id);
     setSlot(null);
   };
@@ -400,13 +401,13 @@ export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onColl
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: "16px" }}>{CITY_OBJECT[id].name}</div>
-                <div style={{ ...small, marginTop: "2px" }}>Rapporte {fmt(itemSales(b, id, lvl))} par heure{price !== null && `, puis ${fmt(itemSales(b, id, lvl + 1))}`}</div>
+                <div style={{ ...small, marginTop: "2px" }}>Rapporte {fmt(itemSales(b, id, lvl))} Caps par heure{price !== null && `, puis ${fmt(itemSales(b, id, lvl + 1))}`}</div>
                 <div style={{ ...small, marginTop: "2px", color: why(b, id).good ? GREEN : COLORS.inkSoft }}>{why(b, id).text}</div>
               </div>
               <Dots n={lvl} max={CITY_MAX_LEVEL} label={`Niveau ${lvl} sur ${CITY_MAX_LEVEL}`} />
             </div>
             {price === null ? <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", color: GREEN, padding: "13px 0" }}>Niveau maximum</div> : <MoneyButton data-city-up={price} price={price} cash={bar.cash} label="Améliorer" onClick={() => onBuy(id, slot)} />}
-            <QuietButton data-city-refund={refund} onClick={sell}>Revendre pour <span style={{ color: YELLOW }}>{fmt(refund)}</span></QuietButton>
+            <QuietButton data-city-refund={refund} onClick={sell}>Revendre pour <span style={{ color: YELLOW }}><Caps n={refund} size={15} /></span></QuietButton>
           </>
         ) : slot !== null ? (
           catalogue(b.theme).filter((o) => cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id)).map((o) => {
@@ -421,7 +422,7 @@ export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onColl
                   <span style={{ display: "block", fontSize: "12.5px", color: w.good ? GREEN : COLORS.inkSoft, marginTop: "2px" }}>{w.text}</span>
                 </span>
                 <span style={{ textAlign: "right", flexShrink: 0 }}>
-                  <span style={{ display: "block", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: ok ? YELLOW : COLORS.inkSoft }}>{fmt(p)}</span>
+                  <span style={{ display: "block", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: ok ? YELLOW : COLORS.inkSoft }}><Caps n={p} /></span>
                   <span style={{ display: "block", ...small, fontSize: "12px" }}>+ {fmt(itemSales(b, o.id, 1))} / h</span>
                 </span>
               </button>
@@ -433,7 +434,7 @@ export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onColl
               {full ? "La caisse est pleine !" : <><Dots n={fit} max={3} label={FIT_TEXT[fit]} />{FIT_TEXT[fit]}, {placed(b).length} place{placed(b).length > 1 ? "s" : ""} sur {PLACES}</>}
             </div>
             <BarEffects b={b} now={now} />
-            <PrimaryButton onClick={onCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-city-pending={pending}>{pending < 1 ? "La caisse se remplit" : `Encaisser ${fmt(pending)}`}</span></PrimaryButton>
+            <PrimaryButton onClick={onCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-city-pending={pending}>{pending < 1 ? "La caisse se remplit" : <>Encaisser <Caps n={pending} /></>}</span></PrimaryButton>
           </>
         )}
       </div>
