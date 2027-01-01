@@ -754,8 +754,8 @@ function useCountdown(startsAt, onReached) {
 // Centrée dans le cadre (choisi par Mehdi le 2027-01-01 parmi centrée et à gauche ; décalée de 32 px comme le texte des lignes du dessus, elle lui paraissait « bizarre »).
 // Pas d'icône : aucune ne convient, on n'en invente pas.
 const COUNTDOWN_SEPARATORS = { "sem>j": "-", "j>h": "bar", "h>min": ":", "min>s": ":" };
-// Le mot écrit sous le chiffre : « sem. » avec le point (demandé par Mehdi le 2027-01-01, 22:22) ; les autres unités s'écrivent telles quelles (j, h, min, s).
-const COUNTDOWN_LABELS = { sem: "sem." };
+// Le mot écrit sous le chiffre (demandé par Mehdi le 2027-01-01, 22:27) : « Sem. », « Jours », « Heures », « Min. », « Sec. » (la clé est celle de `countdownParts`).
+const COUNTDOWN_LABELS = { sem: "Sem.", j: "Jours", h: "Heures", min: "Min.", s: "Sec." };
 function EventCountdown({ startsAt, onReached }) {
   const left = useCountdown(startsAt, onReached);
   const parts = countdownParts(left);
@@ -777,7 +777,7 @@ function EventCountdown({ startsAt, onReached }) {
               )}
               <span data-event-countdown-unit={part.unit} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "32px", flexShrink: 0 }}>
                 <span style={{ ...numberStyle, color: COLORS.amber }}>{part.value}</span>
-                <span style={{ fontSize: "11px", color: COLORS.inkSoft }}>{COUNTDOWN_LABELS[part.unit] || part.unit}</span>
+                <span style={{ fontSize: "11px", color: COLORS.inkSoft }}>{COUNTDOWN_LABELS[part.unit]}</span>
               </span>
             </React.Fragment>
           );
