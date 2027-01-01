@@ -2,7 +2,7 @@
 // BarLife (BibaPlay) : la carte des boissons et les collections (2026-12-31). Une étagère par famille ; toucher une étagère montre ses boissons, toucher une boisson ouvre sa fiche.
 // Dessins inventés (aucune marque) : la couleur vient de l'identifiant du produit ; vert fluo = ajouté à BibAtlas par la personne.
 // ============================================================
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PrimaryButton, SectionTitle } from "./ui.jsx";
@@ -92,7 +92,7 @@ function Bottle({ family, item, alone = false }) {
   const frame = (content) => (alone ? <svg width={photo ? 66 : 40} height="66" viewBox={photo ? "-3 19 46 46" : "0 0 40 66"} aria-hidden="true">{content}</svg> : content);
   if (!photo) return frame(<Drink family={family} item={item} />);
   return frame(
-    <g data-bar-photo>
+    <g data-bar-photo transform={alone ? undefined : "translate(0 -11)"}>
       <clipPath id={clip}><circle cx="20" cy="42" r="20.500" /></clipPath>
       <circle cx="20" cy="42" r="22" fill={item.mine ? GREEN : CREAM} />
       <image href={item.photo} x="-0.500" y="21.500" width="41" height="41" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clip})`} onError={() => setBroken(true)} />
@@ -137,7 +137,15 @@ function CollectionRow({ c }) {
   );
 }
 
-export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDiscover }) {
+export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDiscover, seen }) {
+  // Retour d'une fiche : la boisson touchée revient au milieu de l'écran (Mehdi, 2027-01-01, 22:41).
+  const back = useRef(seen);
+  useEffect(() => {
+    if (!menu || !back.current) return;
+    const el = [...document.querySelectorAll("[data-bar-drink]")].find((e) => e.dataset.barDrink === String(back.current));
+    back.current = null;
+    if (el) el.scrollIntoView({ block: "center" });
+  }, [menu]);
   const small = { fontSize: "13px", color: COLORS.inkSoft };
   if (!menu) {
     return <p style={{ ...small, textAlign: "center", margin: "40px 0", lineHeight: 1.5 }}>{failed ? <>Impossible de lire ta carte.<br />Réessaie dans un instant.</> : "Chargement..."}</p>;
