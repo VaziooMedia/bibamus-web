@@ -220,7 +220,7 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
 - Onglet « Visites » dans la Ville : mes Bibax qui jouent, leur ville, l'intérieur de leurs bars. Lecture seule : on touche un objet pour voir son niveau.
 - **Jamais montrés** : Caps, Fizz, gains, prix, prénoms de l'équipe, carte des boissons, imprévus, heure de la dernière partie, associés du Lac. C'est le serveur qui les retire, pas l'app.
 - Seulement entre Bibax acceptés, et pas si l'un a bloqué l'autre.
-- Script `bibamus-sql-barlife-7-visites.sql` (tenu de côté, testé sur un Postgres 16 local, **PAS ENCORE LANCÉ**) : `get_bar_neighbors()` et `visit_bar_city(uuid)` ouvertes aux comptes connectés, trois fonctions internes, aucune table.
+- Script `bibamus-sql-barlife-7-visites.sql` (tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Claude le 2027-01-01 dans Supabase avec l'accord de Mehdi**, contrôle 2 / 0) : `get_bar_neighbors()` et `visit_bar_city(uuid)` ouvertes aux comptes connectés, trois fonctions internes, aucune table.
 - App : `src/data/barLifeVisit.js`, `src/components/BarLifeVisit.jsx`.
 
 ## 5. La carte des boissons
