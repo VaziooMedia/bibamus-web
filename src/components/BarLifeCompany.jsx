@@ -94,7 +94,7 @@ export function FoundScreen({ onBack, name, firstName, balance, guest, amounts, 
         <form data-bar-found onSubmit={(e) => { e.preventDefault(); if (ok) found(); }} style={{ background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "16px", padding: "18px" }}>
           <h2 style={title}>Crée ta société</h2>
           <p style={{ fontSize: "14px", lineHeight: 1.5, margin: "8px 0 16px" }}>
-            Ta société ouvre tes bars et garde ce qu'ils gagnent.
+            Ta société ouvre tes bars, paie les frais, te verse des dividendes et garde le bénéfice.
             {!paid && <><br />Choisis ce que tu investis et ce que la banque te prête.</>}
           </p>
           {!paid && balance < minOwn(total) ? (
@@ -111,7 +111,7 @@ export function FoundScreen({ onBack, name, firstName, balance, guest, amounts, 
             <>
               <label style={{ display: "block", ...small, marginBottom: "18px" }}>
                 Nom de ta société
-                <input value={text} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: "6px", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: COLORS.paper, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none" }} />
+                <input value={text} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ display: "block", width: `calc(${NAME_MAX}ch + 28px)`, maxWidth: "100%", boxSizing: "border-box", marginTop: "6px", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: COLORS.paper, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none" }} />
               </label>
               {!paid && <LoanChoice total={total} balance={balance} own={own} onOwn={setPicked} maxRate={amounts.loan_rate} label="Mise de départ" />}
               <PrimaryButton disabled={!ok} style={{ width: "100%", marginTop: "8px" }}><span data-bar-found-go>Créer et ouvrir mon premier bar</span></PrimaryButton>
@@ -151,7 +151,7 @@ export function MoneySheet({ bar, firstName, balance, company, amounts, rate, on
       {icon}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 700, fontSize: "15px", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</div>
-        <div style={{ ...small, marginTop: "2px" }}>{sub}</div>
+        {sub && <div style={{ ...small, marginTop: "2px" }}>{sub}</div>}
       </div>
       <span style={{ ...number, fontSize: "20px", color }}>{n}</span>
     </div>
@@ -163,7 +163,7 @@ export function MoneySheet({ bar, firstName, balance, company, amounts, rate, on
           <h2 style={{ ...title, fontSize: "19px" }}>Mes Fizz</h2>
           <button type="button" aria-label="Fermer" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", marginRight: "-6px", cursor: "pointer", display: "flex" }}><NavIcon name="x" size={20} color={COLORS.inkSoft} /></button>
         </div>
-        {box(<Me size={24} />, "Mon portefeuille privé", <BrandWords>Checks, notes, BibAtlas</BrandWords>, <span data-money-private={balance}>{balance === null ? "?" : <Fizz n={balance} size={19} />}</span>)}
+        {box(<Me size={24} />, "Mon portefeuille privé", null, <span data-money-private={balance}>{balance === null ? "?" : <Fizz n={balance} size={19} />}</span>)}
         {company && (
           <button type="button" data-money-dividend={dividend} disabled={!canTake} onClick={take} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", margin: "10px 0", padding: "10px 12px", borderRadius: "10px", border: `2px solid ${canTake ? GREEN : COLORS.paperAlt}`, background: "none", color: canTake ? GREEN : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: canTake ? "pointer" : "default" }}>
             <Svg size={17}><path d="M12 20V4M5 11l7-7 7 7" /></Svg>
