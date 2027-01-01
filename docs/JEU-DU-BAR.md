@@ -144,6 +144,7 @@ Une collection terminée : 25 Fizz, une seule fois.
 - **Direction acceptée par Mehdi (04:35, « Oui. »)** : ordre d'achat libre, places limitées par pièce, objets qui plaisent à un public, une décision par jour entre 2 choix. La partie en cours est conservée.
 - **Idées de Mehdi (04:35)** : le premier bar est d'office un bar « classique » ; pour s'étendre, on crée des **bars à thème** (bières, vins, gins…) ; chacun crée son **groupe HoReCa** dans une ville fictive, **BibaCity** (il note que « HoReCa » est « très belgo-belge »).
 - **Tranché par Mehdi (04:42)** : version avec BibaCity acceptée (thèmes, quartiers avec public et loyer, places limitées) ; le nom du groupe s'écrit **« XXX Group »** (ni « HoReCa », ni « Groupe XXX ») ; **une seule ville, BibaCity, pour tous**.
+- **Tranché par Mehdi (13:53)** : BarLife **se limite aux bars**. Pas de restaurants ni d'hôtels : « HoReCa » était seulement le mot belge pour le secteur.
 - **Idée de Mehdi (04:42)** : un bar qui marche peut être **revendu avec une plus-value**.
 - **Tranché par Mehdi (04:46)** : le bar classique **peut aussi se revendre** (« Ce sont même les historiques pour les utilisateurs donc il y a un côté sentimental ») ; un objet se revend à moitié prix ; essai jouable demandé. « Dimensions parallèles » : même plan pour tous, sans concurrence. Restaurants et hôtels plus tard.
 - **Places limitées seulement dans les bars à thème** (Claude) : dans le bar classique, sans thème, il suffirait de garder les objets qui rapportent le plus, donc aucun choix réel. Le classique garde ses objets, avec l'ordre d'achat libre.
@@ -214,6 +215,12 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
   - Un contrat de protection se propose au vote, comme un achat.
   - Les pertes se paient à l'encaissement, ou quand la caisse a fini de tourner (12 heures au plus par absence).
   - Les nombres et les textes sont aussi dans la base : `lake_costs`, `lake_troubles`, `lake_situations`. Les changer avec `barCity.js` et `barTrouble.js`.
+
+## Caps et Fizz, la différence (demande de Mehdi, 2027-01-01, 16:57)
+
+« C'est ce qui va vraiment porter à confusion. » Dans « ? », juste après le but : deux cadres côte à côte (`TwoCoins`), or pour les Caps et vert pour les Fizz, avec d'où ils viennent et à quoi ils servent. Si un nouvel achat se paie en Fizz, l'ajouter là.
+
+Dans « ? » (17:06) : noms « Biba… » et BarLife en gras, blanc et vert ; Caps et Fizz en gras. Automatique (`BrandWords.jsx`) : écrire les textes normalement.
 
 ## Visiter la ville d'un Bibax (demande de Mehdi, 2027-01-01, 08:24)
 
