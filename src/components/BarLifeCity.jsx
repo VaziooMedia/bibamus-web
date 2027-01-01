@@ -13,7 +13,7 @@ import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, THEM
 import { startRate, wallsPrice, wallsWorth } from "../barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
 import { ANSWER_HOURS, GUARDS, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE } from "../barTrouble.js";
-import { CLASSIC_RENT, canBuyWalls, companyName, nextOpening, barCount, betOf, priceOfGuard, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
+import { CLASSIC_RENT, canBuyWalls, wallsPriceOf, companyName, nextOpening, barCount, betOf, priceOfGuard, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 
@@ -204,16 +204,17 @@ export function DistrictPanel({ bar, district, barName, now, pay, onOpen, onEnte
   const opened = classic ? bar.born : t.opened;
   const name = classic ? barName : t.name || THEME[t.theme].name;
   const worth = classic ? classicWorth(bar, now) : barWorth(t, now);
+  const { walls } = classic ? bar : t;
   const rent = classic ? CLASSIC_RENT : DISTRICT[t.district].rent;
   const buyWalls = async () => {
-    if (await askConfirm({ title: `Acheter les murs pour ${fmt(wallsPrice(t.district))} Fizz ?`, message: "Tu ne paieras plus de loyer pour ce bar.\nLes murs prennent de la valeur et se revendent avec lui.", confirmLabel: "Acheter" })) onWalls(id);
+    if (await askConfirm({ title: `Acheter les murs pour ${fmt(wallsPriceOf(bar, id))} Fizz ?`, message: "Tu ne paieras plus de loyer pour ce bar.\nLes murs prennent de la valeur et se revendent avec lui.", confirmLabel: "Acheter" })) onWalls(id);
   };
   const wait = daysToSell(opened, now);
   const sell = async () => {
     const age = daysOpen(opened, now);
     const story = classic
-      ? `Ton premier bar, ouvert le ${since(opened)}.${age > 0 ? `\n${days(age)} d'histoire.` : ""}${bar.rooms.length ? "\nSes pièces ouvertes partent avec lui." : ""}\nTu ne pourras pas le racheter.`
-      : `Ouvert le ${since(opened)}.\nTous ses objets partent avec lui.${t.walls ? "\nLes murs aussi." : ""}${hiredIn(t).length ? "\nTon équipe aussi." : ""}`;
+      ? `Ton premier bar, ouvert le ${since(opened)}.${age > 0 ? `\n${days(age)} d'histoire.` : ""}${bar.rooms.length ? "\nSes pièces ouvertes partent avec lui." : ""}${walls ? "\nLes murs aussi." : ""}\nTu ne pourras pas le racheter.`
+      : `Ouvert le ${since(opened)}.\nTous ses objets partent avec lui.${walls ? "\nLes murs aussi." : ""}${hiredIn(t).length ? "\nTon équipe aussi." : ""}`;
     if (await askConfirm({ title: `Vendre ${name} pour ${fmt(worth)} Fizz ?`, message: story, confirmLabel: "Vendre" })) onSell(id);
   };
   return (
@@ -229,14 +230,14 @@ export function DistrictPanel({ bar, district, barName, now, pay, onOpen, onEnte
         </div>
       </div>
       <BarEffects b={classic ? bar : t} now={now} />
-      <div data-city-walls={classic || !t.walls ? "rent" : wallsWorth(t, now)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", fontSize: "14px", marginBottom: "12px" }}>
-        {!classic && t.walls ? `Murs achetés le ${new Date(t.walls.at).toLocaleDateString("fr-BE", { day: "numeric", month: "long" }).replace(/^1 /, "1er ")}` : "Loyer"}
-        <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: !classic && t.walls ? GREEN : LOSS }}>{!classic && t.walls ? <Fizz n={wallsWorth(t, now)} /> : <Fizz n={rent} unit=" par heure" />}</span>
+      <div data-city-walls={!walls ? "rent" : wallsWorth({ walls }, now)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", fontSize: "14px", marginBottom: "12px" }}>
+        {walls ? `Murs achetés le ${new Date(walls.at).toLocaleDateString("fr-BE", { day: "numeric", month: "long" }).replace(/^1 /, "1er ")}` : "Loyer"}
+        <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: walls ? GREEN : LOSS }}>{walls ? <Fizz n={wallsWorth({ walls }, now)} /> : <Fizz n={rent} unit=" par heure" />}</span>
       </div>
-      {!classic && !t.walls && (
-        <button type="button" data-city-buy-walls={wallsPrice(t.district)} disabled={!canBuyWalls(bar, id)} onClick={buyWalls} style={{ width: "100%", padding: "11px 12px", borderRadius: "10px", border: `2px solid ${canBuyWalls(bar, id) ? GREEN : COLORS.paperAlt}`, background: "none", color: canBuyWalls(bar, id) ? GREEN : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", marginBottom: "10px", cursor: canBuyWalls(bar, id) ? "pointer" : "default" }}>
-          Acheter les murs pour <Fizz n={wallsPrice(t.district)} size={15} />
-          {!canBuyWalls(bar, id) && <Missing>{fmt(Math.ceil(wallsPrice(t.district) - bar.cash))} Fizz</Missing>}
+      {!walls && (
+        <button type="button" data-city-buy-walls={wallsPriceOf(bar, id)} disabled={!canBuyWalls(bar, id)} onClick={buyWalls} style={{ width: "100%", padding: "11px 12px", borderRadius: "10px", border: `2px solid ${canBuyWalls(bar, id) ? GREEN : COLORS.paperAlt}`, background: "none", color: canBuyWalls(bar, id) ? GREEN : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", marginBottom: "10px", cursor: canBuyWalls(bar, id) ? "pointer" : "default" }}>
+          Acheter les murs pour <Fizz n={wallsPriceOf(bar, id)} size={15} />
+          {!canBuyWalls(bar, id) && <Missing>{fmt(Math.ceil(wallsPriceOf(bar, id) - bar.cash))} Fizz</Missing>}
         </button>
       )}
       <PrimaryButton onClick={() => onEnter(id)} style={{ width: "100%" }}><span data-city-enter={id}>Entrer</span></PrimaryButton>

@@ -120,6 +120,7 @@ export const WALLS_DAY_PCT = 1;
 export const WALLS_MAX_PCT = 30;
 export const wallsPrice = (district) => DISTRICT[district].rent * WALLS_HOURS;
 export const wallsWorth = (b, now) => (b.walls ? Math.round((b.walls.paid * (100 + Math.min(WALLS_MAX_PCT, WALLS_DAY_PCT * daysOpen(b.walls.at, now)))) / 100) : 0);
+export const readWalls = (w, now) => (w && Number.isFinite(w.paid) && Number.isFinite(w.at) ? { paid: Math.max(0, w.paid), at: Math.min(w.at, now) } : null);
 export const barSpent = (b) => b.paid + placed(b).reduce((n, id) => n + itemSpent(b, id), 0);
 const MIN_WORTH = 0.2; // un bar qui perd de l'argent se revend quand même 20 % de ce qu'il a coûté
 // La valeur : l'investissement × la qualité. Qualité = ce qui reste par heure, comparé au même bar sans aucun bonus (× 0,8). Un bar à peine ouvert ou mal placé se vend à perte.
@@ -154,7 +155,7 @@ export function readCity(raw, now, clean) {
     const allowed = new Set(catalogue(b.theme).map((o) => o.id));
     const slots = Array.from({ length: PLACES }, (_, i) => (allowed.has(b.slots[i]) && b.slots.indexOf(b.slots[i]) === i && b.levels[b.slots[i]] > 0 ? b.slots[i] : null));
     const levels = Object.fromEntries(slots.filter(Boolean).map((id) => [id, Math.min(CITY_MAX_LEVEL, Math.floor(b.levels[id]) || 1)]));
-    return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, crew: Object.fromEntries(CREW_IDS.filter((r) => b.crew && typeof b.crew[r] === "string").slice(0, POSTS).map((r) => [r, clean(b.crew[r])])), walls: b.walls && Number.isFinite(b.walls.paid) && Number.isFinite(b.walls.at) ? { paid: Math.max(0, b.walls.paid), at: Math.min(b.walls.at, now) } : null, pending: b.pending, from: Math.min(b.from, now), last: Math.min(b.last, now), ...readEffects(b) };
+    return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, crew: Object.fromEntries(CREW_IDS.filter((r) => b.crew && typeof b.crew[r] === "string").slice(0, POSTS).map((r) => [r, clean(b.crew[r])])), walls: readWalls(b.walls, now), pending: b.pending, from: Math.min(b.from, now), last: Math.min(b.last, now), ...readEffects(b) };
   });
   const sold = (Array.isArray(raw.sold) ? raw.sold : []).filter((s) => s && Number.isFinite(s.at) && Number.isFinite(s.opened) && Number.isFinite(s.price)).slice(-20).map((s) => ({ name: clean(s.name), theme: THEME[s.theme] ? s.theme : null, opened: s.opened, at: s.at, price: s.price }));
   return { group: clean(raw.group), big: raw.big === true, cheer: raw.cheer === true, opened: Number.isInteger(raw.opened) && raw.opened > 0 ? raw.opened : 0, dividends: Number.isInteger(raw.dividends) && raw.dividends > 0 ? raw.dividends : 0, bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "", net: Number.isFinite(raw.net) ? raw.net : 0, tips: Number.isInteger(raw.tips) && raw.tips > 0 ? raw.tips : 0, trouble: readTrouble(raw.trouble, now, clean) };

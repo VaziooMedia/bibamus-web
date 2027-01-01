@@ -187,7 +187,7 @@ function RulesSheet({ onClose, lake }) {
           <p style={text}>
             Pour chaque bar à thème, tu peux louer, ou acheter les murs et ne plus payer de loyer.
             <br />
-            Tu peux louer d'abord et acheter plus tard.
+            Tu peux louer d'abord et acheter plus tard, aussi pour ton premier bar.
             <br />
             Les murs prennent {WALLS_DAY_PCT}&nbsp;% par jour, jusqu'à {WALLS_MAX_PCT}&nbsp;% de plus, et se revendent avec le bar.
             <br />

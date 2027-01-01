@@ -17,7 +17,7 @@
 // ============================================================
 
 
-import { GROUP_BARS, CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, wallsPrice, newCity, readCity, settleBar, barFull } from "./barCity.js";
+import { GROUP_BARS, CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, WALLS_HOURS, readWalls, wallsPrice, wallsWorth, newCity, readCity, settleBar, barFull } from "./barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
 import { ANSWER_HOURS, GUARD, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE, draw, firstTrouble, guardPrice, nextTrouble, pickTrouble } from "./barTrouble.js";
 
@@ -72,7 +72,7 @@ export const cleanName = (text) => String(text || "").replace(/\s+/g, " ").trim(
 export const OBJECT = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
 
 export function newBar(now) {
-  return { v: 2, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, rush: null, days: [], cash: 0, levels: { counter: 1 }, pending: 0, from: now, last: now, born: now, gone: false, city: newCity(), ...NO_EFFECTS };
+  return { v: 2, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, rush: null, days: [], cash: 0, levels: { counter: 1 }, pending: 0, from: now, last: now, born: now, gone: false, walls: null, city: newCity(), ...NO_EFFECTS };
 }
 
 export const levelOf = (bar, id) => bar.levels[id] || 0;
@@ -86,8 +86,8 @@ export const staffFactor = (bar) => 1 + STAFF_BONUS * hiredCount(bar);
 export const wagesPerHour = (bar) => bar.staff.reduce((sum, _, i) => sum + STAFF[i].wage, 0) + Object.keys(bar.crew).reduce((sum, r) => sum + ROOM_STAFF[r].wage, 0);
 // La carte des boissons aide le bar, elle ne le remplace pas : elle rapporte au plus autant que ses ventes.
 export const menuGain = (bar) => Math.min(Math.floor(MENU_POINT * bar.menu), Math.round(objectSales(bar) * staffFactor(bar)));
-export const CLASSIC_RENT = 1; // le premier bar paie aussi un loyer, « pour le principe » (Mehdi, 2027-01-01, 20:17) ; ses murs ne s'achètent pas
-export const costsPerHour = (bar) => (bar.gone ? 0 : wagesPerHour(bar) + CLASSIC_RENT);
+export const CLASSIC_RENT = 1; // le premier bar paie aussi un loyer, « pour le principe » (Mehdi, 2027-01-01, 20:17) ; ses murs s'achètent plus tard, jamais au départ (20:34)
+export const costsPerHour = (bar) => (bar.gone ? 0 : wagesPerHour(bar) + (bar.walls ? 0 : CLASSIC_RENT));
 export const ratePerHour = (bar) => Math.round(objectSales(bar) * staffFactor(bar)) + menuGain(bar) - costsPerHour(bar);
 // Ce que rapporte et coûte une personne par heure (le premier barman ne fait que tenir le bar : aucune vente en plus).
 export const staffSales = (bar, i) => (i === 0 ? 0 : Math.round(objectSales(bar) * STAFF_BONUS));
@@ -225,11 +225,14 @@ export function openCityBar(bar, theme, district, now, buy = false) {
   return { ...s, cash: s.cash - openCost(bar, theme, district, buy), city: { ...s.city, opened: s.city.opened + 1, big: s.city.big || barCount(s) + 1 >= GROUP_BARS, bars: [...s.city.bars, { ...openedBar(`${district}-${now}`, theme, district, now, paid), walls: buy ? { paid: wallsPrice(district), at: now } : null }] } };
 }
 // Louer d'abord, acheter les murs plus tard.
-export const canBuyWalls = (bar, id) => !!cityBar(bar, id) && !cityBar(bar, id).walls && bar.cash >= wallsPrice(cityBar(bar, id).district);
+const placeOf = (bar, id) => (id === "classic" ? (bar.gone ? null : bar) : cityBar(bar, id));
+export const wallsPriceOf = (bar, id) => (id === "classic" ? CLASSIC_RENT * WALLS_HOURS : wallsPrice(cityBar(bar, id).district));
+export const canBuyWalls = (bar, id) => !!placeOf(bar, id) && !placeOf(bar, id).walls && bar.cash >= wallsPriceOf(bar, id);
 export function buyWalls(bar, id, now) {
   if (!canBuyWalls(bar, id)) return bar;
   const s = settle(bar, now);
-  const price = wallsPrice(cityBar(bar, id).district);
+  const price = wallsPriceOf(bar, id);
+  if (id === "classic") return { ...s, cash: s.cash - price, walls: { paid: price, at: now } };
   return setCityBar({ ...s, cash: s.cash - price }, id, { ...settleBar(cityBar(s, id), now), walls: { paid: price, at: now } }); // le loyer déjà dû reste compté
 }
 // Installe un objet à la place choisie, ou l'améliore s'il est déjà là.
@@ -296,7 +299,7 @@ export const classicSpent = (bar) =>
   Object.keys(bar.crew).reduce((n, r) => n + ROOM_STAFF[r].price, 0) +
   (bar.games ? GAMES_ROOM.price : 0) +
   bar.rooms.reduce((n, r) => n + (ROOM_WORTH[r] || 0), 0);
-export const classicWorth = (bar, now) => Math.round((Math.max(classicSpent(bar), CLASSIC_HOURS * (ratePerHour(bar) - menuGain(bar))) * (1 + (bar.renown || 0) / 100) * Math.min(1.5, 1.1 + 0.02 * daysOpen(bar.born, now))) / 10) * 10;
+export const classicWorth = (bar, now) => Math.round((Math.max(classicSpent(bar), CLASSIC_HOURS * (ratePerHour(bar) - menuGain(bar) - (bar.walls ? CLASSIC_RENT : 0))) * (1 + (bar.renown || 0) / 100) * Math.min(1.5, 1.1 + 0.02 * daysOpen(bar.born, now))) / 10) * 10 + wallsWorth(bar, now);
 export const worthOf = (bar, id, now) => (id === "classic" ? classicWorth(bar, now) : barWorth(cityBar(bar, id), now));
 // On garde toujours au moins un bar. La caisse du bar vendu est encaissée au passage.
 export const canSellBar = (bar, id, now) => barCount(bar) > 1 && (id === "classic" ? !bar.gone && daysToSell(bar.born, now) === 0 : !!cityBar(bar, id) && daysToSell(cityBar(bar, id).opened, now) === 0);
@@ -308,7 +311,7 @@ export function sellBar(bar, id, now) {
   const { trouble } = s.city;
   if (trouble.issue && trouble.issue.barId === id) s.city = { ...s.city, trouble: { ...trouble, issue: null } };
   const sold = [...s.city.sold, { name: b.name, theme: b.theme, opened: b.opened, at: now, price }].slice(-20);
-  if (id === "classic") return { ...s, cash: s.cash + price, gone: true, levels: {}, staff: [], crew: {}, games: false, ...NO_EFFECTS, city: { ...s.city, sold } };
+  if (id === "classic") return { ...s, cash: s.cash + price, gone: true, walls: null, levels: {}, staff: [], crew: {}, games: false, ...NO_EFFECTS, city: { ...s.city, sold } };
   return { ...s, cash: s.cash + price, city: { ...s.city, sold, bars: s.city.bars.filter((x) => x.id !== id) } };
 }
 
@@ -419,5 +422,5 @@ export function readBar(raw, now) {
   Object.keys(ROOM_STAFF).forEach((r) => {
     if (raw.crew && typeof raw.crew[r] === "string") crew[r] = cleanName(raw.crew[r]);
   });
-  return { v: 2, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, rush: raw.rush && Number.isFinite(raw.rush.to) && Number.isFinite(raw.rush.at) ? { to: raw.rush.to, at: raw.rush.at } : null, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now), born: Number.isFinite(raw.born) ? Math.min(raw.born, now) : Math.min(from, FIRST_DAY), gone, city: readCity(raw.city, now, cleanName), ...(gone ? NO_EFFECTS : readEffects(raw)) };
+  return { v: 2, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, rush: raw.rush && Number.isFinite(raw.rush.to) && Number.isFinite(raw.rush.at) ? { to: raw.rush.to, at: raw.rush.at } : null, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now), born: Number.isFinite(raw.born) ? Math.min(raw.born, now) : Math.min(from, FIRST_DAY), gone, walls: gone ? null : readWalls(raw.walls, now), city: readCity(raw.city, now, cleanName), ...(gone ? NO_EFFECTS : readEffects(raw)) };
 }
