@@ -4,6 +4,7 @@ import { COLORS } from "../constants.js";
 import { thousands } from "../thousands.js";
 import { NavIcon } from "./icons.jsx";
 import { Help } from "./BarLifeRules.jsx";
+import { BubbleHead, SceneBubble } from "./SceneBubble.jsx";
 import { EntityAvatar, PrimaryButton } from "./ui.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
@@ -267,9 +268,20 @@ export function LakeBar({ view, people, me, now, tab, act, busy }) {
   const lvl = id ? cityLevel(b, id) : 0;
   const pending = barPending(b, now);
   const full = barFull(b, now);
+  const bubble = id && (
+    <>
+      <BubbleHead
+        name={CITY_OBJECT[id].name}
+        side={<Dots n={lvl} max={CITY_MAX_LEVEL} label={`Niveau ${lvl} sur ${CITY_MAX_LEVEL}`} />}
+        lines={[`Rapporte ${fmt(itemSales(b, id, lvl))} Fizz / h${price !== null ? `, puis ${fmt(itemSales(b, id, lvl + 1))}` : ""}`, <span key="why" style={{ color: why(b, id).good ? GREEN : COLORS.inkSoft }}>{why(b, id).text}</span>]}
+      />
+      {price === null ? <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14px", color: GREEN }}>Niveau maximum</div> : <MoneyButton data-lake-up={price} price={price} cash={busy ? -1 : cash} label="Améliorer" onClick={() => act("upgrade", id, lvl)} />}
+      <QuietButton data-lake-sell disabled={busy || voting} onClick={() => propose({ t: "sellitem", id })}>{voting ? "Un vote est déjà en cours" : <>Proposer de revendre, <span style={{ color: GREEN }}><Fizz n={itemRefund(b, id)} size={15} /></span></>}</QuietButton>
+    </>
+  );
   return (
     <>
-      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} cash={cash} slot={slot} team={team} onTeam={() => { setSlot(null); setPicks([]); setTeam(!team); }} onSlot={(i) => { setTeam(false); setPicks([]); setSlot(slot === i ? null : i); }} /></div>
+      <SceneBubble target={id ? `[data-city-slot="${slot}"]` : null} bubble={bubble} onClose={() => setSlot(null)}><ThemeScene b={b} cash={cash} slot={slot} team={team} onTeam={() => { setSlot(null); setPicks([]); setTeam(!team); }} onSlot={(i) => { setTeam(false); setPicks([]); setSlot(slot === i ? null : i); }} /></SceneBubble>
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
         {team ? (
           <>
@@ -295,20 +307,7 @@ export function LakeBar({ view, people, me, now, tab, act, busy }) {
               );
             })}
           </>
-        ) : id ? (
-          <>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "16px" }}>{CITY_OBJECT[id].name}</div>
-                <div style={{ ...small, marginTop: "2px" }}>Rapporte {fmt(itemSales(b, id, lvl))} Fizz par heure{price !== null && `, puis ${fmt(itemSales(b, id, lvl + 1))}`}</div>
-                <div style={{ ...small, marginTop: "2px", color: why(b, id).good ? GREEN : COLORS.inkSoft }}>{why(b, id).text}</div>
-              </div>
-              <Dots n={lvl} max={CITY_MAX_LEVEL} label={`Niveau ${lvl} sur ${CITY_MAX_LEVEL}`} />
-            </div>
-            {price === null ? <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", color: GREEN, padding: "13px 0" }}>Niveau maximum</div> : <MoneyButton data-lake-up={price} price={price} cash={busy ? -1 : cash} label="Améliorer" onClick={() => act("upgrade", id, lvl)} />}
-            <QuietButton data-lake-sell disabled={busy || voting} onClick={() => propose({ t: "sellitem", id })}>{voting ? "Un vote est déjà en cours" : <>Proposer de le revendre pour <span style={{ color: GREEN }}><Fizz n={itemRefund(b, id)} size={15} /></span></>}</QuietButton>
-          </>
-        ) : slot !== null ? (
+        ) : slot !== null && !id ? (
           <>
             <div style={{ ...small, textAlign: "center", marginBottom: "10px" }}>Choisis un objet, ou deux à comparer</div>
             {catalogue(b.theme).filter((o) => cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id)).map((o) => <ItemCard key={o.id} b={b} o={o} cash={cash} selected={picks.includes(o.id)} onClick={() => togglePick(o.id)} />)}

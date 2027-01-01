@@ -48,6 +48,13 @@
 - Milliers avec un point : « 1.000 » (`thousands.js`). Le jeton Fizz accompagne aussi le loyer.
 - Code : `walls` dans chaque bar de la ville (`barCity.js`), `buyWalls`, `openCost`, `CLASSIC_RENT` (`barLife.js`). Aucun SQL.
 
+
+### Améliorer un objet : une flèche, puis une bulle (Mehdi, 2 janvier 2027)
+- Dans le dessin, **une seule indication** : une flèche rose fluo sur les objets que la caisse permet d'améliorer. Points de niveau, prix et cadres essayés puis refusés : « ça fait trop rempli ».
+- On touche un objet ou une personne : ses infos s'affichent dans **une bulle** à côté (`SceneBubble.jsx`), plus sous le dessin. Nom, niveau, ce qu'il rapporte, le bouton (et Revendre dans un bar à thème).
+- Toucher ailleurs ou le même objet ferme la bulle. « Encaisser » reste toujours en place dessous.
+- Restent sous le dessin, car trop longs pour une bulle : le catalogue d'une place vide, l'équipe d'un bar à thème, l'ouverture d'une pièce depuis le Plan.
+
 ## 1. L'idée
 
 Tu tiens un bar qui grandit pendant des mois. Il gagne de l'argent de jeu tout seul, même quand l'app est fermée.

@@ -26,9 +26,10 @@ import { BarVisits } from "./BarLifeVisit.jsx";
 import { loadMyTips } from "../data/barLifeVisit.js";
 import { useLake } from "../data/lake.js";
 import { Help, RulesSheet } from "./BarLifeRules.jsx";
+import { BubbleHead, SceneBubble } from "./SceneBubble.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
-import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
+import { BarEffects, Dots, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { THEME, barFull, barPending, barRate } from "../barCity.js";
 import { TROUBLE } from "../barTrouble.js";
 import { applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
@@ -541,6 +542,27 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
   const price = obj ? priceOf(bar, obj.id) : null;
   const small = { fontSize: "13px", color: COLORS.inkSoft };
 
+  // La bulle : la personne ou l'objet touché dans une pièce.
+  const bubble = who ? (
+    <>
+      <BubbleHead
+        name={<span style={{ display: "flex", alignItems: "center", gap: "2px" }}><span data-bar-person>{who.name || who.role}</span>{who.hired && pencil("Changer le prénom", () => setNaming(who.key))}</span>}
+        side={who.key !== 0 && <span data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: GREEN, whiteSpace: "nowrap" }}>+ {fmt(who.sales - who.wage)} / h</span>}
+        lines={[who.key === 0 ? `Tient le bar, coûte ${who.wage} Fizz / h` : `Rapporte ${fmt(who.sales)}, coûte ${who.wage}`, who.key !== 0 && (who.hired ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`)]}
+      />
+      {!who.hired && <MoneyButton data-bar-hire={who.price} price={who.price} cash={bar.cash} label="Engager" onClick={doHire} />}
+    </>
+  ) : obj && (
+    <>
+      <BubbleHead
+        name={obj.name}
+        side={<Dots n={lvl} max={MAX_LEVEL} label={`Niveau ${lvl} sur ${MAX_LEVEL}`} />}
+        lines={[lvl === 0 ? `Rapporte ${sales(1)} Fizz / h` : price === null ? `Rapporte ${sales(lvl)} Fizz / h` : `Rapporte ${sales(lvl)} Fizz / h, puis ${sales(lvl + 1)}`, obj.game && `${lvl === 0 ? "Fera vendre" : "Fait vendre"} ${Math.round(CROWD_BONUS * 100)} % de plus au bar`]}
+      />
+      {price === null ? <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14px", color: GREEN }}>Niveau maximum</div> : <MoneyButton data-bar-buy={price} price={price} cash={bar.cash} label={lvl === 0 ? "Installer" : "Améliorer"} onClick={doBuy} />}
+    </>
+  );
+
   // Communs à la ville et au bar classique : l'événement à encaisser, l'événement en cours, le coup de feu (ils comptent pour tout le groupe).
   const pastPanel = past && (
           <>
@@ -642,7 +664,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         </>
       ) : (
       <>
-      <div style={{ margin: "0 -20px" }}>
+      <SceneBubble target={(who || obj) && inRoom ? `[data-bar-zone="${selected}"]` : null} bubble={bubble} onClose={() => setSelected(null)}>
         {view === "plan" ? (
           <BarPlanScene bar={bar} onOpenBar={() => { setSelected(null); setView("bar"); }} gamesReady={gamesReady(bar)} selected={selected} onFizzRoom={(room) => { if (hasRoom(bar, room)) { setSelected(null); setView(room); } else setSelected(selected === room ? null : room); }} onGames={() => (bar.games ? setView("games") : setSelected(selected === "games" ? null : "games"))} />
         ) : view === "terrace" ? (
@@ -654,7 +676,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         ) : (
           <BarRoomScene bar={bar} party={party && eventFull(party) ? "event" : rushing ? "rush" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}
-      </div>
+      </SceneBubble>
 
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
         {selected === "games" ? (
@@ -672,46 +694,6 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
               <div style={{ ...small, marginTop: "2px" }}>{selected === "terrace" ? "Quatre objets et une serveuse" : "Quatre objets et un cuisinier"}</div>
             </div>
             <MoneyButton data-bar-open-room={selected} price={priceOfRoom(selected)} cash={bar.cash} label="Ouvrir" onClick={() => doOpenRoom(selected)} />
-          </>
-        ) : who ? (
-          <>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "2px" }}>
-                  <span data-bar-person>{who.name || who.role}</span>
-                  {who.hired && pencil("Changer le prénom", () => setNaming(who.key))}
-                </div>
-                <div style={{ ...small, marginTop: "2px" }}>{who.key === 0 ? `Tient le bar, coûte ${who.wage} Fizz par heure` : `Rapporte ${fmt(who.sales)}, coûte ${who.wage}`}</div>
-                {who.key !== 0 && <div style={{ ...small, marginTop: "2px" }}>{who.hired ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`}</div>}
-              </div>
-              {who.key !== 0 && (
-                <div style={{ textAlign: "right", flexShrink: 0 }}>
-                  <div data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: COLORS.amber }}>+ {fmt(who.sales - who.wage)}</div>
-                  <div style={small}>Fizz par heure</div>
-                </div>
-              )}
-            </div>
-            {!who.hired && (
-              <MoneyButton data-bar-hire={who.price} price={who.price} cash={bar.cash} label="Engager" onClick={doHire} />
-            )}
-          </>
-        ) : obj ? (
-          <>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "8px" }}>{obj.name}<Help about="Les objets et le niveau" /></div>
-                <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${sales(1)} Fizz par heure` : price === null ? `Rapporte ${sales(lvl)} Fizz par heure` : `Rapporte ${sales(lvl)} Fizz par heure, puis ${sales(lvl + 1)}`}</div>
-                {obj.game && <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? "Fera vendre" : "Fait vendre"} {Math.round(CROWD_BONUS * 100)} % de plus au bar</div>}
-              </div>
-              <div role="img" aria-label={`Niveau ${lvl} sur ${MAX_LEVEL}`} style={{ display: "flex", gap: "5px", flexShrink: 0 }}>
-                {Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} style={{ width: "10px", height: "10px", borderRadius: "50%", background: i < lvl ? COLORS.amber : COLORS.paperAlt }} />)}
-              </div>
-            </div>
-            {price === null ? (
-              <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", color: COLORS.amber, padding: "13px 0" }}>Niveau maximum</div>
-            ) : (
-              <MoneyButton data-bar-buy={price} price={price} cash={bar.cash} label={lvl === 0 ? "Installer" : "Améliorer"} onClick={doBuy} />
-            )}
           </>
         ) : past ? (
           pastPanel
