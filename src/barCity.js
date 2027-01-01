@@ -31,6 +31,7 @@ export const THEMES = [
   { id: "coffee", name: "Coffee bar", price: 15000, counter: 130, fits: { old: 2, station: 3, market: 2, campus: 3 } },
   { id: "beer", name: "Bar à bières", price: 22000, counter: 170, fits: { old: 2, station: 2, market: 3, campus: 3 } },
   { id: "wine", name: "Bar à vins", price: 32000, counter: 220, fits: { old: 3, station: 1, market: 2, campus: 1 } },
+  { id: "spirits", name: "Bar à alcools", price: 42000, counter: 260, fits: { old: 3, station: 3, market: 1, campus: 1 } },
 ];
 export const THEME = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 export const FIT = { 1: 0.7, 2: 1, 3: 1.4 };
@@ -44,11 +45,14 @@ export const CITY_OBJECTS = [
   { id: "cheese", name: "Plateau de fromages", base: 130, hours: 15, theme: "wine" },
   { id: "barrels", name: "Tonneaux", base: 190, hours: 25, theme: "wine" },
   { id: "cellar", name: "Cave à vins", base: 300, hours: 48, theme: "wine" },
+  { id: "shaker", name: "Station à cocktails", base: 150, hours: 17, theme: "spirits" },
+  { id: "library", name: "Mur de bouteilles", base: 220, hours: 29, theme: "spirits" },
+  { id: "still", name: "Alambic", base: 340, hours: 54, theme: "spirits" },
   { id: "foosball", name: "Kicker", base: 120, hours: 16, people: "students" },
   { id: "music", name: "Juke-box", base: 210, hours: 32, people: "students" },
   { id: "photos", name: "Photos anciennes", base: 110, hours: 14, people: "tourists" },
   { id: "piano", name: "Piano", base: 220, hours: 34, people: "tourists" },
-  { id: "playroom", name: "Coin enfants", base: 130, hours: 18, people: "families" },
+  { id: "playroom", name: "Coin enfants", base: 130, hours: 18, people: "families", not: "spirits" },
   { id: "sofas", name: "Banquettes", base: 200, hours: 30, people: "families" },
   { id: "takeaway", name: "Vente à emporter", base: 120, hours: 15, people: "travellers" },
   { id: "chargers", name: "Bornes de recharge", base: 190, hours: 28, people: "travellers" },
@@ -72,7 +76,7 @@ export const itemSales = (b, id, level) => {
 export const placed = (b) => b.slots.filter(Boolean);
 export const barSales = (b) => Math.round(THEME[b.theme].counter * FIT[fitOf(b.theme, b.district)] + placed(b).reduce((n, id) => n + itemSales(b, id, cityLevel(b, id)), 0));
 export const barRate = (b) => barSales(b) - DISTRICT[b.district].rent; // jamais négatif : le comptoir paie toujours le loyer (vérifié dans les tests)
-export const catalogue = (theme) => CITY_OBJECTS.filter((o) => !o.theme || o.theme === theme);
+export const catalogue = (theme) => CITY_OBJECTS.filter((o) => (!o.theme || o.theme === theme) && o.not !== theme); // `not` : pas de coin enfants dans un bar à alcools
 const COST = 6; // le niveau 5 coûte 25 fois le niveau 1 : élargir son bar, ou monter un objet, est un vrai choix
 export const itemPrice = (b, id) => (cityLevel(b, id) >= CITY_MAX_LEVEL ? null : CITY_OBJECT[id].base * CITY_OBJECT[id].hours * COST * (cityLevel(b, id) + 1) ** 2);
 export const itemSpent = (b, id) => { let n = 0; for (let l = 1; l <= cityLevel(b, id); l++) n += CITY_OBJECT[id].base * CITY_OBJECT[id].hours * COST * l * l; return n; };
