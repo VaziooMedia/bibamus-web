@@ -4,7 +4,7 @@
 // ============================================================
 import React from "react";
 import { COLORS } from "../constants.js";
-import { levelOf } from "../barLife.js";
+import { levelOf, priceOf } from "../barLife.js";
 import { Person, Zone } from "./BarLifeScenes.jsx";
 
 const GREEN = COLORS.amber;
@@ -142,7 +142,7 @@ export function GamesRoomScene({ bar, selected, onSelect, names, available }) {
       {Object.entries(ZONES).map(([id, box]) => {
         const empty = L(id) === 0;
         if (empty && !available(id)) return null;
-        return <Zone key={id} id={id} box={box} free={empty} on={selected === id} label={names(id)} onSelect={onSelect} />;
+        return <Zone key={id} id={id} box={box} free={empty} on={selected === id} label={names(id)} onSelect={onSelect} price={priceOf(bar, id)} cash={bar.cash} />;
       })}
     </svg>
   );

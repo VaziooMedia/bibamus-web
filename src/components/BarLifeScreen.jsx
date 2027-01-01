@@ -21,9 +21,9 @@ import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { usePlayGames } from "../data/playGames.js";
 import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
-import { BarEffects, CityScene, DailyCard, DistrictPanel, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
-import { PLACES, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
-import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
+import { BarEffects, CityScene, DailyCard, DistrictPanel, Missing, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
+import { CREW, PLACES, POSTS, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
+import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -137,6 +137,10 @@ function RulesSheet({ onClose }) {
             Un objet du thème, ou qui plaît au public du quartier, rapporte 50 % de plus.
             <br />
             Un objet se revend à la moitié de son prix.
+            <br />
+            Touche le comptoir pour engager ton équipe : {POSTS} postes pour {Object.keys(CREW).length} profils, à toi de choisir.
+            <br />
+            Chaque personne a un salaire par heure, et s'engage seulement si elle rapporte plus.
           </p>
           <SectionTitle>La décision du jour</SectionTitle>
           <p style={text}>
@@ -528,7 +532,12 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
   const anyFull = (full && !bar.gone) || bar.city.bars.some((b) => barFull(b, now));
   const nameOf = (b) => b.name || THEME[b.theme].name;
   const namingCity = typeof naming === "string" && naming.startsWith("city:") ? naming.slice(5) : null;
+  const namingCrew = themed && typeof naming === "string" && naming.startsWith("crew:") ? naming.slice(5) : null;
   const saveName = (name) => {
+    if (namingCrew) {
+      setBar(renameCityCrew(bar, themed.id, namingCrew, name));
+      return setNaming(null);
+    }
     if (naming === "group" || namingCity) {
       setBar(namingCity ? renameCityBar(bar, namingCity, name) : renameGroup(bar, name));
       return setNaming(null);
@@ -558,7 +567,6 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
   const lvl = obj ? levelOf(bar, obj.id) : 0;
   const sales = (n) => fmt(Math.round(obj.base * n * objectFactor(bar, obj.id) * staffFactor(bar))); // ce que l'objet rapporte avec l'équipe actuelle
   const price = obj ? priceOf(bar, obj.id) : null;
-  const ok = obj ? canBuy(bar, obj.id) : false;
   const small = { fontSize: "13px", color: COLORS.inkSoft };
 
   // Communs à la ville et au bar classique : l'événement à encaisser, l'événement en cours, le coup de feu (ils comptent pour tout le groupe).
@@ -627,7 +635,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
       {view === "menu" ? (
         <BarMenu menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id))} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
       ) : themed ? (
-        <ThemeBar key={themed.id} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} />
+        <ThemeBar key={themed.id} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} onHire={(role) => act(hireCity(bar, themed.id, role, clock())) && setNaming(`crew:${role}`)} onDismiss={(role) => act(dismissCity(bar, themed.id, role, clock()))} onRename={(role) => setNaming(`crew:${role}`)} />
       ) : inCity ? (
         <>
           <div style={{ margin: "0 -20px" }}><CityScene bar={bar} barName={barName} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
@@ -670,9 +678,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
               <div style={{ fontWeight: 700, fontSize: "16px" }}>Salle de jeux</div>
               <div style={{ ...small, marginTop: "2px" }}>Des jeux payants, qui amènent du monde au bar</div>
             </div>
-            <button type="button" data-bar-open={GAMES_ROOM.price} disabled={bar.cash < GAMES_ROOM.price} onClick={doOpenGames} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: bar.cash >= GAMES_ROOM.price ? YELLOW : COLORS.paperAlt, color: bar.cash >= GAMES_ROOM.price ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: bar.cash >= GAMES_ROOM.price ? "pointer" : "default" }}>
-              {bar.cash >= GAMES_ROOM.price ? `Ouvrir pour ${fmt(GAMES_ROOM.price)}` : `Il manque ${fmt(Math.ceil(GAMES_ROOM.price - bar.cash))}`}
-            </button>
+            <MoneyButton data-bar-open={GAMES_ROOM.price} price={GAMES_ROOM.price} cash={bar.cash} label="Ouvrir" onClick={doOpenGames} />
           </>
         ) : FIZZ_ROOMS[selected] ? (
           <>
@@ -689,7 +695,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
             {balance >= priceOfRoom(selected) ? (
               <PrimaryButton onClick={() => doOpenFizz(selected)} disabled={opening} style={{ width: "100%" }}><span data-bar-open-fizz={selected}>Ouvrir pour {priceOfRoom(selected)} Fizz</span></PrimaryButton>
             ) : (
-              <PrimaryButton disabled style={{ width: "100%" }}>Il manque {priceOfRoom(selected) - (balance || 0)} Fizz</PrimaryButton>
+              <PrimaryButton disabled style={{ width: "100%", padding: "9px 20px", color: COLORS.ink }}><span>Ouvrir pour {priceOfRoom(selected)} Fizz</span><Missing>{priceOfRoom(selected) - (balance || 0)} Fizz</Missing></PrimaryButton>
             )}
             {fizzError && <div role="alert" style={{ ...small, color: COLORS.pinkFluo, textAlign: "center", marginTop: "8px" }}>La pièce n'a pas pu s'ouvrir. Réessaie dans un instant.</div>}
           </>
@@ -712,9 +718,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
               )}
             </div>
             {!who.hired && (
-              <button type="button" data-bar-hire={who.price} disabled={bar.cash < who.price} onClick={doHire} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: bar.cash >= who.price ? YELLOW : COLORS.paperAlt, color: bar.cash >= who.price ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: bar.cash >= who.price ? "pointer" : "default" }}>
-                {bar.cash >= who.price ? `Engager pour ${fmt(who.price)}` : `Il manque ${fmt(Math.ceil(who.price - bar.cash))}`}
-              </button>
+              <MoneyButton data-bar-hire={who.price} price={who.price} cash={bar.cash} label="Engager" onClick={doHire} />
             )}
           </>
         ) : obj ? (
@@ -732,9 +736,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
             {price === null ? (
               <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", color: COLORS.amber, padding: "13px 0" }}>Niveau maximum</div>
             ) : (
-              <button type="button" data-bar-buy={price} disabled={!ok} onClick={doBuy} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: ok ? YELLOW : COLORS.paperAlt, color: ok ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: ok ? "pointer" : "default" }}>
-                {ok ? `${lvl === 0 ? "Installer" : "Améliorer"} pour ${fmt(price)}` : `Il manque ${fmt(Math.ceil(price - bar.cash))}`}
-              </button>
+              <MoneyButton data-bar-buy={price} price={price} cash={bar.cash} label={lvl === 0 ? "Installer" : "Améliorer"} onClick={doBuy} />
             )}
           </>
         ) : past ? (
@@ -754,7 +756,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
       </>
       )}
       {rules && <RulesSheet onClose={() => setRules(false)} />}
-      {naming !== null && <NameSheet key={naming} title={naming === "group" ? "Le nom de ton groupe" : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
+      {naming !== null && <NameSheet key={naming} title={namingCrew ? "Son prénom" : naming === "group" ? "Le nom de ton groupe" : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
       <style>{`
         @keyframes barGain { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
         @media (prefers-reduced-motion: reduce) { @keyframes barGain { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }

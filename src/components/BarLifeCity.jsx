@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { NavIcon } from "./icons.jsx";
+import { CREW, CREW_IDS, POSTS, crewSales, hiredIn, roleName } from "../barCity.js";
 import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
 import { BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
-import { barCount, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
+import { barCount, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -19,11 +21,14 @@ const days = (n) => `${n} jour${n > 1 ? "s" : ""}`;
 const since = (ms) => new Date(ms).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" });
 export const groupName = (bar, firstName) => `${bar.city.group || firstName || "Mon"} Group`;
 
+// Le prix est toujours affiché, même quand il manque de l'argent (demande de Mehdi, 2027-01-01).
+export const Missing = ({ children }) => <span data-bar-missing style={{ display: "block", fontSize: "13px", fontWeight: 600, color: YELLOW, marginTop: "3px" }}>Il te manque {children}</span>;
 export function MoneyButton({ price, cash, label, onClick, ...rest }) {
   const ok = cash >= price;
   return (
-    <button type="button" disabled={!ok} onClick={onClick} {...rest} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: ok ? YELLOW : COLORS.paperAlt, color: ok ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: ok ? "pointer" : "default" }}>
-      {ok ? `${label} pour ${fmt(price)}` : `Il manque ${fmt(Math.ceil(price - cash))}`}
+    <button type="button" disabled={!ok} onClick={onClick} {...rest} style={{ width: "100%", padding: ok ? "14px" : "9px 14px", borderRadius: "10px", border: "none", background: ok ? YELLOW : COLORS.paperAlt, color: ok ? COLORS.paper : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: ok ? "pointer" : "default" }}>
+      {label} pour {fmt(price)}
+      {!ok && <Missing>{fmt(Math.ceil(price - cash))}</Missing>}
     </button>
   );
 }
@@ -170,7 +175,7 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
     const age = daysOpen(opened, now);
     const story = classic
       ? `Ton premier bar, ouvert le ${since(opened)}.${age > 0 ? `\n${days(age)} d'histoire.` : ""}${bar.rooms.length ? "\nSes pièces ouvertes avec des Fizz partent avec lui." : ""}\nTu ne pourras pas le racheter.`
-      : `Ouvert le ${since(opened)}.\nTous ses objets partent avec lui.`;
+      : `Ouvert le ${since(opened)}.\nTous ses objets partent avec lui.${hiredIn(t).length ? "\nTon équipe aussi." : ""}`;
     if (await askConfirm({ title: `Vendre ${name} pour ${fmt(worth)} ?`, message: story, confirmLabel: "Vendre" })) onSell(id);
   };
   return (
@@ -268,7 +273,17 @@ export const CITY_ART = ART;
 const SLOT = [[148, 30], [226, 30], [304, 30], [148, 168], [226, 168], [304, 168]];
 const ROOM = { beer: ["#5A2F2A", "#8A5A33", "#B9774A"], wine: ["#3D2740", "#6B4A3A", "#7E4B5E"], coffee: ["#2F4A48", "#A67B52", "#C79A6B"], spirits: ["#1F3345", "#5B4636", "#3F6B72"] };
 const BOTTLES = { beer: ["#F2A93B", "#B9654A", "#FFD36B", "#6E3326", "#F2A93B"], wine: ["#A3274B", "#3E7A4E", "#E8DCA0", "#A3274B", "#3E7A4E"], spirits: ["#5BC8C0", "#D98A4E", "#E9F0F2", "#B9654A", "#7CC242"] };
-function ThemeScene({ b, slot, onSlot }) {
+const Person = ({ x, hair, shirt, skin = "#E8B58C" }) => (
+  <g transform={`translate(${x} 0)`}>
+    <path d="M-15 172v-14a12 12 0 0 1 12-12h6a12 12 0 0 1 12 12v14z" fill={shirt} />
+    <circle cy="132" r="11" fill={skin} />
+    <path d="M-11 131a11 11 0 0 1 22 0c-4-4-18-4-22 0z" fill={hair} />
+  </g>
+);
+const LOOK = { specialist: { hair: "#8A4B22", shirt: CREAM }, host: { hair: "#1F1A18", shirt: "#FF7A59", skin: "#B97A52" }, manager: { hair: "#C9A35B", shirt: "#3A4B63" } };
+function ThemeScene({ b, slot, onSlot, team, onTeam }) {
+  const hired = hiredIn(b);
+  const spots = { 0: [70], 1: [48, 92], 2: [34, 70, 106] }[hired.length];
   const [wall, floor, desk] = ROOM[b.theme];
   return (
     <svg viewBox="0 0 390 270" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label={THEME[b.theme].name}>
@@ -285,11 +300,15 @@ function ThemeScene({ b, slot, onSlot }) {
           <rect x={27 + i * 20} y={y} width="5" height="9" />
         </g>
       ))))}
-      <circle cx="70" cy="128" r="13" fill="#E8B58C" />
-      <path d="M57 127a13 13 0 0 1 26 0c-5-5-21-5-26 0z" fill="#3A2418" />
-      <path d="M48 172v-16a14 14 0 0 1 14-14h16a14 14 0 0 1 14 14v16z" fill={THEME_COLOR[b.theme]} />
-      <rect x="14" y="174" width="112" height="62" rx="4" fill={desk} />
-      <rect x="8" y="166" width="124" height="12" rx="4" fill="#E0B078" />
+      <g data-city-team={hired.length} role="button" tabIndex="0" aria-label={`Équipe, ${hired.length} sur ${POSTS}`} onClick={onTeam} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onTeam()} style={{ cursor: "pointer", outline: "none" }}>
+        <rect x="6" y="106" width="128" height="132" fill="transparent" />
+        <Person x={spots[0]} hair="#3A2418" shirt={THEME_COLOR[b.theme]} />
+        {hired.map((r, i) => <Person key={r} x={spots[i + 1]} {...LOOK[r]} />)}
+        <rect x="14" y="174" width="112" height="62" rx="4" fill={desk} />
+        <rect x="8" y="166" width="124" height="12" rx="4" fill="#E0B078" />
+        <rect x="22" y="191" width="96" height="28" rx="9" fill={NAVY} stroke={team || hired.length < POSTS ? GREEN : COLORS.paperAlt} strokeWidth="2" />
+        <text x="70" y="210" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="700" fill={CREAM}>Équipe {hired.length} / {POSTS}</text>
+      </g>
       {SLOT.map(([x, y], i) => {
         const id = b.slots[i];
         const on = slot === i;
@@ -321,8 +340,45 @@ const why = (b, id) => {
   if (x.theme || x.people) return { good: true, text: `${x.theme ? THEME[b.theme].name : `Plaît aux ${PUBLICS[o.people]}`}, + 50 %` };
   return { good: false, text: `Plaît aux ${PUBLICS[o.people]}` };
 };
-export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onCollect }) {
+// L'équipe : 3 profils pour 2 postes.
+const SKILL = { specialist: "Objets du thème : + 30 %", host: "Autres objets : + 30 %", manager: "Tous : + 10 %, caisse + 6 h" };
+function TeamPanel({ bar, b, onHire, onDismiss, onRename }) {
+  const hired = hiredIn(b);
+  const dismiss = async (r) => {
+    if (await askConfirm({ title: `Te séparer de ${b.crew[r] || roleName(b.theme, r)} ?`, message: "Son poste redevient libre.\nLe prix payé n'est pas rendu.", confirmLabel: "Me séparer" })) onDismiss(r);
+  };
+  return CREW_IDS.map((r) => {
+    const here = hired.includes(r);
+    const sales = crewSales(b, r);
+    const { wage, price } = CREW[r];
+    const profit = sales - wage;
+    const open = canHireCity(b, r);
+    const blocked = hired.length >= POSTS ? "Équipe complète" : profit <= 0 ? "Pas encore rentable" : null;
+    return (
+      <div key={r} data-city-role={r} style={{ background: COLORS.surface, border: `2px solid ${here ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "2px", fontWeight: 700, fontSize: "15px" }}>
+              <span>{here && b.crew[r] ? `${b.crew[r]}, ${roleName(b.theme, r).toLowerCase()}` : roleName(b.theme, r)}</span>
+              {here && <button type="button" aria-label="Changer le prénom" title="Changer le prénom" onClick={() => onRename(r)} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "inline-flex" }}><NavIcon name="pencil" size={15} color={COLORS.inkSoft} /></button>}
+            </div>
+            <div style={{ ...small, marginTop: "2px" }}>{SKILL[r]}</div>
+            <div style={{ ...small, marginTop: "2px" }}>Rapporte {fmt(sales)}, coûte {wage}</div>
+          </div>
+          <div style={{ textAlign: "right", flexShrink: 0 }}>
+            <div data-city-profit={profit} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "18px", lineHeight: 1.1, color: profit > 0 ? GREEN : COLORS.pinkFluo }}>{profit > 0 ? "+" : "−"} {fmt(Math.abs(profit))}</div>
+            <div style={{ ...small, fontSize: "12px" }}>par heure</div>
+            {here && <button type="button" data-city-dismiss={r} aria-label="Te séparer de cette personne" title="Te séparer de cette personne" onClick={() => dismiss(r)} style={{ background: "none", border: "none", padding: "6px", margin: "4px -6px -6px 0", cursor: "pointer", display: "inline-flex" }}><NavIcon name="x" size={17} color={COLORS.inkSoft} /></button>}
+          </div>
+        </div>
+        {!here && (open ? <div style={{ marginTop: "10px" }}><MoneyButton data-city-hire={r} price={price} cash={bar.cash} label="Engager" onClick={() => onHire(r)} /></div> : <div style={{ ...small, fontWeight: 700, marginTop: "8px" }}>{blocked}</div>)}
+      </div>
+    );
+  });
+}
+export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onCollect, onHire, onDismiss, onRename }) {
   const [slot, setSlot] = useState(null);
+  const [team, setTeam] = useState(false);
   const id = slot === null ? null : b.slots[slot];
   const price = id ? itemPrice(b, id) : null;
   const lvl = id ? cityLevel(b, id) : 0;
@@ -335,9 +391,11 @@ export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onColl
   };
   return (
     <>
-      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} slot={slot} onSlot={(i) => setSlot(slot === i ? null : i)} /></div>
+      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} slot={slot} team={team} onTeam={() => { setSlot(null); setTeam(!team); }} onSlot={(i) => { setTeam(false); setSlot(slot === i ? null : i); }} /></div>
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
-        {id ? (
+        {team ? (
+          <TeamPanel bar={bar} b={b} onHire={onHire} onDismiss={onDismiss} onRename={onRename} />
+        ) : id ? (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
               <div>
