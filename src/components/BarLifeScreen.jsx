@@ -31,7 +31,7 @@ import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { THEME, barFull, barPending, barRate } from "../barCity.js";
 import { TROUBLE } from "../barTrouble.js";
-import { applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
+import { applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
@@ -534,6 +534,8 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
   );
 
   const obj = selected && OBJECT[selected];
+  const inRoom = ["bar", "terrace", "kitchen", "games"].includes(view);
+  const freeSpots = OBJECTS.some((o) => (o.room || "bar") === view && levelOf(bar, o.id) === 0);
   const lvl = obj ? levelOf(bar, obj.id) : 0;
   const sales = (n) => fmt(Math.round(obj.base * n * objectFactor(bar, obj.id) * staffFactor(bar))); // ce que l'objet rapporte avec l'équipe actuelle
   const price = obj ? priceOf(bar, obj.id) : null;
@@ -697,7 +699,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: "16px" }}>{obj.name}</div>
+                <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "8px" }}>{obj.name}<Help about="Les objets et le niveau" /></div>
                 <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${sales(1)} Fizz par heure` : price === null ? `Rapporte ${sales(lvl)} Fizz par heure` : `Rapporte ${sales(lvl)} Fizz par heure, puis ${sales(lvl + 1)}`}</div>
                 {obj.game && <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? "Fera vendre" : "Fait vendre"} {Math.round(CROWD_BONUS * 100)} % de plus au bar</div>}
               </div>
@@ -717,7 +719,8 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
           <>
             {partyPanel}
             {!party && <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
-              {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : isMaxed(bar) ? "Ouvre une nouvelle pièce depuis le Plan" : view === "bar" || view === "terrace" || view === "kitchen" ? "Touche un objet pour l'améliorer" : view === "games" ? "Touche un jeu pour l'améliorer" : bar.games || bar.rooms.length > 0 ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
+              {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : isMaxed(bar) ? "Ouvre une nouvelle pièce depuis le Plan" : inRoom ? (freeSpots ? `Touche un « + » pour installer un ${view === "games" ? "jeu" : "objet"}` : `Touche un ${view === "games" ? "jeu" : "objet"} pour l'améliorer`) : bar.games || bar.rooms.length > 0 ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
+              {inRoom && <span style={{ marginLeft: "8px" }}><Help about="Les objets et le niveau" /></span>}
             </div>}
             <BarEffects b={bar} now={now} />
             <PrimaryButton onClick={doCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-bar-pending={pending}>{pending < 1 ? "La caisse se remplit" : <>Encaisser <Fizz n={pending} /></>}</span></PrimaryButton>
