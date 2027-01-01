@@ -280,6 +280,8 @@ Dans « ? » (17:06) : noms « Biba… » et BarLife en gras, blanc et vert ; Ca
 
 ## 5. La carte des boissons
 
+- **Rond-profil des fiches** (Mehdi, 2027-01-01, 22:25) : la carte montre la photo du produit (`photo_url`, lue par l'app après `get_my_bar_menu`, aucun SQL) ; sans photo, ou si elle ne se charge pas, le dessin reste. Cercle vert : ajouté à BibAtlas par moi.
+
 - Un produit entre à la carte dès son premier check.
 - Il a 3 points : **checké**, **noté**, **fiche complétée par toi**.
 - Chaque point rapporte 1 par heure de plus au bar.
