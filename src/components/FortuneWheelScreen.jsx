@@ -6,13 +6,18 @@
 // Choix des tranches : une icône (une main qui touche, rangée du bas) permet de retirer des tranches de la roue (par exemple une tranche déjà sortie). Icône activée : la roue est entière, on touche une tranche pour la griser (on la retouche pour la reprendre) et la roue ne tourne pas ;
 // icône désactivée : les tranches grisées ont disparu de la roue, qui ne tourne plus que sur les autres (il en reste 2 au moins). Rien n'est enregistré : en quittant la roulette, toutes les tranches reviennent.
 // Une petite main qui « touche » la roue (TapHint) montre, en entrant dans le choix, qu'on peut toucher les tranches ; elle disparaît dès qu'on en touche une.
+// La liste des roulettes est divisée en onglets-pastilles (décidé par Mehdi le 2026-01-01) : « Mes roulettes » (les roulettes personnelles de la personne, voir MyWheels.jsx) en premier et ouvert en arrivant,
+// puis un onglet par thème réglé dans la Gestion (dans l'ordre de la Gestion, seulement ceux qui ont au moins une roulette active), puis « Autres » (les roulettes sans thème) tant qu'il y en a.
 // ============================================================
 import React, { useRef, useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon, HAND_POINTER_PATH } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { usePlayGameName } from "../data/playGames.js";
-import { usePlayWheels } from "../data/playWheels.js";
+import { usePlayWheels, useMyPlayWheels, deleteMyPlayWheel } from "../data/playWheels.js";
+import { clearHistory } from "../playHistory.js";
+import { CategoryChips } from "./CheckListParts.jsx";
+import { MyWheelCards, MyWheelEditor } from "./MyWheels.jsx";
 import { fortunePlan, spinTickTimes, sliceAt, FORTUNE_EASING, FORTUNE_MIN_SLICES, slicePath, sliceTone, labelLayout, labelPlacement, HUB_R } from "../fortuneWheel.js";
 import { playSpin, stopSpin, getFortuneSound, setFortuneSound } from "../fortuneSound.js";
 import { useResultHistory, HistoryToggle, HistorySheet } from "./ResultHistory.jsx";
@@ -358,37 +363,91 @@ function WheelPlay({ wheel }) {
   );
 }
 
+const MY_TAB = "mine";
+const OTHERS_TAB = "others";
+
 export function FortuneWheelScreen({ onBack }) {
   const gameTitle = usePlayGameName("fortune"); // le nom réglé depuis la Gestion (Fonctionnalités → BibaPlay), sinon « The Fortune Wheel »
-  const { wheels, loaded } = usePlayWheels(0); // la liste relit la table à chacune de ses ouvertures
+  const { wheels, themes } = usePlayWheels(0); // la liste relit la table à chacune de ses ouvertures
+  const mine = useMyPlayWheels(); // mes roulettes personnelles
   const [selected, setSelected] = useState(null); // la roulette choisie (copie au moment du choix : une relecture n'y change rien pendant qu'on joue)
-  const back = selected ? () => setSelected(null) : onBack;
+  const [tab, setTab] = useState(MY_TAB); // l'onglet ouvert : « Mes roulettes » en arrivant
+  const [editor, setEditor] = useState(null); // l'éditeur d'une roulette personnelle : { wheel } (wheel vide = une neuve), ou null
+  const [notice, setNotice] = useState(null); // un message sous la liste de mes roulettes (suppression impossible)
+  const leaveRef = useRef(null); // « quitter l'éditeur » (avec la question s'il y a des changements), posé par l'éditeur
+  const back = editor ? () => leaveRef.current && leaveRef.current() : selected ? () => setSelected(null) : onBack;
+
+  // Les onglets : « Mes roulettes », les thèmes qui ont au moins une roulette, « Autres » (les roulettes dont le thème est vide ou inconnu).
+  const themeIds = new Set(themes.map((t) => t.id));
+  const others = wheels.filter((w) => !w.themeId || !themeIds.has(w.themeId));
+  const chips = [
+    { key: MY_TAB, label: "Mes roulettes" },
+    ...themes.filter((t) => wheels.some((w) => w.themeId === t.id)).map((t) => ({ key: `theme:${t.id}`, label: t.name })),
+    ...(others.length > 0 ? [{ key: OTHERS_TAB, label: "Autres" }] : []),
+  ];
+  const activeTab = chips.some((c) => c.key === tab) ? tab : MY_TAB; // un thème qui n'a plus de roulette (relecture) : retour à « Mes roulettes »
+  const shown = activeTab === MY_TAB ? [] : activeTab === OTHERS_TAB ? others : wheels.filter((w) => `theme:${w.themeId}` === activeTab);
+  const mineReady = mine.loaded || mine.settled;
+
+  const removeMine = async (w) => {
+    setNotice(null);
+    const result = await deleteMyPlayWheel(w.id);
+    if (result.error) {
+      setNotice("La roulette n'a pas pu être supprimée.");
+      return;
+    }
+    clearHistory(`fortune:${w.id}`); // ses résultats gardés sur le téléphone s'en vont avec elle
+    mine.set((prev) => (prev || []).filter((x) => x.id !== w.id));
+  };
+  const saved = (wheel, isNew) => {
+    mine.set((prev) => (isNew ? [...(prev || []), wheel] : (prev || []).map((x) => (x.id === wheel.id ? wheel : x))));
+    setEditor(null);
+    setTab(MY_TAB);
+  };
 
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={back} />
-      <TitleRow title={selected ? selected.title : gameTitle} />
+      <TitleRow title={editor ? (editor.wheel ? "Ma roulette" : "Nouvelle roulette") : selected ? selected.title : gameTitle} />
 
-      {selected ? (
+      {editor ? (
+        <MyWheelEditor key={editor.wheel ? editor.wheel.id : "new"} wheel={editor.wheel} Face={FortuneWheelFace} leaveRef={leaveRef} onClose={() => setEditor(null)} onSaved={saved} />
+      ) : selected ? (
         <WheelPlay key={selected.id} wheel={selected} />
       ) : (
-        <div style={{ marginTop: "14px" }}>
-          {loaded && wheels.length === 0 && (
-            <p data-fortune-empty style={{ fontSize: "13px", color: COLORS.inkSoft }}>
-              Aucune roulette pour le moment.
-            </p>
-          )}
-          {wheels.map((w) => (
-            <button
-              key={w.id}
-              type="button"
-              data-wheel-card={w.id}
-              onClick={() => setSelected(w)}
-              style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "16px", marginBottom: "12px", cursor: "pointer", textAlign: "left" }}
-            >
-              <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>{w.title}</div>
-            </button>
-          ))}
+        <div style={{ marginTop: "8px" }}>
+          <CategoryChips
+            chips={chips}
+            active={activeTab}
+            onChange={(key) => {
+              setTab(key);
+              setNotice(null);
+            }}
+          />
+          <div style={{ marginTop: "6px" }}>
+            {activeTab === MY_TAB
+              ? mineReady && (
+                  <>
+                    <MyWheelCards wheels={mine.wheels} onPlay={setSelected} onEdit={(w) => setEditor({ wheel: w })} onDelete={removeMine} onCreate={() => setEditor({ wheel: null })} />
+                    {notice && (
+                      <p role="alert" data-my-wheels-notice style={{ fontSize: "13px", color: COLORS.pinkFluo, textAlign: "center", margin: "14px 0 0" }}>
+                        {notice}
+                      </p>
+                    )}
+                  </>
+                )
+              : shown.map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    data-wheel-card={w.id}
+                    onClick={() => setSelected(w)}
+                    style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "16px", marginBottom: "12px", cursor: "pointer", textAlign: "left" }}
+                  >
+                    <div style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink }}>{w.title}</div>
+                  </button>
+                ))}
+          </div>
         </div>
       )}
       <style>{`
