@@ -198,6 +198,19 @@ Une collection terminée : 25 Fizz, une seule fois.
 Contribuer beaucoup ouvre les pièces plus tôt (Cuisine au 10e jour au lieu du 57e pour un joueur occasionnel), mais ne finit pas le jeu à la place du joueur.
 Après, ce sont les collections, les nouvelles pièces et les autres établissements qui prennent le relais.
 
+## Les imprévus et les pertes (demande de Mehdi, 2027-01-01, 07:22 et 07:35)
+
+« Le jeu fait gagner de l'argent en permanence. Ne faudrait-il pas qu'il puisse en perdre ? » puis « tenir un bar, c'est beaucoup d'imprévu, de charges et de problèmes ». Bars personnels d'abord, bar à trois ensuite.
+
+- **Limites** : jamais sous 0 Caps, jamais de Fizz, on ne perd jamais un bar, rien les 3 premiers jours, un seul imprévu à la fois (donc un seul au retour d'une absence).
+- **Imprévus** (`src/barTrouble.js`) : 12, environ 2,4 par semaine avec un bar, 4 avec quatre bars. Payer (5 à 10 heures de gain du bar) ou vendre 40 % de moins pendant 24 heures. Sans réponse après 24 heures : ventes en moins.
+- **Protections** : Videur, Entretien, Assurance ; contrat de 7 jours, valable dans tous les bars. Les factures, contrôles et maladies ne s'évitent pas.
+- **Décision du jour** : un choix prudent et un choix risqué (6 chances sur 10 : + 14 heures de gain ; sinon − 8 heures). Chances et montants affichés avant de choisir.
+- **Mauvais investissements** : chaque thème a des frais par heure en plus du loyer (`costs`). Un bar mal placé perd de l'argent tant qu'il est mal équipé (affiché « Vide : − 56 Caps / h » avant d'ouvrir). Les pertes se paient à l'ouverture du jeu et à l'encaissement, 8 heures au plus par absence. Un tel bar se revend 20 % de ce qu'il a coûté.
+- **Hasard** : tiré de la partie (`draw`), donc fermer et rouvrir ne change rien.
+- **Mesuré par simulation** (un bar, 2 visites par jour, 8 semaines) : le joueur garde environ 85 % de ses gains.
+- Pas au Lac : les frais n'y comptent pas (le serveur calcule).
+
 ## 5. La carte des boissons
 
 - Un produit entre à la carte dès son premier check.

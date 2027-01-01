@@ -7,14 +7,18 @@ import { NavIcon } from "./icons.jsx";
 import { Caps } from "./CapsIcon.jsx";
 import { CREW, CREW_IDS, POSTS, crewSales, hiredIn, roleName } from "../barCity.js";
 import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
-import { BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
-import { barCount, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
+import { startRate } from "../barCity.js";
+import { BET, BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
+import { ANSWER_HOURS, GUARDS, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE } from "../barTrouble.js";
+import { barCount, betOf, guardOn, priceOfGuard, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
 const GREEN = COLORS.amber;
 const CREAM = "#F2F2E8";
+const LOSS = "#FF7FB6"; // un rose lisible en petit, pour ce qui coûte
 const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
+export const signed = (n) => `${n < 0 ? "− " : ""}${fmt(Math.abs(n))}`;
 const small = { fontSize: "13px", color: COLORS.inkSoft };
 export const FIT_TEXT = { 1: "peu adapté", 2: "adapté", 3: "idéal ici" };
 const THEME_COLOR = { beer: "#FFC145", wine: "#E0527A", coffee: "#D9A066", spirits: "#5BC8C0" };
@@ -179,6 +183,7 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: "block", fontWeight: 700, fontSize: "15px", marginBottom: "5px" }}>{x.name}</span>
               <span style={{ display: "flex", alignItems: "center", gap: "8px", ...small, fontSize: "12.5px" }}><Dots n={x.fits[district]} max={3} label={FIT_TEXT[x.fits[district]]} />{FIT_TEXT[x.fits[district]]}</span>
+              <span data-city-start={startRate(x.id, district)} style={{ display: "block", ...small, fontSize: "12.5px", marginTop: "4px", whiteSpace: "nowrap", color: startRate(x.id, district) < 0 ? LOSS : COLORS.inkSoft }}>Vide : {signed(startRate(x.id, district))} Caps / h</span>
             </span>
             <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: YELLOW }}><Caps n={openPrice(x.id, bar.city.bars.length)} /></span>
           </button>
@@ -208,7 +213,7 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
           <div style={{ ...small, marginTop: "2px" }}>Ouvert le {since(opened)}</div>
         </div>
         <div style={{ textAlign: "right", flexShrink: 0 }}>
-          <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: YELLOW }}>{fmt(classic ? ratePerHour(bar) : barRate(t))}</div>
+          <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: !classic && barRate(t) < 0 ? LOSS : YELLOW }}>{signed(classic ? ratePerHour(bar) : barRate(t))}</div>
           <div style={small}>Caps par heure</div>
         </div>
       </div>
@@ -223,30 +228,121 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
   );
 }
 
-// La décision du jour : deux choix, leurs effets bien visibles.
+// Un choix : ce qu'on fait, puis ce que ça change.
+const Choice = ({ text, children, ...rest }) => (
+  <button type="button" {...rest} style={{ display: "block", width: "100%", boxSizing: "border-box", textAlign: "left", background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", padding: "10px 12px", marginBottom: "8px", cursor: rest.disabled ? "default" : "pointer", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif" }}>
+    <span style={{ display: "block", fontWeight: 700, fontSize: "14.5px" }}>{text}</span>
+    <span style={{ display: "block", fontSize: "13px", color: YELLOW, marginTop: "3px" }}>{children}</span>
+  </button>
+);
+const ChoiceCard = ({ title, color, name, text, children, ...rest }) => (
+  <div {...rest} style={{ marginTop: "16px", background: COLORS.surface, border: `2px solid ${color === GREEN ? COLORS.paperAlt : color}`, borderRadius: "14px", padding: "12px 14px 6px" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "13px", marginBottom: "4px" }}>
+      <span style={{ fontWeight: 700, color: color === GREEN ? GREEN : LOSS, whiteSpace: "nowrap" }}>{title}</span>
+      <span style={{ color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+    </div>
+    <div style={{ fontWeight: 700, fontSize: "15px", lineHeight: 1.35, marginBottom: "10px" }}>{text}</div>
+    {children}
+  </div>
+);
+// La décision du jour : un choix prudent, un choix risqué (ses chances et ses montants sont affichés).
 export function DailyCard({ bar, daily, name, onDecide }) {
-  const effect = (kind) => (kind === "cash" ? `+ ${fmt(Math.max(0, dailyCash(bar, daily.barId)))} Caps tout de suite` : kind === "boost" ? `+ ${BOOST_PCT} % de ventes pendant ${BOOST_HOURS} h` : kind === "longer" ? `La caisse tourne ${LONGER_HOURS} h de plus, une fois` : `+ ${RENOWN_PCT} % sur le prix du bar, pour toujours`);
+  const effect = (kind) => (kind === "cash" ? `+ ${fmt(dailyCash(bar, daily.barId))} Caps tout de suite` : kind === "boost" ? `+ ${BOOST_PCT} % de ventes pendant ${BOOST_HOURS} h` : kind === "longer" ? `La caisse tourne ${LONGER_HOURS} h de plus, une fois` : `+ ${RENOWN_PCT} % sur le prix du bar, pour toujours`);
+  const { win, lose } = betOf(bar, daily.barId);
   return (
-    <div data-daily={daily.barId} style={{ marginTop: "16px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "14px", padding: "12px 14px 6px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "13px", marginBottom: "4px" }}>
-        <span style={{ fontWeight: 700, color: GREEN, whiteSpace: "nowrap" }}>Décision du jour</span>
-        <span style={{ color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
-      </div>
-      <div style={{ fontWeight: 700, fontSize: "15px", lineHeight: 1.35, marginBottom: "10px" }}>{daily.text}</div>
+    <ChoiceCard data-daily={daily.barId} title="Décision du jour" color={GREEN} name={name} text={daily.text}>
       {["a", "b"].map((c) => (
-        <button key={c} type="button" data-daily-choice={daily[c][1]} onClick={() => onDecide(c)} style={{ display: "block", width: "100%", boxSizing: "border-box", textAlign: "left", background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", padding: "10px 12px", marginBottom: "8px", cursor: "pointer", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif" }}>
-          <span style={{ display: "block", fontWeight: 700, fontSize: "14.5px" }}>{daily[c][0]}</span>
-          <span style={{ display: "block", fontSize: "13px", color: YELLOW, marginTop: "3px" }}>{effect(daily[c][1])}</span>
-        </button>
+        <Choice key={c} data-daily-choice={daily[c][1]} onClick={() => onDecide(c)} text={daily[c][0]}>
+          {daily[c][1] === "bet" ? (
+            <>
+              {BET.chance * 10} chances sur 10 : + {fmt(win)} Caps
+              <span style={{ display: "block", color: LOSS, marginTop: "2px" }}>Sinon : − {fmt(lose)} Caps</span>
+            </>
+          ) : effect(daily[c][1])}
+        </Choice>
+      ))}
+    </ChoiceCard>
+  );
+}
+// Un imprévu : payer, ou vendre moins pendant un jour.
+export function TroubleCard({ bar, name, now, onAnswer }) {
+  const { issue } = bar.city.trouble;
+  const t = TROUBLE[issue.id];
+  const ok = bar.cash >= issue.cost;
+  const left = Math.min(ANSWER_HOURS, Math.max(1, Math.ceil((issue.at + ANSWER_HOURS * 3600000 - now) / 3600000)));
+  return (
+    <ChoiceCard data-trouble={issue.id} title={`Imprévu, encore ${left} h`} color={COLORS.pinkFluo} name={name} text={t.text}>
+      <Choice data-trouble-answer="pay" disabled={!ok} onClick={() => onAnswer("pay")} text={t.pay[0]}>
+        <span style={{ color: LOSS }}>− {fmt(issue.cost)} Caps</span>
+        {!ok && <Missing>{fmt(Math.ceil(issue.cost - bar.cash))} Caps</Missing>}
+      </Choice>
+      <Choice data-trouble-answer="skip" onClick={() => onAnswer("skip")} text={t.skip}>
+        <span style={{ color: LOSS }}>− {SLOW_PCT} % de ventes pendant {SLOW_HOURS} h</span>
+      </Choice>
+    </ChoiceCard>
+  );
+}
+// Les contrats de protection et les derniers imprévus.
+const Row = ({ children, ...rest }) => <div {...rest} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "8px 0", borderTop: `1px solid ${COLORS.paperAlt}`, fontSize: "13.5px" }}>{children}</div>;
+const OUT = { paid: LOSS, loss: LOSS, slow: LOSS, shield: GREEN, win: GREEN };
+export function Guards({ bar, now, onBuy }) {
+  const price = priceOfGuard(bar);
+  const buy = async (g) => {
+    if (await askConfirm({ title: `${g.name} pour ${fmt(price)} Caps ?`, message: `${g.text} évités pendant ${GUARD_DAYS} jours, dans tous tes bars.`.replace("Pannes et fuites évités", "Pannes et fuites évitées"), confirmLabel: "Signer" })) onBuy(g.id);
+  };
+  return (
+    <div style={{ marginTop: "20px" }}>
+      <div style={{ fontWeight: 700, fontSize: "14.5px", marginBottom: "6px" }}>Protections</div>
+      {GUARDS.map((g) => {
+        const on = guardOn(bar, g.id, now);
+        const ok = bar.cash >= price;
+        return (
+          <Row key={g.id} data-guard={g.id}>
+            <span style={{ minWidth: 0 }}>
+              {g.name}
+              <span style={{ display: "block", color: COLORS.inkSoft, fontSize: "12.5px", marginTop: "1px" }}>{g.text}</span>
+            </span>
+            {on ? (
+              <span style={{ color: GREEN, fontWeight: 700, whiteSpace: "nowrap" }}>encore {days(Math.ceil((bar.city.trouble.guards[g.id] - now) / 86400000))}</span>
+            ) : (
+              <button type="button" data-guard-buy={price} disabled={!ok} aria-label={`${g.name}, ${GUARD_DAYS} jours pour ${fmt(price)} Caps`} onClick={() => buy(g)} style={{ flexShrink: 0, padding: "8px 12px", borderRadius: "9px", border: `2px solid ${ok ? YELLOW : COLORS.paperAlt}`, background: "none", color: ok ? YELLOW : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "13.5px", cursor: ok ? "pointer" : "default", whiteSpace: "nowrap" }}><Caps n={price} size={14} /></button>
+            )}
+          </Row>
+        );
+      })}
+    </div>
+  );
+}
+export function TroubleLog({ log, barName }) {
+  if (log.length === 0) return null;
+  return (
+    <div style={{ marginTop: "20px" }}>
+      <div style={{ fontWeight: 700, fontSize: "14.5px", marginBottom: "6px" }}>Derniers imprévus</div>
+      {[...log].reverse().map((l, i) => (
+        <Row key={`${l.at}-${i}`} data-trouble-log={l.out}>
+          <span style={{ minWidth: 0 }}>
+            {l.text}
+            <span style={{ display: "block", color: COLORS.inkSoft, fontSize: "12.5px", marginTop: "1px" }}>{l.bar || barName}</span>
+          </span>
+          <span style={{ color: OUT[l.out], fontWeight: 700, whiteSpace: "nowrap" }}>{l.out === "shield" ? "évité" : l.out === "slow" ? `− ${SLOW_PCT} % de ventes` : <Caps n={l.n} size={14} sign={l.out === "win" ? "+" : "−"} />}</span>
+        </Row>
       ))}
     </div>
   );
 }
 // Ce que les décisions ont changé dans un bar : une ligne, seulement s'il y a quelque chose.
 export function BarEffects({ b, now }) {
-  const left = b.boost ? Math.ceil((b.boost.to - now) / 3600000) : 0;
+  const hours = (x) => (x ? Math.ceil((x.to - now) / 3600000) : 0);
+  const left = hours(b.boost);
+  const slow = hours(b.slow);
   const list = [left > 0 && `Ventes + ${BOOST_PCT} % encore ${left} h`, b.longer > 0 && `Caisse + ${b.longer} h`, b.renown > 0 && `Renommée + ${b.renown} %`].filter(Boolean);
-  return list.length === 0 ? null : <div data-bar-effects style={{ fontSize: "13px", fontWeight: 700, color: GREEN, textAlign: "center", marginBottom: "10px" }}>{list.join(", ")}</div>;
+  const line = { fontSize: "13px", fontWeight: 700, color: GREEN, textAlign: "center", marginBottom: "10px" };
+  return (
+    <>
+      {list.length > 0 && <div data-bar-effects style={line}>{list.join(", ")}</div>}
+      {slow > 0 && <div data-bar-slow style={{ ...line, color: LOSS }}>Ventes − {SLOW_PCT} % encore {slow} h</div>}
+    </>
+  );
 }
 
 // Les bars vendus : le souvenir reste.
@@ -417,7 +513,7 @@ export function ItemCard({ b, o, cash, selected = false, onClick }) {
     </button>
   );
 }
-export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onCollect, onHire, onDismiss, onRename }) {
+export function ThemeBar({ trouble = null, bar, b, now, pending, full, onBuy, onSellItem, onCollect, onHire, onDismiss, onRename }) {
   const [slot, setSlot] = useState(null);
   const [team, setTeam] = useState(false);
   const id = slot === null ? null : b.slots[slot];
@@ -457,7 +553,8 @@ export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onColl
               {full ? "La caisse est pleine !" : <><Dots n={fit} max={3} label={FIT_TEXT[fit]} />{FIT_TEXT[fit]}, {placed(b).length} place{placed(b).length > 1 ? "s" : ""} sur {PLACES}</>}
             </div>
             <BarEffects b={b} now={now} />
-            <PrimaryButton onClick={onCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-city-pending={pending}>{pending < 1 ? "La caisse se remplit" : <>Encaisser <Caps n={pending} /></>}</span></PrimaryButton>
+            <PrimaryButton onClick={onCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-city-pending={pending}>{pending < 1 ? (barRate(b) < 0 ? "Ce bar perd de l'argent" : "La caisse se remplit") : <>Encaisser <Caps n={pending} /></>}</span></PrimaryButton>
+            {trouble}
           </>
         )}
       </div>
