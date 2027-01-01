@@ -7,7 +7,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { thousands } from "../thousands.js";
 import { COLORS } from "../constants.js";
-import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx";
+import { PageHeader, PageFooterNav, PrimaryButton } from "./ui.jsx";
 import { PillTabs } from "./PillTabs.jsx";
 import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
 import { KitchenScene, TerraceScene } from "./BarLifeFizzRooms.jsx";
@@ -25,13 +25,13 @@ import { LakeBar, LakePanel, openVotes } from "./BarLifeLake.jsx";
 import { BarVisits } from "./BarLifeVisit.jsx";
 import { loadMyTips } from "../data/barLifeVisit.js";
 import { useLake } from "../data/lake.js";
-import { BrandWords } from "./BrandWords.jsx";
+import { RulesSheet } from "./BarLifeRules.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
-import { CREW, PLACES, POSTS, SELL_DAYS, WALLS_DAY_PCT, WALLS_MAX_PCT, THEME, barFull, barPending, barRate } from "../barCity.js";
-import { ANSWER_HOURS, GUARD_DAYS, SAFE_DAYS, TROUBLE } from "../barTrouble.js";
-import { CLASSIC_RENT, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
+import { THEME, barFull, barPending, barRate } from "../barCity.js";
+import { TROUBLE } from "../barTrouble.js";
+import { applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
@@ -86,265 +86,6 @@ function NameSheet({ title, value, onSave, onClose }) {
         <input aria-label={title} autoFocus value={text} placeholder={`${NAME_MAX} caractères max.`} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none", marginBottom: "12px" }} />
         <PrimaryButton disabled={!ok} style={{ width: "100%" }}>Valider</PrimaryButton>
       </form>
-    </div>
-  );
-}
-
-// Une seule monnaie, deux caisses (Mehdi, 2027-01-01) : côte à côte, mêmes lignes, même ordre.
-function TwoBoxes({ lake }) {
-  const box = (name, lines) => (
-    <div data-bar-box={name} style={{ display: "grid", gridRow: "span 3", gridTemplateRows: "subgrid", alignContent: "start", minWidth: 0, boxSizing: "border-box", background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "12px" }}>
-      <div style={{ fontWeight: 700, fontSize: "14.5px", lineHeight: 1.3 }}><BrandWords>{name}</BrandWords></div>
-      {lines.map(([label, value]) => (
-        <div key={label} style={{ fontSize: "13px", lineHeight: 1.4 }}>
-          <div style={{ color: COLORS.inkSoft, fontSize: "12px" }}>{label}</div>
-          <BrandWords>{value}</BrandWords>
-        </div>
-      ))}
-    </div>
-  );
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 10px", margin: "12px 0 10px" }}>
-      {box("Ton FizzWallet", [["Se remplit avec", "Tes checks, tes notes et BibAtlas"], ["Sert à", `Créer ta société, ouvrir un bar${lake ? ", entrer dans un bar à trois" : ""}, rembourser la banque`]])}
-      {box("Ta société", [["Se remplit avec", "Ce que gagnent tes bars"], ["Sert à", "Acheter, engager, agrandir, payer les imprévus"]])}
-    </div>
-  );
-}
-
-function RulesSheet({ onClose, lake }) {
-  const amounts = useFizzAmounts();
-  const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 20px" };
-  const maxHours = CAP_HOURS + HOURS_PER_STAFF * (STAFF.length - 1 + Object.keys(ROOM_STAFF).length);
-  return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div role="dialog" aria-label="Comment jouer" data-bar-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 8px", flexShrink: 0 }}>
-          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0 }}>Comment jouer</h2>
-          <button type="button" aria-label="Fermer les règles" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
-            <NavIcon name="x" size={20} color={COLORS.inkSoft} />
-          </button>
-        </div>
-        <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(14px + env(safe-area-inset-bottom, 0px))" }}>
-          <BrandWords>
-          <SectionTitle>Le but</SectionTitle>
-          <p style={text}>
-            Fais grandir ton bar, jour après jour.
-            <br />
-            Ta société peut perdre des Fizz, mais jamais ton bar ni ton FizzWallet.
-          </p>
-          <SectionTitle>Tes deux caisses</SectionTitle>
-          <TwoBoxes lake={!!lake.view} />
-          <p style={text}>
-            Touche le montant en haut pour voir les deux.
-            <br />
-            Une fois par semaine, ta société peut te verser des dividendes : {amounts.dividend} Fizz par bar.
-            <br />
-            C'est le seul moyen de sortir de l'argent de ta société.
-          </p>
-          <SectionTitle>La banque</SectionTitle>
-          <p style={text}>
-            À chaque ouverture, tu mets au moins 10&nbsp;% de l'apport et la banque peut prêter le reste.
-            <br />
-            Plus elle prête, plus les intérêts montent, jusqu'à {`${amounts.loan_rate}\u00a0%`}.
-            <br />
-            Tant que tu lui dois des Fizz, tes dividendes la remboursent d'abord.
-            <br />
-            Rembourse tout avant d'ouvrir un autre bar.
-          </p>
-          <SectionTitle>La caisse</SectionTitle>
-          <p style={text}>
-            Ton bar gagne des Fizz tout seul, même quand l'app est fermée.
-            <br />
-            Reviens toucher « Encaisser » pour les récupérer.
-            <br />
-            Après {CAP_HOURS} heures, la caisse est pleine et n'augmente plus.
-          </p>
-          <SectionTitle>Les objets</SectionTitle>
-          <p style={text}>
-            Touche un « + » pour installer un nouvel objet.
-            <br />
-            Touche un objet pour l'améliorer, jusqu'au niveau {MAX_LEVEL}.
-            <br />
-            Chaque niveau rapporte plus par heure.
-            <br />
-            Il y a {OBJECTS.filter((o) => !o.room).length} objets dans le Bar, à installer dans l'ordre que tu veux.
-          </p>
-          <SectionTitle>BibaCity</SectionTitle>
-          <p style={text}>
-            Ton premier bar est un bar classique, dans la Vieille Ville, avec un petit loyer de {CLASSIC_RENT} Fizz par heure.
-            <br />
-            Depuis la Ville, tu peux ouvrir un bar à thème dans chaque quartier libre.
-            <br />
-            Chaque quartier a son public et son loyer, chaque thème a ses frais : choisis bien.
-            <br />
-            Un bar mal placé ou mal équipé perd de l'argent, à toi de l'équiper ou de le vendre.
-            <br />
-            Chaque bar de plus coûte plus cher à ouvrir : ta société paie le bar, toi et la banque mettez l'apport privé.
-            <br />
-            Au troisième bar, ta société devient un groupe.
-          </p>
-          <SectionTitle>Louer ou acheter</SectionTitle>
-          <p style={text}>
-            Pour chaque bar à thème, tu peux louer, ou acheter les murs et ne plus payer de loyer.
-            <br />
-            Tu peux louer d'abord et acheter plus tard, aussi pour ton premier bar.
-            <br />
-            Les murs prennent {WALLS_DAY_PCT}&nbsp;% par jour, jusqu'à {WALLS_MAX_PCT}&nbsp;% de plus, et se revendent avec le bar.
-            <br />
-            C'est un placement sûr, mais un bon objet rapporte plus vite.
-          </p>
-          <SectionTitle>Les bars à thème</SectionTitle>
-          <p style={text}>
-            Un bar à thème a {PLACES} places : à toi de choisir tes objets.
-            <br />
-            Un objet du thème, ou qui plaît au public du quartier, rapporte 50 % de plus.
-            <br />
-            Un objet se revend à la moitié de son prix.
-            <br />
-            Touche le comptoir pour engager ton équipe : {POSTS} postes pour {Object.keys(CREW).length} profils, à toi de choisir.
-            <br />
-            Chaque personne a un salaire par heure, et s'engage seulement si elle rapporte plus.
-          </p>
-          <SectionTitle>La décision du jour</SectionTitle>
-          <p style={text}>
-            Chaque jour, un de tes bars te demande de choisir entre deux possibilités.
-            <br />
-            L'une est prudente : son effet est sûr.
-            <br />
-            L'autre est risquée : elle peut rapporter plus, ou te coûter des Fizz.
-            <br />
-            Tu la trouves dans la Ville.
-          </p>
-          <SectionTitle>Les imprévus</SectionTitle>
-          <p style={text}>
-            Bagarre, panne, facture : il y en a deux ou trois par semaine, et un peu plus quand ton groupe grandit.
-            <br />
-            Tu peux payer, ou ne rien payer et vendre moins pendant un jour.
-            <br />
-            Sans réponse après {ANSWER_HOURS} heures, tu vends moins.
-            <br />
-            Une protection dure {GUARD_DAYS} jours et évite certains imprévus dans tous tes bars.
-            <br />
-            Il n'y en a jamais plus d'un à la fois, et aucun les {SAFE_DAYS} premiers jours.
-          </p>
-          <SectionTitle>Les visites</SectionTitle>
-          <p style={text}>
-            Depuis la Ville, visite les bars de tes Bibax et regarde leurs choix.
-            <br />
-            Tes Bibax peuvent visiter ta ville aussi.
-            <br />
-            Personne ne voit tes Fizz ni les prénoms de ton équipe.
-            <br />
-            Tu peux laisser un pourboire par jour à chaque Bibax : il est offert par le jeu.
-            <br />
-            Un pourboire reçu vaut une heure de gain de tes bars, et tu peux en recevoir 5 par jour.
-          </p>
-          <SectionTitle>Vendre un bar</SectionTitle>
-          <p style={text}>
-            Un bar se vend après {SELL_DAYS} jours d'ouverture.
-            <br />
-            Avec de bons choix, il vaut plus que ce qu'il t'a coûté, avec de mauvais, moins.
-            <br />
-            Le bar classique prend de la valeur chaque jour.
-            <br />
-            Tu gardes toujours au moins un bar.
-          </p>
-          {lake.view && (
-            <>
-              <SectionTitle>Le bar à trois</SectionTitle>
-              <p style={text}>
-                Sur le Lac, tu peux ouvrir un bar avec deux de tes Bibax.
-                <br />
-                Chacun met le même apport, et le bar a sa propre caisse.
-                <br />
-                Chacun peut encaisser et améliorer un objet.
-                <br />
-                Le reste se vote entre deux choix : deux voix suffisent.
-                <br />
-                Après 24 heures, les votes reçus décident, et à égalité le premier l'emporte.
-                <br />
-                Il a aussi ses imprévus et ses protections, et vous en décidez ensemble.
-                <br />
-                Si tu pars, la caisse commune paie ta part, ou le bar est vendu et l'argent partagé.
-              </p>
-            </>
-          )}
-          <SectionTitle>Les jeux</SectionTitle>
-          <p style={text}>
-            Les clients paient pour jouer, et les jeux amènent du monde.
-            <br />
-            Chaque jeu installé fait vendre {Math.round(CROWD_BONUS * 100)} % de plus au bar, fléchettes comprises.
-            <br />
-            Au niveau {GAMES_ROOM.level}, tu peux ouvrir la Salle de jeux depuis le Plan pour {fmt(GAMES_ROOM.price)} Fizz.
-            <br />
-            Tu y installes un kicker, un flipper, un billard et une borne d'arcade.
-          </p>
-          <SectionTitle>La Terrasse et la Cuisine</SectionTitle>
-          <p style={text}>
-            Ces deux pièces s'ouvrent depuis le Plan.
-            <br />
-            La Terrasse coûte {fmt(amounts.price_terrace)} Fizz à ta société, et la Cuisine {fmt(amounts.price_kitchen)}.
-          </p>
-          <SectionTitle>Le coup de feu</SectionTitle>
-          <p style={text}>
-            Tes ventes doublent pendant {RUSH.hours} heures, pour le prix de {RUSH.price} heures de ventes.
-            <br />
-            Tu peux en lancer un par jour.
-            <br />
-            Le gain s'ajoute même si ta caisse est pleine.
-          </p>
-          <SectionTitle>Le personnel</SectionTitle>
-          <p style={text}>
-            Tu commences avec un barman.
-            <br />
-            Tu peux engager une barmaid au niveau {STAFF[1].level}, puis un serveur au niveau {STAFF[2].level}.
-            <br />
-            La Terrasse a sa serveuse (niveau {ROOM_STAFF.terrace.level}) et la Cuisine son cuisinier (niveau {ROOM_STAFF.kitchen.level}).
-            <br />
-            Chaque personne engagée fait vendre {STAFF_BONUS * 100} % de plus et fait tourner la caisse {HOURS_PER_STAFF} heures de plus, jusqu'à {maxHours} heures.
-            <br />
-            Tout le monde a un salaire par heure, déjà retiré du montant affiché en haut.
-            <br />
-            Quelqu'un que tu engages rapporte toujours plus qu'il ne coûte.
-            <br />
-            Quand la caisse est pleine, les salaires s'arrêtent aussi.
-            <br />
-            Touche quelqu'un pour lui donner un prénom.
-          </p>
-          <SectionTitle>La carte et les collections</SectionTitle>
-          <p style={text}>
-            Chaque boisson que tu checkes dans Bibamus entre à la carte de ton bar.
-            <br />
-            Elle peut avoir 3 points : checkée, notée, fiche complétée par toi.
-            <br />
-            {1 / MENU_POINT} points rapportent 1 Fizz de plus par heure.
-            <br />
-            Ta carte rapporte au maximum autant que les ventes de ton bar.
-            <br />
-            {amounts.collection > 0 && <>Une collection terminée te donne {amounts.collection} Fizz, une seule par jour.<br /></>}
-            Les boissons sans alcool comptent autant que les autres.
-          </p>
-          <SectionTitle>Les événements</SectionTitle>
-          <p style={text}>
-            Réponds « On Fire ! » à un événement de BibaCal et ton bar se remplit pendant l'événement.
-            <br />
-            Les ventes montent jusqu'à × 2 pour un événement privé et × 3 pour un public.
-            <br />
-            « On Fire ! » donne la moitié du bonus.
-            <br />
-            Checke le lieu pendant l'événement pour avoir le reste.
-            <br />
-            Le gain s'encaisse à la fin, même si ta caisse est pleine.
-            <br />
-            Un événement compte pour 8 heures au maximum, et un seul par jour.
-            <br />
-            Un événement privé compte à partir de 3 personnes « On Fire ! ».
-          </p>
-          <SectionTitle>Le niveau du bar</SectionTitle>
-          <p style={text}>Il monte toutes les 3 améliorations.</p>
-          </BrandWords>
-        </div>
-      </div>
     </div>
   );
 }
@@ -982,7 +723,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
       </div>
       </>
       )}
-      {rules && <RulesSheet onClose={() => setRules(false)} lake={lake} />}
+      {rules && <RulesSheet onClose={() => setRules(false)} lake={!!lake.view} />}
       {money && <MoneySheet bar={bar} firstName={firstName} balance={balance} company={company} amounts={amounts} rate={allRate} onDividend={doDividend} onRepay={doRepay} onClose={() => setMoney(false)} />}
       {cheering && <GroupCheer group={bar.city.group || firstName || "Ma société"} onDone={() => setBar((b) => ({ ...b, city: { ...b.city, cheer: true } }))} />}
       {naming !== null && !cheering && <NameSheet key={naming} title={naming === "lake" || naming === "lake-new" ? "Le nom de votre bar" : namingCrew ? "Son prénom" : naming === "group" ? (bar.city.big ? "Le nom de ton groupe" : "Le nom de ta société") : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "lake" ? (onLake || {}).name || "" : naming === "lake-new" ? "" : namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
