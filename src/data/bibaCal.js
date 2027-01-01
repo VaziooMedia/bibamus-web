@@ -70,6 +70,23 @@ export const endsOnAnotherDay = (event) => {
   return !(endKey === next.toISOString().slice(0, 10) && formatTime(event.endsAt) <= "06:00");
 };
 
+// Le compte à rebours de la fiche (demandé par Mehdi le 2027-01-01) : semaines, jours, heures, minutes, secondes (« 2 sem », « 6 j », « 5 h », « 12 min », « 8 s »).
+// Les unités vides en tête disparaissent (un événement dans 3 jours ne montre pas de semaines ; dans 12 minutes, ni jours ni heures), les suivantes restent (« 2 sem 0 j 5 h »).
+export const countdownParts = (ms) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(total / 86400);
+  const weeks = Math.floor(days / 7);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const parts = [];
+  if (weeks) parts.push({ value: weeks, unit: "sem" });
+  if (weeks || days) parts.push({ value: days % 7, unit: "j" });
+  if (weeks || days || hours) parts.push({ value: hours, unit: "h" });
+  if (weeks || days || hours || minutes) parts.push({ value: minutes, unit: "min" });
+  parts.push({ value: total % 60, unit: "s" });
+  return parts;
+};
+
 // L'heure de départ d'un événement sans heure de fin, au format « À partir de 21:00 » (décidé par Mehdi le 2026-12-22 : l'heure est tapée à l'encodage, écrite « 00:00 » partout).
 export const fromTimeText = (event) => `À partir de ${formatTime(event.startsAt)}`;
 

@@ -20,7 +20,7 @@ import { CityAutocomplete } from "./CityAutocomplete.jsx";
 import { useGeolocation } from "../hooks/useGeolocation.js";
 import { useListReturn } from "../hooks/useListReturn.js";
 import { geocodeCityForProfile, lookupUsername } from "../data/sharedDirectories.js";
-import { eventCategoryNames, loadEventCategories, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, loadPrivateEventHiddenInfo, loadPrivateEventRoomCode, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent, inviteClubToPrivateEvent, cancelPrivateEvent, removePrivateEventInvitee } from "../data/bibaCal.js";
+import { eventCategoryNames, loadEventCategories, countdownParts, formatTime, formatDayLong, groupEventsByDay, groupEventsByPlace, CAL_VIEWS, CAL_DEFAULT_VIEW, CAL_RADIUS, CAL_PERIOD_DEFAULT, normalizeCalView, normalizeCalRadius, normalizeCalPeriod, eventInPeriod, hasEndHour, hasNoHours, endsOnAnotherDay, isMultiDay, lastDayOf, loadNearbyEvents, loadEventById, loadMyPrivateEvents, loadPrivateEventById, loadPrivateEventHiddenInfo, loadPrivateEventRoomCode, privateEventBand, fromTimeText, timeModeText, loadEventParticipation, setEventParticipation, loadEventParticipants, withParticipationLevel, participationLabel, PARTICIPATION_STATES, PRIVATE_EVENT_MAX_INVITEES, loadPrivateEventInviteeIds, inviteToPrivateEvent, inviteClubToPrivateEvent, cancelPrivateEvent, removePrivateEventInvitee } from "../data/bibaCal.js";
 import { downloadEventIcs } from "../data/eventIcs.js";
 import { BibaCalMap } from "./BibaCalMap.jsx";
 import { PrivateEventForm } from "./PrivateEventForm.jsx";
@@ -724,6 +724,60 @@ function PrivateEventBand({ event }) {
   );
 }
 
+// Le compte à rebours de la fiche (demandé par Mehdi le 2027-01-01). Le temps restant se relit sur l'horloge chaque seconde (pas de dérive) ; à zéro, la fiche passe à « En cours » (`onReached`).
+// Seul le petit bloc qui l'affiche se redessine chaque seconde.
+function useCountdown(startsAt, onReached) {
+  const startMs = startsAt.getTime();
+  const [left, setLeft] = useState(() => startMs - Date.now());
+  useEffect(() => {
+    const tick = () => {
+      const remaining = startMs - Date.now();
+      setLeft(remaining);
+      if (remaining <= 0) onReached();
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [startMs]);
+  return left;
+}
+// Une ligne de plus dans le cadre de la date (choisi par Mehdi le 2027-01-01 parmi une pastille, un bloc à part et cette ligne), sous un trait fin : une colonne par unité,
+// le chiffre en vert fluo et l'unité en petit gris dessous (tout en vert fluo se lisait mal). Entre les colonnes (demandé par Mehdi le même jour) : un « - » entre les semaines et les jours,
+// une barre verticale entre les jours et les heures, des « : » entre les heures, les minutes et les secondes. Pas de mot « Dans » (supprimé à sa demande).
+// Centrée dans le cadre (choisi par Mehdi le 2027-01-01 parmi centrée et à gauche ; décalée de 32 px comme le texte des lignes du dessus, elle lui paraissait « bizarre »).
+// Pas d'icône : aucune ne convient, on n'en invente pas.
+const COUNTDOWN_SEPARATORS = { "sem>j": "-", "j>h": "bar", "h>min": ":", "min>s": ":" };
+function EventCountdown({ startsAt, onReached }) {
+  const left = useCountdown(startsAt, onReached);
+  const parts = countdownParts(left);
+  const numberStyle = { fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", lineHeight: 1.1 };
+  return (
+    <div data-event-countdown style={{ display: "flex", alignItems: "center", justifyContent: "center", paddingTop: "8px", borderTop: `1px solid ${COLORS.paperAlt}`, fontVariantNumeric: "tabular-nums" }}>
+      <span style={{ display: "flex" }}>
+        {parts.map((part, index) => {
+          const separator = index > 0 ? COUNTDOWN_SEPARATORS[`${parts[index - 1].unit}>${part.unit}`] : null;
+          return (
+            <React.Fragment key={part.unit}>
+              {separator === "bar" && (
+                <span data-event-countdown-separator="bar" style={{ width: "8px", flexShrink: 0, display: "flex", justifyContent: "center", padding: "2px 0" }}>
+                  <span style={{ width: "1px", background: COLORS.inkSoft }} />
+                </span>
+              )}
+              {separator && separator !== "bar" && (
+                <span data-event-countdown-separator="text" style={{ ...numberStyle, width: "8px", textAlign: "center", color: COLORS.inkSoft, flexShrink: 0 }}>{separator}</span>
+              )}
+              <span data-event-countdown-unit={part.unit} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "32px", flexShrink: 0 }}>
+                <span style={{ ...numberStyle, color: COLORS.amber }}>{part.value}</span>
+                <span style={{ fontSize: "11px", color: COLORS.inkSoft }}>{part.unit}</span>
+              </span>
+            </React.Fragment>
+          );
+        })}
+      </span>
+    </div>
+  );
+}
+
 // `onOpenProfile(code)` (facultatif) : ouvre le profil d'un participant ; sans lui, les lignes de la liste des participants ne sont pas cliquables.
 // `participantsOpenAtStart` : la liste des participants est déjà ouverte (retour d'un profil).
 // `onEventChange()` (facultatif) : l'organisateur vient de modifier ou d'annuler son événement privé ; l'écran qui a ouvert la fiche relit l'événement (et sa liste).
@@ -754,8 +808,11 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   // Masqué par la modération (SQL 33) : l'organisateur le voit encore, sans inviter ni créer de BibaRoom ; seule la modération peut le rétablir.
   // Il peut en revanche le corriger (crayon) ou l'annuler (croix) tant que l'événement n'est pas terminé (SQL 36, décidé par Mehdi le 2026-12-27) : il reste masqué, la modification est envoyée à la modération, qui le rétablit ou le garde masqué.
   const hidden = event.isPrivate && event.status === "hidden";
-  const started = event.startsAt <= now && !cancelled && !hidden;
+  // `reached` : le compte à rebours de la fiche vient d'arriver à zéro (l'horloge de la liste, elle, ne bouge pas tant qu'on ne la recharge pas).
+  const [reached, setReached] = useState(false);
+  const started = (event.startsAt <= now || reached) && !cancelled && !hidden;
   const eventEnded = (event.endsAt || new Date(event.startsAt.getTime() + 6 * 60 * 60 * 1000)) <= now;
+  const countingDown = !started && !cancelled && !hidden && !eventEnded;
   const canManage = event.isPrivate && event.isMine && !cancelled && !hidden && !eventEnded;
   const infoWanted = hidden && event.isMine;
   useEffect(() => {
@@ -875,7 +932,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
                   <span key={name} style={{ background: COLORS.paperAlt, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.ink }}>{name}</span>
                 ))}
                 {started && <span style={{ background: COLORS.amber, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: COLORS.paper }}>En cours</span>}
-                {cancelled && <span data-event-cancelled style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Annulé</span>}
+                                {cancelled && <span data-event-cancelled style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Annulé</span>}
                 {hidden && <span data-event-hidden style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Masqué par la modération</span>}
                 {hiddenWasCancelled && <span data-event-cancelled style={{ background: COLORS.pinkFluo, borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700, color: "#fff" }}>Annulé</span>}
               </div>
@@ -901,9 +958,11 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           {/* Sans bloc « lieu » juste dessous (un événement privé sans lieu), on garde le même écart avec ce qui suit. */}
           <div data-event-when style={{ background: EVENT_BLOCK_BG, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 12px", boxSizing: "border-box", marginBottom: venue.isPlace && !(venue.name || venue.city || placeAddress) ? "10px" : 0 }}>
             {/* Un événement annulé ne s'ajoute plus à l'agenda. */}
-            {infoRow("calendar", dayLine, cancelled || hidden ? null : addToCalendarButton, hasNoHours(event))}
+            {infoRow("calendar", dayLine, cancelled || hidden ? null : addToCalendarButton, hasNoHours(event) && !countingDown)}
             {/* Sans heure : seulement la date, pas de ligne d'heure. */}
-            {!hasNoHours(event) && infoRow("clock", timeLine, null, true)}
+            {!hasNoHours(event) && infoRow("clock", timeLine, null, !countingDown)}
+            {/* Le compte à rebours, tant que l'événement n'a pas commencé (ni annulé, ni masqué, ni terminé). */}
+            {countingDown && <EventCountdown startsAt={event.startsAt} onReached={() => setReached(true)} />}
           </div>
 
           {/* Un lieu de BibAtlas ouvre sa fiche ; un « autre endroit » (nom, commune, adresse) n'en a pas : même cadre, sans flèche ni clic. */}
