@@ -1,11 +1,11 @@
 // ============================================================
 // The Fortune Wheel : « Mes roulettes », les roulettes personnelles (chacun crée les siennes : le prénom des invités d'une soirée, des gages, ...). Décidé par Mehdi le 2026-01-01.
 // Privées (table `user_play_wheels`, SQL 8 : seul leur auteur les voit), 10 au plus par compte, un titre et de 2 à 24 tranches. Onglet « Mes roulettes » : le premier, celui qui est ouvert en arrivant
-// (vide, il invite à créer la première).
+// (vide, il invite à « Crée une roulette personnalisée » : ce n'est pas forcément la première, Mehdi 2027-01-01 23:31).
 //   MyWheelCards   : la liste (un toucher sur le titre lance la roulette, le crayon la modifie, la croix la supprime après confirmation) et le rond vert « + » ; à 10, plus de « + » mais un message.
 //                    On les trie à la main (Mehdi, 2027-01-01, 21:53 : « L'utilisateur doit pouvoir les trier manuellement en appuyant dessus ») : appui long sur une roulette, puis glisser (même geste que BibaRound et BibaMusic ;
 //                    SQL 9 garde l'ordre). Une barre verte devant chaque titre (Mehdi, 2027-01-01, 22:09), comme devant les lignes de The Checkers Game. Les deux petites icônes gardent leur rôle ; le toucher bref sur le titre lance toujours la roulette, mais pas celui qui termine un glissement.
-//   MyWheelEditor  : le titre, l'aperçu de la roue, une case par tranche (« × » pour en retirer, « + » pour en ajouter ; Entrée dans la dernière case en ajoute une), puis le rond vert « ✓ » pour enregistrer.
+//   MyWheelEditor  : le titre, l'aperçu de la roue, le curseur « Taille du texte » (50 à 100 %, SQL 10), une case par tranche (« × » pour en retirer, « + » pour en ajouter ; Entrée dans la dernière case en ajoute une), puis le rond vert « ✓ » pour enregistrer.
 // Sobre : petites icônes, pas de texte explicatif, pas d'exemple grisé dans les champs.
 // ============================================================
 import React, { useRef, useState, useEffect } from "react";
@@ -15,6 +15,7 @@ import { askConfirm } from "./ConfirmDialog.jsx";
 import { TitlePlusButton } from "./FeatureTitle.jsx";
 import { SectionTitle } from "./ui.jsx";
 import { useLongPressReorder } from "../hooks/useLongPressReorder.js";
+import { TEXT_SCALE_MIN, TEXT_SCALE_MAX } from "../fortuneWheel.js";
 import { MY_WHEELS_LIMIT, MY_WHEEL_TITLE_MAX, MY_WHEEL_SLICE_MAX, MY_WHEEL_SLICES_MIN, MY_WHEEL_SLICES_MAX, myWheelDraft, createMyPlayWheel, updateMyPlayWheel } from "../data/playWheels.js";
 
 const NAVY = "#0D1B2A";
@@ -78,7 +79,7 @@ export function MyWheelCards({ wheels, onPlay, onEdit, onDelete, onCreate, onMov
     <div data-my-wheels>
       {wheels.length === 0 && (
         <p data-my-wheels-empty style={{ fontSize: "13px", color: COLORS.inkSoft, textAlign: "center", margin: "22px 0 16px" }}>
-          Crée ta première roulette.
+          Crée une roulette personnalisée
         </p>
       )}
       <div ref={listRef}>
@@ -134,6 +135,39 @@ export function MyWheelCards({ wheels, onPlay, onEdit, onDelete, onCreate, onMov
   );
 }
 
+// Le curseur « Taille du texte » de l'éditeur (demandé par Mehdi le 2027-01-01, 23:31 : « il faudrait absolument un réglage de la taille du texte côté app ») : de 50 à 100 %, par pas de 5,
+// comme dans la Gestion ; 100 % = la taille calculée par le dessin. Même dessin que le curseur du rayon de BibaCal (trait vert fluo jusqu'à la valeur, rond vert fluo). La roue d'aperçu change en direct ;
+// la taille s'enregistre avec le reste (le rond vert « ✓ »).
+const TEXT_SCALE_STEP = 5;
+function TextScaleRange({ value, onChange }) {
+  const percent = ((value - TEXT_SCALE_MIN) / (TEXT_SCALE_MAX - TEXT_SCALE_MIN)) * 100;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: "14px", marginBottom: "22px" }}>
+      <input
+        type="range"
+        className="my-wheel-scale"
+        data-my-wheel-scale
+        aria-label="Taille du texte"
+        aria-valuetext={`${value} %`}
+        min={TEXT_SCALE_MIN}
+        max={TEXT_SCALE_MAX}
+        step={TEXT_SCALE_STEP}
+        value={value}
+        onChange={(e) => {
+          const v = parseInt(e.target.value, 10);
+          if (!isNaN(v)) onChange(v);
+        }}
+        style={{ flex: 1, minWidth: 0, height: "8px", borderRadius: "999px", appearance: "none", WebkitAppearance: "none", background: `linear-gradient(to right, ${COLORS.amber} ${percent}%, ${COLORS.paperAlt} ${percent}%)`, outline: "none", cursor: "pointer", margin: "6px 0" }}
+      />
+      <span data-my-wheel-scale-value style={{ width: "52px", textAlign: "right", flexShrink: 0, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "16px", color: COLORS.amber }}>{`${value} %`}</span>
+      <style>{`
+        input.my-wheel-scale::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: ${COLORS.amber}; border: 3px solid ${COLORS.paper}; box-shadow: 0 0 0 2px ${COLORS.amber}; cursor: pointer; }
+        input.my-wheel-scale::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: ${COLORS.amber}; border: 3px solid ${COLORS.paper}; box-shadow: 0 0 0 2px ${COLORS.amber}; cursor: pointer; }
+      `}</style>
+    </div>
+  );
+}
+
 // L'éditeur d'une roulette personnelle. `wheel` : la roulette à modifier, ou null (une neuve : deux cases vides). `onClose()` : retour à la liste sans rien changer ; `onSaved(wheel, isNew)` : enregistrée.
 // `Face` : le dessin de la roue (FortuneWheelFace, passé par l'écran). `leaveRef` : l'écran y trouve « quitter » (avec la question s'il y a des changements), pour les deux flèches de retour de la page.
 export function MyWheelEditor({ wheel, onClose, onSaved, Face, leaveRef }) {
@@ -142,6 +176,8 @@ export function MyWheelEditor({ wheel, onClose, onSaved, Face, leaveRef }) {
   const initialSlices = wheel ? wheel.slices : Array(MY_WHEEL_SLICES_MIN).fill("");
   const [title, setTitle] = useState(initialTitle);
   const [slices, setSlices] = useState(initialSlices);
+  const initialTextScale = wheel ? wheel.textScale : TEXT_SCALE_MAX;
+  const [textScale, setTextScale] = useState(initialTextScale);
   const [problem, setProblem] = useState(null);
   const [saving, setSaving] = useState(false);
   const focusIndex = useRef(null);
@@ -155,7 +191,7 @@ export function MyWheelEditor({ wheel, onClose, onSaved, Face, leaveRef }) {
   }, [slices.length]);
 
   const draft = myWheelDraft(title, slices);
-  const changed = isNew ? title.trim() !== "" || slices.some((s) => s.trim() !== "") : title.trim() !== initialTitle || slices.length !== initialSlices.length || slices.some((s, i) => s.trim() !== initialSlices[i]);
+  const changed = textScale !== initialTextScale || (isNew ? title.trim() !== "" || slices.some((s) => s.trim() !== "") : title.trim() !== initialTitle || slices.length !== initialSlices.length || slices.some((s, i) => s.trim() !== initialSlices[i]));
   const canSave = draft.ok && changed && !saving;
   const preview = draft.slices.length >= MY_WHEEL_SLICES_MIN ? draft.slices : slices.map((s, i) => s.trim() || String(i + 1)); // tant qu'il manque des textes, la roue montre des numéros
 
@@ -180,7 +216,7 @@ export function MyWheelEditor({ wheel, onClose, onSaved, Face, leaveRef }) {
     if (!canSave) return;
     setProblem(null);
     setSaving(true);
-    const result = isNew ? await createMyPlayWheel(title, slices) : await updateMyPlayWheel(wheel.id, title, slices);
+    const result = isNew ? await createMyPlayWheel(title, slices, textScale) : await updateMyPlayWheel(wheel.id, title, slices, textScale);
     setSaving(false);
     if (result.error) {
       setProblem(result.error === "limit" ? `Tu as déjà ${MY_WHEELS_LIMIT} roulettes.\nSupprime ou modifie une roulette existante.` : "La roulette n'a pas pu être enregistrée.\nRéessaie dans un instant.");
@@ -232,8 +268,11 @@ export function MyWheelEditor({ wheel, onClose, onSaved, Face, leaveRef }) {
       />
 
       <div data-my-wheel-preview style={{ width: "190px", height: "190px", margin: "22px auto 20px", borderRadius: "50%", background: NAVY }}>
-        <Face slices={preview} textScale={100} />
+        <Face slices={preview} textScale={textScale} />
       </div>
+
+      <SectionTitle>Taille du texte</SectionTitle>
+      <TextScaleRange value={textScale} onChange={(v) => { setTextScale(v); setProblem(null); }} />
 
       <SectionTitle>Tranches</SectionTitle>
       {slices.map((text, i) => (
