@@ -2,7 +2,7 @@
 // BarLife (BibaPlay) : la carte des boissons et les collections (2026-12-31). Une étagère par famille ; toucher une étagère montre ses boissons, toucher une boisson ouvre sa fiche.
 // Dessins inventés (aucune marque) : la couleur vient de l'identifiant du produit ; vert fluo = ajouté à BibAtlas par la personne.
 // ============================================================
-import React from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PrimaryButton, SectionTitle } from "./ui.jsx";
@@ -83,6 +83,23 @@ function Drink({ family, item }) {
   }
 }
 
+// Le rond-profil de la fiche BibAtlas quand il existe (demande de Mehdi, 2027-01-01, 22:25), sinon le dessin. Cercle vert : ajouté à BibAtlas par moi.
+function Bottle({ family, item, alone = false }) {
+  const [broken, setBroken] = useState(false);
+  const clip = useId();
+  const photo = item && item.photo && !broken;
+  // `alone` : seule dans sa case (la liste d'une étagère), la photo y est plus grande.
+  const frame = (content) => (alone ? <svg width={photo ? 66 : 40} height="66" viewBox={photo ? "-3 19 46 46" : "0 0 40 66"} aria-hidden="true">{content}</svg> : content);
+  if (!photo) return frame(<Drink family={family} item={item} />);
+  return frame(
+    <g data-bar-photo transform={alone ? undefined : "translate(0 -11)"}>
+      <clipPath id={clip}><circle cx="20" cy="42" r="20.500" /></clipPath>
+      <circle cx="20" cy="42" r="22" fill={item.mine ? GREEN : CREAM} />
+      <image href={item.photo} x="-0.500" y="21.500" width="41" height="41" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clip})`} onError={() => setBroken(true)} />
+    </g>
+  );
+}
+
 const Dots = ({ item }) => (
   <span role="img" aria-label={`${1 + (item.rated ? 1 : 0) + (item.done ? 1 : 0)} points sur 3`} style={{ display: "inline-flex", gap: "4px" }}>
     {[true, item.rated, item.done].map((on, i) => <span key={i} style={{ width: "9px", height: "9px", borderRadius: "50%", background: on ? GREEN : COLORS.paperAlt }} />)}
@@ -120,7 +137,15 @@ function CollectionRow({ c }) {
   );
 }
 
-export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDiscover }) {
+export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDiscover, seen }) {
+  // Retour d'une fiche : la boisson touchée revient au milieu de l'écran (Mehdi, 2027-01-01, 22:41).
+  const back = useRef(seen);
+  useEffect(() => {
+    if (!menu || !back.current) return;
+    const el = [...document.querySelectorAll("[data-bar-drink]")].find((e) => e.dataset.barDrink === String(back.current));
+    back.current = null;
+    if (el) el.scrollIntoView({ block: "center" });
+  }, [menu]);
   const small = { fontSize: "13px", color: COLORS.inkSoft };
   if (!menu) {
     return <p style={{ ...small, textAlign: "center", margin: "40px 0", lineHeight: 1.5 }}>{failed ? <>Impossible de lire ta carte.<br />Réessaie dans un instant.</> : "Chargement..."}</p>;
@@ -139,7 +164,7 @@ export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDisc
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "10px" }}>
           {items.map((i) => (
             <button key={i.id} type="button" data-bar-drink={i.id} onClick={() => onOpenDrink(i.id)} style={{ background: COLORS.surface, border: `2px solid ${i.mine ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 6px", cursor: "pointer", color: COLORS.ink, display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", minWidth: 0 }}>
-              <svg width="40" height="66" viewBox="0 0 40 66" aria-hidden="true"><Drink family={family} item={i} /></svg>
+              <Bottle family={family} item={i} alone />
               <span style={{ fontFamily: "'Work Sans', sans-serif", fontSize: "12.5px", fontWeight: 600, lineHeight: 1.2, height: "30px", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflowWrap: "anywhere" }}>{i.name}</span>
               <Dots item={i} />
             </button>
@@ -165,7 +190,7 @@ export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDisc
   return (
     <div style={{ paddingTop: "12px" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-        <h2 style={{ fontFamily: "'Work Sans', sans-serif", margin: 0, fontSize: "17px", fontWeight: 700, display: "flex", alignItems: "center", gap: "10px" }}>{total} boisson{total > 1 ? "s" : ""} à la carte<Help about="La carte des boissons" /></h2>
+        <h2 style={{ fontFamily: "'Work Sans', sans-serif", margin: 0, fontSize: "17px", fontWeight: 700, display: "flex", alignItems: "center", gap: "10px" }}>{total} boisson{total > 1 ? "s" : ""}<Help about="La carte des boissons" /></h2>
         <span data-bar-menu-rate style={{ fontSize: "13.5px", fontWeight: 700, color: GREEN, whiteSpace: "nowrap" }}>+ {menuGain(bar)} Fizz par heure</span>
       </div>
       <div style={{ margin: "0 -8px", background: "#6B452F", borderRadius: "8px", padding: "8px 0 6px" }}>
@@ -178,7 +203,7 @@ export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDisc
               <svg viewBox="0 0 366 108" style={{ display: "block", width: "100%", height: "auto" }} aria-hidden="true">
                 <rect x="9" y="0" width="348" height="82" fill="#43292A" />
                 <rect x="9" y="0" width="348" height="16" fill="#2F1C1F" />
-                {slots.map((item, k) => item !== undefined && <g key={k} transform={`translate(${20 + k * 48} 18)`}><Drink family={f} item={item || undefined} /></g>)}
+                {slots.map((item, k) => item !== undefined && <g key={k} transform={`translate(${20 + k * 48} 18)`}><Bottle family={f} item={item || undefined} /></g>)}
                 <rect y="82" width="366" height="22" fill="#D9A066" />
                 <rect y="102" width="366" height="4" fill="#A87B4F" />
                 <text x="16" y="98" fontFamily="'Work Sans', sans-serif" fontSize="13.500" fontWeight="700" fill="#2A1710">{f.name}</text>

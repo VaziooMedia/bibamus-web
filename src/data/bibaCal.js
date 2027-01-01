@@ -70,8 +70,8 @@ export const endsOnAnotherDay = (event) => {
   return !(endKey === next.toISOString().slice(0, 10) && formatTime(event.endsAt) <= "06:00");
 };
 
-// Le compte à rebours de la fiche (demandé par Mehdi le 2027-01-01) : semaines, jours, heures, minutes, secondes (« 2 sem », « 6 j », « 5 h », « 12 min », « 8 s »).
-// Les unités vides en tête disparaissent (un événement dans 3 jours ne montre pas de semaines ; dans 12 minutes, ni jours ni heures), les suivantes restent (« 2 sem 0 j 5 h »).
+// Le compte à rebours de la fiche (demandé par Mehdi le 2027-01-01) : semaines, jours, heures, minutes, secondes (clés `sem`, `j`, `h`, `min`, `s` ; les mots « Sem. », « Jours », « Heures », « Min. », « Sec. » sont écrits par la fiche).
+// Les unités vides en tête disparaissent (un événement dans 3 jours ne montre pas de semaines ; dans 12 minutes, ni jours ni heures), les suivantes restent (2 sem., 0 jours, 5 heures).
 export const countdownParts = (ms) => {
   const total = Math.max(0, Math.floor(ms / 1000));
   const days = Math.floor(total / 86400);
