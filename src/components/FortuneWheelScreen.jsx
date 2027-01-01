@@ -14,7 +14,7 @@ import { COLORS } from "../constants.js";
 import { NavIcon, HAND_POINTER_PATH } from "./icons.jsx";
 import { PageHeader, PageFooterNav } from "./ui.jsx";
 import { usePlayGameName } from "../data/playGames.js";
-import { usePlayWheels, useMyPlayWheels, deleteMyPlayWheel } from "../data/playWheels.js";
+import { usePlayWheels, useMyPlayWheels, deleteMyPlayWheel, reorderMyPlayWheels, loadMyPlayWheels, moveMyWheel } from "../data/playWheels.js";
 import { clearHistory } from "../playHistory.js";
 import { CategoryChips } from "./CheckListParts.jsx";
 import { MyWheelCards, MyWheelEditor } from "./MyWheels.jsx";
@@ -373,7 +373,7 @@ export function FortuneWheelScreen({ onBack }) {
   const [selected, setSelected] = useState(null); // la roulette choisie (copie au moment du choix : une relecture n'y change rien pendant qu'on joue)
   const [tab, setTab] = useState(MY_TAB); // l'onglet ouvert : « Mes roulettes » en arrivant
   const [editor, setEditor] = useState(null); // l'éditeur d'une roulette personnelle : { wheel } (wheel vide = une neuve), ou null
-  const [notice, setNotice] = useState(null); // un message sous la liste de mes roulettes (suppression impossible)
+  const [notice, setNotice] = useState(null); // un message sous la liste de mes roulettes (suppression ou tri impossible)
   const leaveRef = useRef(null); // « quitter l'éditeur » (avec la question s'il y a des changements), posé par l'éditeur
   const back = editor ? () => leaveRef.current && leaveRef.current() : selected ? () => setSelected(null) : onBack;
 
@@ -398,6 +398,17 @@ export function FortuneWheelScreen({ onBack }) {
     }
     clearHistory(`fortune:${w.id}`); // ses résultats gardés sur le téléphone s'en vont avec elle
     mine.set((prev) => (prev || []).filter((x) => x.id !== w.id));
+  };
+  // Trier à la main : l'ordre affiché change tout de suite pendant le glissement ; au lâcher il est enregistré (s'il ne peut pas l'être, on relit l'ordre du serveur et on le dit).
+  const moveMine = (fromId, toId) => mine.set((prev) => moveMyWheel(prev || [], fromId, toId));
+  const orderMine = async (ids) => {
+    setNotice(null);
+    const result = await reorderMyPlayWheels(ids);
+    if (result.error) {
+      setNotice("L'ordre n'a pas pu être enregistré.");
+      const fresh = await loadMyPlayWheels();
+      if (fresh) mine.set(fresh);
+    }
   };
   const saved = (wheel, isNew) => {
     mine.set((prev) => (isNew ? [...(prev || []), wheel] : (prev || []).map((x) => (x.id === wheel.id ? wheel : x))));
@@ -428,7 +439,7 @@ export function FortuneWheelScreen({ onBack }) {
             {activeTab === MY_TAB
               ? mineReady && (
                   <>
-                    <MyWheelCards wheels={mine.wheels} onPlay={setSelected} onEdit={(w) => setEditor({ wheel: w })} onDelete={removeMine} onCreate={() => setEditor({ wheel: null })} />
+                    <MyWheelCards wheels={mine.wheels} onPlay={setSelected} onEdit={(w) => setEditor({ wheel: w })} onDelete={removeMine} onCreate={() => setEditor({ wheel: null })} onMove={moveMine} onOrderDone={orderMine} />
                     {notice && (
                       <p role="alert" data-my-wheels-notice style={{ fontSize: "13px", color: COLORS.pinkFluo, textAlign: "center", margin: "14px 0 0" }}>
                         {notice}

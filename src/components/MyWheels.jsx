@@ -3,6 +3,8 @@
 // Privées (table `user_play_wheels`, SQL 8 : seul leur auteur les voit), 10 au plus par compte, un titre et de 2 à 24 tranches. Onglet « Mes roulettes » : le premier, celui qui est ouvert en arrivant
 // (vide, il invite à créer la première).
 //   MyWheelCards   : la liste (un toucher sur le titre lance la roulette, le crayon la modifie, la croix la supprime après confirmation) et le rond vert « + » ; à 10, plus de « + » mais un message.
+//                    On les trie à la main (Mehdi, 2027-01-01, 21:53 : « L'utilisateur doit pouvoir les trier manuellement en appuyant dessus ») : appui long sur une roulette, puis glisser (même geste que BibaRound et BibaMusic ;
+//                    SQL 9 garde l'ordre). Les deux petites icônes gardent leur rôle ; le toucher bref sur le titre lance toujours la roulette, mais pas celui qui termine un glissement.
 //   MyWheelEditor  : le titre, l'aperçu de la roue, une case par tranche (« × » pour en retirer, « + » pour en ajouter ; Entrée dans la dernière case en ajoute une), puis le rond vert « ✓ » pour enregistrer.
 // Sobre : petites icônes, pas de texte explicatif, pas d'exemple grisé dans les champs.
 // ============================================================
@@ -11,6 +13,8 @@ import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { TitlePlusButton } from "./FeatureTitle.jsx";
+import { SectionTitle } from "./ui.jsx";
+import { useLongPressReorder } from "../hooks/useLongPressReorder.js";
 import { MY_WHEELS_LIMIT, MY_WHEEL_TITLE_MAX, MY_WHEEL_SLICE_MAX, MY_WHEEL_SLICES_MIN, MY_WHEEL_SLICES_MAX, myWheelDraft, createMyPlayWheel, updateMyPlayWheel } from "../data/playWheels.js";
 
 const NAVY = "#0D1B2A";
@@ -26,7 +30,6 @@ const fieldStyle = {
   fontFamily: "inherit",
   maxWidth: "100%",
 };
-const labelStyle = { display: "block", fontSize: "13px", fontWeight: 600, color: COLORS.inkSoft, margin: "0 0 6px" };
 
 // Le message quand on est à la limite : une phrase par ligne.
 export function LimitMessage() {
@@ -40,8 +43,33 @@ export function LimitMessage() {
 }
 
 // La liste de mes roulettes. `wheels` : [{ id, title, slices, textScale }]. `onPlay(wheel)`, `onEdit(wheel)`, `onDelete(wheel)` (la confirmation est demandée ici), `onCreate()`.
-export function MyWheelCards({ wheels, onPlay, onEdit, onDelete, onCreate }) {
+// Trier : `onMove(idTenue, idVisée)` change l'ordre affiché tout de suite, `onOrderDone(ids)` est appelé quand le doigt se lève si l'ordre a changé (c'est là qu'on l'enregistre).
+export function MyWheelCards({ wheels, onPlay, onEdit, onDelete, onCreate, onMove, onOrderDone }) {
   const full = wheels.length >= MY_WHEELS_LIMIT;
+  const listRef = useRef(null);
+  const wheelsRef = useRef(wheels);
+  wheelsRef.current = wheels;
+  const { draggingKey, onRowPointerDown } = useLongPressReorder({
+    listRef,
+    rowAttr: "data-my-wheel-card",
+    ignoreSelector: "[data-my-wheel-edit], [data-my-wheel-delete]", // le titre (un bouton) reste tenable : c'est lui qui prend presque toute la carte
+    onMove: (fromId, toId) => onMove && onMove(fromId, toId),
+  });
+  // Pendant qu'une roulette est tenue : le toucher qui termine le glissement ne doit pas lancer la roulette (on avale le clic, encore 0,4 s après) ; au lâcher, l'ordre est enregistré s'il a changé.
+  useEffect(() => {
+    if (draggingKey == null) return undefined;
+    const startIds = wheelsRef.current.map((w) => w.id);
+    const swallow = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    window.addEventListener("click", swallow, true);
+    return () => {
+      setTimeout(() => window.removeEventListener("click", swallow, true), 400);
+      const ids = wheelsRef.current.map((w) => w.id);
+      if (ids.length > 1 && ids.join() !== startIds.join() && onOrderDone) onOrderDone(ids);
+    };
+  }, [draggingKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const remove = async (w) => {
     const yes = await askConfirm({ title: "Supprimer cette roulette ?", message: `« ${w.title} » sera supprimée.`, confirmLabel: "Supprimer", danger: true });
     if (yes) onDelete(w);
@@ -53,24 +81,47 @@ export function MyWheelCards({ wheels, onPlay, onEdit, onDelete, onCreate }) {
           Crée ta première roulette.
         </p>
       )}
-      {wheels.map((w) => (
-        <div key={w.id} data-my-wheel-card={w.id} style={{ display: "flex", alignItems: "center", gap: "2px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "0 8px 0 0", marginBottom: "12px" }}>
-          <button
-            type="button"
-            data-wheel-card={w.id}
-            onClick={() => onPlay(w)}
-            style={{ flex: 1, minWidth: 0, background: "none", border: "none", padding: "16px", cursor: "pointer", textAlign: "left", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink, overflowWrap: "anywhere" }}
+      <div ref={listRef}>
+        {wheels.map((w) => (
+          <div
+            key={w.id}
+            data-my-wheel-card={w.id}
+            data-dragging={draggingKey === w.id ? "true" : undefined}
+            onPointerDown={onRowPointerDown(w.id)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "2px",
+              background: COLORS.surface,
+              border: `2px solid ${COLORS.paperAlt}`,
+              borderRadius: "12px",
+              padding: "0 8px 0 0",
+              marginBottom: "12px",
+              // Pas de sélection de texte ni de menu du système pendant l'appui long ; la roulette tenue ressort (cadre vert fluo, ombre, un peu plus grande), comme dans BibaRound.
+              userSelect: "none",
+              WebkitUserSelect: "none",
+              WebkitTouchCallout: "none",
+              transition: "transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease",
+              ...(draggingKey === w.id ? { border: `2px solid ${COLORS.amber}`, boxShadow: "0 8px 18px rgba(0,0,0,0.5)", transform: "scale(1.02)", position: "relative", zIndex: 1, cursor: "grabbing" } : {}),
+            }}
           >
-            {w.title}
-          </button>
-          <button type="button" data-my-wheel-edit={w.id} title="Modifier la roulette" aria-label="Modifier la roulette" onClick={() => onEdit(w)} style={ICON_BUTTON}>
-            <NavIcon name="pencil" size={20} color={COLORS.inkSoft} />
-          </button>
-          <button type="button" data-my-wheel-delete={w.id} title="Supprimer la roulette" aria-label="Supprimer la roulette" onClick={() => remove(w)} style={ICON_BUTTON}>
-            <NavIcon name="x" size={20} color={COLORS.inkSoft} />
-          </button>
-        </div>
-      ))}
+            <button
+              type="button"
+              data-wheel-card={w.id}
+              onClick={() => onPlay(w)}
+              style={{ flex: 1, minWidth: 0, background: "none", border: "none", padding: "16px", cursor: "pointer", textAlign: "left", fontSize: "14.5px", fontWeight: 700, color: COLORS.ink, overflowWrap: "anywhere" }}
+            >
+              {w.title}
+            </button>
+            <button type="button" data-my-wheel-edit={w.id} title="Modifier la roulette" aria-label="Modifier la roulette" onClick={() => onEdit(w)} style={ICON_BUTTON}>
+              <NavIcon name="pencil" size={20} color={COLORS.inkSoft} />
+            </button>
+            <button type="button" data-my-wheel-delete={w.id} title="Supprimer la roulette" aria-label="Supprimer la roulette" onClick={() => remove(w)} style={ICON_BUTTON}>
+              <NavIcon name="x" size={20} color={COLORS.inkSoft} />
+            </button>
+          </div>
+        ))}
+      </div>
       {full ? (
         <LimitMessage />
       ) : (
@@ -163,12 +214,11 @@ export function MyWheelEditor({ wheel, onClose, onSaved, Face, leaveRef }) {
   const fieldWidth = `${MY_WHEEL_TITLE_MAX}ch`;
   return (
     <div data-my-wheel-editor={isNew ? "new" : wheel.id} style={{ marginTop: "14px" }}>
-      <label style={labelStyle} htmlFor="my-wheel-title">
-        Titre
-      </label>
+      <SectionTitle>Titre</SectionTitle>
       <input
         id="my-wheel-title"
         data-my-wheel-title
+        aria-label="Titre"
         value={title}
         autoFocus={isNew}
         maxLength={MY_WHEEL_TITLE_MAX}
@@ -184,7 +234,7 @@ export function MyWheelEditor({ wheel, onClose, onSaved, Face, leaveRef }) {
         <Face slices={preview} textScale={100} />
       </div>
 
-      <span style={labelStyle}>Tranches</span>
+      <SectionTitle>Tranches</SectionTitle>
       {slices.map((text, i) => (
         <div key={i} style={{ display: "flex", alignItems: "center", gap: "4px", marginBottom: "8px" }}>
           <input

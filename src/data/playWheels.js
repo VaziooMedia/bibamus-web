@@ -193,7 +193,8 @@ async function currentUserId() {
   return id;
 }
 
-// Les roulettes personnelles lues : celles qui sont valides, de la plus ancienne à la plus récente (l'ordre ne bouge pas quand on en modifie une).
+// Les roulettes personnelles lues : celles qui sont valides, dans l'ordre choisi par la personne (colonne `sort_order`, SQL 9 : elle les trie à la main) ;
+// à défaut de numéro (colonne pas encore là), de la plus ancienne à la plus récente. L'ordre ne bouge pas quand on en modifie une ; une neuve prend la dernière place.
 export function normalizeMyWheels(rows) {
   const out = [];
   (Array.isArray(rows) ? rows : []).forEach((row) => {
@@ -202,9 +203,9 @@ export function normalizeMyWheels(rows) {
     if (!title || !Array.isArray(row.slices)) return;
     const slices = row.slices.map((x) => (typeof x === "string" ? x.trim().slice(0, SLICE_MAX) : ""));
     if (slices.length < SLICES_MIN || slices.length > SLICES_MAX || slices.some((x) => !x)) return;
-    out.push({ id: row.id, title, slices, textScale: TEXT_SCALE_MAX, created: typeof row.created_at === "string" ? row.created_at : "" });
+    out.push({ id: row.id, title, slices, textScale: TEXT_SCALE_MAX, order: Number.isInteger(row.sort_order) && row.sort_order > 0 ? row.sort_order : null, created: typeof row.created_at === "string" ? row.created_at : "" });
   });
-  out.sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id));
+  out.sort((a, b) => (a.order !== null && b.order !== null && a.order !== b.order ? a.order - b.order : 0) || a.created.localeCompare(b.created) || a.id.localeCompare(b.id));
   return out.map(({ id, title, slices, textScale }) => ({ id, title, slices, textScale }));
 }
 
@@ -233,6 +234,17 @@ export async function loadMyPlayWheels() {
   const wheels = normalizeMyWheels(data);
   myMemory = { userId, wheels };
   return wheels;
+}
+
+// Trier à la main : la roulette `fromId` prend la place de la roulette `toId` (elle passe devant si elle monte, derrière si elle descend). Un identifiant inconnu, ou le même : la liste telle quelle.
+export function moveMyWheel(wheels, fromId, toId) {
+  const from = wheels.findIndex((w) => w.id === fromId);
+  const to = wheels.findIndex((w) => w.id === toId);
+  if (from === -1 || to === -1 || from === to) return wheels;
+  const next = [...wheels];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
 }
 
 function rememberMy(wheels) {
@@ -267,6 +279,23 @@ export async function updateMyPlayWheel(id, title, slices) {
   if (!wheel) return { error: "failed" };
   if (myMemory) rememberMy(myMemory.wheels.map((w) => (w.id === id ? wheel : w)));
   return { wheel };
+}
+
+// L'ordre choisi, enregistré d'un seul coup (fonction `reorder_my_play_wheels`, SQL 9) : { ok: true } ou { error: "failed" }.
+export async function reorderMyPlayWheels(ids) {
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > MY_WHEELS_LIMIT) return { error: "failed" };
+  const { error } = await supabase.rpc("reorder_my_play_wheels", { p_ids: ids });
+  if (error) {
+    console.error("reorderMyPlayWheels:", error);
+    return { error: "failed" };
+  }
+  if (myMemory) {
+    const byId = new Map(myMemory.wheels.map((w) => [w.id, w]));
+    const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
+    const rest = myMemory.wheels.filter((w) => !ids.includes(w.id));
+    rememberMy([...ordered, ...rest]);
+  }
+  return { ok: true };
 }
 
 // Une roulette supprimée : { ok: true } ou { error: "failed" }.
