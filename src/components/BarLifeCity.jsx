@@ -1,0 +1,344 @@
+// BarLife, BibaCity : le plan de la ville, l'ouverture d'un bar à thème et l'intérieur d'un bar à places. Calcul : src/barCity.js et src/barLife.js.
+import { useEffect, useRef, useState } from "react";
+import { COLORS } from "../constants.js";
+import { PrimaryButton } from "./ui.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
+import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
+import { barCount, canSellBar, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
+
+const NAVY = "#0D1B2A";
+const YELLOW = COLORS.bobYellow;
+const GREEN = COLORS.amber;
+const CREAM = "#F2F2E8";
+const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
+const small = { fontSize: "13px", color: COLORS.inkSoft };
+const FIT_TEXT = { 1: "peu adapté", 2: "adapté", 3: "idéal ici" };
+const THEME_COLOR = { beer: "#FFC145", wine: "#E0527A", coffee: "#D9A066" };
+const days = (n) => `${n} jour${n > 1 ? "s" : ""}`;
+const since = (ms) => new Date(ms).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" });
+export const groupName = (bar, firstName) => `${bar.city.group || firstName || "Mon"} Group`;
+
+export function MoneyButton({ price, cash, label, onClick, ...rest }) {
+  const ok = cash >= price;
+  return (
+    <button type="button" disabled={!ok} onClick={onClick} {...rest} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: ok ? YELLOW : COLORS.paperAlt, color: ok ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: ok ? "pointer" : "default" }}>
+      {ok ? `${label} pour ${fmt(price)}` : `Il manque ${fmt(Math.ceil(price - cash))}`}
+    </button>
+  );
+}
+const QuietButton = ({ children, ...rest }) => (
+  <button type="button" {...rest} style={{ width: "100%", padding: "12px", marginTop: "10px", borderRadius: "10px", border: `2px solid ${COLORS.paperAlt}`, background: "none", color: rest.disabled ? COLORS.inkSoft : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14px", cursor: rest.disabled ? "default" : "pointer" }}>{children}</button>
+);
+const Dots = ({ n, max, label }) => (
+  <span role="img" aria-label={label} style={{ display: "inline-flex", gap: "5px", flexShrink: 0 }}>
+    {Array.from({ length: max }, (_, i) => <span key={i} style={{ width: "10px", height: "10px", borderRadius: "50%", background: i < n ? GREEN : COLORS.paperAlt }} />)}
+  </span>
+);
+
+// ---- La ville ----
+const SPOTS = { old: [93, 74], station: [297, 74], market: [93, 276], campus: [297, 276] };
+function House({ x, y, wall, roof, awning }) {
+  return (
+    <g transform={`translate(${x - 31} ${y})`}>
+      <ellipse cx="31" cy="50" rx="38" ry="6" fill="#000" opacity="0.25" />
+      <rect width="62" height="48" rx="3" fill={wall} />
+      <path d="M-5 2L31-22 67 2z" fill={roof} />
+      <rect x="9" y="8" width="15" height="11" rx="1.5" fill="#FFE9A8" />
+      <rect x="38" y="8" width="15" height="11" rx="1.5" fill="#FFE9A8" />
+      <rect x="25" y="31" width="12" height="17" rx="1.5" fill="#3A2418" />
+      <path d="M-3 22h68l-4 9H1z" fill={awning} />
+    </g>
+  );
+}
+const TREES = [[24, 48], [158, 44], [152, 150], [236, 150], [228, 44], [368, 152], [22, 250], [156, 246], [232, 246], [370, 250], [152, 352], [236, 354], [24, 356], [370, 350]];
+const HOUSE = { beer: ["#D9A066", "#8A5A33"], wine: ["#8E6A86", "#4E2F4B"], coffee: ["#C9B79A", "#6B4A33"] };
+export function CityScene({ bar, barName, selected, onSelect }) {
+  return (
+    <svg viewBox="0 0 390 440" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="BibaCity">
+      <rect width="390" height="440" fill="#24503F" />
+      <path d="M0 400C70 380 130 424 210 408S330 430 390 412V440H0z" fill="#1F6FA8" />
+      <path d="M0 410C70 390 130 434 210 418S330 440 390 422" fill="none" stroke="#5FB2E2" strokeWidth="3" opacity="0.6" />
+      <path d="M195 0V396M0 200H390" stroke="#3B4657" strokeWidth="30" />
+      <path d="M195 0V396M0 200H390" stroke="#E8E3C8" strokeWidth="2" strokeDasharray="10 9" />
+      <circle cx="195" cy="200" r="33" fill="#3B4657" />
+      <circle cx="195" cy="200" r="17" fill="#2F8F5B" />
+      {TREES.map(([x, y]) => (
+        <g key={`${x}-${y}`}>
+          <rect x={x - 1.5} y={y} width="3" height="9" fill="#6B452F" />
+          <circle cx={x} cy={y - 3} r="9" fill="#2F8F5B" />
+          <circle cx={x - 3} cy={y - 5} r="4.5" fill="#45B376" />
+        </g>
+      ))}
+      {DISTRICTS.map((d) => {
+        const [x, y] = SPOTS[d.id];
+        const t = tenantOf(bar, d.id);
+        const classic = t === "classic";
+        const title = classic ? barName : t ? t.name || THEME[t.theme].name : "À louer";
+        const sub = classic ? "Classique" : t ? THEME[t.theme].name : `loyer ${d.rent}`;
+        const color = classic ? GREEN : t ? THEME_COLOR[t.theme] : CREAM;
+        const width = Math.max(title.length * 7.9, sub.length * 6.5) + 24;
+        const on = selected === d.id;
+        return (
+          <g key={d.id} data-city={d.id} role="button" tabIndex="0" aria-label={`${d.name} : ${title}`} onClick={() => onSelect(d.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect(d.id)} style={{ cursor: "pointer", outline: "none" }}>
+            <rect x={x - 88} y={y - 62} width="176" height="172" rx="14" fill={on ? "#FFFFFF" : "transparent"} opacity={on ? 0.12 : 1} />
+            <text x={x} y={y - 40} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="700" fill="#CFE7DA">{d.name}</text>
+            {t ? (
+              <House x={x} y={y} wall={classic ? "#B9654A" : HOUSE[t.theme][0]} roof={classic ? "#6E3326" : HOUSE[t.theme][1]} awning={color} />
+            ) : (
+              <>
+                <rect x={x - 39} y={y - 8} width="78" height="54" rx="8" fill="none" stroke={CREAM} strokeWidth="2.5" strokeDasharray="7 6" />
+                <circle cx={x} cy={y + 19} r="15" fill={GREEN} />
+                <path d={`M${x} ${y + 11}v16M${x - 8} ${y + 19}h16`} stroke={NAVY} strokeWidth="3.5" strokeLinecap="round" />
+              </>
+            )}
+            <rect x={x - width / 2} y={y + 58} width={width} height="40" rx="10" fill={NAVY} stroke={color} strokeWidth={on ? 3 : 2} />
+            <text x={x} y={y + 75} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13.5" fontWeight="700" fill={CREAM}>{title}</text>
+            <text x={x} y={y + 90} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="11.5" fontWeight="700" fill={color}>{sub}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export const ThemeIcon = ({ id, size = 34 }) => (
+  <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" style={{ flexShrink: 0 }}>
+    {id === "beer" ? (
+      <>
+        <path d="M28 15h4a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-4" fill="none" stroke="#F2A93B" strokeWidth="3" />
+        <rect x="8" y="9" width="20" height="28" rx="3" fill="#F2A93B" />
+        <rect x="6" y="4" width="24" height="10" rx="5" fill="#FFF6E0" />
+      </>
+    ) : id === "wine" ? (
+      <>
+        <path d="M9 4h22c0 14-3 19-11 19S9 18 9 4" fill="#E0527A" />
+        <path d="M20 23v12M12 36h16" stroke="#DDE6F2" strokeWidth="2.6" strokeLinecap="round" />
+      </>
+    ) : (
+      <>
+        <path d="M7 15h22v11a9 9 0 0 1-9 9h-4a9 9 0 0 1-9-9z" fill={CREAM} />
+        <path d="M29 19h3a4 4 0 0 1 0 8h-3" fill="none" stroke={CREAM} strokeWidth="2.6" />
+        <path d="M14 11c-3-4 3-5 0-9M22 11c-3-4 3-5 0-9" stroke={COLORS.inkSoft} strokeWidth="2" fill="none" />
+      </>
+    )}
+  </svg>
+);
+
+// Le quartier choisi : ouvrir un bar, ou entrer dans le sien (et le vendre).
+export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, onSell }) {
+  const [theme, setTheme] = useState(null);
+  const box = useRef(null);
+  useEffect(() => {
+    if (box.current) box.current.scrollIntoView({ block: "nearest", behavior: "smooth" }); // sur un petit écran, le panneau est sous la ville
+  }, [theme]);
+  const d = DISTRICT[district];
+  const t = tenantOf(bar, district);
+  if (!t) {
+    return (
+      <div ref={box}>
+        <div style={{ fontWeight: 700, fontSize: "16px" }}>{d.name}</div>
+        <div style={{ ...small, margin: "2px 0 12px" }}>Surtout des {PUBLICS[d.people]}, loyer {d.rent} par heure</div>
+        {THEMES.map((x) => (
+          <button key={x.id} type="button" data-city-theme={x.id} aria-pressed={theme === x.id} onClick={() => setTheme(x.id)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "14px", background: COLORS.surface, border: `2px solid ${theme === x.id ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
+            <ThemeIcon id={x.id} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontWeight: 700, fontSize: "15px", marginBottom: "5px" }}>{x.name}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: "8px", ...small, fontSize: "12.5px" }}><Dots n={x.fits[district]} max={3} label={FIT_TEXT[x.fits[district]]} />{FIT_TEXT[x.fits[district]]}</span>
+            </span>
+            <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: YELLOW }}>{fmt(openPrice(x.id, bar.city.bars.length))}</span>
+          </button>
+        ))}
+        {theme && <MoneyButton data-city-open={theme} price={openPrice(theme, bar.city.bars.length)} cash={bar.cash} label="Ouvrir" onClick={() => onOpen(theme)} />}
+      </div>
+    );
+  }
+  const classic = t === "classic";
+  const id = classic ? "classic" : t.id;
+  const opened = classic ? bar.born : t.opened;
+  const name = classic ? barName : t.name || THEME[t.theme].name;
+  const worth = classic ? classicWorth(bar, now) : barWorth(t);
+  const wait = daysToSell(opened, now);
+  const sell = async () => {
+    const age = daysOpen(opened, now);
+    const story = classic
+      ? `Ton premier bar, ouvert le ${since(opened)}.${age > 0 ? `\n${days(age)} d'histoire.` : ""}${bar.rooms.length ? "\nSes pièces ouvertes avec des Fizz partent avec lui." : ""}\nTu ne pourras pas le racheter.`
+      : `Ouvert le ${since(opened)}.\nTous ses objets partent avec lui.`;
+    if (await askConfirm({ title: `Vendre ${name} pour ${fmt(worth)} ?`, message: story, confirmLabel: "Vendre" })) onSell(id);
+  };
+  return (
+    <div ref={box}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: "16px" }}>{name}</div>
+          <div style={{ ...small, marginTop: "2px" }}>Ouvert le {since(opened)}</div>
+        </div>
+        <div style={{ textAlign: "right", flexShrink: 0 }}>
+          <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: YELLOW }}>{fmt(classic ? ratePerHour(bar) : barRate(t))}</div>
+          <div style={small}>par heure</div>
+        </div>
+      </div>
+      <PrimaryButton onClick={() => onEnter(id)} style={{ width: "100%" }}><span data-city-enter={id}>Entrer</span></PrimaryButton>
+      {barCount(bar) > 1 && (
+        <QuietButton data-city-sell={worth} disabled={!canSellBar(bar, id, now)} onClick={sell}>
+          {wait > 0 ? `Se vend dans ${days(wait)}` : <>Vendre pour <span style={{ color: YELLOW }}>{fmt(worth)}</span></>}
+        </QuietButton>
+      )}
+    </div>
+  );
+}
+
+// Les bars vendus : le souvenir reste.
+export function SoldBars({ sold }) {
+  if (sold.length === 0) return null;
+  return (
+    <div style={{ marginTop: "20px" }}>
+      <div style={{ fontWeight: 700, fontSize: "14.5px", marginBottom: "6px" }}>Tes anciens bars</div>
+      {[...sold].reverse().map((s) => (
+        <div key={`${s.opened}-${s.at}`} data-city-sold style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "7px 0", borderTop: `1px solid ${COLORS.paperAlt}`, fontSize: "13.5px" }}>
+          <span style={{ minWidth: 0 }}>{s.name || (s.theme ? THEME[s.theme].name : "Mon bar")}<span style={{ color: COLORS.inkSoft }}>, {days(Math.max(1, daysOpen(s.opened, s.at)))}</span></span>
+          <span style={{ color: YELLOW, fontWeight: 700, whiteSpace: "nowrap" }}>{fmt(s.price)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---- L'intérieur d'un bar à places ----
+// Les dessins des objets, dans une case de 80 × 80 (le sol est en y = 76).
+const W = "#8A5A33";
+const M = "#C9D3DF";
+const ART = {
+  espresso: <><rect x="10" y="52" width="60" height="24" rx="3" fill={W} /><rect x="17" y="20" width="46" height="32" rx="5" fill="#C8434B" /><rect x="22" y="25" width="36" height="8" rx="2" fill={CREAM} /><path d="M30 33v8M50 33v8" stroke={M} strokeWidth="5" /><rect x="26" y="44" width="9" height="8" rx="2" fill={CREAM} /><rect x="46" y="44" width="9" height="8" rx="2" fill={CREAM} /></>,
+  cakes: <><rect x="8" y="24" width="64" height="52" rx="5" fill={W} /><rect x="13" y="28" width="54" height="34" rx="3" fill="#BFE6F2" /><path d="M13 45h54" stroke={W} strokeWidth="3" /><path d="M20 43v-8h13v8zM44 43v-7h15v7z" fill="#F5A3B7" /><path d="M20 35h13M44 36h15" stroke={CREAM} strokeWidth="4" /><circle cx="26" cy="56" r="5" fill="#D9A066" /><circle cx="40" cy="56" r="5" fill="#6B3A22" /><circle cx="54" cy="56" r="5" fill="#D9A066" /></>,
+  roaster: <><path d="M26 76V58M54 76V58" stroke="#2E3642" strokeWidth="5" /><rect x="15" y="26" width="50" height="34" rx="15" fill="#5B6675" /><circle cx="40" cy="43" r="12" fill="#2E3642" /><circle cx="40" cy="43" r="8" fill="#8A5A33" /><path d="M30 26l4-14h12l4 14z" fill={M} /><path d="M66 40h7v-26" fill="none" stroke="#5B6675" strokeWidth="5" /></>,
+  tasting: <><rect x="6" y="48" width="68" height="7" rx="3" fill="#D9A066" /><path d="M16 55v21M64 55v21" stroke={W} strokeWidth="5" />{["#FFD36B", "#F2A93B", "#B9654A", "#5A2F1A"].map((c, i) => <g key={c}><rect x={11 + i * 15.5} y="31" width="11" height="17" rx="2" fill={c} /><rect x={11 + i * 15.5} y="28" width="11" height="5" rx="2" fill="#FFF6E0" /></g>)}</>,
+  taps: <><rect x="6" y="14" width="68" height="30" rx="4" fill="#3A2418" />{[COLORS.amber, "#FFC145", "#FF2C8F", "#00C8FF", CREAM].map((c, i) => <g key={c}><rect x={12 + i * 12.5} y="18" width="6" height="14" rx="2.5" fill={c} /><path d={`M${15 + i * 12.5} 32v10`} stroke={M} strokeWidth="4" /></g>)}<rect x="4" y="54" width="72" height="22" rx="3" fill={W} /><rect x="2" y="50" width="76" height="7" rx="3" fill="#D9A066" /></>,
+  tanks: <>{[22, 58].map((x) => <g key={x}><path d={`M${x - 9} 70v6M${x + 9} 70v6`} stroke="#8A5230" strokeWidth="4" /><path d={`M${x - 15} 30c0-16 30-16 30 0v32c0 12-30 12-30 0z`} fill="#D98A4E" /><path d={`M${x - 15} 34h30M${x - 15} 58h30`} stroke="#A8602F" strokeWidth="2.5" /><circle cx={x} cy="46" r="6" fill={CREAM} /><path d={`M${x} 46l3-3`} stroke="#C8434B" strokeWidth="2" /><path d={`M${x} 18V8`} stroke="#A8602F" strokeWidth="5" /></g>)}</>,
+  cheese: <><rect x="8" y="58" width="64" height="18" rx="3" fill={W} /><rect x="6" y="52" width="68" height="7" rx="3" fill="#D9A066" /><path d="M14 51l26-16v16z" fill="#FFC94D" /><circle cx="30" cy="47" r="2.5" fill="#D9982B" /><circle cx="36" cy="42" r="2" fill="#D9982B" /><rect x="46" y="40" width="22" height="11" rx="5" fill={CREAM} />{[[52, 33], [58, 33], [55, 28]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="4" fill="#8E4B9E" />)}</>,
+  barrels: <>{[[22, 60], [58, 60], [40, 31]].map(([x, y]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="16" fill="#A8683C" /><circle cx={x} cy={y} r="16" fill="none" stroke="#5B6675" strokeWidth="3" /><path d={`M${x - 11} ${y - 6}h22M${x - 12} ${y + 5}h24`} stroke="#7A4526" strokeWidth="2" /><circle cx={x} cy={y} r="3" fill="#3A2418" /></g>)}</>,
+  cellar: <><rect x="8" y="8" width="64" height="68" rx="4" fill="#5A3520" />{[0, 1, 2].map((r) => [0, 1, 2].map((c) => <g key={`${r}${c}`}><circle cx={21 + c * 19} cy={21 + r * 21} r="8" fill="#2A1710" /><circle cx={21 + c * 19} cy={21 + r * 21} r="5" fill={(r + c) % 2 ? "#3E7A4E" : "#A3274B"} /></g>))}</>,
+  foosball: <><path d="M18 52l-5 24M62 52l5 24" stroke={W} strokeWidth="6" /><rect x="10" y="34" width="60" height="20" rx="3" fill={W} /><rect x="14" y="30" width="52" height="10" fill="#2F8F5B" /><path d="M4 42h72M4 48h72" stroke={M} strokeWidth="2.5" />{[24, 40, 56].map((x, i) => <rect key={x} x={x - 2.5} y="26" width="5" height="13" rx="2" fill={i % 2 ? "#00C8FF" : "#FF2C8F"} />)}</>,
+  music: <><path d="M16 76V32a24 24 0 0 1 48 0v44z" fill="#7B3FA0" /><path d="M23 62V33a17 17 0 0 1 34 0v29z" fill="#FFC145" /><path d="M28 56V35a12 12 0 0 1 24 0v21z" fill="#2A1740" /><circle cx="40" cy="38" r="8" fill="#FF2C8F" /><circle cx="40" cy="38" r="2.5" fill={CREAM} /><path d="M30 68h20" stroke={COLORS.amber} strokeWidth="4" strokeLinecap="round" /></>,
+  photos: <>{[[10, 12, 26, 32], [42, 8, 28, 24], [42, 38, 28, 32], [10, 50, 26, 20]].map(([x, y, w, h]) => <g key={`${x}${y}`}><rect x={x} y={y} width={w} height={h} fill="#D9A066" /><rect x={x + 3} y={y + 3} width={w - 6} height={h - 6} fill="#E8DCC0" /><path d={`M${x + 3} ${y + h - 3}l${(w - 6) / 2} ${-(h - 6) / 1.8} ${(w - 6) / 2} ${(h - 6) / 1.8}z`} fill="#8C7A5C" /></g>)}</>,
+  piano: <><rect x="10" y="18" width="60" height="50" rx="3" fill="#26201E" /><rect x="6" y="44" width="68" height="9" rx="2" fill={CREAM} /><path d="M14 44v5M22 44v5M34 44v5M42 44v5M50 44v5M62 44v5" stroke="#26201E" strokeWidth="3" /><path d="M14 53v23M66 53v23" stroke="#26201E" strokeWidth="5" /><rect x="29" y="23" width="22" height="15" fill={CREAM} /><path d="M33 28h14M33 32h14" stroke="#8792A6" strokeWidth="1.5" /></>,
+  playroom: <><path d="M8 76h64" stroke="#00C8FF" strokeWidth="6" strokeLinecap="round" /><rect x="12" y="52" width="20" height="20" rx="3" fill="#FF7A59" /><rect x="34" y="52" width="20" height="20" rx="3" fill="#FFC145" /><rect x="23" y="31" width="20" height="20" rx="3" fill="#45B376" /><circle cx="63" cy="64" r="9" fill="#FF2C8F" /><path d="M54 64h18M63 55v18" stroke={CREAM} strokeWidth="2" /></>,
+  sofas: <><rect x="6" y="32" width="68" height="30" rx="8" fill="#2F7F8F" /><rect x="4" y="46" width="14" height="24" rx="6" fill="#3E9BAE" /><rect x="62" y="46" width="14" height="24" rx="6" fill="#3E9BAE" /><rect x="17" y="52" width="46" height="18" rx="4" fill="#3E9BAE" /><path d="M40 34v34" stroke="#256573" strokeWidth="2" /><path d="M14 70v6M66 70v6" stroke={W} strokeWidth="5" /></>,
+  takeaway: <><rect x="8" y="48" width="64" height="28" rx="3" fill={W} /><rect x="14" y="20" width="52" height="28" fill="#26374C" /><path d="M8 12h64l4 12H4z" fill={CREAM} /><path d="M21 12h12l-2 12H17zM46 12h12l5 12H49z" fill="#FF7A59" /><path d="M24 34h12l-2 14h-8z" fill={CREAM} /><rect x="23" y="31" width="14" height="4" rx="1.5" fill="#6B3A22" /><path d="M46 36h12v12H46z" fill="#D9A066" /></>,
+  chargers: <><rect x="26" y="14" width="28" height="62" rx="6" fill="#26374C" /><rect x="31" y="20" width="18" height="18" rx="3" fill={COLORS.amber} /><path d="M41 22l-6 8h4l-1 6 6-8h-4z" fill={NAVY} /><path d="M26 46H14v16M54 46h12v16" fill="none" stroke={M} strokeWidth="3" /><rect x="8" y="60" width="12" height="16" rx="2" fill="#00C8FF" /><rect x="60" y="60" width="12" height="16" rx="2" fill="#FF2C8F" /></>,
+};
+export const CITY_ART = ART;
+const SLOT = [[148, 30], [226, 30], [304, 30], [148, 168], [226, 168], [304, 168]];
+const ROOM = { beer: ["#5A2F2A", "#8A5A33", "#B9774A"], wine: ["#3D2740", "#6B4A3A", "#7E4B5E"], coffee: ["#2F4A48", "#A67B52", "#C79A6B"] };
+function ThemeScene({ b, slot, onSlot }) {
+  const [wall, floor, desk] = ROOM[b.theme];
+  return (
+    <svg viewBox="0 0 390 270" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label={THEME[b.theme].name}>
+      <rect width="390" height="270" fill={wall} />
+      <rect y="214" width="390" height="56" fill={floor} />
+      <path d="M0 232h390M0 251h390" stroke="#000" opacity="0.14" strokeWidth="2" />
+      <rect x="18" y="46" width="104" height="7" rx="2" fill="#D9A066" />
+      <rect x="18" y="92" width="104" height="7" rx="2" fill="#D9A066" />
+      {[0, 1, 2, 3, 4].map((i) => [22, 68].map((y) => (b.theme === "coffee" ? (
+        <path key={`${i}${y}`} d={`M${23 + i * 20} ${y + 10}h13v9a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5z`} fill={[CREAM, "#E0B078", "#45B376", CREAM, "#FF7A59"][i]} />
+      ) : (
+        <g key={`${i}${y}`} fill={b.theme === "beer" ? ["#F2A93B", "#B9654A", "#FFD36B", "#6E3326", "#F2A93B"][i] : ["#A3274B", "#3E7A4E", "#E8DCA0", "#A3274B", "#3E7A4E"][i]}>
+          <rect x={24 + i * 20} y={y + 6} width="11" height="18" rx="3" />
+          <rect x={27 + i * 20} y={y} width="5" height="9" />
+        </g>
+      ))))}
+      <circle cx="70" cy="128" r="13" fill="#E8B58C" />
+      <path d="M57 127a13 13 0 0 1 26 0c-5-5-21-5-26 0z" fill="#3A2418" />
+      <path d="M48 172v-16a14 14 0 0 1 14-14h16a14 14 0 0 1 14 14v16z" fill={THEME_COLOR[b.theme]} />
+      <rect x="14" y="174" width="112" height="62" rx="4" fill={desk} />
+      <rect x="8" y="166" width="124" height="12" rx="4" fill="#E0B078" />
+      {SLOT.map(([x, y], i) => {
+        const id = b.slots[i];
+        const on = slot === i;
+        return (
+          <g key={i} data-city-slot={i} role="button" tabIndex="0" aria-label={id ? `${CITY_OBJECT[id].name}, niveau ${cityLevel(b, id)}` : `Place ${i + 1}, libre`} onClick={() => onSlot(i)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSlot(i)} transform={`translate(${x} ${y - 4})`} style={{ cursor: "pointer", outline: "none" }}>
+            <rect x="0" y="-8" width="70" height="102" rx="10" fill={on ? "#FFFFFF" : NAVY} opacity={on ? 0.18 : id ? 0 : 0.5} />
+            {id ? (
+              <>
+                <g transform="translate(1 2) scale(0.85)">{ART[id]}</g>
+                {Array.from({ length: CITY_MAX_LEVEL }, (_, k) => <circle key={k} cx={15 + k * 10} cy="81" r="3.6" fill={k < cityLevel(b, id) ? GREEN : NAVY} opacity={k < cityLevel(b, id) ? 1 : 0.55} />)}
+              </>
+            ) : (
+              <>
+                <rect x="0" y="-8" width="70" height="102" rx="10" fill="none" stroke={on ? GREEN : CREAM} strokeWidth="2" strokeDasharray="7 6" />
+                <path d="M35 34v18M26 43h18" stroke={GREEN} strokeWidth="4" strokeLinecap="round" />
+              </>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+// Pourquoi un objet rapporte plus ici.
+const why = (b, id) => {
+  const x = boosts(b, id);
+  const o = CITY_OBJECT[id];
+  if (x.theme || x.people) return { good: true, text: `${x.theme ? THEME[b.theme].name : `Plaît aux ${PUBLICS[o.people]}`}, + 50 %` };
+  return { good: false, text: `Plaît aux ${PUBLICS[o.people]}` };
+};
+export function ThemeBar({ bar, b, pending, full, onBuy, onSellItem, onCollect }) {
+  const [slot, setSlot] = useState(null);
+  const id = slot === null ? null : b.slots[slot];
+  const price = id ? itemPrice(b, id) : null;
+  const lvl = id ? cityLevel(b, id) : 0;
+  const refund = id ? itemRefund(b, id) : 0;
+  const fit = fitOf(b.theme, b.district);
+  const sell = async () => {
+    if (!(await askConfirm({ title: `Revendre ${CITY_OBJECT[id].name} ?`, message: `Tu récupères ${fmt(refund)}, la moitié de son prix.\nLa place redevient libre.`, confirmLabel: "Revendre" }))) return;
+    onSellItem(id);
+    setSlot(null);
+  };
+  return (
+    <>
+      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} slot={slot} onSlot={(i) => setSlot(slot === i ? null : i)} /></div>
+      <div style={{ minHeight: "122px", paddingTop: "14px" }}>
+        {id ? (
+          <>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: "16px" }}>{CITY_OBJECT[id].name}</div>
+                <div style={{ ...small, marginTop: "2px" }}>Rapporte {fmt(itemSales(b, id, lvl))} par heure{price !== null && `, puis ${fmt(itemSales(b, id, lvl + 1))}`}</div>
+                <div style={{ ...small, marginTop: "2px", color: why(b, id).good ? GREEN : COLORS.inkSoft }}>{why(b, id).text}</div>
+              </div>
+              <Dots n={lvl} max={CITY_MAX_LEVEL} label={`Niveau ${lvl} sur ${CITY_MAX_LEVEL}`} />
+            </div>
+            {price === null ? <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", color: GREEN, padding: "13px 0" }}>Niveau maximum</div> : <MoneyButton data-city-up={price} price={price} cash={bar.cash} label="Améliorer" onClick={() => onBuy(id, slot)} />}
+            <QuietButton data-city-refund={refund} onClick={sell}>Revendre pour <span style={{ color: YELLOW }}>{fmt(refund)}</span></QuietButton>
+          </>
+        ) : slot !== null ? (
+          catalogue(b.theme).filter((o) => cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id)).map((o) => {
+            const p = itemPrice(b, o.id);
+            const ok = bar.cash >= p;
+            const w = why(b, o.id);
+            return (
+              <button key={o.id} type="button" data-city-item={o.id} disabled={!ok} onClick={() => onBuy(o.id, slot)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "12px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "8px 14px 8px 10px", marginBottom: "8px", color: COLORS.ink, cursor: ok ? "pointer" : "default", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
+                <svg width="42" height="42" viewBox="0 0 80 80" aria-hidden="true" style={{ flexShrink: 0, opacity: ok ? 1 : 0.5 }}>{ART[o.id]}</svg>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontWeight: 700, fontSize: "14.5px" }}>{o.name}</span>
+                  <span style={{ display: "block", fontSize: "12.5px", color: w.good ? GREEN : COLORS.inkSoft, marginTop: "2px" }}>{w.text}</span>
+                </span>
+                <span style={{ textAlign: "right", flexShrink: 0 }}>
+                  <span style={{ display: "block", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: ok ? YELLOW : COLORS.inkSoft }}>{fmt(p)}</span>
+                  <span style={{ display: "block", ...small, fontSize: "12px" }}>+ {fmt(itemSales(b, o.id, 1))} / h</span>
+                </span>
+              </button>
+            );
+          })
+        ) : (
+          <>
+            <div style={{ ...small, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
+              {full ? "La caisse est pleine !" : <><Dots n={fit} max={3} label={FIT_TEXT[fit]} />{FIT_TEXT[fit]}, {placed(b).length} place{placed(b).length > 1 ? "s" : ""} sur {PLACES}</>}
+            </div>
+            <PrimaryButton onClick={onCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-city-pending={pending}>{pending < 1 ? "La caisse se remplit" : `Encaisser ${fmt(pending)}`}</span></PrimaryButton>
+          </>
+        )}
+      </div>
+    </>
+  );
+}

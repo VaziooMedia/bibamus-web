@@ -145,8 +145,16 @@ Une collection terminée : 25 Fizz, une seule fois.
 - **Idées de Mehdi (04:35)** : le premier bar est d'office un bar « classique » ; pour s'étendre, on crée des **bars à thème** (bières, vins, gins…) ; chacun crée son **groupe HoReCa** dans une ville fictive, **BibaCity** (il note que « HoReCa » est « très belgo-belge »).
 - **Tranché par Mehdi (04:42)** : version avec BibaCity acceptée (thèmes, quartiers avec public et loyer, places limitées) ; le nom du groupe s'écrit **« XXX Group »** (ni « HoReCa », ni « Groupe XXX ») ; **une seule ville, BibaCity, pour tous**.
 - **Idée de Mehdi (04:42)** : un bar qui marche peut être **revendu avec une plus-value**.
-- **Propositions de Claude, à trancher** : même plan de la ville pour tous, mais chacun y joue de son côté (« dimensions parallèles », mots de Mehdi), sans concurrence pour les locaux au début ; prix d'un bar selon ce qu'il rapporte par heure, loyer et salaires retirés, donc perte possible si le thème va mal avec le quartier ; ouvert depuis 3 jours au moins avant une revente ; le bar classique ne se vend pas ; un objet se revend à moitié prix ; restaurants et hôtels plus tard.
+- **Tranché par Mehdi (04:46)** : le bar classique **peut aussi se revendre** (« Ce sont même les historiques pour les utilisateurs donc il y a un côté sentimental ») ; un objet se revend à moitié prix ; essai jouable demandé. « Dimensions parallèles » : même plan pour tous, sans concurrence. Restaurants et hôtels plus tard.
 - **Places limitées seulement dans les bars à thème** (Claude) : dans le bar classique, sans thème, il suffirait de garder les objets qui rapportent le plus, donc aucun choix réel. Le classique garde ses objets, avec l'ordre d'achat libre.
+- **Essai jouable écrit le 2027-01-01** (`src/barCity.js`, `src/components/BarLifeCity.jsx`, groupe dans `barLife.js`) ; **aucun SQL** : tout est dans la partie (`bar.city`, `born`, `gone`).
+  - 4 quartiers, un local chacun ; le classique est dans la Vieille Ville. 3 thèmes : Coffee bar 15 000, Bar à bières 22 000, Bar à vins 32 000 ; prix × 10 pour le 2e bar à thème ouvert, × 50 pour les suivants.
+  - Accord thème et quartier : × 0,7 / 1 / 1,4. Objet du thème ou qui plaît au public : + 50 %. 6 places, 11 objets possibles par bar, 5 niveaux (le niveau 5 coûte 25 fois le niveau 1).
+  - Valeur d'un bar à thème = investissement × qualité des choix (ce qui reste par heure comparé au même bar sans bonus, × 0,8) : de - 37 % à + 47 % une fois développé. Pas un simple multiple du gain par heure : acheter puis revendre des petits objets aurait créé de l'argent sans fin.
+  - Valeur du classique = 72 heures de gain (sans la carte), + 10 %, + 2 % par jour jusqu'à + 50 % ; ne se rachète pas ; ses pièces à Fizz partent avec lui ; la carte des boissons reste au joueur.
+  - Vente après 3 jours ; toujours au moins un bar ; « Tes anciens bars » garde le souvenir. Coup de feu et événements comptent pour tout le groupe.
+  - Simulation : premier bar à thème vers le 5e jour, 2e juste après, 3e vers le 12e, tout au maximum vers 6 à 8 semaines (2 à 3 visites par jour).
+  - Pas encore : la décision du jour à 2 choix, le personnel des bars à thème, les autres thèmes, la visite de la ville d'un autre Bibax.
 - Maquette envoyée le 2027-01-01 (ville, choix du thème, bar à places) ; ses nombres sont des exemples.
 
 ### S'associer entre Bibax (idée de Mehdi, 2026-12-31, 18:14 ; POUR PLUS TARD, rien de codé)
