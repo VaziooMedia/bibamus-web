@@ -175,6 +175,9 @@ Une collection terminée : 25 Fizz, une seule fois.
 - Chaque **décision stratégique** est soumise au vote, avec **2 choix possibles** (d'où les 3 associés : pas d'égalité).
 - Propositions de Claude, à trancher : 3 ou 5 associés (à 4, l'égalité est possible) ; décision prise dès que la majorité est atteinte, sinon après 24 heures avec les votes reçus ; pas de vote pour les petites améliorations ; règle de départ d'un associé à prévoir ; chacun garde son bar personnel.
 - Demande un bar gardé par le serveur : à faire après les Fizz et le portefeuille.
+- **Tranché par Mehdi (2027-01-01, 06:32)** : **3 associés** ; une décision passe dès que **2 sont d'accord**, sinon après 24 heures avec les votes reçus, et à égalité le premier vote l'emporte ; un associé qui part se fait **racheter sa part au prix du bar ce jour-là**, sinon le bar est vendu et l'argent partagé en trois.
+- **Proposé par Claude, à trancher** : bar commun sur le Lac ; un seul par personne au début ; apport 20 Fizz chacun (réglable dans la Gestion) ; le rachat se paie avec la caisse commune ; améliorer un objet est libre, le reste est voté. Maquette envoyée le 2027-01-01.
+- **Obligatoire** : tout le bar commun (caisse, achats, votes) est calculé par le **serveur**, jamais par un téléphone : une triche y léserait les deux autres.
 
 **Durée mesurée par simulation** (premier jet, sans le personnel, un joueur qui achète toujours le moins cher) :
 
