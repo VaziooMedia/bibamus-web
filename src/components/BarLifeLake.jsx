@@ -269,7 +269,7 @@ export function LakeBar({ view, people, me, now, tab, act, busy }) {
   const full = barFull(b, now);
   return (
     <>
-      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} slot={slot} team={team} onTeam={() => { setSlot(null); setPicks([]); setTeam(!team); }} onSlot={(i) => { setTeam(false); setPicks([]); setSlot(slot === i ? null : i); }} /></div>
+      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} cash={cash} slot={slot} team={team} onTeam={() => { setSlot(null); setPicks([]); setTeam(!team); }} onSlot={(i) => { setTeam(false); setPicks([]); setSlot(slot === i ? null : i); }} /></div>
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
         {team ? (
           <>

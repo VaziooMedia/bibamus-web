@@ -5,6 +5,7 @@ import { thousands } from "../thousands.js";
 import { fitText, textWidth } from "../textFit.js";
 import { PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { UpArrow } from "./BarLifeScenes.jsx";
 import { OpenPayment } from "./BarLifeCompany.jsx";
 import { Help } from "./BarLifeRules.jsx";
 import { NavIcon } from "./icons.jsx";
@@ -427,7 +428,7 @@ const Person = ({ x, hair, shirt, skin = "#E8B58C" }) => (
   </g>
 );
 const LOOK = { specialist: { hair: "#8A4B22", shirt: CREAM }, host: { hair: "#1F1A18", shirt: "#FF7A59", skin: "#B97A52" }, manager: { hair: "#C9A35B", shirt: "#3A4B63" } };
-export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false }) {
+export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false, cash = 0 }) {
   const hired = hiredIn(b);
   const spots = { 0: [70], 1: [48, 92], 2: [34, 70, 106] }[hired.length];
   const [wall, floor, desk] = ROOM[b.theme];
@@ -466,6 +467,7 @@ export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false }) {
               <>
                 <g transform="translate(1 2) scale(0.85)">{ART[id]}</g>
                 {Array.from({ length: CITY_MAX_LEVEL }, (_, k) => <circle key={k} cx={15 + k * 10} cy="81" r="3.6" fill={k < cityLevel(b, id) ? GREEN : NAVY} opacity={k < cityLevel(b, id) ? 1 : 0.55} />)}
+                {!on && !visit && itemPrice(b, id) !== null && cash >= itemPrice(b, id) && <UpArrow x={61} y={1} />}
               </>
             ) : (
               <>
@@ -557,7 +559,7 @@ export function ThemeBar({ trouble = null, bar, b, now, pending, full, onBuy, on
   };
   return (
     <>
-      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} slot={slot} team={team} onTeam={() => { setSlot(null); setTeam(!team); }} onSlot={(i) => { setTeam(false); setSlot(slot === i ? null : i); }} /></div>
+      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} cash={bar.cash} slot={slot} team={team} onTeam={() => { setSlot(null); setTeam(!team); }} onSlot={(i) => { setTeam(false); setSlot(slot === i ? null : i); }} /></div>
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
         {team ? (
           <TeamPanel bar={bar} b={b} onHire={onHire} onDismiss={onDismiss} onRename={onRename} />

@@ -67,6 +67,7 @@ const book = (a, lake) => [
     ["Les objets et le niveau", [
       "Ton bar s'améliore objet par objet : tabourets, tables, pompe, juke-box...",
       "Touche un « + » pour installer un objet, puis touche l'objet pour l'améliorer.",
+      "Une flèche verte montre les objets que tu peux améliorer tout de suite.",
       `Un objet va jusqu'au niveau ${MAX_LEVEL}, et chaque niveau rapporte plus par heure.`,
       `Il y a ${OBJECTS.filter((o) => !o.room).length} objets dans le Bar, dans l'ordre que tu veux.`,
       "Ton bar gagne un niveau toutes les 3 améliorations.",
