@@ -115,6 +115,7 @@ function PrivateEventRestoredRow({ n, onOpenEvent }) {
 // suggestion), `postPreview` = JSON { n: les Fizz gagnés, r: la raison }. Y toucher ouvre le portefeuille.
 const FIZZ_TEXTS = { new_drink: ["Ton produit", "est validé"], new_venue: ["Ton lieu", "est validé"], new_shop: ["Ton shop", "est validé"], report: ["Ta suggestion", "est acceptée"] };
 // Le bar commun de BarLife (script bibamus-sql-barlife-5-associes.sql) : `previewText` = le nom du bar, `postPreview` = JSON { k: ce qui s'est passé, n: ma part }. Y toucher ouvre le Lac.
+// Un pourboire laissé pendant une visite (type `bar_tip`, script 8) : même ligne, y toucher ouvre le jeu.
 const LAKE_NEWS = { open: "est à vous trois. Choisissez son thème", yes: "a un associé de plus", no: "attend toujours : une invitation est refusée", left: "perd un associé. Tu peux inviter quelqu'un d'autre", sold: "est vendu", trouble: "a un imprévu. À vous de décider" };
 function LakeRow({ n, onOpenLake }) {
   let info = {};
@@ -126,10 +127,10 @@ function LakeRow({ n, onOpenLake }) {
   const who = n.actorName || "Un de tes Bibax";
   const bar = <strong>« {n.previewText} »</strong>;
   return (
-    <div data-lake-news={n.type} onClick={() => onOpenLake && onOpenLake()} style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "14px", textAlign: "left", cursor: "pointer", color: COLORS.ink, opacity: n.read ? 0.7 : 1, boxSizing: "border-box" }}>
+    <div data-lake-news={n.type} onClick={() => onOpenLake && onOpenLake(n.type !== "bar_tip")} style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "14px", textAlign: "left", cursor: "pointer", color: COLORS.ink, opacity: n.read ? 0.7 : 1, boxSizing: "border-box" }}>
       <BarLifeDisc size={40} />
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: "14px", overflowWrap: "anywhere" }}>{n.type === "lake_invitation" ? <><strong>{who}</strong> t'invite à t'associer au bar {bar}.</> : n.type === "lake_vote" ? <><strong>{who}</strong> propose un vote au bar {bar}.</> : <>Le bar {bar} {LAKE_NEWS[info.k] || "a changé"}.</>}</span>
+        <span style={{ display: "block", fontSize: "14px", overflowWrap: "anywhere" }}>{n.type === "bar_tip" ? <><strong>{who}</strong> a visité ta ville et t'a laissé un pourboire.</> : n.type === "lake_invitation" ? <><strong>{who}</strong> t'invite à t'associer au bar {bar}.</> : n.type === "lake_vote" ? <><strong>{who}</strong> propose un vote au bar {bar}.</> : <>Le bar {bar} {LAKE_NEWS[info.k] || "a changé"}.</>}</span>
         {Number(info.n) > 0 && <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, color: COLORS.bobYellow, marginTop: "2px" }}>+ {Number(info.n).toLocaleString("fr-BE")} Caps</span>}
         <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{timeAgo(n.createdAt)}</div>
       </span>
@@ -404,7 +405,7 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
               // Rappel BibaCal : une ligne à part (titre de l'événement, jour et heure, trois gestes), sans personne derrière la notification.
               if (n.type === "event_reminder") return <EventReminderRow key={n.id} n={n} timeAgo={timeAgo} onOpenEvent={onOpenEvent} />;
               if (n.type === "fizz_credit") return <FizzCreditRow key={n.id} n={n} onOpenWallet={onOpenWallet} />;
-              if (["lake_invitation", "lake_vote", "lake_news"].includes(n.type)) return <LakeRow key={n.id} n={n} onOpenLake={onOpenLake} />;
+              if (["lake_invitation", "lake_vote", "lake_news", "bar_tip"].includes(n.type)) return <LakeRow key={n.id} n={n} onOpenLake={onOpenLake} />;
               if (n.type === "private_event_hidden") return <PrivateEventHiddenRow key={n.id} n={n} onOpenEvent={onOpenEvent} />;
               if (n.type === "private_event_restored") return <PrivateEventRestoredRow key={n.id} n={n} onOpenEvent={onOpenEvent} />;
               const pendingRequest = n.type === "bibax_request" ? pendingBibax.find((r) => r.userId === n.actorId) : null;

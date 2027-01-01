@@ -287,6 +287,13 @@ export function applyNet(bar, net) {
   return delta === 0 ? bar : { ...bar, cash: bar.cash + delta, city: { ...bar.city, net: bar.city.net + delta } };
 }
 
+// Les pourboires des Bibax qui visitent ma ville : le serveur tient leur nombre total, la partie retient combien sont déjà encaissés. Chacun vaut une heure de gain du groupe.
+export const tipWorth = (bar) => Math.max(50, barIds(bar).reduce((n, id) => n + hourlyOf(bar, id), 0));
+export function applyTips(bar, total) {
+  const more = Number.isInteger(total) ? total - bar.city.tips : 0;
+  return more < 1 ? bar : { ...bar, cash: bar.cash + more * tipWorth(bar), city: { ...bar.city, tips: total } };
+}
+
 // ---- La décision du jour (barDaily.js) ----
 const dailyBars = (bar) => [...(bar.gone ? [] : [{ id: "classic", people: DISTRICT[CLASSIC_DISTRICT].people, theme: null }]), ...bar.city.bars.map((b) => ({ id: b.id, people: DISTRICT[b.district].people, theme: b.theme }))];
 // La décision qui m'attend, ou null si elle est déjà prise aujourd'hui.

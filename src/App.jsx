@@ -4354,8 +4354,8 @@ export default function App() {
                 myGender={profile.gender}
                 myName={profile.name}
                 onOpenWallet={() => openWallet("notificationsFeed")}
-                onOpenLake={() => {
-                  setBarLifeOnLake(true);
+                onOpenLake={(onLake = true) => {
+                  setBarLifeOnLake(onLake);
                   setScreen("barLife");
                 }}
                 onOpenCheckersGame={(game) => {

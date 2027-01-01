@@ -4,7 +4,7 @@ import { loadConversationProfiles } from "./messaging.js";
 import { readBar } from "../barLife.js";
 import { THEME } from "../barCity.js";
 
-// Mes Bibax qui jouent : [{ id, name, avatarUrl, group, bars }] ; null si la lecture échoue.
+// Mes Bibax qui jouent : [{ id, name, avatarUrl, group, bars, tip: "open", "done" ou "full" }] ; null si la lecture échoue.
 export async function loadNeighbors() {
   try {
     const { data, error } = await supabase.rpc("get_bar_neighbors");
@@ -12,8 +12,26 @@ export async function loadNeighbors() {
     const people = await loadConversationProfiles(data.map((n) => n.id));
     return data.map((n) => {
       const p = people[n.id] || {};
-      return { id: n.id, name: p.displayName || "Un Bibax", avatarUrl: p.avatarUrl, group: n.group, bars: n.bars };
+      return { id: n.id, name: p.displayName || "Un Bibax", avatarUrl: p.avatarUrl, group: n.group, bars: n.bars, tip: n.tip };
     });
+  } catch {
+    return null;
+  }
+}
+// Un pourboire par jour et par Bibax (script bibamus-sql-barlife-8-pourboires.sql). Rend "done" (laissé aujourd'hui), "full" (il en a déjà reçu 5 aujourd'hui) ou null (échec) ; `ok` : il vient d'être laissé.
+export async function leaveTip(userId) {
+  try {
+    const { data, error } = await supabase.rpc("leave_bar_tip", { p_user: userId });
+    return error || !data ? null : data;
+  } catch {
+    return null;
+  }
+}
+// Le nombre de pourboires que j'ai reçus depuis toujours ; null si la lecture échoue.
+export async function loadMyTips() {
+  try {
+    const { data, error } = await supabase.rpc("get_my_bar_tips");
+    return error || !Number.isInteger(data) ? null : data;
   } catch {
     return null;
   }
