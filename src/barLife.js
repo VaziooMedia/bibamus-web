@@ -2,6 +2,7 @@
 // BarLife (BibaPlay) : le jeu du bar qui grandit. ESSAI (2026-12-31), règles complètes proposées dans docs/JEU-DU-BAR.md.
 // Ici : le calcul pur (aucun affichage, aucun stockage). L'écran est dans components/BarLifeScreen.jsx.
 //
+// Depuis le 2027-01-01, ce bar est le « classique » d'un groupe ; les bars à thème sont dans barCity.js.
 // L'essai contient la pièce « Bar » (8 objets) et la « Salle de jeux » (4 jeux payants, à ouvrir), 5 niveaux chacun. Pas de Fizz, pas de serveur : tout reste sur l'appareil.
 // Un objet rapporte (base × niveau) par heure. La caisse se remplit pendant 8 heures au plus après le dernier encaissement, et 2 heures de plus par personne engagée.
 // La Terrasse et la Cuisine (2026-12-31) s'ouvrent avec des Fizz : `bar.rooms` vient du serveur (data/barLifeSave.js), jamais de la partie elle-même.
@@ -13,6 +14,9 @@
 // Chaque bar a son nom et son personnel (prénoms choisis par le joueur) : plus tard, un joueur aura plusieurs bars.
 // `now` (millisecondes) est toujours donné par l'appelant : le calcul ne lit jamais l'horloge lui-même.
 // ============================================================
+
+
+import { CITY_OBJECT, DISTRICT, THEME, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, newCity, readCity, settleBar } from "./barCity.js";
 
 export const MAX_LEVEL = 5;
 export const CAP_HOURS = 8;
@@ -65,7 +69,7 @@ export const cleanName = (text) => String(text || "").replace(/\s+/g, " ").trim(
 export const OBJECT = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
 
 export function newBar(now) {
-  return { v: 1, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, rush: null, days: [], cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now };
+  return { v: 1, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, rush: null, days: [], cash: 700, levels: { counter: 1 }, pending: 0, from: now, last: now, born: now, gone: false, city: newCity() };
 }
 
 export const levelOf = (bar, id) => bar.levels[id] || 0;
@@ -74,7 +78,7 @@ export const crowdFactor = (bar) => 1 + CROWD_BONUS * OBJECTS.filter((o) => o.ga
 export const objectFactor = (bar, id) => (OBJECT[id].room || OBJECT[id].game ? 1 : crowdFactor(bar));
 // Ventes des objets par heure, sans le personnel ; puis avec lui ; puis salaires retirés (ce qui entre vraiment en caisse).
 export const objectSales = (bar) => OBJECTS.reduce((sum, o) => sum + o.base * levelOf(bar, o.id) * objectFactor(bar, o.id), 0);
-export const hiredCount = (bar) => bar.staff.length - 1 + Object.keys(bar.crew).length; // les personnes engagées, sans le premier barman
+export const hiredCount = (bar) => Math.max(0, bar.staff.length - 1) + Object.keys(bar.crew).length; // les personnes engagées, sans le premier barman
 export const staffFactor = (bar) => 1 + STAFF_BONUS * hiredCount(bar);
 export const wagesPerHour = (bar) => bar.staff.reduce((sum, _, i) => sum + STAFF[i].wage, 0) + Object.keys(bar.crew).reduce((sum, r) => sum + ROOM_STAFF[r].wage, 0);
 export const ratePerHour = (bar) => Math.round(objectSales(bar) * staffFactor(bar)) + MENU_POINT * bar.menu - wagesPerHour(bar);
@@ -86,13 +90,10 @@ export const barLevel = (bar) => 1 + Math.floor((upgradesDone(bar) - 1) / 3);
 export const isMaxed = (bar) => OBJECTS.every((o) => levelOf(bar, o.id) >= MAX_LEVEL || (o.room === "games" ? !bar.games : o.room && !bar.rooms.includes(o.room)));
 export const isComplete = (bar) => OBJECTS.every((o) => levelOf(bar, o.id) >= MAX_LEVEL);
 export const priceOf = (bar, id) => (levelOf(bar, id) >= MAX_LEVEL ? null : OBJECT[id].base * (levelOf(bar, id) + 1) * OBJECT[id].hours);
-// Un objet s'installe quand le précédent de sa pièce est là ; ceux de la Salle de jeux, quand elle est ouverte.
+// Dans une pièce ouverte, tout s'installe dans l'ordre qu'on veut (demande de Mehdi, 2027-01-01 : « Le jeu impose ce qu'on va ajouter »).
 export const isAvailable = (bar, id) => {
   const room = OBJECT[id].room;
-  if (room && !(room === "games" ? bar.games : hasRoom(bar, room))) return false;
-  const mates = OBJECTS.filter((o) => o.room === OBJECT[id].room);
-  const i = mates.findIndex((o) => o.id === id);
-  return i === 0 || levelOf(bar, mates[i - 1].id) > 0;
+  return !room || (room === "games" ? bar.games : hasRoom(bar, room));
 };
 export const gamesReady = (bar) => !bar.games && barLevel(bar) >= GAMES_ROOM.level;
 export function openGames(bar) {
@@ -105,7 +106,7 @@ export const capHours = (bar) => CAP_HOURS + HOURS_PER_STAFF * hiredCount(bar);
 // Le coup de feu (payé en Fizz, une fois par jour) : ventes doublées pendant 4 heures. `bar.rush` = { to: sa fin, donnée par le serveur ; at: jusqu'où le gain en plus est déjà compté }.
 // Ce gain s'ajoute à la caisse même si elle est pleine : on ne paie jamais des Fizz pour rien.
 export const RUSH = { hours: 4 }; // son prix en Fizz : src/data/fizzAmounts.js (réglé dans la Gestion)
-export const rushExtra = (bar) => ratePerHour(bar) + wagesPerHour(bar); // les ventes, sans retirer les salaires une deuxième fois
+export const rushExtra = (bar) => ratePerHour(bar) + wagesPerHour(bar) + citySales(bar.city); // tout le groupe ; // les ventes, sans retirer les salaires une deuxième fois
 export const rushOn = (bar, now) => !!bar.rush && now < bar.rush.to;
 export function withRush(bar, to, now) {
   if (!Number.isFinite(to) || (bar.rush && bar.rush.to === to)) return bar;
@@ -136,7 +137,7 @@ export function buy(bar, id, now) {
 // La prochaine personne à engager (null si l'équipe est complète) ; `ready` : le bar a le niveau qu'il faut.
 export function nextHire(bar) {
   const i = bar.staff.length;
-  return i < STAFF.length ? { ...STAFF[i], index: i, ready: barLevel(bar) >= STAFF[i].level } : null;
+  return !bar.gone && i < STAFF.length ? { ...STAFF[i], index: i, ready: barLevel(bar) >= STAFF[i].level } : null;
 }
 export function hire(bar, now) {
   const h = nextHire(bar);
@@ -164,7 +165,7 @@ export const EVENT_FACTOR = { public: 3, private: 2 };
 export const eventFull = (ev) => !ev.hasVenue || ev.checked;
 export const eventMax = (ev) => (ev.isPublic ? EVENT_FACTOR.public : EVENT_FACTOR.private);
 export const eventFactor = (ev) => (eventFull(ev) ? eventMax(ev) : 1 + (eventMax(ev) - 1) / 2);
-export const eventBonus = (bar, ev) => Math.round((objectSales(bar) * staffFactor(bar) * (eventFactor(ev) - 1) * Math.max(0, ev.to - ev.from)) / HOUR);
+export const eventBonus = (bar, ev) => Math.round(((objectSales(bar) * staffFactor(bar) + citySales(bar.city)) * (eventFactor(ev) - 1) * Math.max(0, ev.to - ev.from)) / HOUR);
 const best = (bar, list) => list.reduce((a, ev) => (!a || eventBonus(bar, ev) > eventBonus(bar, a) ? ev : a), null);
 export const currentEvent = (bar, events, now) => best(bar, events.filter((ev) => !bar.days.includes(ev.day) && ev.from <= now && now < ev.to));
 // Le plus ancien jour dont tous les événements sont finis et pas encore encaissé.
@@ -177,6 +178,76 @@ export function collectEvent(bar, ev) {
   return { ...bar, cash: bar.cash + eventBonus(bar, ev), days: [...bar.days, ev.day].slice(-30) };
 }
 
+// ---- Le groupe : le bar classique et les bars à thème de BibaCity (barCity.js). L'argent est commun. ----
+// Le coup de feu et les événements comptent pour tout le groupe, dans la caisse principale (`bar.pending`) ; d'où le `settle` avant chaque changement dans un bar à thème.
+export const CLASSIC_DISTRICT = "old";
+const ROOM_WORTH = { terrace: 20000, kitchen: 40000 }; // ce que valent à la revente les pièces ouvertes avec des Fizz
+const setCityBar = (bar, id, next) => ({ ...bar, city: { ...bar.city, bars: bar.city.bars.map((b) => (b.id === id ? next : b)) } });
+export const cityBar = (bar, id) => bar.city.bars.find((b) => b.id === id) || null;
+export const barCount = (bar) => bar.city.bars.length + (bar.gone ? 0 : 1);
+export const tenantOf = (bar, district) => (!bar.gone && district === CLASSIC_DISTRICT ? "classic" : bar.city.bars.find((b) => b.district === district) || null);
+export const renameGroup = (bar, name) => ({ ...bar, city: { ...bar.city, group: cleanName(name).replace(/\s+group$/i, "") } });
+export const renameCityBar = (bar, id, name) => setCityBar(bar, id, { ...cityBar(bar, id), name: cleanName(name) });
+export const groupProgress = (bar) => upgradesDone(bar) + 100 * bar.city.sold.length + bar.city.bars.reduce((n, b) => n + 10 + Object.values(b.levels).reduce((m, l) => m + l, 0), 0);
+
+export function openCityBar(bar, theme, district, now) {
+  if (!THEME[theme] || !DISTRICT[district] || tenantOf(bar, district) || bar.cash < openPrice(theme, bar.city.bars.length)) return bar;
+  const s = settle(bar, now);
+  const paid = openPrice(theme, bar.city.bars.length);
+  return { ...s, cash: s.cash - paid, city: { ...s.city, bars: [...s.city.bars, openedBar(`${district}-${now}`, theme, district, now, paid)] } };
+}
+// Installe un objet à la place choisie, ou l'améliore s'il est déjà là.
+export function buyCityItem(bar, barId, item, slot, now) {
+  const b = cityBar(bar, barId);
+  const o = CITY_OBJECT[item];
+  if (!b || !o || (o.theme && o.theme !== b.theme)) return bar;
+  const isNew = cityLevel(b, item) === 0;
+  const price = itemPrice(b, item);
+  if (price === null || bar.cash < price || (isNew && b.slots[slot] !== null)) return bar;
+  const t = settleBar(b, now);
+  const s = settle(bar, now);
+  return setCityBar({ ...s, cash: s.cash - price }, barId, { ...t, slots: isNew ? t.slots.map((x, i) => (i === slot ? item : x)) : t.slots, levels: { ...t.levels, [item]: cityLevel(t, item) + 1 } });
+}
+export function sellCityItem(bar, barId, item, now) {
+  const b = cityBar(bar, barId);
+  if (!b || cityLevel(b, item) === 0) return bar;
+  const t = settleBar(b, now);
+  const s = settle(bar, now);
+  const levels = { ...t.levels };
+  delete levels[item];
+  return setCityBar({ ...s, cash: s.cash + itemRefund(b, item) }, barId, { ...t, slots: t.slots.map((x) => (x === item ? null : x)), levels });
+}
+export function collectCityBar(bar, barId, now) {
+  const t = settleBar(cityBar(bar, barId), now);
+  const got = Math.floor(t.pending);
+  return got < 1 ? bar : setCityBar({ ...bar, cash: bar.cash + got }, barId, { ...t, pending: 0, from: now, last: now });
+}
+export const collectAll = (bar, now) => bar.city.bars.reduce((acc, b) => collectCityBar(acc, b.id, now), collect(bar, now));
+// Le bar classique est l'historique du joueur, et il ne se rachète pas : il vaut 72 heures de ce qu'il rapporte (au moins ce qu'on y a mis), plus 10 %, plus 2 % par jour d'ancienneté (jusqu'à + 50 %).
+// Les points de la carte des boissons ne comptent pas : ils restent au joueur.
+const CLASSIC_HOURS = 72;
+export const classicSpent = (bar) =>
+  OBJECTS.reduce((n, o) => n + (o.base * o.hours * levelOf(bar, o.id) * (levelOf(bar, o.id) + 1)) / 2, 0) +
+  bar.staff.reduce((n, _, i) => n + STAFF[i].price, 0) +
+  Object.keys(bar.crew).reduce((n, r) => n + ROOM_STAFF[r].price, 0) +
+  (bar.games ? GAMES_ROOM.price : 0) +
+  bar.rooms.reduce((n, r) => n + (ROOM_WORTH[r] || 0), 0);
+export const classicWorth = (bar, now) => Math.round((Math.max(classicSpent(bar), CLASSIC_HOURS * (ratePerHour(bar) - MENU_POINT * bar.menu)) * Math.min(1.5, 1.1 + 0.02 * daysOpen(bar.born, now))) / 100) * 100;
+export const worthOf = (bar, id, now) => (id === "classic" ? classicWorth(bar, now) : barWorth(cityBar(bar, id)));
+// On garde toujours au moins un bar. La caisse du bar vendu est encaissée au passage.
+export const canSellBar = (bar, id, now) => barCount(bar) > 1 && (id === "classic" ? !bar.gone && daysToSell(bar.born, now) === 0 : !!cityBar(bar, id) && daysToSell(cityBar(bar, id).opened, now) === 0);
+export function sellBar(bar, id, now) {
+  if (!canSellBar(bar, id, now)) return bar;
+  const price = worthOf(bar, id, now);
+  const s = id === "classic" ? collect(bar, now) : settle(collectCityBar(bar, id, now), now);
+  const b = id === "classic" ? { name: s.name, theme: null, opened: s.born } : cityBar(s, id);
+  const sold = [...s.city.sold, { name: b.name, theme: b.theme, opened: b.opened, at: now, price }].slice(-20);
+  if (id === "classic") return { ...s, cash: s.cash + price, gone: true, levels: {}, staff: [], crew: {}, games: false, city: { ...s.city, sold } };
+  return { ...s, cash: s.cash + price, city: { ...s.city, sold, bars: s.city.bars.filter((x) => x.id !== id) } };
+}
+
+// Les parties d'avant BibaCity n'ont pas de date d'ouverture : BarLife est né le 2026-12-31 vers 17 h.
+const FIRST_DAY = Date.UTC(2026, 11, 31, 16);
 // Relit une partie enregistrée ; null si elle est illisible.
 export function readBar(raw, now) {
   if (!raw || typeof raw !== "object" || !raw.levels || !Number.isFinite(raw.cash) || !Number.isFinite(raw.from) || !Number.isFinite(raw.last) || !Number.isFinite(raw.pending)) return null;
@@ -185,14 +256,15 @@ export function readBar(raw, now) {
     const n = Math.floor(Number(raw.levels[o.id]) || 0);
     if (n > 0) levels[o.id] = Math.min(MAX_LEVEL, n);
   });
-  if (!levels.counter) return null;
+  const gone = raw.gone === true; // le bar classique a été vendu
+  if (!levels.counter && !gone) return null;
   // Dates dans le futur (horloge avancée puis remise) : on repart de maintenant, sans rien perdre d'autre.
   const from = Math.min(raw.from, now);
   // Parties d'avant les noms (essai du 2026-12-31) : pas de nom, un barman.
-  const staff = Array.isArray(raw.staff) && raw.staff.length ? raw.staff.slice(0, STAFF.length).map(cleanName) : [""];
+  const staff = gone ? [] : Array.isArray(raw.staff) && raw.staff.length ? raw.staff.slice(0, STAFF.length).map(cleanName) : [""];
   const crew = {};
   Object.keys(ROOM_STAFF).forEach((r) => {
     if (raw.crew && typeof raw.crew[r] === "string") crew[r] = cleanName(raw.crew[r]);
   });
-  return { v: 1, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, rush: raw.rush && Number.isFinite(raw.rush.to) && Number.isFinite(raw.rush.at) ? { to: raw.rush.to, at: raw.rush.at } : null, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now) };
+  return { v: 1, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, rush: raw.rush && Number.isFinite(raw.rush.to) && Number.isFinite(raw.rush.at) ? { to: raw.rush.to, at: raw.rush.at } : null, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now), born: Number.isFinite(raw.born) ? Math.min(raw.born, now) : Math.min(from, FIRST_DAY), gone, city: readCity(raw.city, now, cleanName) };
 }

@@ -1,0 +1,113 @@
+// ============================================================
+// BarLife, BibaCity (idées de Mehdi, 2027-01-01 ; règles dans docs/JEU-DU-BAR.md, « Stratégie, bars à thème et BibaCity »). ESSAI.
+// Les bars à thème d'un groupe : calcul pur, comme barLife.js (qui s'en sert, et qui tient l'argent commun). Aucun affichage, aucune horloge lue ici.
+//
+// La même ville pour tous, mais chacun y joue de son côté. Un local par quartier. Chaque quartier a son public et son loyer.
+// Un bar à thème a PLACES places : il faut choisir ses objets. Un objet rapporte base × niveau × (1 + bonus du thème + bonus du public) × accord entre le thème et le quartier.
+// Un bar se revend selon ce qu'on y a investi et la qualité des choix (`barWorth`) : plus-value si les choix sont bons, perte sinon.
+// ============================================================
+
+export const PLACES = 6;
+export const BOOST = 0.5; // un objet du thème, ou qui plaît au public du quartier : + 50 % chacun
+export const CITY_CAP_HOURS = 8;
+export const CITY_MAX_LEVEL = 5;
+export const SELL_DAYS = 3; // un bar se vend après 3 jours d'ouverture
+export const OBJECT_SELL = 0.5; // un objet se revend la moitié de ce qu'il a coûté
+const HOUR = 3600 * 1000;
+export const DAY = 24 * HOUR;
+
+export const PUBLICS = { tourists: "touristes", families: "familles", students: "étudiants", travellers: "voyageurs" };
+export const DISTRICTS = [
+  { id: "old", name: "Vieille Ville", people: "tourists", rent: 120 }, // le bar classique y est d'office
+  { id: "station", name: "Quartier de la Gare", people: "travellers", rent: 100 },
+  { id: "market", name: "Place du Marché", people: "families", rent: 60 },
+  { id: "campus", name: "Campus", people: "students", rent: 90 },
+];
+export const DISTRICT = Object.fromEntries(DISTRICTS.map((d) => [d.id, d]));
+// `counter` : ce que le bar vend sans aucun objet ; `fits` : 3 idéal, 2 adapté, 1 peu adapté.
+export const THEMES = [
+  { id: "coffee", name: "Coffee bar", price: 15000, counter: 130, fits: { old: 2, station: 3, market: 2, campus: 3 } },
+  { id: "beer", name: "Bar à bières", price: 22000, counter: 170, fits: { old: 2, station: 2, market: 3, campus: 3 } },
+  { id: "wine", name: "Bar à vins", price: 32000, counter: 220, fits: { old: 3, station: 1, market: 2, campus: 1 } },
+];
+export const THEME = Object.fromEntries(THEMES.map((t) => [t.id, t]));
+export const FIT = { 1: 0.7, 2: 1, 3: 1.4 };
+export const CITY_OBJECTS = [
+  { id: "espresso", name: "Machine à espresso", base: 90, hours: 9, theme: "coffee" },
+  { id: "cakes", name: "Vitrine à gâteaux", base: 130, hours: 15, theme: "coffee" },
+  { id: "roaster", name: "Torréfacteur", base: 200, hours: 34, theme: "coffee" },
+  { id: "tasting", name: "Table de dégustation", base: 110, hours: 12, theme: "beer" },
+  { id: "taps", name: "Mur de pompes", base: 160, hours: 20, theme: "beer" },
+  { id: "tanks", name: "Cuves de brassage", base: 250, hours: 40, theme: "beer" },
+  { id: "cheese", name: "Plateau de fromages", base: 130, hours: 15, theme: "wine" },
+  { id: "barrels", name: "Tonneaux", base: 190, hours: 25, theme: "wine" },
+  { id: "cellar", name: "Cave à vins", base: 300, hours: 48, theme: "wine" },
+  { id: "foosball", name: "Kicker", base: 120, hours: 16, people: "students" },
+  { id: "music", name: "Juke-box", base: 210, hours: 32, people: "students" },
+  { id: "photos", name: "Photos anciennes", base: 110, hours: 14, people: "tourists" },
+  { id: "piano", name: "Piano", base: 220, hours: 34, people: "tourists" },
+  { id: "playroom", name: "Coin enfants", base: 130, hours: 18, people: "families" },
+  { id: "sofas", name: "Banquettes", base: 200, hours: 30, people: "families" },
+  { id: "takeaway", name: "Vente à emporter", base: 120, hours: 15, people: "travellers" },
+  { id: "chargers", name: "Bornes de recharge", base: 190, hours: 28, people: "travellers" },
+];
+export const CITY_OBJECT = Object.fromEntries(CITY_OBJECTS.map((o) => [o.id, o]));
+
+// Chaque bar de plus coûte plus cher à ouvrir : le prix du thème, puis × 10, puis × 50 (`others` = les bars à thème déjà ouverts).
+const OPENING = [1, 10, 50, 50];
+export const openPrice = (theme, others) => THEME[theme].price * OPENING[Math.min(others, OPENING.length - 1)];
+export const newCity = () => ({ group: "", bars: [], sold: [] });
+export const openedBar = (id, theme, district, now, paid = THEME[theme].price) => ({ id, theme, district, name: "", paid, opened: now, slots: Array(PLACES).fill(null), levels: {}, pending: 0, from: now, last: now });
+
+export const fitOf = (theme, district) => THEME[theme].fits[district];
+export const boosts = (b, id) => ({ theme: CITY_OBJECT[id].theme === b.theme, people: CITY_OBJECT[id].people === DISTRICT[b.district].people });
+export const cityLevel = (b, id) => b.levels[id] || 0;
+// Ce que rapporte un objet de ce bar à un niveau donné.
+export const itemSales = (b, id, level) => {
+  const x = boosts(b, id);
+  return CITY_OBJECT[id].base * level * (1 + (x.theme ? BOOST : 0) + (x.people ? BOOST : 0)) * FIT[fitOf(b.theme, b.district)];
+};
+export const placed = (b) => b.slots.filter(Boolean);
+export const barSales = (b) => Math.round(THEME[b.theme].counter * FIT[fitOf(b.theme, b.district)] + placed(b).reduce((n, id) => n + itemSales(b, id, cityLevel(b, id)), 0));
+export const barRate = (b) => barSales(b) - DISTRICT[b.district].rent; // jamais négatif : le comptoir paie toujours le loyer (vérifié dans les tests)
+export const catalogue = (theme) => CITY_OBJECTS.filter((o) => !o.theme || o.theme === theme);
+const COST = 6; // le niveau 5 coûte 25 fois le niveau 1 : élargir son bar, ou monter un objet, est un vrai choix
+export const itemPrice = (b, id) => (cityLevel(b, id) >= CITY_MAX_LEVEL ? null : CITY_OBJECT[id].base * CITY_OBJECT[id].hours * COST * (cityLevel(b, id) + 1) ** 2);
+export const itemSpent = (b, id) => { let n = 0; for (let l = 1; l <= cityLevel(b, id); l++) n += CITY_OBJECT[id].base * CITY_OBJECT[id].hours * COST * l * l; return n; };
+export const itemRefund = (b, id) => Math.round(itemSpent(b, id) * OBJECT_SELL);
+
+export const barSpent = (b) => b.paid + placed(b).reduce((n, id) => n + itemSpent(b, id), 0);
+// La valeur : l'investissement × la qualité. Qualité = ce qui reste par heure, comparé au même bar sans aucun bonus (× 0,8). Un bar à peine ouvert ou mal placé se vend à perte.
+export const barWorth = (b) => {
+  const plain = THEME[b.theme].counter + placed(b).reduce((n, id) => n + CITY_OBJECT[id].base * cityLevel(b, id), 0);
+  return Math.round((barSpent(b) * 0.8 * barRate(b)) / plain / 100) * 100;
+};
+export const daysOpen = (opened, now) => Math.max(0, Math.floor((now - opened) / DAY));
+export const daysToSell = (opened, now) => Math.max(0, Math.ceil((opened + SELL_DAYS * DAY - now) / DAY));
+
+// La caisse de chaque bar, comme au bar classique.
+export function settleBar(b, now) {
+  const end = Math.min(now, b.from + CITY_CAP_HOURS * HOUR);
+  return { ...b, pending: b.pending + (barRate(b) * Math.max(0, end - b.last)) / HOUR, last: Math.max(b.last, end) };
+}
+export const barPending = (b, now) => Math.floor(settleBar(b, now).pending);
+export const barFull = (b, now) => now >= b.from + CITY_CAP_HOURS * HOUR;
+export const citySales = (city) => city.bars.reduce((n, b) => n + barSales(b), 0);
+
+// Relit la ville d'une partie enregistrée ; ce qui est illisible est laissé de côté.
+export function readCity(raw, now, clean) {
+  if (!raw || typeof raw !== "object") return newCity();
+  const taken = new Set();
+  const bars = (Array.isArray(raw.bars) ? raw.bars : []).filter((b) => {
+    const ok = b && typeof b.id === "string" && THEME[b.theme] && DISTRICT[b.district] && !taken.has(b.district) && [b.opened, b.from, b.last, b.pending].every(Number.isFinite) && Array.isArray(b.slots) && b.levels;
+    if (ok) taken.add(b.district);
+    return ok;
+  }).map((b) => {
+    const allowed = new Set(catalogue(b.theme).map((o) => o.id));
+    const slots = Array.from({ length: PLACES }, (_, i) => (allowed.has(b.slots[i]) && b.slots.indexOf(b.slots[i]) === i && b.levels[b.slots[i]] > 0 ? b.slots[i] : null));
+    const levels = Object.fromEntries(slots.filter(Boolean).map((id) => [id, Math.min(CITY_MAX_LEVEL, Math.floor(b.levels[id]) || 1)]));
+    return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, pending: Math.max(0, b.pending), from: Math.min(b.from, now), last: Math.min(b.last, now) };
+  });
+  const sold = (Array.isArray(raw.sold) ? raw.sold : []).filter((s) => s && Number.isFinite(s.at) && Number.isFinite(s.opened) && Number.isFinite(s.price)).slice(-20).map((s) => ({ name: clean(s.name), theme: THEME[s.theme] ? s.theme : null, opened: s.opened, at: s.at, price: s.price }));
+  return { group: clean(raw.group), bars, sold };
+}

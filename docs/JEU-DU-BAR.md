@@ -138,6 +138,25 @@ Une collection terminée : 25 Fizz, une seule fois.
 - Le check compte d'une heure avant le début jusqu'à la fin. Sans heure de fin : 6 heures. « Toute la journée » : le bar se remplit à partir de midi. Plusieurs événements le même jour : seul le meilleur compte.
 - App : `src/data/barLifeEvents.js` (lecture), `src/barLife.js` (calcul), pendant l'événement la pièce Bar a une guirlande et des clients debout.
 
+### Stratégie, bars à thème et BibaCity (2027-01-01, rien de codé)
+
+- **Constat de Mehdi (04:27)** : « Le jeu impose ce qu'on va ajouter. On doit juste attendre que l'argent rentre. Sans stratégie d'investissement ». Vérifié dans `barLife.js` : chaque objet attend le précédent, et le moins cher est presque toujours le plus vite remboursé.
+- **Direction acceptée par Mehdi (04:35, « Oui. »)** : ordre d'achat libre, places limitées par pièce, objets qui plaisent à un public, une décision par jour entre 2 choix. La partie en cours est conservée.
+- **Idées de Mehdi (04:35)** : le premier bar est d'office un bar « classique » ; pour s'étendre, on crée des **bars à thème** (bières, vins, gins…) ; chacun crée son **groupe HoReCa** dans une ville fictive, **BibaCity** (il note que « HoReCa » est « très belgo-belge »).
+- **Tranché par Mehdi (04:42)** : version avec BibaCity acceptée (thèmes, quartiers avec public et loyer, places limitées) ; le nom du groupe s'écrit **« XXX Group »** (ni « HoReCa », ni « Groupe XXX ») ; **une seule ville, BibaCity, pour tous**.
+- **Idée de Mehdi (04:42)** : un bar qui marche peut être **revendu avec une plus-value**.
+- **Tranché par Mehdi (04:46)** : le bar classique **peut aussi se revendre** (« Ce sont même les historiques pour les utilisateurs donc il y a un côté sentimental ») ; un objet se revend à moitié prix ; essai jouable demandé. « Dimensions parallèles » : même plan pour tous, sans concurrence. Restaurants et hôtels plus tard.
+- **Places limitées seulement dans les bars à thème** (Claude) : dans le bar classique, sans thème, il suffirait de garder les objets qui rapportent le plus, donc aucun choix réel. Le classique garde ses objets, avec l'ordre d'achat libre.
+- **Essai jouable écrit le 2027-01-01** (`src/barCity.js`, `src/components/BarLifeCity.jsx`, groupe dans `barLife.js`) ; **aucun SQL** : tout est dans la partie (`bar.city`, `born`, `gone`).
+  - 4 quartiers, un local chacun ; le classique est dans la Vieille Ville. 3 thèmes : Coffee bar 15 000, Bar à bières 22 000, Bar à vins 32 000 ; prix × 10 pour le 2e bar à thème ouvert, × 50 pour les suivants.
+  - Accord thème et quartier : × 0,7 / 1 / 1,4. Objet du thème ou qui plaît au public : + 50 %. 6 places, 11 objets possibles par bar, 5 niveaux (le niveau 5 coûte 25 fois le niveau 1).
+  - Valeur d'un bar à thème = investissement × qualité des choix (ce qui reste par heure comparé au même bar sans bonus, × 0,8) : de - 37 % à + 47 % une fois développé. Pas un simple multiple du gain par heure : acheter puis revendre des petits objets aurait créé de l'argent sans fin.
+  - Valeur du classique = 72 heures de gain (sans la carte), + 10 %, + 2 % par jour jusqu'à + 50 % ; ne se rachète pas ; ses pièces à Fizz partent avec lui ; la carte des boissons reste au joueur.
+  - Vente après 3 jours ; toujours au moins un bar ; « Tes anciens bars » garde le souvenir. Coup de feu et événements comptent pour tout le groupe.
+  - Simulation : premier bar à thème vers le 5e jour, 2e juste après, 3e vers le 12e, tout au maximum vers 6 à 8 semaines (2 à 3 visites par jour).
+  - Pas encore : la décision du jour à 2 choix, le personnel des bars à thème, les autres thèmes, la visite de la ville d'un autre Bibax.
+- Maquette envoyée le 2027-01-01 (ville, choix du thème, bar à places) ; ses nombres sont des exemples.
+
 ### S'associer entre Bibax (idée de Mehdi, 2026-12-31, 18:14 ; POUR PLUS TARD, rien de codé)
 
 - Au minimum **3 associés** pour gérer un ou plusieurs bars. Chacun met un **apport égal en Fizz**.
@@ -162,7 +181,7 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
 - Il a 3 points : **checké**, **noté**, **fiche complétée par toi**.
 - Chaque point rapporte 1 par heure de plus au bar.
 - Le 3e point est donné à la personne qui a ajouté le produit, ou dont une correction a été acceptée.
-- Fiche déjà complète : confirmer que les infos sont justes donne aussi le 3e point (sans Fizz). À construire.
+- Confirmer qu'une fiche déjà complète est juste ne donne rien : **abandonné par Mehdi le 2027-01-01** (1 156 des 1 157 fiches complètes sont déjà certifiées par Bibamus).
 - Les produits ajoutés par toi sont en vert fluo.
 - Une collection finie en ouvre une autre (pays, province, style, torréfacteur…).
 
@@ -174,7 +193,6 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
 - **Collections** : 5, 10 puis 20 boissons différentes par famille, plus Sans alcool (10), Made in Belgique (10), Tour du monde (8 pays), Fiches complètes (5 produits à 3 points). **Pas de collection de spiritueux.** 25 Fizz chacune, **une seule payée par jour** (sinon, checker des fiches à la chaîne contournerait le maximum de 10 par jour). 19 collections, 475 Fizz en tout.
 - Les collections déjà terminées au lancement du script sont inscrites à 0.
 - Le même script limite les « suggestions acceptées » aux fiches de BibAtlas (`entity_type` drink, venue, shop, brand, producer) : un signalement d'événement ou de contenu traité par la modération ne rapporte rien (repéré dans la vraie base : 6 signalements d'événements privés).
-- **Pas construit** : le 3e point en confirmant qu'une fiche déjà complète est juste.
 - App : `src/data/barLifeMenu.js`, `src/components/BarLifeMenu.jsx` ; onglet « Carte », absent tant que le script n'est pas lancé. Toucher une boisson ouvre sa fiche, le retour ramène à l'étagère.
 
 ## 6. Éviter la triche et les abus
