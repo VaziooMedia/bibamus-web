@@ -1,6 +1,7 @@
 // BarLife : les règles, derrière le « ? » (remaniées le 2027-01-01, 20:39). Cinq parties dans l'ordre où le jeu se découvre, des chapitres fermés qu'on ouvre d'un toucher (un seul à la fois), un interrupteur par partie et un pour tout ouvrir.
 // Un texte = une phrase par ligne ; **mot** = en gras. Mots choisis : « caisse » = seulement celle d'un bar, à encaisser ; l'argent = « ta société » ou « ton FizzWallet ». Tous les nombres viennent du code ou de la Gestion.
 import { Fragment, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { COLORS } from "../constants.js";
 import { SectionTitle } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
@@ -86,15 +87,20 @@ const book = (a, lake) => [
       "Ces deux pièces s'ouvrent depuis le Plan.",
       `La Terrasse coûte ${thousands(a.price_terrace)} Fizz, la Cuisine ${thousands(a.price_kitchen)}.`,
     ]],
-    ["La carte et les collections", [
-      "Chaque boisson que tu checkes dans Bibamus entre à la carte de ton bar.",
-      "Elle peut avoir 3 points : checkée, notée, ajoutée à BibAtlas par toi.",
+    ["La carte des boissons", [
+      "Les vraies boissons que tu checkes dans Bibamus entrent toutes seules à la carte de ton premier bar.",
+      "Chaque boisson peut avoir 3 points : checkée, notée, ajoutée à BibAtlas par toi.",
       "Si elle existait déjà, une de tes suggestions acceptées donne aussi le troisième point.",
-      `${1 / MENU_POINT} points rapportent 1 Fizz de plus par heure.`,
-      "Ta carte rapporte au maximum autant que les ventes de ton bar.",
-      ...(a.collection > 0 ? [`Une collection terminée te donne ${a.collection} Fizz dans ton FizzWallet, une seule par jour.`] : []),
+      `${1 / MENU_POINT} points rapportent 1 Fizz de plus par heure à ta société.`,
+      `**Exemple :** 12 boissons checkées, dont 8 notées, font 20 points, donc ${20 * MENU_POINT} Fizz de plus par heure.`,
+      "La carte rapporte au maximum autant que les ventes de ton bar : améliore-le pour en profiter.",
       "Tous les types de boissons ont la même valeur.",
     ]],
+    ...(a.collection > 0 ? [["Les collections", [
+      "Une collection est un objectif à atteindre, par exemple checker 10 softs et eaux.",
+      `Terminée, elle te donne ${a.collection} Fizz dans ton FizzWallet.`,
+      "Une seule collection est payée par jour, la suivante arrive le lendemain.",
+    ]]] : []),
   ]],
   ["Jour après jour", [
     ["La décision du jour", [
@@ -170,6 +176,40 @@ const book = (a, lake) => [
   ]],
 ];
 
+const Text = ({ lines, before }) => (
+  <div data-rule-text style={{ fontSize: "13.5px", lineHeight: 1.5 }}>
+    {before}
+    {lines.map((l, k) => <Fragment key={l}>{k > 0 && <br />}<BrandWords>{l.split("**").map((x, n) => (n % 2 ? <strong key={n} style={{ fontWeight: 700 }}>{x}</strong> : <Fragment key={n}>{x}</Fragment>))}</BrandWords></Fragment>)}
+  </div>
+);
+const Title = ({ children }) => <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0, display: "flex", alignItems: "center", gap: "10px", flex: 1 }}><span aria-hidden="true" style={{ width: "4px", height: "18px", borderRadius: "2px", background: COLORS.amber }} /><span><BrandWords title>{children}</BrandWords></span></h2>;
+
+// Le petit « ? » posé là où la question se pose (idée de Mehdi, 2027-01-01, 22:17) : il montre ce chapitre-là des règles, et rien d'autre. Un seul texte pour les deux endroits.
+export function Help({ about, size = 17 }) {
+  const [open, setOpen] = useState(false);
+  const amounts = useFizzAmounts();
+  const chapter = open && book(amounts, true).flatMap(([, chapters]) => chapters).find(([title]) => title === about);
+  return (
+    <>
+      <button type="button" data-help={about} aria-label={`Aide : ${about}`} onClick={(e) => { e.stopPropagation(); setOpen(true); }} style={{ background: "none", border: "none", padding: "8px", margin: "-8px", cursor: "pointer", display: "inline-flex", flexShrink: 0, verticalAlign: "middle" }}>
+        <NavIcon name="help-circle" size={size} color={COLORS.inkSoft} />
+      </button>
+      {chapter && createPortal(
+        <div onClick={(e) => { e.stopPropagation(); setOpen(false); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 70, display: "flex", alignItems: "flex-end", justifyContent: "center", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif" }}>
+          <div role="dialog" aria-label={about} data-help-sheet onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", padding: "14px 20px calc(24px + env(safe-area-inset-bottom, 0px))" }}>
+            <div style={{ display: "flex", alignItems: "center", marginBottom: "12px" }}>
+              <Title>{about}</Title>
+              <button type="button" aria-label="Fermer l'aide" onClick={() => setOpen(false)} style={{ background: "none", border: "none", padding: "6px", marginRight: "-6px", cursor: "pointer", display: "flex" }}><NavIcon name="x" size={20} color={COLORS.inkSoft} /></button>
+            </div>
+            <Text lines={chapter[1]} before={chapter[2]} />
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
 export function RulesSheet({ onClose, lake }) {
   const parts = book(useFizzAmounts(), lake);
   const titles = parts.flatMap(([, chapters]) => chapters.map(([title]) => title));
@@ -186,7 +226,7 @@ export function RulesSheet({ onClose, lake }) {
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div role="dialog" aria-label="Comment jouer" data-bar-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", height: "90dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 8px", flexShrink: 0 }}>
-          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0, display: "flex", alignItems: "center", gap: "10px", flex: 1 }}><span aria-hidden="true" style={{ width: "4px", height: "18px", borderRadius: "2px", background: COLORS.amber }} />Comment jouer</h2>
+          <Title>Comment jouer</Title>
           <span data-rules-all style={{ display: "flex", marginRight: "12px" }}><Switch on={isOn(titles)} onClick={() => flip(titles)} label="Ouvrir toutes les sections" /></span>
           <button type="button" aria-label="Fermer les règles" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
             <NavIcon name="x" size={20} color={COLORS.inkSoft} />
@@ -210,10 +250,7 @@ export function RulesSheet({ onClose, lake }) {
                     <span style={{ display: "flex", flexShrink: 0, transform: opened.includes(title) ? "rotate(-90deg)" : "rotate(90deg)" }}><NavIcon name="chevron-right" size={16} color={opened.includes(title) ? COLORS.amber : COLORS.inkSoft} /></span>
                   </button>
                   {opened.includes(title) && (
-                    <div data-rule-text style={{ fontSize: "13.5px", lineHeight: 1.5, padding: "0 2px 14px" }}>
-                      {before}
-                      {lines.map((l, k) => <Fragment key={l}>{k > 0 && <br />}<BrandWords>{l.split("**").map((x, n) => (n % 2 ? <strong key={n} style={{ fontWeight: 700 }}>{x}</strong> : <Fragment key={n}>{x}</Fragment>))}</BrandWords></Fragment>)}
-                    </div>
+                    <div style={{ padding: "0 2px 14px" }}><Text lines={lines} before={before} /></div>
                   )}
                 </div>
               ))}

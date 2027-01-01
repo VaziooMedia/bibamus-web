@@ -7,6 +7,7 @@ import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PrimaryButton, SectionTitle } from "./ui.jsx";
 import { FizzToken } from "./WalletScreen.jsx";
+import { Help } from "./BarLifeRules.jsx";
 import { menuGain } from "../barLife.js";
 import { useFizzAmounts } from "../data/fizzAmounts.js";
 
@@ -164,7 +165,7 @@ export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDisc
   return (
     <div style={{ paddingTop: "12px" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-        <h2 style={{ fontFamily: "'Work Sans', sans-serif", margin: 0, fontSize: "17px", fontWeight: 700 }}>{total} boisson{total > 1 ? "s" : ""} à la carte</h2>
+        <h2 style={{ fontFamily: "'Work Sans', sans-serif", margin: 0, fontSize: "17px", fontWeight: 700, display: "flex", alignItems: "center", gap: "10px" }}>{total} boisson{total > 1 ? "s" : ""} à la carte<Help about="La carte des boissons" /></h2>
         <span data-bar-menu-rate style={{ fontSize: "13.5px", fontWeight: 700, color: GREEN, whiteSpace: "nowrap" }}>+ {menuGain(bar)} Fizz par heure</span>
       </div>
       <div style={{ margin: "0 -8px", background: "#6B452F", borderRadius: "8px", padding: "8px 0 6px" }}>
@@ -191,7 +192,7 @@ export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDisc
         <span style={{ width: "12px", height: "12px", borderRadius: "3px", background: GREEN }} />
         Ajouté à BibAtlas par toi
       </div>
-      <SectionTitle>Collections</SectionTitle>
+      <SectionTitle><span style={{ flex: 1 }}>Collections</span><Help about="Les collections" /></SectionTitle>
       {MENU_FAMILIES.map((f) => tierOf(menu, f.key)).filter(Boolean).concat(menu.collections.filter((c) => c.kind === "theme")).map((c) => <CollectionRow key={c.key} c={c} />)}
       <PrimaryButton onClick={() => onDiscover(null)} style={{ width: "100%", marginTop: "14px" }}>Découvrir dans BibAtlas</PrimaryButton>
     </div>

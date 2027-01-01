@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { COLORS } from "../constants.js";
 import { EntityAvatar, PrimaryButton } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
+import { Help } from "./BarLifeRules.jsx";
 import { PillTabs } from "./PillTabs.jsx";
 import { BarRoomScene } from "./BarLifeScenes.jsx";
 import { KitchenScene, TerraceScene } from "./BarLifeFizzRooms.jsx";
@@ -172,6 +173,7 @@ export function BarVisits() {
   if (list.length === 0) return note("Aucun de tes Bibax n'a encore ouvert de bar");
   return (
     <div style={{ paddingTop: "14px" }}>
+      <div style={{ fontWeight: 700, fontSize: "16px", marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px" }}>Tes Bibax<Help about="Les visites" /></div>
       {list.map((n) => (
         <button key={n.id} type="button" data-visit={n.id} onClick={() => setWho(n.id)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "12px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
           <EntityAvatar photoUrl={n.avatarUrl} size={38} />

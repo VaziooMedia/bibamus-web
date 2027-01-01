@@ -25,7 +25,7 @@ import { LakeBar, LakePanel, openVotes } from "./BarLifeLake.jsx";
 import { BarVisits } from "./BarLifeVisit.jsx";
 import { loadMyTips } from "../data/barLifeVisit.js";
 import { useLake } from "../data/lake.js";
-import { RulesSheet } from "./BarLifeRules.jsx";
+import { Help, RulesSheet } from "./BarLifeRules.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
@@ -554,6 +554,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
                 <span style={{ color: COLORS.ink, fontWeight: 700 }}>« {party.title} »</span>{eventFull(party) && <> : <span style={{ color: COLORS.amber, fontWeight: 700, whiteSpace: "nowrap" }}>ventes × {eventFactor(party)}</span></>}
                 <br />
                 {eventFull(party) ? "Tu encaisses ce gain à la fin de l'événement" : `Checke le lieu sur place : ventes × ${eventMax(party)}`}
+                <span style={{ marginLeft: "8px" }}><Help about="Les événements BibaCal" size={15} /></span>
               </div>
             );
   const rushPanel = rushing ? (
@@ -569,10 +570,13 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
             ) : !rushReady(bar, now) ? (
               <div data-bar-rush="used" style={{ ...small, textAlign: "center", marginTop: "12px" }}>Prochain coup de feu demain</div>
             ) : (
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
               <button type="button" data-bar-rush="ready" disabled={bar.cash < rushPrice(bar)} onClick={doRush} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", boxSizing: "border-box", marginTop: "10px", padding: "11px 16px", borderRadius: "10px", border: `2px solid ${bar.cash < rushPrice(bar) ? COLORS.paperAlt : COLORS.pinkFluo}`, background: "transparent", color: bar.cash < rushPrice(bar) ? COLORS.inkSoft : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: bar.cash < rushPrice(bar) ? "default" : "pointer" }}>
-                <span>Coup de feu, × 2 pendant {RUSH.hours} h</span>
+                <span style={{ textAlign: "left" }}>Coup de feu, <span style={{ whiteSpace: "nowrap" }}>× 2 pendant {RUSH.hours} h</span></span>
                 <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "17px", color: bar.cash < rushPrice(bar) ? COLORS.inkSoft : GREEN }}><Fizz n={rushPrice(bar)} size={17} /></span>
               </button>
+              <span style={{ display: "flex", marginTop: "10px" }}><Help about="Le coup de feu" /></span>
+              </div>
             );
 
   return (
