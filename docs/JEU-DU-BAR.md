@@ -220,6 +220,8 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
 
 « C'est ce qui va vraiment porter à confusion. » Dans « ? », juste après le but : deux cadres côte à côte (`TwoCoins`), or pour les Caps et vert pour les Fizz, avec d'où ils viennent et à quoi ils servent. Si un nouvel achat se paie en Fizz, l'ajouter là.
 
+Dans « ? » (17:06) : noms « Biba… » et BarLife en gras, blanc et vert ; Caps et Fizz en gras. Automatique (`BrandWords.jsx`) : écrire les textes normalement.
+
 ## Visiter la ville d'un Bibax (demande de Mehdi, 2027-01-01, 08:24)
 
 - Onglet « Visites » dans la Ville : mes Bibax qui jouent, leur ville, l'intérieur de leurs bars. Lecture seule : on touche un objet pour voir son niveau.

@@ -25,6 +25,7 @@ import { LakeBar, LakePanel, openVotes } from "./BarLifeLake.jsx";
 import { BarVisits } from "./BarLifeVisit.jsx";
 import { loadMyTips } from "../data/barLifeVisit.js";
 import { useLake } from "../data/lake.js";
+import { BrandWords } from "./BrandWords.jsx";
 import { Caps, CapsIcon } from "./CapsIcon.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, Missing, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { CREW, PLACES, POSTS, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
@@ -93,11 +94,11 @@ function TwoCoins({ lake }) {
   const coin = (icon, name, color, role, lines) => (
     <div data-bar-coin={name} style={{ display: "grid", gridRow: "span 4", gridTemplateRows: "subgrid", alignContent: "start", minWidth: 0, boxSizing: "border-box", background: NAVY, border: `2px solid ${color}`, borderRadius: "12px", padding: "12px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "7px", color, fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "18px" }}>{icon}{name}</div>
-      <div style={{ fontWeight: 700, fontSize: "13.5px", lineHeight: 1.35 }}>{role}</div>
+      <div style={{ fontWeight: 700, fontSize: "13.5px", lineHeight: 1.35 }}><BrandWords>{role}</BrandWords></div>
       {lines.map(([label, value]) => (
         <div key={label} style={{ fontSize: "13px", lineHeight: 1.4 }}>
           <div style={{ color: COLORS.inkSoft, fontSize: "12px" }}>{label}</div>
-          {value}
+          <BrandWords>{value}</BrandWords>
         </div>
       ))}
     </div>
@@ -115,11 +116,13 @@ function TwoCoins({ lake }) {
         ])}
       </div>
       <p style={{ fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 20px" }}>
+        <BrandWords>
         Les Caps existent seulement dans BarLife.
         <br />
         Les Fizz sont dans ton portefeuille BibaPlay.
         <br />
         Tu ne peux pas échanger les uns contre les autres.
+        </BrandWords>
       </p>
     </>
   );
@@ -139,6 +142,7 @@ function RulesSheet({ onClose, lake }) {
           </button>
         </div>
         <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(14px + env(safe-area-inset-bottom, 0px))" }}>
+          <BrandWords>
           <SectionTitle>Le but</SectionTitle>
           <p style={text}>
             Fais grandir ton bar, jour après jour.
@@ -324,6 +328,7 @@ function RulesSheet({ onClose, lake }) {
           </p>
           <SectionTitle>Le niveau du bar</SectionTitle>
           <p style={text}>Il monte toutes les 3 améliorations.</p>
+          </BrandWords>
         </div>
       </div>
     </div>
