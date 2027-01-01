@@ -209,7 +209,11 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
 - **Mauvais investissements** : chaque thème a des frais par heure en plus du loyer (`costs`). Un bar mal placé perd de l'argent tant qu'il est mal équipé (affiché « Vide : − 56 Caps / h » avant d'ouvrir). Les pertes se paient à l'ouverture du jeu et à l'encaissement, 8 heures au plus par absence. Un tel bar se revend 20 % de ce qu'il a coûté.
 - **Hasard** : tiré de la partie (`draw`), donc fermer et rouvrir ne change rien.
 - **Mesuré par simulation** (un bar, 2 visites par jour, 8 semaines) : le joueur garde environ 85 % de ses gains.
-- Pas au Lac : les frais n'y comptent pas (le serveur calcule).
+- **Au Lac** (accord de Mehdi, 07:47) : mêmes frais, imprévus, protections et choix risqués, calculés et tirés au sort par le serveur. Script `bibamus-sql-barlife-6-imprevus-lac.sql` (tenu de côté, testé sur un Postgres 16 local, **PAS ENCORE LANCÉ**) : colonnes `trouble_at` et `guards` dans `lake_bars`, `result` dans `lake_votes`, genre de vote `trouble`.
+  - Un imprévu est un vote de 24 heures entre payer et vendre moins. Sans réponse, ou si la caisse commune est trop petite : ventes en moins. Environ 3 par semaine, jamais avant 3 jours, et seulement quand un associé regarde le bar.
+  - Un contrat de protection se propose au vote, comme un achat.
+  - Les pertes se paient à l'encaissement, ou quand la caisse a fini de tourner (12 heures au plus par absence).
+  - Les nombres et les textes sont aussi dans la base : `lake_costs`, `lake_troubles`, `lake_situations`. Les changer avec `barCity.js` et `barTrouble.js`.
 
 ## 5. La carte des boissons
 

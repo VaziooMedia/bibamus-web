@@ -10,13 +10,13 @@ import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, THEM
 import { startRate } from "../barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
 import { ANSWER_HOURS, GUARDS, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE } from "../barTrouble.js";
-import { barCount, betOf, guardOn, priceOfGuard, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
+import { barCount, betOf, priceOfGuard, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
 const GREEN = COLORS.amber;
 const CREAM = "#F2F2E8";
-const LOSS = "#FF7FB6"; // un rose lisible en petit, pour ce qui coûte
+export const LOSS = "#FF7FB6"; // un rose lisible en petit, pour ce qui coûte
 const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
 export const signed = (n) => `${n < 0 ? "− " : ""}${fmt(Math.abs(n))}`;
 const small = { fontSize: "13px", color: COLORS.inkSoft };
@@ -285,17 +285,19 @@ export function TroubleCard({ bar, name, now, onAnswer }) {
 // Les contrats de protection et les derniers imprévus.
 const Row = ({ children, ...rest }) => <div {...rest} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "8px 0", borderTop: `1px solid ${COLORS.paperAlt}`, fontSize: "13.5px" }}>{children}</div>;
 const OUT = { paid: LOSS, loss: LOSS, slow: LOSS, shield: GREEN, win: GREEN };
-export function Guards({ bar, now, onBuy }) {
-  const price = priceOfGuard(bar);
+export const Guards = ({ bar, now, onBuy }) => <GuardList price={priceOfGuard(bar)} cash={bar.cash} guards={bar.city.trouble.guards} now={now} onBuy={onBuy} />;
+// `onPropose` : au bar à trois, un contrat se vote au lieu de se signer. `blocked` : un vote est déjà en cours.
+export function GuardList({ price, cash, guards, now, onBuy, onPropose, blocked = false }) {
   const buy = async (g) => {
+    if (onPropose) return onPropose(g.id);
     if (await askConfirm({ title: `${g.name} pour ${fmt(price)} Caps ?`, message: `${g.text} évités pendant ${GUARD_DAYS} jours, dans tous tes bars.`.replace("Pannes et fuites évités", "Pannes et fuites évitées"), confirmLabel: "Signer" })) onBuy(g.id);
   };
   return (
     <div style={{ marginTop: "20px" }}>
       <div style={{ fontWeight: 700, fontSize: "14.5px", marginBottom: "6px" }}>Protections</div>
       {GUARDS.map((g) => {
-        const on = guardOn(bar, g.id, now);
-        const ok = bar.cash >= price;
+        const on = (guards[g.id] || 0) > now;
+        const ok = cash >= price && !blocked;
         return (
           <Row key={g.id} data-guard={g.id}>
             <span style={{ minWidth: 0 }}>
@@ -303,7 +305,7 @@ export function Guards({ bar, now, onBuy }) {
               <span style={{ display: "block", color: COLORS.inkSoft, fontSize: "12.5px", marginTop: "1px" }}>{g.text}</span>
             </span>
             {on ? (
-              <span style={{ color: GREEN, fontWeight: 700, whiteSpace: "nowrap" }}>encore {days(Math.ceil((bar.city.trouble.guards[g.id] - now) / 86400000))}</span>
+              <span style={{ color: GREEN, fontWeight: 700, whiteSpace: "nowrap" }}>encore {days(Math.ceil((guards[g.id] - now) / 86400000))}</span>
             ) : (
               <button type="button" data-guard-buy={price} disabled={!ok} aria-label={`${g.name}, ${GUARD_DAYS} jours pour ${fmt(price)} Caps`} onClick={() => buy(g)} style={{ flexShrink: 0, padding: "8px 12px", borderRadius: "9px", border: `2px solid ${ok ? YELLOW : COLORS.paperAlt}`, background: "none", color: ok ? YELLOW : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "13.5px", cursor: ok ? "pointer" : "default", whiteSpace: "nowrap" }}><Caps n={price} size={14} /></button>
             )}

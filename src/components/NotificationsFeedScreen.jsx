@@ -115,7 +115,7 @@ function PrivateEventRestoredRow({ n, onOpenEvent }) {
 // suggestion), `postPreview` = JSON { n: les Fizz gagnés, r: la raison }. Y toucher ouvre le portefeuille.
 const FIZZ_TEXTS = { new_drink: ["Ton produit", "est validé"], new_venue: ["Ton lieu", "est validé"], new_shop: ["Ton shop", "est validé"], report: ["Ta suggestion", "est acceptée"] };
 // Le bar commun de BarLife (script bibamus-sql-barlife-5-associes.sql) : `previewText` = le nom du bar, `postPreview` = JSON { k: ce qui s'est passé, n: ma part }. Y toucher ouvre le Lac.
-const LAKE_NEWS = { open: "est à vous trois. Choisissez son thème", yes: "a un associé de plus", no: "attend toujours : une invitation est refusée", left: "perd un associé. Tu peux inviter quelqu'un d'autre", sold: "est vendu" };
+const LAKE_NEWS = { open: "est à vous trois. Choisissez son thème", yes: "a un associé de plus", no: "attend toujours : une invitation est refusée", left: "perd un associé. Tu peux inviter quelqu'un d'autre", sold: "est vendu", trouble: "a un imprévu. À vous de décider" };
 function LakeRow({ n, onOpenLake }) {
   let info = {};
   try {
