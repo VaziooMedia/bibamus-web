@@ -461,14 +461,17 @@ export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false, cash 
         const id = b.slots[i];
         const on = slot === i;
         if (visit && !id) return null;
+        // Avec une flèche, c'est elle qu'on touche. Sans flèche, l'objet reste touchable : on doit pouvoir le revendre.
+        const up = id && !visit && itemPrice(b, id) !== null && cash >= itemPrice(b, id);
+        const touch = up ? {} : { role: "button", tabIndex: "0", "aria-label": id ? `${CITY_OBJECT[id].name}, niveau ${cityLevel(b, id)}` : `Place ${i + 1}, libre`, onClick: () => onSlot(i), onKeyDown: (e) => (e.key === "Enter" || e.key === " ") && onSlot(i) };
         return (
-          <g key={i} data-city-slot={i} role="button" tabIndex="0" aria-label={id ? `${CITY_OBJECT[id].name}, niveau ${cityLevel(b, id)}` : `Place ${i + 1}, libre`} onClick={() => onSlot(i)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSlot(i)} transform={`translate(${x} ${y - 4})`} style={{ cursor: "pointer", outline: "none" }}>
+          <g key={i} data-city-slot={i} {...touch} transform={`translate(${x} ${y - 4})`} style={{ cursor: up ? undefined : "pointer", outline: "none" }}>
             <rect x="0" y="-8" width="70" height="102" rx="10" fill={on ? "#FFFFFF" : NAVY} opacity={on ? 0.18 : id ? 0 : 0.5} />
             {id ? (
               <>
                 <g transform="translate(1 2) scale(0.85)">{ART[id]}</g>
                 {visit && Array.from({ length: CITY_MAX_LEVEL }, (_, k) => <circle key={k} cx={15 + k * 10} cy="81" r="3.6" fill={k < cityLevel(b, id) ? GREEN : NAVY} opacity={k < cityLevel(b, id) ? 1 : 0.55} />)}
-                {!on && !visit && itemPrice(b, id) !== null && cash >= itemPrice(b, id) && <UpArrow x={61} y={1} />}
+                {up && !on && <UpArrow x={61} y={1} label={CITY_OBJECT[id].name} onClick={() => onSlot(i)} />}
               </>
             ) : (
               <>
@@ -510,7 +513,7 @@ function TeamPanel({ bar, b, onHire, onDismiss, onRename }) {
           <div style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: "2px", fontWeight: 700, fontSize: "15px" }}>
               <span>{here && b.crew[r] ? `${b.crew[r]}, ${roleName(b.theme, r).toLowerCase()}` : roleName(b.theme, r)}</span>
-              {here && <button type="button" aria-label="Changer le prénom" title="Changer le prénom" onClick={() => onRename(r)} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "inline-flex" }}><NavIcon name="pencil" size={15} color={COLORS.inkSoft} /></button>}
+              {here && !b.crew[r] && <button type="button" aria-label="Donner un prénom" title="Donner un prénom" onClick={() => onRename(r)} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "inline-flex" }}><NavIcon name="pencil" size={15} color={COLORS.inkSoft} /></button>}
             </div>
             <div style={{ ...small, marginTop: "2px" }}>{SKILL[r]}</div>
             <div style={{ ...small, marginTop: "2px" }}>Rapporte {fmt(sales)}, coûte {wage}</div>

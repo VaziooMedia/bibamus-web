@@ -72,7 +72,7 @@ export function BarLifeDisc({ size = 24 }) {
 }
 
 // Donner un nom (au bar, ou à quelqu'un du personnel). En haut de l'écran, pour que le clavier ne le cache pas.
-function NameSheet({ title, value, onSave, onClose }) {
+function NameSheet({ title, value, note = null, onSave, onClose }) {
   const [text, setText] = useState(value);
   const ok = cleanName(text).length > 0;
   return (
@@ -85,6 +85,7 @@ function NameSheet({ title, value, onSave, onClose }) {
           </button>
         </div>
         <input aria-label={title} autoFocus value={text} placeholder={`${NAME_MAX} caractères max.`} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none", marginBottom: "12px" }} />
+        {note && <div style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "12px" }}>{note}</div>}
         <PrimaryButton disabled={!ok} style={{ width: "100%" }}>Valider</PrimaryButton>
       </form>
     </div>
@@ -513,7 +514,11 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
       setBar(namingCity ? renameCityBar(bar, namingCity, name) : renameGroup(bar, name));
       return setNaming(null);
     }
-    setBar(naming === "bar" ? renameBar(bar, name) : ROOM_STAFF[naming] ? renameCrew(bar, naming, name) : renameStaff(bar, naming, name));
+    if (naming === "bar") {
+      setBar(renameBar(bar, name));
+      return setNaming(!bar.name && bar.staff[0] === "" ? 0 : null); // un bar tout neuf : on nomme aussi son barman
+    }
+    setBar(ROOM_STAFF[naming] ? renameCrew(bar, naming, name) : renameStaff(bar, naming, name));
     setNaming(null);
   };
   const barName = bar.name || (firstName ? `Chez ${firstName}` : "Mon bar");
@@ -536,6 +541,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
 
   const obj = selected && OBJECT[selected];
   const inRoom = ["bar", "terrace", "kitchen", "games"].includes(view);
+  const nextUp = Math.min(...OBJECTS.filter((o) => (o.room || "bar") === view && levelOf(bar, o.id) > 0).map((o) => priceOf(bar, o.id) ?? Infinity)); // l'amélioration la moins chère de la pièce
   const freeSpots = OBJECTS.some((o) => (o.room || "bar") === view && levelOf(bar, o.id) === 0);
   const lvl = obj ? levelOf(bar, obj.id) : 0;
   const sales = (n) => fmt(Math.round(obj.base * n * objectFactor(bar, obj.id) * staffFactor(bar))); // ce que l'objet rapporte avec l'équipe actuelle
@@ -546,7 +552,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
   const bubble = who ? (
     <>
       <BubbleHead
-        name={<span style={{ display: "flex", alignItems: "center", gap: "2px" }}><span data-bar-person>{who.name || who.role}</span>{who.hired && pencil("Changer le prénom", () => setNaming(who.key))}</span>}
+        name={<span style={{ display: "flex", alignItems: "center", gap: "2px" }}><span data-bar-person>{who.name || who.role}</span>{who.hired && !who.name && pencil("Donner un prénom", () => setNaming(who.key))}</span>}
         side={who.key !== 0 && <span data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: GREEN, whiteSpace: "nowrap" }}>+ {fmt(who.sales - who.wage)} / h</span>}
         lines={[who.key === 0 ? `Tient le bar, coûte ${who.wage} Fizz / h` : `Rapporte ${fmt(who.sales)}, coûte ${who.wage}`, who.key !== 0 && (who.hired ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`)]}
       />
@@ -701,7 +707,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
           <>
             {partyPanel}
             {!party && <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
-              {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : isMaxed(bar) ? "Ouvre une nouvelle pièce depuis le Plan" : inRoom ? (freeSpots ? `Touche un « + » pour installer un ${view === "games" ? "jeu" : "objet"}` : `Touche un ${view === "games" ? "jeu" : "objet"} pour l'améliorer`) : bar.games || bar.rooms.length > 0 ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
+              {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : isMaxed(bar) ? "Ouvre une nouvelle pièce depuis le Plan" : inRoom ? (freeSpots ? `Touche un « + » pour installer un ${view === "games" ? "jeu" : "objet"}` : nextUp === Infinity ? "Tout est au maximum ici" : nextUp <= bar.cash ? "Touche une flèche pour améliorer" : `Encore ${fmt(nextUp - bar.cash)} Fizz pour améliorer`) : bar.games || bar.rooms.length > 0 ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
               {inRoom && <span style={{ marginLeft: "8px" }}><Help about="Les objets et le niveau" /></span>}
             </div>}
             <BarEffects b={bar} now={now} />
@@ -716,7 +722,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
       {rules && <RulesSheet onClose={() => setRules(false)} lake={!!lake.view} />}
       {money && <MoneySheet bar={bar} firstName={firstName} balance={balance} company={company} amounts={amounts} rate={allRate} onDividend={doDividend} onRepay={doRepay} onClose={() => setMoney(false)} />}
       {cheering && <GroupCheer group={bar.city.group || firstName || "Ma société"} onDone={() => setBar((b) => ({ ...b, city: { ...b.city, cheer: true } }))} />}
-      {naming !== null && !cheering && <NameSheet key={naming} title={naming === "lake" || naming === "lake-new" ? "Le nom de votre bar" : namingCrew ? "Son prénom" : naming === "group" ? (bar.city.big ? "Le nom de ton groupe" : "Le nom de ta société") : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "lake" ? (onLake || {}).name || "" : naming === "lake-new" ? "" : namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
+      {naming !== null && !cheering && <NameSheet key={naming} note={namingCrew || ROOM_STAFF[naming] || typeof naming === "number" ? "Il ne changera plus." : null} title={naming === "lake" || naming === "lake-new" ? "Le nom de votre bar" : namingCrew ? "Son prénom" : naming === "group" ? (bar.city.big ? "Le nom de ton groupe" : "Le nom de ta société") : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : naming === 0 ? "Le prénom de ton barman" : "Son prénom"} value={naming === "lake" ? (onLake || {}).name || "" : naming === "lake-new" ? "" : namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
       <style>{`
         @keyframes barGain { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
         @media (prefers-reduced-motion: reduce) { @keyframes barGain { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }

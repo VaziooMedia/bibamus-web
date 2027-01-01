@@ -66,8 +66,9 @@ const book = (a, lake) => [
   ["Ton premier bar", [
     ["Les objets et le niveau", [
       "Ton bar s'améliore objet par objet : tabourets, tables, pompe, juke-box...",
-      "Touche un « + » pour installer un objet, puis touche l'objet pour l'améliorer.",
-      "Une flèche rose montre les objets que tu peux améliorer tout de suite.",
+      "Touche un « + » pour installer un objet.",
+      "Une flèche verte apparaît quand tu peux améliorer un objet.",
+      "Touche-la pour voir ses infos et l'améliorer.",
       `Un objet va jusqu'au niveau ${MAX_LEVEL}, et chaque niveau rapporte plus par heure.`,
       `Il y a ${OBJECTS.filter((o) => !o.room).length} objets dans le Bar, dans l'ordre que tu veux.`,
       "Ton bar gagne un niveau toutes les 3 améliorations.",
@@ -78,7 +79,8 @@ const book = (a, lake) => [
       `La Terrasse a sa serveuse (niveau ${ROOM_STAFF.terrace.level}) et la Cuisine son cuisinier (niveau ${ROOM_STAFF.kitchen.level}).`,
       `Chaque personne engagée fait vendre ${pct(STAFF_BONUS * 100)} de plus et fait tourner la caisse ${HOURS_PER_STAFF} heures de plus, jusqu'à ${MAX_HOURS} heures.`,
       "Les salaires sont déjà retirés du montant par heure affiché en haut.",
-      "Touche quelqu'un pour lui donner un prénom.",
+      "Tu donnes un prénom à chaque personne en l'engageant.",
+      "Il ne change plus ensuite.",
     ]],
     ["Les jeux", [
       `Chaque jeu rapporte et fait vendre ${pct(Math.round(CROWD_BONUS * 100))} de plus au bar, fléchettes comprises.`,

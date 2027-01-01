@@ -50,9 +50,10 @@
 
 
 ### Améliorer un objet : une flèche, puis une bulle (Mehdi, 2 janvier 2027)
-- Dans le dessin, **une seule indication** : une flèche rose fluo sur les objets que la caisse permet d'améliorer. Points de niveau, prix et cadres essayés puis refusés : « ça fait trop rempli ».
-- On touche un objet ou une personne : ses infos s'affichent dans **une bulle** à côté (`SceneBubble.jsx`), plus sous le dessin. Nom, niveau, ce qu'il rapporte, le bouton (et Revendre dans un bar à thème).
-- Toucher ailleurs ou le même objet ferme la bulle. « Encaisser » reste toujours en place dessous.
+- Dans le dessin, **une seule indication** : une flèche verte (le rose a été essayé puis abandonné) sur les objets que la caisse permet d'améliorer. Points de niveau, prix et cadres essayés puis refusés : « ça fait trop rempli ».
+- On touche **la flèche** (pas l'objet), ou une personne : ses infos s'affichent dans **une bulle** à côté (`SceneBubble.jsx`), plus sous le dessin. Nom, niveau, ce qu'il rapporte, le bouton (et Revendre dans un bar à thème).
+- Un objet sans flèche ne réagit pas ; la ligne sous le dessin dit combien de Fizz manquent pour la prochaine amélioration. Exception, les bars à thème : un objet sans flèche reste touchable, sinon on ne pourrait pas le revendre.
+- Toucher ailleurs ferme la bulle. « Encaisser » reste toujours en place dessous.
 - Restent sous le dessin, car trop longs pour une bulle : le catalogue d'une place vide, l'équipe d'un bar à thème, l'ouverture d'une pièce depuis le Plan.
 
 ## 1. L'idée
@@ -150,7 +151,7 @@ Une collection terminée : 25 Fizz, une seule fois.
 ### Nom et personnel (idées de Mehdi, 2026-12-31, 16:48)
 
 - Chaque bar a son **nom**, choisi par le joueur, car il pourra en avoir plusieurs. Le nom s'affiche sur l'enseigne dans la pièce.
-- Le **personnel** grandit avec le bar, et chacun reçoit un **prénom** choisi par le joueur.
+- Le **personnel** grandit avec le bar, et chacun reçoit un **prénom** choisi par le joueur à l'engagement, qui **ne change plus ensuite** (Mehdi, 2027-01-02). Le barman du premier bar est nommé juste après le bar. Un prénom jamais donné peut encore l'être une fois (crayon).
 - Le personnel a un **coût par heure** et doit être **rentable** (Mehdi, 17:50).
 - Chiffres proposés : chaque personne engagée fait vendre **20 % de plus** et tourner la caisse **2 heures de plus**. Salaires par heure : barman 10, barmaid 30, serveur 120.
 - Vérifié sur toutes les parties possibles : au niveau d'embauche, la barmaid rapporte au moins 40 par heure de plus que son salaire, le serveur au moins 120.

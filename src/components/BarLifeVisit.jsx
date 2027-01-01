@@ -57,7 +57,8 @@ function ClassicVisit({ bar }) {
   const pick = (id) => setSelected(selected === id ? null : id);
   const rooms = [{ key: "bar", label: "Bar" }, ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))];
   const nameOf = (id) => (OBJECT[id] ? OBJECT[id].name : id.startsWith("crew_") ? ROOM_STAFF[id.slice(5)].role : (STAFF[Number(id.slice(5))] || STAFF[0]).role);
-  const props = { bar, selected, onSelect: pick, names: nameOf, available: () => false, hiring: false };
+  // sans caisse : les dessins savent que c'est une visite, pas de flèche et chaque objet se touche
+  const props = { bar: { ...bar, cash: undefined }, selected, onSelect: pick, names: nameOf, available: () => false, hiring: false };
   return (
     <>
       {rooms.length > 1 && <PillTabs tabs={rooms} active={room} onChange={(r) => { setRoom(r); setSelected(null); }} marginBottom="0" />}

@@ -73,11 +73,13 @@ export function Crew({ x, y, skin, hair, beard, long, tray }) {
   );
 }
 
-// La flèche rose fluo : ma société peut améliorer cet objet tout de suite (Mehdi, 2027-01-01, 23:55 ; rose le 2027-01-02, pour la distinguer du « + » vert). Rien si les Fizz manquent, au niveau 5, ou en visite.
-export const UpArrow = ({ x, y }) => (
-  <g data-bar-up transform={`translate(${x} ${y})`} pointerEvents="none">
-    <circle r="10" fill={COLORS.pinkFluo} stroke={DARK} strokeWidth="2.500" />
-    <path d="M0 5v-9M-4-0.500l4-4 4 4" fill="none" stroke="#F2F2E8" strokeWidth="2.500" strokeLinecap="round" strokeLinejoin="round" />
+// La flèche verte : ma société peut améliorer cet objet tout de suite. Rien si les Fizz manquent, au niveau 5, ou en visite.
+// C'est elle, et elle seule, qu'on touche pour ouvrir la bulle de l'objet (Mehdi, 2027-01-02, 00:43) ; le grand rond invisible aide le doigt.
+export const UpArrow = ({ x, y, label, onClick }) => (
+  <g data-bar-up role="button" tabIndex={0} aria-label={`Améliorer : ${label}`} transform={`translate(${x} ${y})`} onClick={onClick} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } }} style={{ cursor: "pointer", outline: "none" }}>
+    <circle r="20" fill="transparent" />
+    <circle r="10" fill={GREEN} stroke={DARK} strokeWidth="2.500" />
+    <path d="M0 5v-9M-4-0.500l4-4 4 4" fill="none" stroke={DARK} strokeWidth="2.500" strokeLinecap="round" strokeLinejoin="round" />
   </g>
 );
 
@@ -88,12 +90,15 @@ const UP_AT = { counter: [214, 268], stools: [57, 326], tables: [314, 372], para
 // `price` : le prix sous le « + » (jaune si j'ai assez, gris sinon), pour comparer sans tout toucher (Mehdi, 2027-01-01).
 export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect, price, cash, up = false }) {
   const cy = y + h / 2 - (price ? 9 : 0);
+  // Un objet déjà installé ne se touche pas lui-même, seulement sa flèche ; en visite (pas de caisse), il montre son niveau.
+  const still = up && !free && cash !== undefined;
+  const touch = still ? {} : { role: "button", tabIndex: 0, "aria-label": label, "aria-pressed": on, onClick: () => onSelect(id), onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(id); } }, style: { cursor: "pointer", outline: "none" } };
   return (
-    <g role="button" tabIndex={0} aria-label={label} aria-pressed={on} data-bar-zone={id} onClick={() => onSelect(id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(id); } }} style={{ cursor: "pointer", outline: "none" }}>
-      <rect x={x} y={y} width={w} height={h} rx="10" fill={free ? DARK : GREEN} fillOpacity={free ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : free ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={free && !on ? "6 5" : "none"} />
+    <g data-bar-zone={id} {...touch}>
+      <rect x={x} y={y} width={w} height={h} rx="10" pointerEvents={still ? "none" : undefined} fill={free ? DARK : GREEN} fillOpacity={free ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : free ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={free && !on ? "6 5" : "none"} />
       {free && <path d={`M${x + w / 2} ${cy - 8}v16M${x + w / 2 - 8} ${cy}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
       {free && price > 0 && <text data-bar-tag={price} x={x + w / 2} y={cy + 25} textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontSize={w < 50 ? 12 : 14} fontWeight="900" fill={cash >= price ? GREEN : "#B9C3D3"}>{thousands(price)}</text>}
-      {up && !free && !on && price > 0 && cash >= price && <UpArrow x={UP_AT[id] ? UP_AT[id][0] : x + w - 9} y={UP_AT[id] ? UP_AT[id][1] : y + 9} />}
+      {still && !on && price > 0 && cash >= price && <UpArrow label={label} onClick={() => onSelect(id)} x={UP_AT[id] ? UP_AT[id][0] : x + w - 9} y={UP_AT[id] ? UP_AT[id][1] : y + 9} />}
     </g>
   );
 }
