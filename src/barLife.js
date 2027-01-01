@@ -16,8 +16,9 @@
 // ============================================================
 
 
-import { CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, newCity, readCity, settleBar, barFull, barRate } from "./barCity.js";
-import { BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
+import { CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barSales, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, newCity, readCity, settleBar, barFull, barRate } from "./barCity.js";
+import { BET, BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
+import { ANSWER_HOURS, GUARD, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE, draw, firstTrouble, guardPrice, nextTrouble, pickTrouble } from "./barTrouble.js";
 
 export const MAX_LEVEL = 5;
 export const CAP_HOURS = 8;
@@ -118,8 +119,8 @@ function settle(bar0, now) {
   const bar = bar0.rush && until > bar0.rush.at ? { ...bar0, pending: bar0.pending + (rushExtra(bar0) * (until - bar0.rush.at)) / HOUR, rush: { ...bar0.rush, at: until } } : bar0;
   const end = Math.min(now, bar.from + capHours(bar) * HOUR);
   const gained = Math.max(0, end - bar.last);
-  const more = (Math.round(objectSales(bar) * staffFactor(bar)) * (BOOST_PCT / 100) * boostedMs(bar.boost, bar.last, end)) / HOUR; // la décision du jour
-  return { ...bar, pending: bar.pending + (ratePerHour(bar) * gained) / HOUR + more, last: Math.max(bar.last, end) };
+  const more = (Math.round(objectSales(bar) * staffFactor(bar)) * ((BOOST_PCT / 100) * boostedMs(bar.boost, bar.last, end) - (SLOW_PCT / 100) * boostedMs(bar.slow, bar.last, end))) / HOUR; // la décision du jour, un imprévu pas payé
+  return { ...bar, pending: Math.max(0, bar.pending + (ratePerHour(bar) * gained) / HOUR + more), last: Math.max(bar.last, end) };
 }
 export const pendingAt = (bar, now) => Math.floor(settle(bar, now).pending);
 export const isFull = (bar, now) => now >= bar.from + capHours(bar) * HOUR;
@@ -242,7 +243,17 @@ export function collectCityBar(bar, barId, now) {
   const got = Math.floor(t.pending);
   return got < 1 ? bar : setCityBar({ ...bar, cash: bar.cash + got }, barId, { ...t, pending: 0, from: now, last: now, longer: 0 });
 }
-export const collectAll = (bar, now) => bar.city.bars.reduce((acc, b) => collectCityBar(acc, b.id, now), collect(bar, now));
+// Un bar qui perd de l'argent : ses pertes se paient avec l'argent commun, au plus tard au prochain passage. Jamais sous 0. Sa caisse tourne au plus cityCap heures : une longue absence ne ruine personne.
+export function payLosses(bar, now) {
+  return bar.city.bars.reduce((acc, b) => {
+    const t = settleBar(b, now);
+    const lost = Math.ceil(-t.pending);
+    if (lost < 1) return acc;
+    const paid = { ...acc, cash: Math.max(0, acc.cash - lost) };
+    return logged(setCityBar(paid, b.id, { ...t, pending: 0, from: now, last: now, longer: 0 }), b.id, "Charges pas couvertes", "loss", acc.cash - paid.cash, now);
+  }, bar);
+}
+export const collectAll = (bar, now) => bar.city.bars.reduce((acc, b) => collectCityBar(acc, b.id, now), collect(payLosses(bar, now), now));
 // Le bar classique est l'historique du joueur, et il ne se rachète pas : il vaut 72 heures de ce qu'il rapporte (au moins ce qu'on y a mis), plus 10 %, plus 2 % par jour d'ancienneté (jusqu'à + 50 %).
 // Les points de la carte des boissons ne comptent pas : ils restent au joueur.
 const CLASSIC_HOURS = 72;
@@ -259,8 +270,10 @@ export const canSellBar = (bar, id, now) => barCount(bar) > 1 && (id === "classi
 export function sellBar(bar, id, now) {
   if (!canSellBar(bar, id, now)) return bar;
   const price = worthOf(bar, id, now);
-  const s = id === "classic" ? collect(bar, now) : settle(collectCityBar(bar, id, now), now);
+  const s = { ...(id === "classic" ? collect(payLosses(bar, now), now) : settle(collectCityBar(payLosses(bar, now), id, now), now)) };
   const b = id === "classic" ? { name: s.name, theme: null, opened: s.born } : cityBar(s, id);
+  const { trouble } = s.city;
+  if (trouble.issue && trouble.issue.barId === id) s.city = { ...s.city, trouble: { ...trouble, issue: null } };
   const sold = [...s.city.sold, { name: b.name, theme: b.theme, opened: b.opened, at: now, price }].slice(-20);
   if (id === "classic") return { ...s, cash: s.cash + price, gone: true, levels: {}, staff: [], crew: {}, games: false, ...NO_EFFECTS, city: { ...s.city, sold } };
   return { ...s, cash: s.cash + price, city: { ...s.city, sold, bars: s.city.bars.filter((x) => x.id !== id) } };
@@ -278,7 +291,10 @@ export function applyNet(bar, net) {
 const dailyBars = (bar) => [...(bar.gone ? [] : [{ id: "classic", people: DISTRICT[CLASSIC_DISTRICT].people, theme: null }]), ...bar.city.bars.map((b) => ({ id: b.id, people: DISTRICT[b.district].people, theme: b.theme }))];
 // La décision qui m'attend, ou null si elle est déjà prise aujourd'hui.
 export const dailyOf = (bar, now) => (bar.city.day === dayKey(now) ? null : situationOf(dailyBars(bar), now));
-export const dailyCash = (bar, barId) => CASH_HOURS * (barId === "classic" ? ratePerHour(bar) - MENU_POINT * bar.menu : barRate(cityBar(bar, barId)));
+// Une heure de gain d'un bar, pour les montants des décisions et des imprévus (sans la carte ; au moins 20 % de ses ventes, pour un bar qui gagne peu ou perd de l'argent).
+export const hourlyOf = (bar, barId) => (barId === "classic" ? Math.max(0, ratePerHour(bar) - MENU_POINT * bar.menu) : Math.max(barRate(cityBar(bar, barId)), Math.round(barSales(cityBar(bar, barId)) * 0.2)));
+export const dailyCash = (bar, barId) => CASH_HOURS * hourlyOf(bar, barId);
+export const betOf = (bar, barId) => ({ win: BET.win * hourlyOf(bar, barId), lose: BET.lose * hourlyOf(bar, barId) });
 // Applique le choix ("a" ou "b") ; un seul par jour.
 export function decide(bar, choice, now) {
   const d = dailyOf(bar, now);
@@ -287,13 +303,59 @@ export function decide(bar, choice, now) {
   const classic = d.barId === "classic";
   const s0 = settle(bar, now);
   const s = { ...s0, city: { ...s0.city, day: dayKey(now) } };
-  if (kind === "cash") return { ...s, cash: s.cash + Math.max(0, dailyCash(bar, d.barId)) };
+  if (kind === "cash") return { ...s, cash: s.cash + dailyCash(bar, d.barId) };
+  if (kind === "bet") {
+    const won = draw(bar.born, `bet${dayKey(now)}`) < BET.chance;
+    const { win, lose } = betOf(bar, d.barId);
+    const cash = won ? s.cash + win : Math.max(0, s.cash - lose);
+    return logged({ ...s, cash }, d.barId, d[choice][won ? 2 : 3], won ? "win" : "loss", Math.abs(cash - s.cash), now);
+  }
   const b = classic ? s : settleBar(cityBar(s, d.barId), now);
   const full = classic ? isFull(s, now) : barFull(b, now);
   // Une caisse déjà pleine repart : les heures en plus commencent maintenant, celles qui sont perdues le restent.
   const hours = classic ? capHours({ ...s, longer: 0 }) : cityCap({ ...b, longer: 0 });
   const next = kind === "boost" ? { ...b, boost: { from: now, to: now + BOOST_HOURS * HOUR } } : kind === "renown" ? { ...b, renown: Math.min(RENOWN_MAX, (b.renown || 0) + RENOWN_PCT) } : { ...b, longer: LONGER_HOURS, ...(full ? { from: now - hours * HOUR, last: now } : {}) };
   return classic ? next : setCityBar(s, d.barId, next);
+}
+
+// ---- Les imprévus (barTrouble.js) ----
+const setTrouble = (bar, patch) => ({ ...bar, city: { ...bar.city, trouble: { ...bar.city.trouble, ...patch } } });
+const LOG_MAX = 5;
+function logged(bar, barId, text, out, n, now) {
+  const b = barId === "classic" ? bar : cityBar(bar, barId);
+  const name = b.name || (barId === "classic" ? "" : THEME[b.theme].name);
+  return setTrouble(bar, { log: [...bar.city.trouble.log, { at: now, bar: name, text, out, n: Math.round(n) }].slice(-LOG_MAX) });
+}
+export const guardOn = (bar, id, now) => (bar.city.trouble.guards[id] || 0) > now;
+const barIds = (bar) => [...(bar.gone ? [] : ["classic"]), ...bar.city.bars.map((b) => b.id)];
+export const priceOfGuard = (bar) => guardPrice(barIds(bar).reduce((n, id) => n + hourlyOf(bar, id), 0) / barCount(bar), barCount(bar));
+export function buyGuard(bar, id, now) {
+  const price = priceOfGuard(bar);
+  if (!GUARD[id] || guardOn(bar, id, now) || bar.cash < price) return bar;
+  return { ...setTrouble(bar, { guards: { ...bar.city.trouble.guards, [id]: now + GUARD_DAYS * 24 * HOUR } }), cash: bar.cash - price };
+}
+// À appeler quand le jeu est ouvert : fait arriver l'imprévu suivant si c'est l'heure, et règle celui qui est resté sans réponse. Ne change rien la plupart du temps.
+export function checkTrouble(bar, now) {
+  const t = bar.city.trouble;
+  if (t.issue) return now >= t.issue.at + ANSWER_HOURS * HOUR ? answerTrouble(bar, "skip", now) : bar;
+  if (t.next === 0) return setTrouble(bar, { next: firstTrouble(bar.born, now, barCount(bar)) });
+  if (now < t.next) return bar;
+  const what = pickTrouble(bar.born, t.n);
+  const ids = barIds(bar);
+  const barId = ids[Math.floor(draw(bar.born, `where${t.n}`) * ids.length)];
+  const moved = setTrouble(bar, { n: t.n + 1, next: nextTrouble(bar.born, t.n + 1, barCount(bar), now) });
+  if (what.guard && guardOn(bar, what.guard, now)) return logged(moved, barId, what.name, "shield", 0, now);
+  return setTrouble(moved, { issue: { id: what.id, barId, at: now, cost: Math.max(10, Math.round((what.pay[1] * hourlyOf(bar, barId)) / 10) * 10) } });
+}
+export function answerTrouble(bar, choice, now) {
+  const { issue } = bar.city.trouble;
+  if (!issue || (choice === "pay" && bar.cash < issue.cost)) return bar;
+  const done = setTrouble(settle(bar, now), { issue: null });
+  const { name } = TROUBLE[issue.id];
+  if (choice === "pay") return logged({ ...done, cash: done.cash - issue.cost }, issue.barId, name, "paid", issue.cost, now);
+  const slow = { from: now, to: now + SLOW_HOURS * HOUR };
+  const next = issue.barId === "classic" ? { ...done, slow } : setCityBar(done, issue.barId, { ...settleBar(cityBar(done, issue.barId), now), slow });
+  return logged(next, issue.barId, name, "slow", 0, now);
 }
 
 // Les parties d'avant BibaCity n'ont pas de date d'ouverture : BarLife est né le 2026-12-31 vers 17 h.
