@@ -122,7 +122,7 @@ export const TEXT_SCALE_MAX = 100;
 // Met en place le texte d'une tranche : { lines: [...], fontSize }. Le texte court dans le sens du rayon (du centre vers le bord). Une ligne, ou deux si la roue a
 // peu de tranches (12 au plus) ; la taille de la police est la plus grande qui tienne dans la longueur (TEXT_LEN) et dans la largeur de la tranche ; si même la plus petite
 // ne suffit pas, le texte est coupé avec « … » (le texte entier se lit sous la roue, au résultat). `scale` : la taille du texte de la roulette en pourcentage (voir TEXT_SCALE_MIN),
-// qui multiplie la taille de police trouvée ; absente ou invalide : 100.
+// qui multiplie la taille de police trouvée ; absente ou invalide : 100. Sous 100 %, le texte passe sur une seule ligne dès qu'elle y tient à la taille réglée.
 export function labelLayout(text, n, scale = TEXT_SCALE_MAX) {
   const k = (Number.isFinite(scale) ? Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_MIN, scale)) : TEXT_SCALE_MAX) / 100;
   const clean = String(text || "").replace(/\s+/g, " ").trim();
@@ -132,15 +132,25 @@ export function labelLayout(text, n, scale = TEXT_SCALE_MAX) {
   const options = [1];
   if (n <= 12) options.push(2);
   let best = null;
+  const fits = []; // pour chaque découpe : ses lignes et la plus grande taille de police qui y tient
   for (const lines of options) {
     const parts = wrap(clean, lines);
     const longest = Math.max(...parts.map((p) => p.length), 1);
     const byLength = TEXT_LEN / (CHAR_W * longest);
     const byBand = band / (parts.length * 1.15);
     const fontSize = Math.min(maxFontFor(n), byLength, byBand);
+    fits.push({ lines: parts, fontSize });
     if (!best || fontSize > best.fontSize) best = { lines: parts, fontSize };
   }
-  if (best.fontSize >= MIN_FONT) return { lines: best.lines, fontSize: Number((best.fontSize * k).toFixed(2)) };
+  if (best.fontSize >= MIN_FONT) {
+    // La taille voulue : la plus grande qui tient, multipliée par le réglage. Avec un réglage sous 100 %, le texte passe sur UNE seule ligne dès qu'elle y tient à cette taille
+    // (demandé par Mehdi le 2027-01-02, 00:23 : « tout l'intérêt, c'est de mettre le texte sur une seule ligne si de la place ») ; sinon il garde la découpe qui donne la plus grande police.
+    // À 100 % rien ne change : la découpe reste celle de la plus grande police (une seule ligne à égalité).
+    const wanted = best.fontSize * k;
+    const oneLine = fits[0];
+    const layout = oneLine.fontSize >= wanted ? oneLine : best;
+    return { lines: layout.lines, fontSize: Number(wanted.toFixed(2)) };
+  }
   // Trop long même à la plus petite taille : une seule ligne, coupée pour tenir.
   const fit = Math.max(1, Math.floor(TEXT_LEN / (CHAR_W * MIN_FONT)));
   const cut = clean.length > fit ? `${clean.slice(0, fit - 1).trimEnd()}…` : clean;
