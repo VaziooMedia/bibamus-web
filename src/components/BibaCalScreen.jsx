@@ -754,8 +754,13 @@ function useCountdown(startsAt, onReached) {
 // Centrée dans le cadre (choisi par Mehdi le 2027-01-01 parmi centrée et à gauche ; décalée de 32 px comme le texte des lignes du dessus, elle lui paraissait « bizarre »).
 // Pas d'icône : aucune ne convient, on n'en invente pas.
 const COUNTDOWN_SEPARATORS = { "sem>j": "-", "j>h": "bar", "h>min": ":", "min>s": ":" };
-// Le mot écrit sous le chiffre (demandé par Mehdi le 2027-01-01, 22:27) : « Sem. », « Jours », « Heures », « Min. », « Sec. » (la clé est celle de `countdownParts`).
+// Le mot écrit sous le chiffre (demandé par Mehdi le 2027-01-01, 22:27) : « Sem. », « Jours », « Heures », « Min. », « Sec. » (la clé est celle de `countdownParts`) ;
+// au singulier quand le chiffre est 1 : « Jour », « Heure » (oui de Mehdi à 22:31 ; « Sem. », « Min. » et « Sec. » ne changent pas).
 const COUNTDOWN_LABELS = { sem: "Sem.", j: "Jours", h: "Heures", min: "Min.", s: "Sec." };
+const COUNTDOWN_LABELS_ONE = { j: "Jour", h: "Heure" };
+const countdownLabel = (part) => (part.value === 1 && COUNTDOWN_LABELS_ONE[part.unit]) || COUNTDOWN_LABELS[part.unit];
+// Le chiffre sur deux chiffres (demandé par Mehdi à 22:31 : « 04 : 08 : 59 »), sauf les jours qui restent sur un chiffre sous 10.
+const countdownNumber = (part) => (part.unit === "j" ? String(part.value) : String(part.value).padStart(2, "0"));
 function EventCountdown({ startsAt, onReached }) {
   const left = useCountdown(startsAt, onReached);
   const parts = countdownParts(left);
@@ -776,8 +781,8 @@ function EventCountdown({ startsAt, onReached }) {
                 <span data-event-countdown-separator="text" style={{ ...numberStyle, width: "8px", textAlign: "center", color: COLORS.inkSoft, flexShrink: 0 }}>{separator}</span>
               )}
               <span data-event-countdown-unit={part.unit} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "32px", flexShrink: 0 }}>
-                <span style={{ ...numberStyle, color: COLORS.amber }}>{part.value}</span>
-                <span style={{ fontSize: "11px", color: COLORS.inkSoft }}>{COUNTDOWN_LABELS[part.unit]}</span>
+                <span style={{ ...numberStyle, color: COLORS.amber }}>{countdownNumber(part)}</span>
+                <span style={{ fontSize: "11px", color: COLORS.inkSoft }}>{countdownLabel(part)}</span>
               </span>
             </React.Fragment>
           );
