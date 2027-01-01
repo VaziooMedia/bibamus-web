@@ -23,7 +23,7 @@
 - **Départ à zéro** pour la partie existante (accord de Mehdi, 18:38).
 - **BarLife se limite aux bars** : pas de restaurant ni d'hôtel.
 
-**Code** : script `bibamus-sql-fizz-6-societe.sql` (tenu de côté ; table fermée `bar_companies`, fonctions `open_bar_company`, `repay_bar_loan`, `take_bar_dividend`). App : `BarLifeCompany.jsx` (création, « Mes Fizz », apport, fête), `FizzAmount.jsx` (jeton et montant), `companyLoan.js` (calcul du prêt, pour l'affichage). L'état d'une partie passe en `v: 2` ; les parties `v: 1` sont refusées.
+**Code** : script `bibamus-sql-fizz-6-societe.sql` (tenu de côté, **LANCÉ par Claude le 2027-01-01 vers 19:15 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 23 / 0 / 50 / 7 / 0 / 0, conforme ; table fermée `bar_companies`, fonctions `open_bar_company`, `repay_bar_loan`, `take_bar_dividend`). App : `BarLifeCompany.jsx` (création, « Mes Fizz », apport, fête), `FizzAmount.jsx` (jeton et montant), `companyLoan.js` (calcul du prêt, pour l'affichage). L'état d'une partie passe en `v: 2` ; les parties `v: 1` sont refusées.
 **Fermé au mauvais moment** : le serveur compte les ouvertures payées (`opened`), la partie celles qui sont faites (`city.opened`). S'il en a une de plus, elle s'ouvre sans repayer. Les dividendes se rattrapent de la même façon (`city.dividends`).
 **Limite connue** : la caisse de la société est calculée sur l'appareil. La gonfler ne permet pas de sortir plus que les dividendes.
 
