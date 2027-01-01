@@ -1,17 +1,19 @@
-// BarLife : les règles, derrière le « ? » (remaniées le 2027-01-01, 20:39). Cinq parties dans l'ordre où le jeu se découvre, des chapitres fermés qu'on ouvre d'un toucher (un seul à la fois).
-// Un texte = une phrase par ligne. Mots choisis : « caisse » = seulement celle d'un bar, à encaisser ; l'argent = « ta société » ou « ton FizzWallet ». Tous les nombres viennent du code ou de la Gestion.
+// BarLife : les règles, derrière le « ? » (remaniées le 2027-01-01, 20:39). Cinq parties dans l'ordre où le jeu se découvre, des chapitres fermés qu'on ouvre d'un toucher (un seul à la fois), un interrupteur par partie et un pour tout ouvrir.
+// Un texte = une phrase par ligne ; **mot** = en gras. Mots choisis : « caisse » = seulement celle d'un bar, à encaisser ; l'argent = « ta société » ou « ton FizzWallet ». Tous les nombres viennent du code ou de la Gestion.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { SectionTitle } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
+import { Switch } from "./CheckersParts.jsx";
 import { BrandWords } from "./BrandWords.jsx";
 import { thousands } from "../thousands.js";
 import { useFizzAmounts } from "../data/fizzAmounts.js";
 import { BOOST, CREW, PLACES, POSTS, SELL_DAYS, WALLS_DAY_PCT, WALLS_MAX_PCT } from "../barCity.js";
 import { MIN_SHARE } from "../companyLoan.js";
 import { ANSWER_HOURS, GUARD_DAYS, SAFE_DAYS, SLOW_PCT } from "../barTrouble.js";
-import { CAP_HOURS, CLASSIC_RENT, CROWD_BONUS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS } from "../barLife.js";
+import { CAP_HOURS, CLASSIC_RENT, CROWD_BONUS, EVENT_FACTOR, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS } from "../barLife.js";
 
+const FIRE = "«\u00a0**On\u00a0Fire\u00a0!**\u00a0»";
 const pct = (n) => `${n}\u00a0%`;
 const MAX_HOURS = CAP_HOURS + HOURS_PER_STAFF * (STAFF.length - 1 + Object.keys(ROOM_STAFF).length);
 
@@ -40,16 +42,16 @@ function TwoBoxes({ lake }) {
 const book = (a, lake) => [
   ["Pour commencer", [
     ["Le but", [
-      "Fais grandir ton bar, puis ouvres-en d'autres dans la ville.",
-      "Ta société peut perdre des Fizz, mais jamais un bar ni ton FizzWallet.",
+      "Crée ta société, ouvre ton premier bar, puis ouvres-en d'autres pour grandir et développer ton groupe.",
+      "En cas de rentabilité de tes bars, ta société te reversera des dividendes.",
     ]],
-    ["Ton argent", [
+    ["Tes Fizz", [
       "Touche le montant en haut pour voir les deux.",
-      `Chaque semaine, tu peux te verser ${a.dividend} Fizz de dividendes par bar.`,
-      "C'est le seul moyen de sortir de l'argent de ta société.",
+      `Chaque semaine, tu peux te verser **maximum** ${a.dividend} Fizz de dividendes par bar.`,
+      "C'est le seul moyen de sortir des Fizz de ta société.",
     ], <TwoBoxes key="boxes" lake={lake} />],
     ["La banque", [
-      `Pour ouvrir un bar, tu mets au moins ${pct(100 * MIN_SHARE)} de l'apport et la banque peut prêter le reste.`,
+      `Pour ouvrir un bar, tu mets au **minimum** ${pct(100 * MIN_SHARE)} de l'apport et la banque peut prêter le reste.`,
       `Plus elle prête, plus les intérêts montent, jusqu'à ${pct(a.loan_rate)}.`,
       "Tes dividendes la remboursent d'abord.",
       "Rembourse tout avant d'ouvrir un autre bar.",
@@ -86,11 +88,12 @@ const book = (a, lake) => [
     ]],
     ["La carte et les collections", [
       "Chaque boisson que tu checkes dans Bibamus entre à la carte de ton bar.",
-      "Elle peut avoir 3 points : checkée, notée, fiche complétée par toi.",
+      "Elle peut avoir 3 points : checkée, notée, ajoutée à BibAtlas par toi.",
+      "Si elle existait déjà, une de tes suggestions acceptées donne aussi le troisième point.",
       `${1 / MENU_POINT} points rapportent 1 Fizz de plus par heure.`,
       "Ta carte rapporte au maximum autant que les ventes de ton bar.",
       ...(a.collection > 0 ? [`Une collection terminée te donne ${a.collection} Fizz dans ton FizzWallet, une seule par jour.`] : []),
-      "Les boissons sans alcool comptent autant que les autres.",
+      "Tous les types de boissons ont la même valeur.",
     ]],
   ]],
   ["Jour après jour", [
@@ -112,12 +115,12 @@ const book = (a, lake) => [
       "Une fois par jour, même si ta caisse est pleine.",
     ]],
     ["Les événements BibaCal", [
-      "Réponds « On Fire ! » à un événement : ton bar se remplit pendant qu'il a lieu.",
-      "Les ventes montent jusqu'à × 2 pour un événement privé et × 3 pour un public.",
-      "« On Fire ! » donne la moitié du bonus, checker le lieu sur place donne le reste.",
+      "Quand tu participes physiquement à un événement réel présent sur BibaCal, ton bar BarLife se remplit également dans le jeu, durant l'événement réel.",
+      `Événement privé : réponds ${FIRE} si tu y vas, et tes ventes sont multipliées par ${EVENT_FACTOR.private}.`,
+      `Il compte à partir de 3 personnes ${FIRE}.`,
+      `Événement public : réponds ${FIRE} et checke le lieu une fois sur place, et tes ventes sont multipliées par ${EVENT_FACTOR.public}.`,
       "Le gain s'encaisse à la fin, même si ta caisse est pleine.",
       "Un seul événement par jour, pour 8 heures au maximum.",
-      "Un événement privé compte à partir de 3 personnes « On Fire ! ».",
     ]],
   ]],
   ["Ta ville", [
@@ -125,7 +128,7 @@ const book = (a, lake) => [
       `Ton premier bar est dans la Vieille Ville, avec un petit loyer de ${CLASSIC_RENT} Fizz par heure.`,
       "Dans chaque quartier libre, tu peux ouvrir un bar à thème.",
       "Chaque quartier a son public et son loyer, chaque thème a ses frais : choisis bien.",
-      "Un bar mal placé ou mal équipé perd de l'argent.",
+      "Un bar mal placé ou mal équipé perd des Fizz.",
       "Chaque bar coûte plus cher que le précédent.",
       "Au troisième bar, ta société devient un groupe.",
     ]],
@@ -158,51 +161,65 @@ const book = (a, lake) => [
     ]],
     ...(lake ? [["Le bar à trois", [
       "Sur le Lac, ouvre un bar avec deux de tes Bibax.",
-      "Chacun met le même apport, et le bar a son propre argent.",
+      "Chacun met le même apport, et le bar a ses propres Fizz.",
       "Chacun peut encaisser et améliorer un objet, le reste se vote.",
       "Deux voix suffisent.",
       "Après 24 heures, les votes reçus décident, et à égalité le premier l'emporte.",
-      "Si tu pars, le bar te paie ta part, ou il est vendu et l'argent partagé.",
+      "Si tu pars, le bar te paie ta part, ou il est vendu et les Fizz partagés.",
     ]]] : []),
   ]],
 ];
 
 export function RulesSheet({ onClose, lake }) {
   const parts = book(useFizzAmounts(), lake);
-  const [open, setOpen] = useState("Le but");
+  const titles = parts.flatMap(([, chapters]) => chapters.map(([title]) => title));
+  const [opened, setOpened] = useState(["Le but"]); // un chapitre à la fois, sauf avec les interrupteurs
+  const last = opened.length > 1 ? null : opened[0];
+  const isOn = (list) => list.every((t) => opened.includes(t));
+  const flip = (list) => setOpened(isOn(list) ? opened.filter((t) => !list.includes(t)) : [...new Set([...opened, ...list])]);
+  const tap = (title) => setOpened((list) => (list.includes(title) ? list.filter((t) => t !== title) : list.length > 1 ? [...list, title] : [title]));
   const row = useRef(null);
   useEffect(() => {
     if (row.current) row.current.scrollIntoView({ block: "nearest" }); // le chapitre du dessus vient de se fermer : garder celui-ci sous les yeux
-  }, [open]);
+  }, [last]);
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div role="dialog" aria-label="Comment jouer" data-bar-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", height: "90dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 8px", flexShrink: 0 }}>
-          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0 }}>Comment jouer</h2>
+          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0, display: "flex", alignItems: "center", gap: "10px", flex: 1 }}><span aria-hidden="true" style={{ width: "4px", height: "18px", borderRadius: "2px", background: COLORS.amber }} />Comment jouer</h2>
+          <span data-rules-all style={{ display: "flex", marginRight: "12px" }}><Switch on={isOn(titles)} onClick={() => flip(titles)} label="Ouvrir toutes les sections" /></span>
           <button type="button" aria-label="Fermer les règles" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
             <NavIcon name="x" size={20} color={COLORS.inkSoft} />
           </button>
         </div>
         <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(14px + env(safe-area-inset-bottom, 0px))" }}>
-          {parts.map(([part, chapters]) => (
+          {parts.map(([part, chapters]) => {
+            const own = chapters.map(([title]) => title);
+            return (
             <div key={part} style={{ marginBottom: "18px" }}>
-              <SectionTitle>{part}</SectionTitle>
+              <div data-rules-part={part} onClick={() => flip(own)} style={{ cursor: "pointer" }}>
+                <SectionTitle>
+                  <span style={{ flex: 1 }}>{part}</span>
+                  <span style={{ display: "flex", transform: "scale(0.8)", margin: "-2px -6px -2px 0" }}><Switch on={isOn(own)} label={`Ouvrir la section ${part}`} /></span>
+                </SectionTitle>
+              </div>
               {chapters.map(([title, lines, before], i) => (
-                <div key={title} ref={open === title ? row : null} style={{ borderTop: i ? `1px solid ${COLORS.paperAlt}` : "none" }}>
-                  <button type="button" data-rule={title} aria-expanded={open === title} onClick={() => setOpen(open === title ? null : title)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", background: "none", border: "none", padding: "11px 2px", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 600, fontSize: "15px", textAlign: "left", cursor: "pointer" }}>
+                <div key={title} ref={last === title ? row : null} style={{ borderTop: i ? `1px solid ${COLORS.paperAlt}` : "none" }}>
+                  <button type="button" data-rule={title} aria-expanded={opened.includes(title)} onClick={() => tap(title)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", background: "none", border: "none", padding: "11px 2px", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 600, fontSize: "15px", textAlign: "left", cursor: "pointer" }}>
                     <span><BrandWords title>{title}</BrandWords></span>
-                    <span style={{ display: "flex", flexShrink: 0, transform: open === title ? "rotate(-90deg)" : "rotate(90deg)" }}><NavIcon name="chevron-right" size={16} color={open === title ? COLORS.amber : COLORS.inkSoft} /></span>
+                    <span style={{ display: "flex", flexShrink: 0, transform: opened.includes(title) ? "rotate(-90deg)" : "rotate(90deg)" }}><NavIcon name="chevron-right" size={16} color={opened.includes(title) ? COLORS.amber : COLORS.inkSoft} /></span>
                   </button>
-                  {open === title && (
+                  {opened.includes(title) && (
                     <div data-rule-text style={{ fontSize: "13.5px", lineHeight: 1.5, padding: "0 2px 14px" }}>
                       {before}
-                      {lines.map((l, k) => <Fragment key={l}>{k > 0 && <br />}<BrandWords>{l}</BrandWords></Fragment>)}
+                      {lines.map((l, k) => <Fragment key={l}>{k > 0 && <br />}<BrandWords>{l.split("**").map((x, n) => (n % 2 ? <strong key={n} style={{ fontWeight: 700 }}>{x}</strong> : <Fragment key={n}>{x}</Fragment>))}</BrandWords></Fragment>)}
                     </div>
                   )}
                 </div>
               ))}
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
