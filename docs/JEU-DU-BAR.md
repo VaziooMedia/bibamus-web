@@ -4,6 +4,33 @@
 > Un essai jouable existe (voir « Essai jouable »).
 > Tous les chiffres sont des propositions de départ, à régler après essai.
 
+## 0. La société, les deux caisses et la banque (Mehdi, 2027-01-01, de 17:10 à 18:38)
+
+**Cette partie remplace tout ce qui parle de « Caps » plus bas.** Montants plus bas : ceux de BarLife sont à diviser par 10, ceux du portefeuille à multiplier par 10. Les Caps n'existent plus.
+
+- **Une seule monnaie, le Fizz, dans deux caisses** : le **portefeuille privé** (serveur : checks, notes, BibAtlas) et la **caisse de la société** (le jeu : ce que gagnent les bars). Mehdi : une société dont l'argent « ne peut pas être ressorti », sauf de petits dividendes.
+- **Le portefeuille privé sert seulement à** créer la société, ouvrir un bar, entrer dans un bar à trois et rembourser la banque. La société paie tout le reste (objets, équipe, imprévus, Terrasse, Cuisine, coup de feu). Pas de bouton « Investir ».
+- **Apport privé** : 200 (1er bar, devient la caisse de départ), 500, 1 000, 2 000. À partir du 2e, la société paie en plus le prix du thème. Le numéro compte les bars ouverts au moment même.
+- **Banque** : curseur, au moins 10 % pour le joueur, jamais plus que ce qu'il possède. Intérêts = prêt × part du prêt × taux maximum / 90 (30 % de prêt : 10 %, 60 % : 20 %, 90 % : 30 %), fixés au départ. Il faut tout rembourser avant d'ouvrir un autre bar. Aucune pénalité de retard.
+- **Dividendes** : 50 par bar et par semaine (4 bars au maximum), du lundi 6 h au lundi 6 h ; la banque est servie d'abord.
+- **Pas de cadeau de bienvenue** : avec moins de 20 Fizz, l'app propose de checker quelque chose, avec ou sans alcool.
+- **Nom** : juste « Vazioo » jusqu'à 2 bars ; au 3e, « Vazioo Group » tout seul, avec un écran de fête montré une fois. Acquis même après une vente. Le bar à trois ne compte pas.
+- **Gains privés** : premier check d'un produit 10, d'un lieu 20, première note 10 ; checks suivants 2 et 4, une fois par jour et par fiche, 10 par jour au maximum ; 50 par jour en tout. Changer une note ne rapporte rien. Produit ou lieu validé 100, shop 75, suggestion 25, collection 100.
+- **Carte des boissons** : 2 points = 1 Fizz par heure, et jamais plus que les ventes du bar (proposition de Claude : sans ce plafond, une grande carte payait tout dès le premier jour).
+- **Coup de feu** : payé par la société, au prix de 2 heures de ventes (proposition de Claude), une fois par jour.
+- **Terrasse** 2 500 et **Cuisine** 8 000, payées par la société (proposition de Claude).
+- **Bar à trois** : 200 privés et 10 000 de la société, chacun.
+- **Départ à zéro** pour la partie existante (accord de Mehdi, 18:38).
+- **BarLife se limite aux bars** : pas de restaurant ni d'hôtel.
+
+**Code** : script `bibamus-sql-fizz-6-societe.sql` (tenu de côté, **LANCÉ par Claude le 2027-01-01 vers 19:15 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 23 / 0 / 50 / 7 / 0 / 0, conforme ; table fermée `bar_companies`, fonctions `open_bar_company`, `repay_bar_loan`, `take_bar_dividend`). App : `BarLifeCompany.jsx` (création, « Mes Fizz », apport, fête), `FizzAmount.jsx` (jeton et montant), `companyLoan.js` (calcul du prêt, pour l'affichage). L'état d'une partie passe en `v: 2` ; les parties `v: 1` sont refusées.
+**Fermé au mauvais moment** : le serveur compte les ouvertures payées (`opened`), la partie celles qui sont faites (`city.opened`). S'il en a une de plus, elle s'ouvre sans repayer. Les dividendes se rattrapent de la même façon (`city.dividends`).
+**Limite connue** : la caisse de la société est calculée sur l'appareil. La gonfler ne permet pas de sortir plus que les dividendes.
+
+**Étapes suivantes, dans cet ordre (accord de Mehdi)**
+1. **Acheter ou louer** : acheter les murs coûte environ 6 semaines de loyer en plus de l'ouverture, jamais pour le premier bar ; on peut louer puis acheter ; les murs comptent à la revente.
+2. **Sa propre bière « à façon »**, débloquée au stade « Group » : nom, style, couleurs, étiquette dessinée, investissement par brassin, plus rentable que celle du fournisseur. Visible par les Bibax en visite, jamais dans BibAtlas.
+
 ## 1. L'idée
 
 Tu tiens un bar qui grandit pendant des mois. Il gagne de l'argent de jeu tout seul, même quand l'app est fermée.
@@ -18,7 +45,7 @@ Pour aller plus vite et débloquer le meilleur, il faut des **Fizz**, qu'on gagn
 - La carte des boissons et ses 3 points par boisson.
 - La conquête de la carte est un autre jeu, pour plus tard, en OFF.
 
-## 2. Les deux monnaies
+## 2. Les deux monnaies (ancien, remplacé par la partie 0)
 
 | | La caisse | Les Fizz |
 |---|---|---|
@@ -216,7 +243,7 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
   - Les pertes se paient à l'encaissement, ou quand la caisse a fini de tourner (12 heures au plus par absence).
   - Les nombres et les textes sont aussi dans la base : `lake_costs`, `lake_troubles`, `lake_situations`. Les changer avec `barCity.js` et `barTrouble.js`.
 
-## Caps et Fizz, la différence (demande de Mehdi, 2027-01-01, 16:57)
+## Caps et Fizz, la différence (demande de Mehdi, 2027-01-01, 16:57 ; remplacé par « Tes deux caisses », partie 0)
 
 « C'est ce qui va vraiment porter à confusion. » Dans « ? », juste après le but : deux cadres côte à côte (`TwoCoins`), or pour les Caps et vert pour les Fizz, avec d'où ils viennent et à quoi ils servent. Si un nouvel achat se paie en Fizz, l'ajouter là.
 

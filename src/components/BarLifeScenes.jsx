@@ -79,7 +79,7 @@ export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect, price, 
     <g role="button" tabIndex={0} aria-label={label} aria-pressed={on} data-bar-zone={id} onClick={() => onSelect(id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(id); } }} style={{ cursor: "pointer", outline: "none" }}>
       <rect x={x} y={y} width={w} height={h} rx="10" fill={free ? DARK : GREEN} fillOpacity={free ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : free ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={free && !on ? "6 5" : "none"} />
       {free && <path d={`M${x + w / 2} ${cy - 8}v16M${x + w / 2 - 8} ${cy}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
-      {free && price > 0 && <text data-bar-tag={price} x={x + w / 2} y={cy + 25} textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontSize={w < 50 ? 12 : 14} fontWeight="900" fill={cash >= price ? "#F2C94C" : "#B9C3D3"}>{price.toLocaleString("fr-BE")}</text>}
+      {free && price > 0 && <text data-bar-tag={price} x={x + w / 2} y={cy + 25} textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontSize={w < 50 ? 12 : 14} fontWeight="900" fill={cash >= price ? GREEN : "#B9C3D3"}>{price.toLocaleString("fr-BE")}</text>}
     </g>
   );
 }
@@ -266,7 +266,7 @@ const Top = ({ x, y, who, turn }) => (
   </g>
 );
 
-export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, selected, fizz, onFizzRoom }) {
+export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, selected, onFizzRoom }) {
   const L = (id) => levelOf(bar, id);
   const total = upgradesDone(bar);
   const guests = 1 + Math.floor(total / 5);
@@ -282,13 +282,13 @@ export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, selected, fi
   return (
     <svg viewBox="0 0 390 460" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="Le plan, vu du haut">
       <rect width="390" height="460" fill="#12332C" />
-      {lots.filter(([n]) => (n === "Jeux" ? !bar.games && !gamesReady : n === "Terrasse" ? !fizz && !hasRoom(bar, "terrace") : n === "Cuisine" ? !fizz && !hasRoom(bar, "kitchen") : true)).map(([n, x, y, w, h]) => (
+      {lots.filter(([n]) => (n === "Jeux" ? !bar.games && !gamesReady : n !== "Terrasse" && n !== "Cuisine")).map(([n, x, y, w, h]) => (
         <g key={n}>
           <rect x={x} y={y} width={w} height={h} rx="6" fill="#0E2824" stroke="#8FB3A6" strokeWidth="1.500" strokeDasharray="6 5" />
           <text x={x + w / 2} y={y + h / 2 + 4} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#C4D6CF">{n}</text>
         </g>
       ))}
-      {/* la Terrasse et la Cuisine : à ouvrir avec des Fizz (`fizz` vrai quand le serveur répond), dessinées une fois ouvertes */}
+      {/* la Terrasse et la Cuisine : à ouvrir depuis le Plan, dessinées une fois ouvertes */}
       {hasRoom(bar, "terrace") && (
         <g>
           <rect x="290" y="176" width="88" height="190" fill="#A8794E" stroke="#C9D3E0" strokeWidth="4" />
@@ -317,12 +317,12 @@ export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, selected, fi
       {[["terrace", 290, 176, 88, 190], ["kitchen", 112, 14, 80, 150]].map(([room, x, y, w, h]) => {
         const name = FIZZ_ROOMS[room].name;
         if (!hasRoom(bar, room)) {
-          return fizz ? (
+          return (
             <g key={room}>
               <Zone id={room} box={[x, y, w, h]} free on={selected === room} label={name} onSelect={() => onFizzRoom(room)} />
               <text x={x + w / 2} y={y + h / 2 + 33} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#F2F2E8" pointerEvents="none">{name}</text>
             </g>
-          ) : null;
+          );
         }
         return (
           <g key={room}>

@@ -7,8 +7,7 @@ import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PrimaryButton, SectionTitle } from "./ui.jsx";
 import { FizzToken } from "./WalletScreen.jsx";
-import { MENU_POINT } from "../barLife.js";
-import { menuPoints } from "../data/barLifeMenu.js";
+import { menuGain } from "../barLife.js";
 import { useFizzAmounts } from "../data/fizzAmounts.js";
 
 const GREEN = COLORS.amber;
@@ -120,7 +119,7 @@ function CollectionRow({ c }) {
   );
 }
 
-export function BarMenu({ menu, failed, shelf, onShelf, onOpenDrink, onDiscover }) {
+export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDiscover }) {
   const small = { fontSize: "13px", color: COLORS.inkSoft };
   if (!menu) {
     return <p style={{ ...small, textAlign: "center", margin: "40px 0", lineHeight: 1.5 }}>{failed ? <>Impossible de lire ta carte.<br />Réessaie dans un instant.</> : "Chargement..."}</p>;
@@ -166,7 +165,7 @@ export function BarMenu({ menu, failed, shelf, onShelf, onOpenDrink, onDiscover 
     <div style={{ paddingTop: "12px" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
         <h2 style={{ fontFamily: "'Work Sans', sans-serif", margin: 0, fontSize: "17px", fontWeight: 700 }}>{total} boisson{total > 1 ? "s" : ""} à la carte</h2>
-        <span data-bar-menu-rate style={{ fontSize: "13.5px", fontWeight: 700, color: GOLD, whiteSpace: "nowrap" }}>+ {menuPoints(menu.items) * MENU_POINT} Caps par heure</span>
+        <span data-bar-menu-rate style={{ fontSize: "13.5px", fontWeight: 700, color: GREEN, whiteSpace: "nowrap" }}>+ {menuGain(bar)} Fizz par heure</span>
       </div>
       <div style={{ margin: "0 -8px", background: "#6B452F", borderRadius: "8px", padding: "8px 0 6px" }}>
         {MENU_FAMILIES.map((f) => {

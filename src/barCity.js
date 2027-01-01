@@ -21,45 +21,45 @@ export const DAY = 24 * HOUR;
 
 export const PUBLICS = { tourists: "touristes", families: "familles", students: "étudiants", travellers: "voyageurs" };
 export const DISTRICTS = [
-  { id: "old", name: "Vieille Ville", people: "tourists", rent: 120 }, // le bar classique y est d'office
-  { id: "station", name: "Quartier de la Gare", people: "travellers", rent: 100 },
-  { id: "market", name: "Place du Marché", people: "families", rent: 60 },
-  { id: "campus", name: "Campus", people: "students", rent: 90 },
+  { id: "old", name: "Vieille Ville", people: "tourists", rent: 12 }, // le bar classique y est d'office
+  { id: "station", name: "Quartier de la Gare", people: "travellers", rent: 10 },
+  { id: "market", name: "Place du Marché", people: "families", rent: 6 },
+  { id: "campus", name: "Campus", people: "students", rent: 9 },
 ];
 // Le Lac : le bar commun à trois associés (data/lake.js). Calculé par le serveur ; ici, les mêmes nombres servent à l'affichage (script bibamus-sql-barlife-5-associes.sql : changer les deux ensemble).
-export const LAKE = { id: "lake", name: "Le Lac", people: ["tourists", "families"], rent: 120, hours: 12, fits: { coffee: 2, beer: 3, wine: 3, spirits: 2 }, prices: { coffee: 75000, beer: 110000, wine: 160000, spirits: 210000 } };
+export const LAKE = { id: "lake", name: "Le Lac", people: ["tourists", "families"], rent: 12, hours: 12, fits: { coffee: 2, beer: 3, wine: 3, spirits: 2 }, prices: { coffee: 7500, beer: 11000, wine: 16000, spirits: 21000 } };
 export const DISTRICT = { ...Object.fromEntries(DISTRICTS.map((d) => [d.id, d])), lake: LAKE };
 // `costs` : les frais par heure (énergie, stock), en plus du loyer : un thème mal placé perd de l'argent tant qu'il est mal équipé (demande de Mehdi, 2027-01-01). Les mêmes au Lac (`lake_costs`, script 6).
 // `counter` : ce que le bar vend sans aucun objet ; `fits` : 3 idéal, 2 adapté, 1 peu adapté.
 export const THEMES = [
-  { id: "coffee", name: "Coffee bar", price: 15000, counter: 130, costs: 60, fits: { old: 2, station: 3, market: 2, campus: 3 } },
-  { id: "beer", name: "Bar à bières", price: 22000, counter: 170, costs: 80, fits: { old: 2, station: 2, market: 3, campus: 3 } },
-  { id: "wine", name: "Bar à vins", price: 32000, counter: 220, costs: 110, fits: { old: 3, station: 1, market: 2, campus: 1 } },
-  { id: "spirits", name: "Bar à alcools", price: 42000, counter: 260, costs: 130, fits: { old: 3, station: 3, market: 1, campus: 1 } },
+  { id: "coffee", name: "Coffee bar", price: 1500, counter: 13, costs: 6, fits: { old: 2, station: 3, market: 2, campus: 3 } },
+  { id: "beer", name: "Bar à bières", price: 2200, counter: 17, costs: 8, fits: { old: 2, station: 2, market: 3, campus: 3 } },
+  { id: "wine", name: "Bar à vins", price: 3200, counter: 22, costs: 11, fits: { old: 3, station: 1, market: 2, campus: 1 } },
+  { id: "spirits", name: "Bar à alcools", price: 4200, counter: 26, costs: 13, fits: { old: 3, station: 3, market: 1, campus: 1 } },
 ];
 export const THEME = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 export const FIT = { 1: 0.7, 2: 1, 3: 1.4 };
 export const CITY_OBJECTS = [
-  { id: "espresso", name: "Machine à espresso", base: 90, hours: 9, theme: "coffee" },
-  { id: "cakes", name: "Vitrine à gâteaux", base: 130, hours: 15, theme: "coffee" },
-  { id: "roaster", name: "Torréfacteur", base: 200, hours: 34, theme: "coffee" },
-  { id: "tasting", name: "Table de dégustation", base: 110, hours: 12, theme: "beer" },
-  { id: "taps", name: "Mur de pompes", base: 160, hours: 20, theme: "beer" },
-  { id: "tanks", name: "Cuves de brassage", base: 250, hours: 40, theme: "beer" },
-  { id: "cheese", name: "Plateau de fromages", base: 130, hours: 15, theme: "wine" },
-  { id: "barrels", name: "Tonneaux", base: 190, hours: 25, theme: "wine" },
-  { id: "cellar", name: "Cave à vins", base: 300, hours: 48, theme: "wine" },
-  { id: "shaker", name: "Station à cocktails", base: 150, hours: 17, theme: "spirits" },
-  { id: "library", name: "Mur de bouteilles", base: 220, hours: 29, theme: "spirits" },
-  { id: "still", name: "Alambic", base: 340, hours: 54, theme: "spirits" },
-  { id: "foosball", name: "Kicker", base: 120, hours: 16, people: "students" },
-  { id: "music", name: "Juke-box", base: 210, hours: 32, people: "students" },
-  { id: "photos", name: "Photos anciennes", base: 110, hours: 14, people: "tourists" },
-  { id: "piano", name: "Piano", base: 220, hours: 34, people: "tourists" },
-  { id: "playroom", name: "Coin enfants", base: 130, hours: 18, people: "families", not: "spirits" },
-  { id: "sofas", name: "Banquettes", base: 200, hours: 30, people: "families" },
-  { id: "takeaway", name: "Vente à emporter", base: 120, hours: 15, people: "travellers" },
-  { id: "chargers", name: "Bornes de recharge", base: 190, hours: 28, people: "travellers" },
+  { id: "espresso", name: "Machine à espresso", base: 9, hours: 9, theme: "coffee" },
+  { id: "cakes", name: "Vitrine à gâteaux", base: 13, hours: 15, theme: "coffee" },
+  { id: "roaster", name: "Torréfacteur", base: 20, hours: 34, theme: "coffee" },
+  { id: "tasting", name: "Table de dégustation", base: 11, hours: 12, theme: "beer" },
+  { id: "taps", name: "Mur de pompes", base: 16, hours: 20, theme: "beer" },
+  { id: "tanks", name: "Cuves de brassage", base: 25, hours: 40, theme: "beer" },
+  { id: "cheese", name: "Plateau de fromages", base: 13, hours: 15, theme: "wine" },
+  { id: "barrels", name: "Tonneaux", base: 19, hours: 25, theme: "wine" },
+  { id: "cellar", name: "Cave à vins", base: 30, hours: 48, theme: "wine" },
+  { id: "shaker", name: "Station à cocktails", base: 15, hours: 17, theme: "spirits" },
+  { id: "library", name: "Mur de bouteilles", base: 22, hours: 29, theme: "spirits" },
+  { id: "still", name: "Alambic", base: 34, hours: 54, theme: "spirits" },
+  { id: "foosball", name: "Kicker", base: 12, hours: 16, people: "students" },
+  { id: "music", name: "Juke-box", base: 21, hours: 32, people: "students" },
+  { id: "photos", name: "Photos anciennes", base: 11, hours: 14, people: "tourists" },
+  { id: "piano", name: "Piano", base: 22, hours: 34, people: "tourists" },
+  { id: "playroom", name: "Coin enfants", base: 13, hours: 18, people: "families", not: "spirits" },
+  { id: "sofas", name: "Banquettes", base: 20, hours: 30, people: "families" },
+  { id: "takeaway", name: "Vente à emporter", base: 12, hours: 15, people: "travellers" },
+  { id: "chargers", name: "Bornes de recharge", base: 19, hours: 28, people: "travellers" },
 ];
 export const CITY_OBJECT = Object.fromEntries(CITY_OBJECTS.map((o) => [o.id, o]));
 
@@ -70,15 +70,17 @@ export const openPrice = (theme, others) => THEME[theme].price * OPENING[Math.mi
 // si des objets sont revendus ensuite, elle peut ne plus être rentable (affiché), et on peut s'en séparer. Rangé dans `b.crew` : { specialist: "prénom", … }.
 export const POSTS = 2;
 export const CREW = {
-  specialist: { price: 20000, wage: 120, theme: 0.3, other: 0, hours: 0 }, // vend mieux les objets du thème
-  host: { price: 15000, wage: 100, theme: 0, other: 0.3, hours: 0 }, // vend mieux les autres objets
-  manager: { price: 25000, wage: 90, theme: 0.1, other: 0.1, hours: 6 }, // un peu de tout, et la caisse tourne plus longtemps
+  specialist: { price: 2000, wage: 12, theme: 0.3, other: 0, hours: 0 }, // vend mieux les objets du thème
+  host: { price: 1500, wage: 10, theme: 0, other: 0.3, hours: 0 }, // vend mieux les autres objets
+  manager: { price: 2500, wage: 9, theme: 0.1, other: 0.1, hours: 6 }, // un peu de tout, et la caisse tourne plus longtemps
 };
 export const CREW_IDS = Object.keys(CREW);
 const SPECIALIST = { coffee: "Barista", beer: "Spécialiste bières", wine: "Spécialiste vins", spirits: "Mixologue" }; // des noms qui vont à tous les prénoms
 export const roleName = (theme, id) => (id === "specialist" ? SPECIALIST[theme] : id === "host" ? "Responsable d'ambiance" : "Bras droit");
 export const hiredIn = (b) => CREW_IDS.filter((id) => b.crew[id] !== undefined);
-export const newCity = () => ({ group: "", bars: [], sold: [], day: "", net: 0, tips: 0, trouble: newTrouble() });
+export const GROUP_BARS = 3; // à partir de ce nombre de bars, la société devient « … Group »
+// `opened`, `dividends` : voir barLife.js (ce qui est déjà passé du serveur à la partie) ; `cheer` : l'écran « Group » a été vu.
+export const newCity = () => ({ group: "", big: false, cheer: false, opened: 0, dividends: 0, bars: [], sold: [], day: "", net: 0, tips: 0, trouble: newTrouble() });
 export const openedBar = (id, theme, district, now, paid = THEME[theme].price) => ({ id, theme, district, name: "", paid, opened: now, slots: Array(PLACES).fill(null), levels: {}, crew: {}, pending: 0, from: now, last: now, ...NO_EFFECTS });
 
 export const fitOf = (theme, district) => (district === "lake" ? LAKE.fits[theme] : THEME[theme].fits[district]);
@@ -117,7 +119,7 @@ const MIN_WORTH = 0.2; // un bar qui perd de l'argent se revend quand même 20 %
 export const barWorth = (b) => {
   const plain = THEME[b.theme].counter + placed(b).reduce((n, id) => n + CITY_OBJECT[id].base * cityLevel(b, id), 0);
   const quality = (0.8 * (salesWithoutCrew(b) - barCharges(b))) / plain;
-  return Math.round((barSpent(b) * (1 + b.renown / 100) * Math.max(MIN_WORTH, quality)) / 100) * 100; // sans l'équipe : elle ne part pas avec le bar
+  return Math.round((barSpent(b) * (1 + b.renown / 100) * Math.max(MIN_WORTH, quality)) / 10) * 10; // sans l'équipe : elle ne part pas avec le bar
 };
 export const daysOpen = (opened, now) => Math.max(0, Math.floor((now - opened) / DAY));
 export const daysToSell = (opened, now) => Math.max(0, Math.ceil((opened + SELL_DAYS * DAY - now) / DAY));
@@ -148,5 +150,5 @@ export function readCity(raw, now, clean) {
     return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, crew: Object.fromEntries(CREW_IDS.filter((r) => b.crew && typeof b.crew[r] === "string").slice(0, POSTS).map((r) => [r, clean(b.crew[r])])), pending: b.pending, from: Math.min(b.from, now), last: Math.min(b.last, now), ...readEffects(b) };
   });
   const sold = (Array.isArray(raw.sold) ? raw.sold : []).filter((s) => s && Number.isFinite(s.at) && Number.isFinite(s.opened) && Number.isFinite(s.price)).slice(-20).map((s) => ({ name: clean(s.name), theme: THEME[s.theme] ? s.theme : null, opened: s.opened, at: s.at, price: s.price }));
-  return { group: clean(raw.group), bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "", net: Number.isFinite(raw.net) ? raw.net : 0, tips: Number.isInteger(raw.tips) && raw.tips > 0 ? raw.tips : 0, trouble: readTrouble(raw.trouble, now, clean) };
+  return { group: clean(raw.group), big: raw.big === true, cheer: raw.cheer === true, opened: Number.isInteger(raw.opened) && raw.opened > 0 ? raw.opened : 0, dividends: Number.isInteger(raw.dividends) && raw.dividends > 0 ? raw.dividends : 0, bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "", net: Number.isFinite(raw.net) ? raw.net : 0, tips: Number.isInteger(raw.tips) && raw.tips > 0 ? raw.tips : 0, trouble: readTrouble(raw.trouble, now, clean) };
 }

@@ -1,9 +1,9 @@
-// Dans un texte d'aide : les noms « Biba… », « BibAtlas » et « BarLife » en gras, début en blanc et fin en vert fluo (règle bicolore de Bibamus, « Bibax » compris) ; « Caps » et « Fizz » en gras.
+// Dans un texte d'aide : les noms « Biba… », « BibAtlas » et « BarLife » en gras, début en blanc et fin en vert fluo (règle bicolore de Bibamus, « Bibax » compris) ; « Fizz » en gras.
 // Demande de Mehdi pour les règles de BarLife, 2027-01-01. Parcourt tout ce qu'il contient : les textes restent écrits normalement dans le code.
 import React from "react";
 import { COLORS } from "../constants.js";
 
-const WORDS = /(BarLife|BibAtlas|Biba(?:x|[A-Z][A-Za-z]*)|Caps|Fizz)(?![A-Za-z])/;
+const WORDS = /(BarLife|BibAtlas|Biba(?:x|[A-Z][A-Za-z]*)|Fizz)(?![A-Za-z])/;
 const SPLIT = /^(Bar|Biba(?=x|[A-Z])|Bib)(.+)$/;
 const word = (w, key) => {
   const m = w.match(SPLIT);

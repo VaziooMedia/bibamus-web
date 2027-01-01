@@ -5,8 +5,8 @@ import { supabase } from "../supabaseClient.js";
 import { loadConversationProfiles } from "./messaging.js";
 
 const ERRORS = {
-  lake_caps: "Il te manque des Caps pour l'apport.",
-  lake_fizz: "Il te manque des Fizz pour l'apport.",
+  lake_caps: "Il manque des Fizz à ta société pour l'apport.",
+  lake_fizz: "Il te manque des Fizz privés pour l'apport.",
   lake_busy: "Tu as déjà un bar en association.",
   lake_friend: "Tu ne peux inviter que tes Bibax.",
   lake_limit: "Tu as envoyé trop d'invitations aujourd'hui.",
