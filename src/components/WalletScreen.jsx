@@ -127,7 +127,7 @@ function GainsSheet({ cap, onClose }) {
                   <>
                     {cap} Fizz par jour au maximum, de 6 h à 6 h.
                     <br />
-                    Les cafés et les softs comptent aussi.
+                    Tous les types de boissons ont la même valeur.
                   </>
                 ) : i === 1 ? (
                   <>

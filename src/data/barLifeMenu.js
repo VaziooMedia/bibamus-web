@@ -3,6 +3,8 @@
 import { supabase } from "../supabaseClient.js";
 
 // { won: nom ou null, balance, items: [{ id, name, family, rated, done, mine }], collections: [{ key, kind, goal, name, have, paid }] }, ou null (script pas lancé, réseau).
+// Le serveur appelle encore une collection « Fiches complètes » : on ne complète jamais une fiche existante (Mehdi, 2027-01-01, 21:36).
+export const collectionName = (name) => (name === "Fiches complètes" ? "Boissons à 3 points" : name);
 export async function loadMyBarMenu() {
   try {
     const { data, error } = await supabase.rpc("get_my_bar_menu");
@@ -10,7 +12,7 @@ export async function loadMyBarMenu() {
       if (error) console.warn("loadMyBarMenu:", error.message);
       return null;
     }
-    return { won: data.won || null, balance: Number(data.balance) || 0, items: data.items, collections: Array.isArray(data.collections) ? data.collections : [] };
+    return { won: collectionName(data.won) || null, balance: Number(data.balance) || 0, items: data.items, collections: Array.isArray(data.collections) ? data.collections.map((c) => ({ ...c, name: collectionName(c.name) })) : [] };
   } catch {
     return null;
   }

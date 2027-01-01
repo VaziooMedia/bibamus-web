@@ -105,7 +105,7 @@ export function FoundScreen({ onBack, name, balance, guest, amounts, paid, onFou
                 <br />
                 Tu en as {balance}.
                 <br />
-                Checke un lieu ou une boisson, avec ou sans alcool, puis reviens ici.
+                Checke un lieu ou une boisson, puis reviens ici.
               </BrandWords>
             </p>
           ) : (
