@@ -2,6 +2,7 @@
 // le portefeuille privé (serveur) fonde la société, ouvre ses bars et rembourse la banque ; la société paie tout le reste. Retour possible : les dividendes, une fois par semaine.
 import { useState } from "react";
 import { COLORS } from "../constants.js";
+import { thousands } from "../thousands.js";
 import { PageFooterNav, PageHeader, PrimaryButton } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
 import { BrandWords } from "./BrandWords.jsx";
@@ -14,7 +15,7 @@ const GREEN = COLORS.amber;
 const GOLD = COLORS.bobYellow; // tout ce qui vient de la banque
 const LOSS = "#FF7FB6";
 const NAVY = "#0D1B2A";
-const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
+const fmt = (n) => thousands(Math.floor(n));
 const small = { fontSize: "13px", color: COLORS.inkSoft };
 const number = { fontFamily: "'Urbanist', sans-serif", fontWeight: 900 };
 const title = { fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "20px", margin: 0 };

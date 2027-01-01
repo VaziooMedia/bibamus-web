@@ -3,6 +3,7 @@
 // Tout est dessiné en SVG ici, sans image. L'aspect d'un objet dépend de son niveau (0 = pas encore là).
 // ============================================================
 import React from "react";
+import { thousands } from "../thousands.js";
 import { COLORS } from "../constants.js";
 import { fitText } from "../textFit.js";
 import { FIZZ_ROOMS, GAMES_ROOM, OBJECTS, STAFF, hasRoom, levelOf, priceOf, upgradesDone } from "../barLife.js";
@@ -80,7 +81,7 @@ export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect, price, 
     <g role="button" tabIndex={0} aria-label={label} aria-pressed={on} data-bar-zone={id} onClick={() => onSelect(id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(id); } }} style={{ cursor: "pointer", outline: "none" }}>
       <rect x={x} y={y} width={w} height={h} rx="10" fill={free ? DARK : GREEN} fillOpacity={free ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : free ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={free && !on ? "6 5" : "none"} />
       {free && <path d={`M${x + w / 2} ${cy - 8}v16M${x + w / 2 - 8} ${cy}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
-      {free && price > 0 && <text data-bar-tag={price} x={x + w / 2} y={cy + 25} textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontSize={w < 50 ? 12 : 14} fontWeight="900" fill={cash >= price ? GREEN : "#B9C3D3"}>{price.toLocaleString("fr-BE")}</text>}
+      {free && price > 0 && <text data-bar-tag={price} x={x + w / 2} y={cy + 25} textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontSize={w < 50 ? 12 : 14} fontWeight="900" fill={cash >= price ? GREEN : "#B9C3D3"}>{thousands(price)}</text>}
     </g>
   );
 }

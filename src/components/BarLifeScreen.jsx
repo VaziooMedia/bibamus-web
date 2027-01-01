@@ -5,6 +5,7 @@
 // Pour le retirer : supprimer ce fichier, BarLifeScenes.jsx, BarLifeGamesRoom.jsx et barLife.js, puis les lignes « barLife » / « BarLife » de App.jsx, bottomNav.js et BibaPlayHubScreen.jsx.
 // ============================================================
 import React, { useEffect, useRef, useState } from "react";
+import { thousands } from "../thousands.js";
 import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx";
 import { PillTabs } from "./PillTabs.jsx";
@@ -35,7 +36,7 @@ import { applyDividends, applyTips, answerTrouble, buyGuard, checkTrouble, payLo
 const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
 const BAR_KEY = "bibamus.barlife.v1";
-const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
+const fmt = (n) => thousands(Math.floor(n));
 
 const safe = (fn, fallback) => {
   try {

@@ -1,6 +1,7 @@
 // BarLife, BibaCity : le plan de la ville, l'ouverture d'un bar à thème et l'intérieur d'un bar à places. Calcul : src/barCity.js et src/barLife.js.
 import { useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
+import { thousands } from "../thousands.js";
 import { fitText, textWidth } from "../textFit.js";
 import { PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
@@ -19,7 +20,7 @@ const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
 const CREAM = "#F2F2E8";
 export const LOSS = "#FF7FB6"; // un rose lisible en petit, pour ce qui coûte
-const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
+const fmt = (n) => thousands(Math.floor(n));
 export const signed = (n) => `${n < 0 ? "− " : ""}${fmt(Math.abs(n))}`;
 const small = { fontSize: "13px", color: COLORS.inkSoft };
 export const FIT_TEXT = { 1: "peu adapté", 2: "adapté", 3: "idéal ici" };
