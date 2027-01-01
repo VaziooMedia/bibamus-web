@@ -22,6 +22,7 @@ import { usePlayGames } from "../data/playGames.js";
 import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
 import { LakeBar, LakePanel, openVotes } from "./BarLifeLake.jsx";
+import { BarVisits } from "./BarLifeVisit.jsx";
 import { useLake } from "../data/lake.js";
 import { Caps } from "./CapsIcon.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, Missing, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
@@ -169,6 +170,14 @@ function RulesSheet({ onClose, lake }) {
             Une protection dure {GUARD_DAYS} jours et évite certains imprévus dans tous tes bars.
             <br />
             Il n'y en a jamais plus d'un à la fois, et aucun les {SAFE_DAYS} premiers jours.
+          </p>
+          <SectionTitle>Les visites</SectionTitle>
+          <p style={text}>
+            Depuis la Ville, visite les bars de tes Bibax et regarde leurs choix.
+            <br />
+            Tes Bibax peuvent visiter ta ville aussi.
+            <br />
+            Personne ne voit tes Caps, tes Fizz ni les prénoms de ton équipe.
           </p>
           <SectionTitle>Vendre un bar</SectionTitle>
           <p style={text}>
@@ -729,9 +738,11 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
           {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: gain.n < 0 ? "#FF7FB6" : COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}><Caps n={Math.abs(gain.n)} size={17} sign={gain.n < 0 ? "−" : "+"} /></div>}
         </div>
       </div>
-      <PillTabs tabs={inCity ? [cityTab, ...(menu ? [{ key: "menu", label: "Carte" }] : [])] : onLake ? [cityTab, { key: "lakebar", label: "Bar" }, { key: "partners", label: "Associés" }] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
+      <PillTabs tabs={inCity ? [cityTab, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(balance !== null ? [{ key: "visits", label: "Visites" }] : [])] : onLake ? [cityTab, { key: "lakebar", label: "Bar" }, { key: "partners", label: "Associés" }] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
       {view === "menu" ? (
         <BarMenu menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id))} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
+      ) : view === "visits" ? (
+        <BarVisits />
       ) : onLake ? (
         <LakeBar view={lake.view} people={lake.people} me={me} now={now} tab={view} act={lakeAct} busy={lakeBusy} />
       ) : themed ? (

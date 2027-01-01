@@ -215,6 +215,14 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
   - Les pertes se paient à l'encaissement, ou quand la caisse a fini de tourner (12 heures au plus par absence).
   - Les nombres et les textes sont aussi dans la base : `lake_costs`, `lake_troubles`, `lake_situations`. Les changer avec `barCity.js` et `barTrouble.js`.
 
+## Visiter la ville d'un Bibax (demande de Mehdi, 2027-01-01, 08:24)
+
+- Onglet « Visites » dans la Ville : mes Bibax qui jouent, leur ville, l'intérieur de leurs bars. Lecture seule : on touche un objet pour voir son niveau.
+- **Jamais montrés** : Caps, Fizz, gains, prix, prénoms de l'équipe, carte des boissons, imprévus, heure de la dernière partie, associés du Lac. C'est le serveur qui les retire, pas l'app.
+- Seulement entre Bibax acceptés, et pas si l'un a bloqué l'autre.
+- Script `bibamus-sql-barlife-7-visites.sql` (tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Claude le 2027-01-01 dans Supabase avec l'accord de Mehdi**, contrôle 2 / 0) : `get_bar_neighbors()` et `visit_bar_city(uuid)` ouvertes aux comptes connectés, trois fonctions internes, aucune table.
+- App : `src/data/barLifeVisit.js`, `src/components/BarLifeVisit.jsx`.
+
 ## 5. La carte des boissons
 
 - Un produit entre à la carte dès son premier check.
