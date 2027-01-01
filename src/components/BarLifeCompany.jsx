@@ -7,6 +7,7 @@ import { PageFooterNav, PageHeader, PrimaryButton } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
 import { BrandWords } from "./BrandWords.jsx";
 import { Fizz } from "./FizzAmount.jsx";
+import { Help } from "./BarLifeRules.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { NAME_MAX, barCount, cleanName, companyName } from "../barLife.js";
 import { loanFor, minOwn } from "../companyLoan.js";
@@ -46,7 +47,7 @@ export function LoanChoice({ total, balance, own, onOwn, maxRate, label }) {
   const who = { display: "flex", alignItems: "center", gap: "6px", fontSize: "14px", marginBottom: "5px" };
   return (
     <div data-loan={own}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 700, fontSize: "15px", marginBottom: "12px" }}>{label}<span style={{ ...number, fontSize: "19px", color: GREEN }}><Fizz n={total} size={18} /></span></div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 700, fontSize: "15px", marginBottom: "12px" }}><span style={{ display: "flex", alignItems: "center", gap: "8px" }}>{label}<Help about="La banque" size={16} /></span><span style={{ ...number, fontSize: "19px", color: GREEN }}><Fizz n={total} size={18} /></span></div>
       <div style={{ display: "flex", justifyContent: "space-between" }}>
         <div><div style={who}><Me size={18} />Toi</div><div style={{ ...number, fontSize: "24px", color: GREEN }}><Fizz n={own} size={22} /></div></div>
         <div><div style={{ ...who, justifyContent: "flex-end" }}>Banque<Bank size={18} color={GOLD} /></div><div style={{ ...number, fontSize: "24px", color: GOLD, textAlign: "right" }}><Fizz n={loan} size={22} /></div></div>
@@ -162,6 +163,7 @@ export function MoneySheet({ bar, firstName, balance, company, amounts, rate, on
       <div role="dialog" aria-label="Mes Fizz" data-bar-money onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", padding: "14px 20px calc(20px + env(safe-area-inset-bottom, 0px))" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" }}>
           <h2 style={{ ...title, fontSize: "19px" }}><BrandWords title>Mes Fizz</BrandWords></h2>
+          <span style={{ flex: 1, display: "flex", marginLeft: "8px" }}><Help about="Tes Fizz" /></span>
           <button type="button" aria-label="Fermer" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", marginRight: "-6px", cursor: "pointer", display: "flex" }}><NavIcon name="x" size={20} color={COLORS.inkSoft} /></button>
         </div>
         {box(<Me size={24} />, <BrandWords>Mon FizzWallet</BrandWords>, null, <span data-money-private={balance}>{balance === null ? "?" : <Fizz n={balance} size={19} />}</span>)}
@@ -176,7 +178,7 @@ export function MoneySheet({ bar, firstName, balance, company, amounts, rate, on
           <div data-money-debt={due} style={{ marginTop: "10px", background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "13px 14px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
               <Bank size={24} color={GOLD} />
-              <div style={{ flex: 1 }}><div style={{ fontWeight: 700, fontSize: "15px" }}>Banque</div><div style={{ ...small, marginTop: "2px" }}>À rembourser avant d'ouvrir un autre bar</div></div>
+              <div style={{ flex: 1 }}><div style={{ fontWeight: 700, fontSize: "15px", display: "flex", alignItems: "center", gap: "8px" }}>Banque<Help about="La banque" size={16} /></div><div style={{ ...small, marginTop: "2px" }}>À rembourser avant d'ouvrir un autre bar</div></div>
               <span style={{ ...number, fontSize: "20px", color: GOLD }}><Fizz n={due} size={19} /></span>
             </div>
             <button type="button" data-money-repay={pay} disabled={pay < 1 || busy} onClick={repay} style={{ width: "100%", marginTop: "10px", padding: "10px 12px", borderRadius: "10px", border: `2px solid ${pay < 1 ? COLORS.paperAlt : GOLD}`, background: "none", color: pay < 1 ? COLORS.inkSoft : GOLD, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: pay < 1 ? "default" : "pointer" }}>{pay < 1 ? "Ton FizzWallet est vide" : `Rembourser ${fmt(pay)} Fizz`}</button>

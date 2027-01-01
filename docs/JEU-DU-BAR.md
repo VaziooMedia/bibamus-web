@@ -33,6 +33,12 @@
 1. **Acheter ou louer** : fait, voir « Louer ou acheter » juste en dessous.
 2. **Sa propre bière « à façon »**, débloquée au stade « Group » : nom, style, couleurs, étiquette dessinée, investissement par brassin, plus rentable que celle du fournisseur. Visible par les Bibax en visite, jamais dans BibAtlas.
 
+### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
+
+- « Si ça n'est pas très clair pour moi, ça le sera encore moins pour l'utilisateur » : un petit « ? » à côté de chaque chose à expliquer (`Help` dans `BarLifeRules.jsx`, `about` = le titre du chapitre). Il ouvre ce chapitre seul. Un seul texte pour les règles et les aides.
+- Placés sur : carte, collections, décision du jour, imprévus, protections, coup de feu, événements, quartier à ouvrir, apport et banque, loyer et murs, bars à thème, bar à trois, visites, « Mes Fizz ».
+- Toute nouvelle mécanique reçoit son chapitre et son « ? ».
+
 ### Louer ou acheter (Mehdi, 2027-01-01, 20:05 à 20:17)
 
 - Murs = 1.000 heures de loyer (environ 6 semaines), payés par la société : Place du Marché 6.000, Campus 9.000, Gare 10.000, Vieille Ville 12.000. À l'ouverture ou plus tard. Plus de loyer ensuite.
@@ -273,6 +279,8 @@ Dans « ? » (17:06) : noms « Biba… » et BarLife en gras, blanc et vert ; Ca
 - App : `src/data/barLifeVisit.js`, `src/components/BarLifeVisit.jsx`.
 
 ## 5. La carte des boissons
+
+- **Rond-profil des fiches** (Mehdi, 2027-01-01, 22:25) : la carte montre la photo du produit (`photo_url`, lue par l'app après `get_my_bar_menu`, aucun SQL) ; sans photo, ou si elle ne se charge pas, le dessin reste. Cercle vert : ajouté à BibAtlas par moi.
 
 - Un produit entre à la carte dès son premier check.
 - Il a 3 points : **checké**, **noté**, **fiche complétée par toi**.

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { COLORS } from "../constants.js";
 import { thousands } from "../thousands.js";
 import { NavIcon } from "./icons.jsx";
+import { Help } from "./BarLifeRules.jsx";
 import { EntityAvatar, PrimaryButton } from "./ui.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
@@ -84,7 +85,7 @@ export function LakePanel({ view, people, me, act, busy, onEnter, onName }) {
   const title = (name, text, side) => (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontWeight: 700, fontSize: "16px" }}>{name}</div>
+        <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "8px" }}>{name}</div>
         <div style={{ ...small, marginTop: "2px" }}>{text}</div>
       </div>
       {side}
@@ -122,7 +123,7 @@ export function LakePanel({ view, people, me, act, busy, onEnter, onName }) {
           </div>
         </div>
       ))}
-      {title("Un bar à trois", "Une caisse commune, et chaque grande décision est votée")}
+      {title(<>Un bar à trois<Help about="Le bar à trois" /></>, "Une caisse commune, et chaque grande décision est votée")}
       <Stake caps={stake.caps} fizz={stake.fizz} />
       {picking ? <BibaxPicker count={2} skip={[me]} busy={busy} onDone={onName} /> : <PrimaryButton onClick={() => setPicking(true)} style={{ width: "100%" }}><span data-lake-start>Choisir deux Bibax</span></PrimaryButton>}
     </div>
