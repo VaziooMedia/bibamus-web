@@ -202,7 +202,7 @@ export function openCityBar(bar, theme, district, now) {
 export function buyCityItem(bar, barId, item, slot, now) {
   const b = cityBar(bar, barId);
   const o = CITY_OBJECT[item];
-  if (!b || !o || (o.theme && o.theme !== b.theme)) return bar;
+  if (!b || !o || (o.theme && o.theme !== b.theme) || o.not === b.theme) return bar;
   const isNew = cityLevel(b, item) === 0;
   const price = itemPrice(b, item);
   if (price === null || bar.cash < price || (isNew && b.slots[slot] !== null)) return bar;

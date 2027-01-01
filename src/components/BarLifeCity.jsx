@@ -14,7 +14,7 @@ const CREAM = "#F2F2E8";
 const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
 const small = { fontSize: "13px", color: COLORS.inkSoft };
 const FIT_TEXT = { 1: "peu adapté", 2: "adapté", 3: "idéal ici" };
-const THEME_COLOR = { beer: "#FFC145", wine: "#E0527A", coffee: "#D9A066" };
+const THEME_COLOR = { beer: "#FFC145", wine: "#E0527A", coffee: "#D9A066", spirits: "#5BC8C0" };
 const days = (n) => `${n} jour${n > 1 ? "s" : ""}`;
 const since = (ms) => new Date(ms).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" });
 export const groupName = (bar, firstName) => `${bar.city.group || firstName || "Mon"} Group`;
@@ -52,7 +52,7 @@ function House({ x, y, wall, roof, awning }) {
   );
 }
 const TREES = [[24, 48], [158, 44], [152, 150], [236, 150], [228, 44], [368, 152], [22, 250], [156, 246], [232, 246], [370, 250], [152, 352], [236, 354], [24, 356], [370, 350]];
-const HOUSE = { beer: ["#D9A066", "#8A5A33"], wine: ["#8E6A86", "#4E2F4B"], coffee: ["#C9B79A", "#6B4A33"] };
+const HOUSE = { beer: ["#D9A066", "#8A5A33"], wine: ["#8E6A86", "#4E2F4B"], coffee: ["#C9B79A", "#6B4A33"], spirits: ["#4F7F86", "#24474D"] };
 export function CityScene({ bar, barName, selected, onSelect }) {
   return (
     <svg viewBox="0 0 390 440" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="BibaCity">
@@ -114,6 +114,13 @@ export const ThemeIcon = ({ id, size = 34 }) => (
       <>
         <path d="M9 4h22c0 14-3 19-11 19S9 18 9 4" fill="#E0527A" />
         <path d="M20 23v12M12 36h16" stroke="#DDE6F2" strokeWidth="2.6" strokeLinecap="round" />
+      </>
+    ) : id === "spirits" ? (
+      <>
+        <path d="M7 8h26l-3 27a3 3 0 0 1-3 2H13a3 3 0 0 1-3-2z" fill="#DDE6F2" opacity="0.35" />
+        <path d="M9 20h22l-2 14H11z" fill="#D98A4E" />
+        <rect x="12" y="14" width="9" height="9" rx="2" fill="#E9F7FA" transform="rotate(-10 16 18)" />
+        <rect x="20" y="17" width="9" height="9" rx="2" fill="#BFE6F2" transform="rotate(12 24 21)" />
       </>
     ) : (
       <>
@@ -245,6 +252,9 @@ const ART = {
   cheese: <><rect x="8" y="58" width="64" height="18" rx="3" fill={W} /><rect x="6" y="52" width="68" height="7" rx="3" fill="#D9A066" /><path d="M14 51l26-16v16z" fill="#FFC94D" /><circle cx="30" cy="47" r="2.5" fill="#D9982B" /><circle cx="36" cy="42" r="2" fill="#D9982B" /><rect x="46" y="40" width="22" height="11" rx="5" fill={CREAM} />{[[52, 33], [58, 33], [55, 28]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="4" fill="#8E4B9E" />)}</>,
   barrels: <>{[[22, 60], [58, 60], [40, 31]].map(([x, y]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="16" fill="#A8683C" /><circle cx={x} cy={y} r="16" fill="none" stroke="#5B6675" strokeWidth="3" /><path d={`M${x - 11} ${y - 6}h22M${x - 12} ${y + 5}h24`} stroke="#7A4526" strokeWidth="2" /><circle cx={x} cy={y} r="3" fill="#3A2418" /></g>)}</>,
   cellar: <><rect x="8" y="8" width="64" height="68" rx="4" fill="#5A3520" />{[0, 1, 2].map((r) => [0, 1, 2].map((c) => <g key={`${r}${c}`}><circle cx={21 + c * 19} cy={21 + r * 21} r="8" fill="#2A1710" /><circle cx={21 + c * 19} cy={21 + r * 21} r="5" fill={(r + c) % 2 ? "#3E7A4E" : "#A3274B"} /></g>))}</>,
+  shaker: <><rect x="6" y="52" width="68" height="24" rx="3" fill={W} /><rect x="4" y="47" width="72" height="7" rx="3" fill="#D9A066" /><path d="M14 27h18l-3 20H17z" fill={M} /><path d="M16 27l3-10h8l3 10z" fill="#9AA5B8" /><rect x="20" y="12" width="6" height="6" rx="2" fill={M} /><path d="M42 22h26L55 36z" fill="#5BC8C0" /><path d="M55 36v9M48 46h14" stroke={CREAM} strokeWidth="3" strokeLinecap="round" /><circle cx="64" cy="20" r="5" fill="#7CC242" /></>,
+  library: <><rect x="8" y="6" width="64" height="70" rx="3" fill="#5A3520" />{[0, 1, 2].map((r) => <g key={r}><rect x="12" y={10 + r * 22} width="56" height="18" fill="#2A1710" />{["#5BC8C0", "#D98A4E", "#E9F0F2", "#7CC242", "#FFC145"].map((c, i) => <g key={c} fill={["#5BC8C0", "#D98A4E", "#E9F0F2", "#7CC242", "#FFC145"][(i + r * 2) % 5]}><rect x={15 + i * 10.5} y={17 + r * 22} width="7" height="11" rx="1.5" /><rect x={17 + i * 10.5} y={12 + r * 22} width="3" height="6" /></g>)}</g>)}<path d="M62 8l10 68M68 8l8 68M64 26h7M66 44h8M69 62h7" stroke="#D9A066" strokeWidth="2.5" /></>,
+  still: <><path d="M12 76h34" stroke="#2E3642" strokeWidth="6" /><path d="M11 72c-5-22 6-32 18-32s23 10 18 32z" fill="#D98A4E" /><path d="M22 41l3-15h8l3 15z" fill="#C0743C" /><path d="M29 27c0-16 32-14 32 6v14" fill="none" stroke="#D98A4E" strokeWidth="6" strokeLinecap="round" /><rect x="51" y="46" width="21" height="30" rx="3" fill="#8C97A8" /><path d="M54 54h15M54 61h15M54 68h15" stroke="#D98A4E" strokeWidth="3" /><path d="M11 60h36" stroke="#A8602F" strokeWidth="2.5" /></>,
   foosball: <><path d="M18 52l-5 24M62 52l5 24" stroke={W} strokeWidth="6" /><rect x="10" y="34" width="60" height="20" rx="3" fill={W} /><rect x="14" y="30" width="52" height="10" fill="#2F8F5B" /><path d="M4 42h72M4 48h72" stroke={M} strokeWidth="2.5" />{[24, 40, 56].map((x, i) => <rect key={x} x={x - 2.5} y="26" width="5" height="13" rx="2" fill={i % 2 ? "#00C8FF" : "#FF2C8F"} />)}</>,
   music: <><path d="M16 76V32a24 24 0 0 1 48 0v44z" fill="#7B3FA0" /><path d="M23 62V33a17 17 0 0 1 34 0v29z" fill="#FFC145" /><path d="M28 56V35a12 12 0 0 1 24 0v21z" fill="#2A1740" /><circle cx="40" cy="38" r="8" fill="#FF2C8F" /><circle cx="40" cy="38" r="2.5" fill={CREAM} /><path d="M30 68h20" stroke={COLORS.amber} strokeWidth="4" strokeLinecap="round" /></>,
   photos: <>{[[10, 12, 26, 32], [42, 8, 28, 24], [42, 38, 28, 32], [10, 50, 26, 20]].map(([x, y, w, h]) => <g key={`${x}${y}`}><rect x={x} y={y} width={w} height={h} fill="#D9A066" /><rect x={x + 3} y={y + 3} width={w - 6} height={h - 6} fill="#E8DCC0" /><path d={`M${x + 3} ${y + h - 3}l${(w - 6) / 2} ${-(h - 6) / 1.8} ${(w - 6) / 2} ${(h - 6) / 1.8}z`} fill="#8C7A5C" /></g>)}</>,
@@ -256,7 +266,8 @@ const ART = {
 };
 export const CITY_ART = ART;
 const SLOT = [[148, 30], [226, 30], [304, 30], [148, 168], [226, 168], [304, 168]];
-const ROOM = { beer: ["#5A2F2A", "#8A5A33", "#B9774A"], wine: ["#3D2740", "#6B4A3A", "#7E4B5E"], coffee: ["#2F4A48", "#A67B52", "#C79A6B"] };
+const ROOM = { beer: ["#5A2F2A", "#8A5A33", "#B9774A"], wine: ["#3D2740", "#6B4A3A", "#7E4B5E"], coffee: ["#2F4A48", "#A67B52", "#C79A6B"], spirits: ["#1F3345", "#5B4636", "#3F6B72"] };
+const BOTTLES = { beer: ["#F2A93B", "#B9654A", "#FFD36B", "#6E3326", "#F2A93B"], wine: ["#A3274B", "#3E7A4E", "#E8DCA0", "#A3274B", "#3E7A4E"], spirits: ["#5BC8C0", "#D98A4E", "#E9F0F2", "#B9654A", "#7CC242"] };
 function ThemeScene({ b, slot, onSlot }) {
   const [wall, floor, desk] = ROOM[b.theme];
   return (
@@ -269,7 +280,7 @@ function ThemeScene({ b, slot, onSlot }) {
       {[0, 1, 2, 3, 4].map((i) => [22, 68].map((y) => (b.theme === "coffee" ? (
         <path key={`${i}${y}`} d={`M${23 + i * 20} ${y + 10}h13v9a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5z`} fill={[CREAM, "#E0B078", "#45B376", CREAM, "#FF7A59"][i]} />
       ) : (
-        <g key={`${i}${y}`} fill={b.theme === "beer" ? ["#F2A93B", "#B9654A", "#FFD36B", "#6E3326", "#F2A93B"][i] : ["#A3274B", "#3E7A4E", "#E8DCA0", "#A3274B", "#3E7A4E"][i]}>
+        <g key={`${i}${y}`} fill={BOTTLES[b.theme][i]}>
           <rect x={24 + i * 20} y={y + 6} width="11" height="18" rx="3" />
           <rect x={27 + i * 20} y={y} width="5" height="9" />
         </g>

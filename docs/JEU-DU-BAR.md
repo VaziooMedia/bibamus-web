@@ -155,9 +155,10 @@ Une collection terminée : 25 Fizz, une seule fois.
   - Vente après 3 jours ; toujours au moins un bar ; « Tes anciens bars » garde le souvenir. Coup de feu et événements comptent pour tout le groupe.
   - Simulation : premier bar à thème vers le 5e jour, 2e juste après, 3e vers le 12e, tout au maximum vers 6 à 8 semaines (2 à 3 visites par jour).
   - Pas encore : le personnel des bars à thème, les autres thèmes, la visite de la ville d'un autre Bibax.
-- **La décision du jour** (demande de Mehdi, 2027-01-01, 05:04 ; `src/barDaily.js`, `DailyCard` dans `BarLifeCity.jsx` ; aucun SQL) : une situation par jour dans la Ville, pour un seul bar (chacun à son tour), deux choix, sans hasard. Un point rose sur l'onglet « Ville » quand elle attend.
+- **Bar à alcools** (demande de Mehdi, 2027-01-01, 05:23 : développer « Coffee Bar » et « bar à alcool » à côté du classique, des bières et des vins) : 42 000, idéal dans la Vieille Ville et à la Gare, peu adapté au Campus et au Marché ; Station à cocktails, Mur de bouteilles, Alambic. Ni coin enfants, ni situations avec des familles. Quatre thèmes en tout ; pas d'autre thème demandé.
+- **La décision du jour, EN LIGNE le 2027-01-01** (PR 725, fusion `c7c1f4ae` ; demande de Mehdi, 05:04 ; `src/barDaily.js`, `DailyCard` dans `BarLifeCity.jsx` ; aucun SQL) : une situation par jour dans la Ville, pour un seul bar (chacun à son tour), deux choix, sans hasard. Un point rose sur l'onglet « Ville » quand elle attend.
   - Les deux effets sont toujours de nature différente : 4 heures de gain tout de suite ; + 40 % de ventes pendant 24 h (caisse en marche) ; caisse 8 h plus longue jusqu'au prochain encaissement ; + 3 % sur la valeur du bar pour toujours (30 % au plus). Le meilleur dépend de la façon de jouer.
-  - 19 situations : 8 pour tous, 2 par public, 1 par thème. Jamais la même deux jours de suite. Pensée pour être votée plus tard par les associés.
+  - 20 situations : 8 pour tous, 2 par public, 1 par thème. Jamais la même deux jours de suite. Pensée pour être votée plus tard par les associés.
 - Maquette envoyée le 2027-01-01 (ville, choix du thème, bar à places) ; ses nombres sont des exemples.
 
 ### S'associer entre Bibax (idée de Mehdi, 2026-12-31, 18:14 ; POUR PLUS TARD, rien de codé)
