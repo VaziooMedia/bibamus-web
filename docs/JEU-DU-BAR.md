@@ -155,6 +155,7 @@ Une collection terminée : 25 Fizz, une seule fois.
   - Vente après 3 jours ; toujours au moins un bar ; « Tes anciens bars » garde le souvenir. Coup de feu et événements comptent pour tout le groupe.
   - Simulation : premier bar à thème vers le 5e jour, 2e juste après, 3e vers le 12e, tout au maximum vers 6 à 8 semaines (2 à 3 visites par jour).
   - Pas encore : la visite de la ville d'un autre Bibax.
+- **Les prix toujours visibles** (remarque de Mehdi en jouant, 2027-01-01, 05:43 : « On ne sait pas combien coûte les éléments. Ça dit juste « il vous manque X » ») : chaque bouton garde son prix, avec « Il te manque X » en dessous ; dans les pièces, le prix est aussi sous chaque « + » (jaune si on a assez, gris sinon). Règle pour la suite : ne jamais remplacer un prix par ce qui manque.
 - **Le personnel des bars à thème** (demande de Mehdi, 2027-01-01, 05:30 ; aucun SQL) : toucher le comptoir ouvre l'équipe, **2 postes pour 3 profils**.
   - Spécialiste du thème (barista, spécialiste bières ou vins, mixologue) : objets du thème + 30 %, 20 000, salaire 120. Responsable d'ambiance : autres objets + 30 %, 15 000, salaire 100. Bras droit : tous + 10 % et caisse + 6 h, 25 000, salaire 90.
   - On n'engage que si la personne rapporte plus qu'elle ne coûte (« Il doit être rentable »). Après une revente d'objets elle peut ne plus l'être : bénéfice en rose, et on peut s'en séparer (sans remboursement). Un bar ne perd jamais d'argent.

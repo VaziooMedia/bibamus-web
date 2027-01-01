@@ -4,7 +4,7 @@
 // ============================================================
 import React from "react";
 import { COLORS } from "../constants.js";
-import { FIZZ_ROOMS, OBJECTS, hasRoom, levelOf, upgradesDone } from "../barLife.js";
+import { FIZZ_ROOMS, GAMES_ROOM, OBJECTS, STAFF, hasRoom, levelOf, priceOf, upgradesDone } from "../barLife.js";
 
 const GREEN = COLORS.amber;
 const DARK = "#0D1B2A";
@@ -72,11 +72,14 @@ export function Crew({ x, y, skin, hair, beard, long, tray }) {
 }
 
 // Une zone à toucher : en pointillé avec un « + » si l'emplacement est libre, cadre vert si elle est choisie.
-export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect }) {
+// `price` : le prix sous le « + » (jaune si j'ai assez, gris sinon), pour comparer sans tout toucher (Mehdi, 2027-01-01).
+export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect, price, cash }) {
+  const cy = y + h / 2 - (price ? 9 : 0);
   return (
     <g role="button" tabIndex={0} aria-label={label} aria-pressed={on} data-bar-zone={id} onClick={() => onSelect(id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(id); } }} style={{ cursor: "pointer", outline: "none" }}>
       <rect x={x} y={y} width={w} height={h} rx="10" fill={free ? DARK : GREEN} fillOpacity={free ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : free ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={free && !on ? "6 5" : "none"} />
-      {free && <path d={`M${x + w / 2} ${y + h / 2 - 8}v16M${x + w / 2 - 8} ${y + h / 2}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
+      {free && <path d={`M${x + w / 2} ${cy - 8}v16M${x + w / 2 - 8} ${cy}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
+      {free && price > 0 && <text data-bar-tag={price} x={x + w / 2} y={cy + 25} textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontSize={w < 50 ? 12 : 14} fontWeight="900" fill={cash >= price ? "#F2C94C" : "#B9C3D3"}>{price.toLocaleString("fr-BE")}</text>}
     </g>
   );
 }
@@ -242,14 +245,14 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
         const free = k === bar.staff.length;
         if (k > bar.staff.length || (free && !hiring)) return null;
         const id = `staff${k}`;
-        return <Zone key={id} id={id} box={c.zone} free={free} on={selected === id} label={names(id)} onSelect={onSelect} />;
+        return <Zone key={id} id={id} box={c.zone} free={free} on={selected === id} label={names(id)} onSelect={onSelect} price={STAFF[Number(id.slice(5))].price} cash={bar.cash} />;
       })}
 
       {/* zones à toucher : emplacement libre en pointillé pour le prochain objet, cadre vert pour l'objet choisi */}
       {Object.entries(ZONES).map(([id, box]) => {
         const empty = L(id) === 0;
         if (empty && !available(id)) return null;
-        return <Zone key={id} id={id} box={box} free={empty} on={selected === id} label={names(id)} onSelect={onSelect} />;
+        return <Zone key={id} id={id} box={box} free={empty} on={selected === id} label={names(id)} onSelect={onSelect} price={priceOf(bar, id)} cash={bar.cash} />;
       })}
     </svg>
   );
@@ -344,7 +347,7 @@ export function BarPlanScene({ bar, onOpenBar, onGames, gamesReady, selected, fi
           <rect x="198" y="14" width="80" height="150" fill="transparent" role="button" tabIndex={0} aria-label="Ouvrir la Salle de jeux" data-bar-plan-games onClick={onGames} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onGames()} style={{ cursor: "pointer", outline: "none" }} />
         </g>
       )}
-      {!bar.games && gamesReady && <Zone id="games" box={[198, 14, 80, 150]} free on={selected === "games"} label="Salle de jeux" onSelect={onGames} />}
+      {!bar.games && gamesReady && <Zone id="games" box={[198, 14, 80, 150]} free on={selected === "games"} label="Salle de jeux" onSelect={onGames} price={GAMES_ROOM.price} cash={bar.cash} />}
       {!bar.games && gamesReady && <text x="238" y="122" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="600" fill="#F2F2E8" pointerEvents="none">Jeux</text>}
       <g role="button" tabIndex={0} aria-label="Ouvrir le Bar" data-bar-plan onClick={onOpenBar} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onOpenBar()} style={{ cursor: "pointer", outline: "none" }}>
         <rect x="112" y="176" width="166" height="190" fill="#8A5A3B" />

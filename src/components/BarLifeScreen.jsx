@@ -21,9 +21,9 @@ import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { usePlayGames } from "../data/playGames.js";
 import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
-import { BarEffects, CityScene, DailyCard, DistrictPanel, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
+import { BarEffects, CityScene, DailyCard, DistrictPanel, Missing, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { CREW, PLACES, POSTS, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
-import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, canBuy, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
+import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -567,7 +567,6 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
   const lvl = obj ? levelOf(bar, obj.id) : 0;
   const sales = (n) => fmt(Math.round(obj.base * n * objectFactor(bar, obj.id) * staffFactor(bar))); // ce que l'objet rapporte avec l'équipe actuelle
   const price = obj ? priceOf(bar, obj.id) : null;
-  const ok = obj ? canBuy(bar, obj.id) : false;
   const small = { fontSize: "13px", color: COLORS.inkSoft };
 
   // Communs à la ville et au bar classique : l'événement à encaisser, l'événement en cours, le coup de feu (ils comptent pour tout le groupe).
@@ -679,9 +678,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
               <div style={{ fontWeight: 700, fontSize: "16px" }}>Salle de jeux</div>
               <div style={{ ...small, marginTop: "2px" }}>Des jeux payants, qui amènent du monde au bar</div>
             </div>
-            <button type="button" data-bar-open={GAMES_ROOM.price} disabled={bar.cash < GAMES_ROOM.price} onClick={doOpenGames} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: bar.cash >= GAMES_ROOM.price ? YELLOW : COLORS.paperAlt, color: bar.cash >= GAMES_ROOM.price ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: bar.cash >= GAMES_ROOM.price ? "pointer" : "default" }}>
-              {bar.cash >= GAMES_ROOM.price ? `Ouvrir pour ${fmt(GAMES_ROOM.price)}` : `Il manque ${fmt(Math.ceil(GAMES_ROOM.price - bar.cash))}`}
-            </button>
+            <MoneyButton data-bar-open={GAMES_ROOM.price} price={GAMES_ROOM.price} cash={bar.cash} label="Ouvrir" onClick={doOpenGames} />
           </>
         ) : FIZZ_ROOMS[selected] ? (
           <>
@@ -698,7 +695,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
             {balance >= priceOfRoom(selected) ? (
               <PrimaryButton onClick={() => doOpenFizz(selected)} disabled={opening} style={{ width: "100%" }}><span data-bar-open-fizz={selected}>Ouvrir pour {priceOfRoom(selected)} Fizz</span></PrimaryButton>
             ) : (
-              <PrimaryButton disabled style={{ width: "100%" }}>Il manque {priceOfRoom(selected) - (balance || 0)} Fizz</PrimaryButton>
+              <PrimaryButton disabled style={{ width: "100%", padding: "9px 20px", color: COLORS.ink }}><span>Ouvrir pour {priceOfRoom(selected)} Fizz</span><Missing>{priceOfRoom(selected) - (balance || 0)} Fizz</Missing></PrimaryButton>
             )}
             {fizzError && <div role="alert" style={{ ...small, color: COLORS.pinkFluo, textAlign: "center", marginTop: "8px" }}>La pièce n'a pas pu s'ouvrir. Réessaie dans un instant.</div>}
           </>
@@ -721,9 +718,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
               )}
             </div>
             {!who.hired && (
-              <button type="button" data-bar-hire={who.price} disabled={bar.cash < who.price} onClick={doHire} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: bar.cash >= who.price ? YELLOW : COLORS.paperAlt, color: bar.cash >= who.price ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: bar.cash >= who.price ? "pointer" : "default" }}>
-                {bar.cash >= who.price ? `Engager pour ${fmt(who.price)}` : `Il manque ${fmt(Math.ceil(who.price - bar.cash))}`}
-              </button>
+              <MoneyButton data-bar-hire={who.price} price={who.price} cash={bar.cash} label="Engager" onClick={doHire} />
             )}
           </>
         ) : obj ? (
@@ -741,9 +736,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
             {price === null ? (
               <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", color: COLORS.amber, padding: "13px 0" }}>Niveau maximum</div>
             ) : (
-              <button type="button" data-bar-buy={price} disabled={!ok} onClick={doBuy} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: ok ? YELLOW : COLORS.paperAlt, color: ok ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: ok ? "pointer" : "default" }}>
-                {ok ? `${lvl === 0 ? "Installer" : "Améliorer"} pour ${fmt(price)}` : `Il manque ${fmt(Math.ceil(price - bar.cash))}`}
-              </button>
+              <MoneyButton data-bar-buy={price} price={price} cash={bar.cash} label={lvl === 0 ? "Installer" : "Améliorer"} onClick={doBuy} />
             )}
           </>
         ) : past ? (

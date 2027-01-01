@@ -21,11 +21,14 @@ const days = (n) => `${n} jour${n > 1 ? "s" : ""}`;
 const since = (ms) => new Date(ms).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" });
 export const groupName = (bar, firstName) => `${bar.city.group || firstName || "Mon"} Group`;
 
+// Le prix est toujours affiché, même quand il manque de l'argent (demande de Mehdi, 2027-01-01).
+export const Missing = ({ children }) => <span data-bar-missing style={{ display: "block", fontSize: "13px", fontWeight: 600, color: YELLOW, marginTop: "3px" }}>Il te manque {children}</span>;
 export function MoneyButton({ price, cash, label, onClick, ...rest }) {
   const ok = cash >= price;
   return (
-    <button type="button" disabled={!ok} onClick={onClick} {...rest} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: ok ? YELLOW : COLORS.paperAlt, color: ok ? COLORS.paper : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: ok ? "pointer" : "default" }}>
-      {ok ? `${label} pour ${fmt(price)}` : `Il manque ${fmt(Math.ceil(price - cash))}`}
+    <button type="button" disabled={!ok} onClick={onClick} {...rest} style={{ width: "100%", padding: ok ? "14px" : "9px 14px", borderRadius: "10px", border: "none", background: ok ? YELLOW : COLORS.paperAlt, color: ok ? COLORS.paper : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: ok ? "pointer" : "default" }}>
+      {label} pour {fmt(price)}
+      {!ok && <Missing>{fmt(Math.ceil(price - cash))}</Missing>}
     </button>
   );
 }
