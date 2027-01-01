@@ -186,8 +186,8 @@ export function RulesSheet({ onClose, lake }) {
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div role="dialog" aria-label="Comment jouer" data-bar-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", height: "90dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 8px", flexShrink: 0 }}>
-          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0 }}>Comment jouer</h2>
-          <span data-rules-all style={{ display: "flex", flex: 1, marginLeft: "12px" }}><Switch on={isOn(titles)} onClick={() => flip(titles)} label="Ouvrir toutes les sections" /></span>
+          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0, display: "flex", alignItems: "center", gap: "10px", flex: 1 }}><span aria-hidden="true" style={{ width: "4px", height: "18px", borderRadius: "2px", background: COLORS.amber }} />Comment jouer</h2>
+          <span data-rules-all style={{ display: "flex", marginRight: "12px" }}><Switch on={isOn(titles)} onClick={() => flip(titles)} label="Ouvrir toutes les sections" /></span>
           <button type="button" aria-label="Fermer les règles" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
             <NavIcon name="x" size={20} color={COLORS.inkSoft} />
           </button>
