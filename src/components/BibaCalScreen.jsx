@@ -106,6 +106,7 @@ const moreFontSize = (n) => (String(n).length <= 2 ? "12px" : String(n).length =
 // allumée retire la réponse. Dessous, s'il y a des participants : « 3 On Fire · 2 Rappel » avec les premiers participants (mes Bibax d'abord) ; le toucher ouvre la liste de tous.
 // Le changement s'affiche tout de suite et part 0,3 s après le dernier toucher. Si la lecture échoue (par exemple tant que le script SQL 8 n'est pas lancé), rien ne s'affiche.
 const PARTICIPATION_DELAY_MS = 300;
+const GOING_LEVEL = PARTICIPATION_STATES.find((state) => state.key === "going").level; // « On Fire ! »
 // La couleur d'une pastille allumée (décidé par Mehdi le 2026-12-23) : « On Fire ! » vert fluo, « Rappel » bleu fluo, « Nope ! » rose fluo.
 const PARTICIPATION_COLORS = { going: COLORS.amber, remind: COLORS.jetonFluo, out: COLORS.pinkFluo };
 // Le fond des cadres de la fiche (date et heures, lieu, « Tu en es ?! »), un peu plus sombre que les autres cadres de l'app (décidé par Mehdi le 2026-12-23).
@@ -117,7 +118,7 @@ const PARTICIPATION_ERRORS = {
   missing: "Cet événement n'est plus disponible.",
   failed: "Impossible pour le moment.\nRéessaie dans un instant.",
 };
-function EventParticipation({ event, onOpenParticipants, refreshKey, onAnswered = null }) {
+function EventParticipation({ event, onOpenParticipants, refreshKey, onAnswered = null, onLevel = null }) {
   const [part, setPart] = useState(null); // { myLevel (null, 0, 1 ou 2), goingCount, maybeCount }
   const [preview, setPreview] = useState([]);
   const [error, setError] = useState("");
@@ -149,6 +150,12 @@ function EventParticipation({ event, onOpenParticipants, refreshKey, onAnswered 
       if (pending.current) setEventParticipation(event.id, pending.current.level);
     };
   }, [event.id, refreshKey]);
+
+  // Ma réponse remonte à la fiche (le compte à rebours ne s'affiche que pour « On Fire ! »), dès le toucher et pas seulement quand le serveur a répondu.
+  const shownLevel = part ? part.myLevel : null;
+  useEffect(() => {
+    if (onLevel) onLevel(shownLevel);
+  }, [shownLevel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!part) return null;
 
@@ -747,6 +754,8 @@ function useCountdown(startsAt, onReached) {
 // Centrée dans le cadre (choisi par Mehdi le 2027-01-01 parmi centrée et à gauche ; décalée de 32 px comme le texte des lignes du dessus, elle lui paraissait « bizarre »).
 // Pas d'icône : aucune ne convient, on n'en invente pas.
 const COUNTDOWN_SEPARATORS = { "sem>j": "-", "j>h": "bar", "h>min": ":", "min>s": ":" };
+// Le mot écrit sous le chiffre : « sem. » avec le point (demandé par Mehdi le 2027-01-01, 22:22) ; les autres unités s'écrivent telles quelles (j, h, min, s).
+const COUNTDOWN_LABELS = { sem: "sem." };
 function EventCountdown({ startsAt, onReached }) {
   const left = useCountdown(startsAt, onReached);
   const parts = countdownParts(left);
@@ -768,7 +777,7 @@ function EventCountdown({ startsAt, onReached }) {
               )}
               <span data-event-countdown-unit={part.unit} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "32px", flexShrink: 0 }}>
                 <span style={{ ...numberStyle, color: COLORS.amber }}>{part.value}</span>
-                <span style={{ fontSize: "11px", color: COLORS.inkSoft }}>{part.unit}</span>
+                <span style={{ fontSize: "11px", color: COLORS.inkSoft }}>{COUNTDOWN_LABELS[part.unit] || part.unit}</span>
               </span>
             </React.Fragment>
           );
@@ -810,9 +819,11 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   const hidden = event.isPrivate && event.status === "hidden";
   // `reached` : le compte à rebours de la fiche vient d'arriver à zéro (l'horloge de la liste, elle, ne bouge pas tant qu'on ne la recharge pas).
   const [reached, setReached] = useState(false);
+  // Ma réponse à l'événement (null tant qu'elle n'est pas lue) : le compte à rebours n'est montré que si je suis « On Fire ! » (demandé par Mehdi le 2027-01-01, 22:22).
+  const [myLevel, setMyLevel] = useState(null);
   const started = (event.startsAt <= now || reached) && !cancelled && !hidden;
   const eventEnded = (event.endsAt || new Date(event.startsAt.getTime() + 6 * 60 * 60 * 1000)) <= now;
-  const countingDown = !started && !cancelled && !hidden && !eventEnded;
+  const countingDown = !started && !cancelled && !hidden && !eventEnded && myLevel === GOING_LEVEL;
   const canManage = event.isPrivate && event.isMine && !cancelled && !hidden && !eventEnded;
   const infoWanted = hidden && event.isMine;
   useEffect(() => {
@@ -961,7 +972,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
             {infoRow("calendar", dayLine, cancelled || hidden ? null : addToCalendarButton, hasNoHours(event) && !countingDown)}
             {/* Sans heure : seulement la date, pas de ligne d'heure. */}
             {!hasNoHours(event) && infoRow("clock", timeLine, null, !countingDown)}
-            {/* Le compte à rebours, tant que l'événement n'a pas commencé (ni annulé, ni masqué, ni terminé). */}
+            {/* Le compte à rebours, tant que l'événement n'a pas commencé (ni annulé, ni masqué, ni terminé), et seulement si je suis « On Fire ! » (Mehdi, 2027-01-01, 22:22). */}
             {countingDown && <EventCountdown startsAt={event.startsAt} onReached={() => setReached(true)} />}
           </div>
 
@@ -996,7 +1007,7 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
           {event.isPrivate && event.isMine ? (
             <PrivateEventHost event={event} closed={cancelled || hidden || eventEnded} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} />
           ) : cancelled ? null : (
-            <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} onAnswered={event.isPrivate ? () => setAnswerTick((t) => t + 1) : null} />
+            <EventParticipation event={event} refreshKey={participationTick} onOpenParticipants={() => setParticipantsOpen(true)} onAnswered={event.isPrivate ? () => setAnswerTick((t) => t + 1) : null} onLevel={setMyLevel} />
           )}
 
           {event.isPrivate && (
