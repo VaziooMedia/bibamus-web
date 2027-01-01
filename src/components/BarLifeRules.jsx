@@ -125,7 +125,7 @@ const book = (a, lake) => [
       `Ton premier bar est dans la Vieille Ville, avec un petit loyer de ${CLASSIC_RENT} Fizz par heure.`,
       "Dans chaque quartier libre, tu peux ouvrir un bar à thème.",
       "Chaque quartier a son public et son loyer, chaque thème a ses frais : choisis bien.",
-      "Un bar mal placé ou mal équipé perd de l'argent.",
+      "Un bar mal placé ou mal équipé perd des Fizz.",
       "Chaque bar coûte plus cher que le précédent.",
       "Au troisième bar, ta société devient un groupe.",
     ]],
@@ -158,11 +158,11 @@ const book = (a, lake) => [
     ]],
     ...(lake ? [["Le bar à trois", [
       "Sur le Lac, ouvre un bar avec deux de tes Bibax.",
-      "Chacun met le même apport, et le bar a son propre argent.",
+      "Chacun met le même apport, et le bar a ses propres Fizz.",
       "Chacun peut encaisser et améliorer un objet, le reste se vote.",
       "Deux voix suffisent.",
       "Après 24 heures, les votes reçus décident, et à égalité le premier l'emporte.",
-      "Si tu pars, le bar te paie ta part, ou il est vendu et l'argent partagé.",
+      "Si tu pars, le bar te paie ta part, ou il est vendu et les Fizz partagés.",
     ]]] : []),
   ]],
 ];
