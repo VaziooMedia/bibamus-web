@@ -216,6 +216,10 @@ Après, ce sont les collections, les nouvelles pièces et les autres établissem
   - Les pertes se paient à l'encaissement, ou quand la caisse a fini de tourner (12 heures au plus par absence).
   - Les nombres et les textes sont aussi dans la base : `lake_costs`, `lake_troubles`, `lake_situations`. Les changer avec `barCity.js` et `barTrouble.js`.
 
+## Caps et Fizz, la différence (demande de Mehdi, 2027-01-01, 16:57)
+
+« C'est ce qui va vraiment porter à confusion. » Dans « ? », juste après le but : deux cadres côte à côte (`TwoCoins`), or pour les Caps et vert pour les Fizz, avec d'où ils viennent et à quoi ils servent. Si un nouvel achat se paie en Fizz, l'ajouter là.
+
 ## Visiter la ville d'un Bibax (demande de Mehdi, 2027-01-01, 08:24)
 
 - Onglet « Visites » dans la Ville : mes Bibax qui jouent, leur ville, l'intérieur de leurs bars. Lecture seule : on touche un objet pour voir son niveau.

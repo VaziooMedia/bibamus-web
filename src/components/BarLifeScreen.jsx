@@ -25,7 +25,7 @@ import { LakeBar, LakePanel, openVotes } from "./BarLifeLake.jsx";
 import { BarVisits } from "./BarLifeVisit.jsx";
 import { loadMyTips } from "../data/barLifeVisit.js";
 import { useLake } from "../data/lake.js";
-import { Caps } from "./CapsIcon.jsx";
+import { Caps, CapsIcon } from "./CapsIcon.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, Missing, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { CREW, PLACES, POSTS, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
 import { ANSWER_HOURS, GUARD_DAYS, SAFE_DAYS, TROUBLE } from "../barTrouble.js";
@@ -88,6 +88,43 @@ function NameSheet({ title, value, onSave, onClose }) {
   );
 }
 
+// La différence entre les deux monnaies (Mehdi, 2027-01-01 : « c'est ce qui va vraiment porter à confusion ») : côte à côte, mêmes lignes, même ordre.
+function TwoCoins({ lake }) {
+  const coin = (icon, name, color, role, lines) => (
+    <div data-bar-coin={name} style={{ display: "grid", gridRow: "span 4", gridTemplateRows: "subgrid", alignContent: "start", minWidth: 0, boxSizing: "border-box", background: NAVY, border: `2px solid ${color}`, borderRadius: "12px", padding: "12px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "7px", color, fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "18px" }}>{icon}{name}</div>
+      <div style={{ fontWeight: 700, fontSize: "13.5px", lineHeight: 1.35 }}>{role}</div>
+      {lines.map(([label, value]) => (
+        <div key={label} style={{ fontSize: "13px", lineHeight: 1.4 }}>
+          <div style={{ color: COLORS.inkSoft, fontSize: "12px" }}>{label}</div>
+          {value}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 10px", margin: "12px 0 10px" }}>
+        {coin(<CapsIcon size={20} />, "Caps", "#F2C94C", "L'argent de BarLife", [
+          ["Tu les gagnes avec", "Tes bars, pendant le jeu"],
+          ["Ils servent à", "Acheter, engager, ouvrir des bars"],
+        ])}
+        {coin(<FizzToken size={20} />, "Fizz", COLORS.amber, "Ta récompense Bibamus", [
+          ["Tu les gagnes avec", "Tes checks, tes notes et BibAtlas"],
+          ["Ils servent à", `Terrasse, Cuisine, coup de feu${lake ? ", bar à trois" : ""}`],
+        ])}
+      </div>
+      <p style={{ fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 20px" }}>
+        Les Caps existent seulement dans BarLife.
+        <br />
+        Les Fizz sont dans ton portefeuille BibaPlay.
+        <br />
+        Tu ne peux pas échanger les uns contre les autres.
+      </p>
+    </>
+  );
+}
+
 function RulesSheet({ onClose, lake }) {
   const amounts = useFizzAmounts();
   const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 20px" };
@@ -108,11 +145,13 @@ function RulesSheet({ onClose, lake }) {
             <br />
             Tu peux perdre des Caps, mais jamais ton bar ni tes Fizz.
           </p>
+          <SectionTitle>Caps ou Fizz ?</SectionTitle>
+          <TwoCoins lake={lake} />
           <SectionTitle>La caisse</SectionTitle>
           <p style={text}>
-            L'argent du jeu, ce sont les Caps. Ton bar en gagne tout seul, même quand l'app est fermée.
+            Ton bar gagne des Caps tout seul, même quand l'app est fermée.
             <br />
-            Reviens toucher « Encaisser » pour le récupérer.
+            Reviens toucher « Encaisser » pour les récupérer.
             <br />
             Après {CAP_HOURS} heures, la caisse est pleine et n'augmente plus.
           </p>
@@ -229,8 +268,6 @@ function RulesSheet({ onClose, lake }) {
             Ces deux pièces s'ouvrent depuis le Plan avec des Fizz.
             <br />
             La Terrasse coûte {amounts.price_terrace} Fizz et la Cuisine {amounts.price_kitchen}.
-            <br />
-            Tu gagnes des Fizz avec tes checks, tes notes et tes contributions à BibAtlas.
           </p>
           <SectionTitle>Le coup de feu</SectionTitle>
           <p style={text}>
