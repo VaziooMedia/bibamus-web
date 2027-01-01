@@ -7,9 +7,10 @@ import { Caps } from "./CapsIcon.jsx";
 import { FizzToken } from "./WalletScreen.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { loadMyBibaxOrNull } from "../data/sharedDirectories.js";
-import { BarEffects, Dots, FIT_TEXT, ItemCard, MoneyButton, QuietButton, SKILL, ThemeIcon, ThemeScene, why } from "./BarLifeCity.jsx";
-import { BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
-import { CITY_MAX_LEVEL, CITY_OBJECT, CREW, CREW_IDS, LAKE, POSTS, THEME, THEMES, barFull, barPending, barRate, catalogue, cityLevel, crewSales, daysToSell, hiredIn, itemPrice, itemRefund, itemSales, roleName } from "../barCity.js";
+import { BarEffects, Dots, GuardList, LOSS, signed, FIT_TEXT, ItemCard, MoneyButton, QuietButton, SKILL, ThemeIcon, ThemeScene, why } from "./BarLifeCity.jsx";
+import { BET, BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
+import { GUARD, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE } from "../barTrouble.js";
+import { CITY_MAX_LEVEL, CITY_OBJECT, CREW, CREW_IDS, LAKE, POSTS, THEME, THEMES, barFull, barHourly, barPending, barRate, catalogue, cityLevel, crewSales, daysToSell, hiredIn, itemPrice, itemRefund, itemSales, roleName, startRate } from "../barCity.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -95,7 +96,7 @@ export function LakePanel({ view, people, me, act, busy, onEnter, onName }) {
     const waiting = openVotes(view, me);
     return (
       <div>
-        {title(bar.name, bar.b ? `Rapporte ${fmt(barRate(bar.b))} Caps par heure` : "Il reste à choisir son thème", <Faces people={people} ids={bar.partners.filter((p) => p.state === "active").map((p) => p.id)} />)}
+        {title(bar.name, bar.b ? barRate(bar.b) < 0 ? `Perd ${fmt(-barRate(bar.b))} Caps par heure` : `Rapporte ${fmt(barRate(bar.b))} Caps par heure` : "Il reste à choisir son thème", <Faces people={people} ids={bar.partners.filter((p) => p.state === "active").map((p) => p.id)} />)}
         <PrimaryButton onClick={onEnter} style={{ width: "100%" }}><span data-lake-enter>Entrer{waiting > 0 && <span style={{ background: COLORS.pinkFluo, color: "#fff", borderRadius: "99px", padding: "3px 9px", fontSize: "12px", marginLeft: "8px" }}>{waiting} vote{waiting > 1 ? "s" : ""}</span>}</span></PrimaryButton>
       </div>
     );
@@ -136,7 +137,12 @@ function describe(x, bar) {
   const { b, cash } = bar;
   const n = bar.partners.filter((p) => p.state === "active").length || 1;
   const price = (v) => `${fmt(v)} Caps`;
-  if (x.label) return [x.label, x.t === "cash" ? `+ ${fmt(CASH_HOURS * barRate(b))} Caps dans la caisse commune` : x.t === "boost" ? `+ ${BOOST_PCT} % de ventes pendant ${BOOST_HOURS} h` : x.t === "longer" ? `La caisse tourne ${LONGER_HOURS} h de plus, une fois` : `+ ${RENOWN_PCT} % sur le prix du bar, pour toujours`];
+  const loss = (text) => <span style={{ color: LOSS }}>{text}</span>;
+  if (x.t === "pay") return [x.label, <>{loss(`− ${price(x.cost)}`)}{cash < x.cost && <span style={{ display: "block", fontWeight: 600 }}>Il manque {price(x.cost - cash)}</span>}</>];
+  if (x.t === "skip") return [x.label, loss(`− ${SLOW_PCT} % de ventes pendant ${SLOW_HOURS} h`)];
+  if (x.t === "bet") return [x.label, b && <>{BET.chance * 10} chances sur 10 : + {price(BET.win * barHourly(b))}<span style={{ display: "block", color: LOSS, marginTop: "2px" }}>Sinon : − {price(BET.lose * barHourly(b))}</span></>];
+  if (x.t === "guard") return [`${GUARD[x.id].name}, ${GUARD_DAYS} jours`, `${price(bar.guard_price)}, évite : ${GUARD[x.id].text.toLowerCase()}`];
+  if (x.label) return [x.label, x.t === "cash" ? `+ ${fmt(CASH_HOURS * barHourly(b))} Caps dans la caisse commune` : x.t === "boost" ? `+ ${BOOST_PCT} % de ventes pendant ${BOOST_HOURS} h` : x.t === "longer" ? `La caisse tourne ${LONGER_HOURS} h de plus, une fois` : `+ ${RENOWN_PCT} % sur le prix du bar, pour toujours`];
   if (x.t === "theme") return [THEME[x.id].name, `${price(LAKE.prices[x.id])}, ${FIT_TEXT[LAKE.fits[x.id]]}`];
   if (x.t === "item") return [`Installer ${CITY_OBJECT[x.id].name}`, b ? `${price(itemPrice({ ...b, levels: { ...b.levels, [x.id]: 0 } }, x.id))}, + ${fmt(itemSales(b, x.id, 1))} par heure` : ""];
   if (x.t === "sellitem") return [`Revendre ${CITY_OBJECT[x.id].name}`, b && b.levels[x.id] ? `+ ${price(itemRefund(b, x.id))} dans la caisse commune` : ""];
@@ -146,13 +152,19 @@ function describe(x, bar) {
   if (x.t === "sell") return ["Vendre le bar", `${price((cash + bar.worth) / n)} chacun`];
   return ["Ne rien changer", ""];
 }
+// Une ligne des derniers votes : [texte, montant ou null].
+function outcome(h, bar) {
+  if (h.kind === "trouble") return [(TROUBLE[h.a.id] || { name: "Imprévu" }).name, h.status === "shield" ? <span style={{ color: GREEN }}>évité</span> : <span style={{ color: LOSS }}>{h.status === "a" ? <Caps n={h.a.cost} size={14} sign="−" /> : `− ${SLOW_PCT} % de ventes`}</span>];
+  if (h.result) return [h.result.text, <span key="n" style={{ color: h.result.win ? GREEN : LOSS }}><Caps n={h.result.n} size={14} sign={h.result.win ? "+" : "−"} /></span>];
+  return [RESULT[h.status] || describe(h[h.status], bar)[0], null];
+}
 const RESULT = { none: "Personne n'a voté", failed: "Plus possible au moment du vote" };
 function VoteCard({ vote, bar, people, me, now, act, busy }) {
   const left = Math.max(0, Math.ceil((vote.ends - now) / 3600000));
   return (
     <div data-lake-vote={vote.kind} style={{ background: COLORS.surface, border: `2px solid ${vote.ballots[me] ? COLORS.paperAlt : COLORS.pinkFluo}`, borderRadius: "14px", padding: "12px 14px 6px", marginBottom: "12px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "13px", marginBottom: "8px" }}>
-        <span style={{ fontWeight: 700, color: GREEN, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{vote.kind === "daily" ? "Décision du jour" : vote.by === me ? "Ta proposition" : `${nameOf(people, vote.by)} propose`}</span>
+        <span style={{ fontWeight: 700, color: vote.kind === "trouble" ? LOSS : GREEN, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{vote.kind === "trouble" ? "Imprévu" : vote.kind === "daily" ? "Décision du jour" : vote.by === me ? "Ta proposition" : `${nameOf(people, vote.by)} propose`}</span>
         <span style={{ color: COLORS.inkSoft, whiteSpace: "nowrap" }}>encore {left} h</span>
       </div>
       {vote.title && <div style={{ fontWeight: 700, fontSize: "15px", lineHeight: 1.35, marginBottom: "10px" }}>{vote.title}</div>}
@@ -214,8 +226,11 @@ export function LakeBar({ view, people, me, now, tab, act, busy }) {
         {bar.history.length > 0 && <div style={{ fontWeight: 700, fontSize: "14.5px", margin: "22px 0 6px" }}>Derniers votes</div>}
         {bar.history.map((h) => (
           <div key={h.id} data-lake-history={h.status} style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "7px 0", borderTop: `1px solid ${COLORS.paperAlt}`, fontSize: "13.5px" }}>
-            <span>{RESULT[h.status] || describe(h[h.status], bar)[0]}</span>
-            <span style={{ color: COLORS.inkSoft, whiteSpace: "nowrap" }}>{new Date(h.at).toLocaleDateString("fr-BE", { day: "numeric", month: "short" })}</span>
+            <span style={{ minWidth: 0 }}>
+              {outcome(h, bar)[0]}
+              <span style={{ display: "block", ...small, fontSize: "12.5px", marginTop: "1px" }}>{new Date(h.at).toLocaleDateString("fr-BE", { day: "numeric", month: "long" })}</span>
+            </span>
+            <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{outcome(h, bar)[1]}</span>
           </div>
         ))}
       </div>
@@ -236,6 +251,7 @@ export function LakeBar({ view, people, me, now, tab, act, busy }) {
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: "block", fontWeight: 700, fontSize: "15px", marginBottom: "5px" }}>{t.name}</span>
                     <span style={{ display: "flex", alignItems: "center", gap: "8px", ...small, fontSize: "12.5px" }}><Dots n={LAKE.fits[t.id]} max={3} label={FIT_TEXT[LAKE.fits[t.id]]} />{FIT_TEXT[LAKE.fits[t.id]]}</span>
+                    <span style={{ display: "block", ...small, fontSize: "12.5px", marginTop: "4px", whiteSpace: "nowrap", color: startRate(t.id, "lake") < 0 ? LOSS : COLORS.inkSoft }}>Vide : {signed(startRate(t.id, "lake"))} Caps / h</span>
                   </span>
                   <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: YELLOW }}><Caps n={LAKE.prices[t.id]} /></span>
                 </button>
@@ -304,8 +320,9 @@ export function LakeBar({ view, people, me, now, tab, act, busy }) {
             {votes}
             {full && <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: COLORS.pinkFluo, fontWeight: 700 }}>La caisse est pleine !</div>}
             <BarEffects b={b} now={now} />
-            <PrimaryButton onClick={() => act("collect")} disabled={busy || pending < 1} style={{ width: "100%" }}><span data-lake-collect={pending}>{pending < 1 ? "La caisse se remplit" : <>Encaisser <Caps n={pending} /></>}</span></PrimaryButton>
+            <PrimaryButton onClick={() => act("collect")} disabled={busy || pending < 1} style={{ width: "100%" }}><span data-lake-collect={pending}>{pending < 1 ? (barRate(b) < 0 ? "Ce bar perd de l'argent" : "La caisse se remplit") : <>Encaisser <Caps n={pending} /></>}</span></PrimaryButton>
             {!voting && cash >= partners.length && <QuietButton data-lake-share disabled={busy} onClick={() => propose({ t: "share" })}>Proposer de partager la caisse</QuietButton>}
+            {bar.guards && <GuardList price={bar.guard_price} cash={cash} guards={bar.guards} now={now} blocked={busy || voting} onPropose={(g) => propose({ t: "guard", id: g })} />}
           </>
         )}
       </div>

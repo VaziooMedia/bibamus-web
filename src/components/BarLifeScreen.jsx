@@ -194,6 +194,8 @@ function RulesSheet({ onClose, lake }) {
                 <br />
                 Après 24 heures, les votes reçus décident, et à égalité le premier l'emporte.
                 <br />
+                Il a aussi ses imprévus et ses protections, et vous en décidez ensemble.
+                <br />
                 Si tu pars, la caisse commune paie ta part, ou le bar est vendu et l'argent partagé.
               </p>
             </>

@@ -29,7 +29,7 @@ export const DISTRICTS = [
 // Le Lac : le bar commun à trois associés (data/lake.js). Calculé par le serveur ; ici, les mêmes nombres servent à l'affichage (script bibamus-sql-barlife-5-associes.sql : changer les deux ensemble).
 export const LAKE = { id: "lake", name: "Le Lac", people: ["tourists", "families"], rent: 120, hours: 12, fits: { coffee: 2, beer: 3, wine: 3, spirits: 2 }, prices: { coffee: 75000, beer: 110000, wine: 160000, spirits: 210000 } };
 export const DISTRICT = { ...Object.fromEntries(DISTRICTS.map((d) => [d.id, d])), lake: LAKE };
-// `costs` : les frais par heure (énergie, stock), en plus du loyer : un thème mal placé perd de l'argent tant qu'il est mal équipé (demande de Mehdi, 2027-01-01). Pas au Lac, calculé par le serveur.
+// `costs` : les frais par heure (énergie, stock), en plus du loyer : un thème mal placé perd de l'argent tant qu'il est mal équipé (demande de Mehdi, 2027-01-01). Les mêmes au Lac (`lake_costs`, script 6).
 // `counter` : ce que le bar vend sans aucun objet ; `fits` : 3 idéal, 2 adapté, 1 peu adapté.
 export const THEMES = [
   { id: "coffee", name: "Coffee bar", price: 15000, counter: 130, costs: 60, fits: { old: 2, station: 3, market: 2, campus: 3 } },
@@ -98,9 +98,11 @@ const salesWithoutCrew = (b) => counterSales(b) + placed(b).reduce((n, id) => n 
 export const crewSales = (b, role) => Math.round(placed(b).reduce((n, id) => n + plainSales(b, id, cityLevel(b, id)) * share(b, role, id), 0));
 export const crewWages = (b) => hiredIn(b).reduce((n, r) => n + CREW[r].wage, 0);
 export const barSales = (b) => Math.round(salesWithoutCrew(b) + hiredIn(b).reduce((n, r) => n + crewSales(b, r), 0));
-export const barCharges = (b) => DISTRICT[b.district].rent + (b.district === "lake" ? 0 : THEME[b.theme].costs); // loyer et frais
-// Peut être négatif : un mauvais investissement coûte de l'argent (sauf au Lac).
-export const barRate = (b) => Math.max(b.district === "lake" ? 0 : -Infinity, barSales(b) - barCharges(b) - crewWages(b));
+export const barCharges = (b) => DISTRICT[b.district].rent + THEME[b.theme].costs; // loyer et frais
+// Peut être négatif : un mauvais investissement coûte de l'argent.
+export const barRate = (b) => barSales(b) - barCharges(b) - crewWages(b);
+// Une heure de gain, pour les montants des décisions et des imprévus : au moins 20 % des ventes, pour un bar qui gagne peu ou perd de l'argent.
+export const barHourly = (b) => Math.max(barRate(b), Math.round(barSales(b) * 0.2));
 // Ce que rapporterait un bar de ce thème dans ce quartier le jour de l'ouverture, sans aucun objet.
 export const startRate = (theme, district) => barRate(openedBar("", theme, district, 0));
 export const catalogue = (theme) => CITY_OBJECTS.filter((o) => (!o.theme || o.theme === theme) && o.not !== theme); // `not` : pas de coin enfants dans un bar à alcools
@@ -115,7 +117,7 @@ const MIN_WORTH = 0.2; // un bar qui perd de l'argent se revend quand même 20 %
 export const barWorth = (b) => {
   const plain = THEME[b.theme].counter + placed(b).reduce((n, id) => n + CITY_OBJECT[id].base * cityLevel(b, id), 0);
   const quality = (0.8 * (salesWithoutCrew(b) - barCharges(b))) / plain;
-  return Math.round((barSpent(b) * (1 + b.renown / 100) * (b.district === "lake" ? quality : Math.max(MIN_WORTH, quality))) / 100) * 100; // sans l'équipe : elle ne part pas avec le bar
+  return Math.round((barSpent(b) * (1 + b.renown / 100) * Math.max(MIN_WORTH, quality)) / 100) * 100; // sans l'équipe : elle ne part pas avec le bar
 };
 export const daysOpen = (opened, now) => Math.max(0, Math.floor((now - opened) / DAY));
 export const daysToSell = (opened, now) => Math.max(0, Math.ceil((opened + SELL_DAYS * DAY - now) / DAY));

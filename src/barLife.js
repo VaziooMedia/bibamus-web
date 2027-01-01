@@ -16,7 +16,7 @@
 // ============================================================
 
 
-import { CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barSales, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, newCity, readCity, settleBar, barFull, barRate } from "./barCity.js";
+import { CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, newCity, readCity, settleBar, barFull } from "./barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
 import { ANSWER_HOURS, GUARD, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE, draw, firstTrouble, guardPrice, nextTrouble, pickTrouble } from "./barTrouble.js";
 
@@ -291,8 +291,8 @@ export function applyNet(bar, net) {
 const dailyBars = (bar) => [...(bar.gone ? [] : [{ id: "classic", people: DISTRICT[CLASSIC_DISTRICT].people, theme: null }]), ...bar.city.bars.map((b) => ({ id: b.id, people: DISTRICT[b.district].people, theme: b.theme }))];
 // La décision qui m'attend, ou null si elle est déjà prise aujourd'hui.
 export const dailyOf = (bar, now) => (bar.city.day === dayKey(now) ? null : situationOf(dailyBars(bar), now));
-// Une heure de gain d'un bar, pour les montants des décisions et des imprévus (sans la carte ; au moins 20 % de ses ventes, pour un bar qui gagne peu ou perd de l'argent).
-export const hourlyOf = (bar, barId) => (barId === "classic" ? Math.max(0, ratePerHour(bar) - MENU_POINT * bar.menu) : Math.max(barRate(cityBar(bar, barId)), Math.round(barSales(cityBar(bar, barId)) * 0.2)));
+// Une heure de gain d'un bar, pour les montants des décisions et des imprévus (sans la carte).
+export const hourlyOf = (bar, barId) => (barId === "classic" ? Math.max(0, ratePerHour(bar) - MENU_POINT * bar.menu) : barHourly(cityBar(bar, barId)));
 export const dailyCash = (bar, barId) => CASH_HOURS * hourlyOf(bar, barId);
 export const betOf = (bar, barId) => ({ win: BET.win * hourlyOf(bar, barId), lose: BET.lose * hourlyOf(bar, barId) });
 // Applique le choix ("a" ou "b") ; un seul par jour.
