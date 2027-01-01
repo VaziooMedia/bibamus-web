@@ -165,9 +165,10 @@ export function hireCrew(bar, room, now) {
   const s = settle(bar, now);
   return { ...s, cash: s.cash - ROOM_STAFF[room].price, crew: { ...s.crew, [room]: "" }, last: Math.max(s.last, now) };
 }
-export const renameCrew = (bar, room, name) => ({ ...bar, crew: { ...bar.crew, [room]: cleanName(name) } });
+// Un prénom se donne une fois, à l'engagement, puis ne change plus (Mehdi, 2027-01-02, 00:43).
+export const renameCrew = (bar, room, name) => bar.crew[room] ? bar : ({ ...bar, crew: { ...bar.crew, [room]: cleanName(name) } });
 export const renameBar = (bar, name) => ({ ...bar, name: cleanName(name) });
-export const renameStaff = (bar, i, name) => ({ ...bar, staff: bar.staff.map((n, k) => (k === i ? cleanName(name) : n)) });
+export const renameStaff = (bar, i, name) => ({ ...bar, staff: bar.staff.map((n, k) => (k === i && !n ? cleanName(name) : n)) });
 
 // ---- Les événements BibaCal (idée de Mehdi, 2026-12-31, 17:55 et 17:58) ----
 // Privé : « On Fire ! » suffit, ventes × 2 (l'hôte me connaît, Mehdi, 2027-01-01, 21:06). Public : « On Fire ! » ET le check du Lieu pendant l'événement, ventes × 3 ;
@@ -273,7 +274,7 @@ export function dismissCity(bar, barId, role, now) {
   delete crew[role];
   return setCityBar(settle(bar, now), barId, { ...t, crew });
 }
-export const renameCityCrew = (bar, barId, role, name) => setCityBar(bar, barId, { ...cityBar(bar, barId), crew: { ...cityBar(bar, barId).crew, [role]: cleanName(name) } });
+export const renameCityCrew = (bar, barId, role, name) => cityBar(bar, barId).crew[role] ? bar : setCityBar(bar, barId, { ...cityBar(bar, barId), crew: { ...cityBar(bar, barId).crew, [role]: cleanName(name) } });
 export function collectCityBar(bar, barId, now) {
   const t = settleBar(cityBar(bar, barId), now);
   const got = Math.floor(t.pending);
