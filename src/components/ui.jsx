@@ -360,19 +360,44 @@ export function PageHeader({ onBack, style, right }) {
   );
 }
 
+// Le pied de page reste en bas de la zone visible, juste au-dessus de la barre d'accès rapide, même quand la page est presque vide
+// (demandé par Mehdi le 2027-01-01, 22:59 : avant, il suivait le contenu et remontait très haut) ; si la barre d'accès rapide est repliée,
+// la zone de contenu grandit et le pied de page descend avec elle. Méthode : `margin-top: auto` dans l'écran (colonne `display: flex; flex-direction: column; flex: 1`),
+// l'espace minimum de 24 px passe en `padding-top`. Rien ne change quand le parent n'est pas une colonne flex (le pied de page garde sa marge de 24 px), ni quand un élément
+// juste avant est déjà poussé en bas par `margin-top: auto` (un bouton principal collé en bas : l'espace libre serait coupé en deux et le bouton remonterait).
+function usePinnedToBottom(ref) {
+  const [pinned, setPinned] = useState(false);
+  React.useLayoutEffect(() => {
+    const node = ref.current;
+    const parent = node && node.parentElement;
+    if (!parent) return;
+    const cs = window.getComputedStyle(parent);
+    let next = cs.display.indexOf("flex") !== -1 && cs.flexDirection === "column";
+    for (let sibling = node.previousElementSibling; next && sibling; sibling = sibling.previousElementSibling) {
+      if (sibling.style.marginTop === "auto" || /^auto\b/.test(sibling.style.margin)) next = false;
+    }
+    setPinned((previous) => (previous === next ? previous : next));
+  });
+  return pinned;
+}
+
 export function PageFooterNav({ onBack, hideBorder = false }) {
   const goHome = React.useContext(NavigationContext);
+  const ref = React.useRef(null);
+  const pinned = usePinnedToBottom(ref);
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginTop: "24px", paddingTop: "18px", borderTop: hideBorder ? "none" : `1px solid ${COLORS.paperAlt}` }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-        <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", alignItems: "center" }} title="Retour" aria-label="Retour">
-          <NavIcon name="back-triangle" size={22} color={COLORS.amber} />
-        </button>
-        <button onClick={goHome} style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", alignItems: "center" }} title="Accueil" aria-label="Accueil">
-          <NavIcon name="home" size={22} color={COLORS.amber} />
-        </button>
+    <div ref={ref} data-page-footer style={pinned ? { marginTop: "auto", paddingTop: "24px", flexShrink: 0 } : { marginTop: "24px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", paddingTop: "18px", borderTop: hideBorder ? "none" : `1px solid ${COLORS.paperAlt}` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <button onClick={onBack} style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", alignItems: "center" }} title="Retour" aria-label="Retour">
+            <NavIcon name="back-triangle" size={22} color={COLORS.amber} />
+          </button>
+          <button onClick={goHome} style={{ background: "none", border: "none", cursor: "pointer", padding: "6px", display: "flex", alignItems: "center" }} title="Accueil" aria-label="Accueil">
+            <NavIcon name="home" size={22} color={COLORS.amber} />
+          </button>
+        </div>
+        <HeaderAvatarButton />
       </div>
-      <HeaderAvatarButton />
     </div>
   );
 }
