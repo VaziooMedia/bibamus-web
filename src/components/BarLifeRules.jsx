@@ -1,5 +1,5 @@
 // BarLife : les règles, derrière le « ? » (remaniées le 2027-01-01, 20:39). Cinq parties dans l'ordre où le jeu se découvre, des chapitres fermés qu'on ouvre d'un toucher (un seul à la fois).
-// Un texte = une phrase par ligne. Mots choisis : « caisse » = seulement celle d'un bar, à encaisser ; l'argent = « ta société » ou « ton FizzWallet ». Tous les nombres viennent du code ou de la Gestion.
+// Un texte = une phrase par ligne ; **mot** = en gras. Mots choisis : « caisse » = seulement celle d'un bar, à encaisser ; l'argent = « ta société » ou « ton FizzWallet ». Tous les nombres viennent du code ou de la Gestion.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { SectionTitle } from "./ui.jsx";
@@ -40,16 +40,16 @@ function TwoBoxes({ lake }) {
 const book = (a, lake) => [
   ["Pour commencer", [
     ["Le but", [
-      "Fais grandir ton bar, puis ouvres-en d'autres dans la ville.",
-      "Ta société peut perdre des Fizz, mais jamais un bar ni ton FizzWallet.",
+      "Crée ta société, ouvre ton premier bar, puis ouvres-en d'autres pour grandir et développer ton groupe.",
+      "En cas de rentabilité de tes bars, ta société te reversera des dividendes.",
     ]],
-    ["Ton argent", [
+    ["Tes Fizz", [
       "Touche le montant en haut pour voir les deux.",
-      `Chaque semaine, tu peux te verser ${a.dividend} Fizz de dividendes par bar.`,
-      "C'est le seul moyen de sortir de l'argent de ta société.",
+      `Chaque semaine, tu peux te verser **maximum** ${a.dividend} Fizz de dividendes par bar.`,
+      "C'est le seul moyen de sortir des Fizz de ta société.",
     ], <TwoBoxes key="boxes" lake={lake} />],
     ["La banque", [
-      `Pour ouvrir un bar, tu mets au moins ${pct(100 * MIN_SHARE)} de l'apport et la banque peut prêter le reste.`,
+      `Pour ouvrir un bar, tu mets au **minimum** ${pct(100 * MIN_SHARE)} de l'apport et la banque peut prêter le reste.`,
       `Plus elle prête, plus les intérêts montent, jusqu'à ${pct(a.loan_rate)}.`,
       "Tes dividendes la remboursent d'abord.",
       "Rembourse tout avant d'ouvrir un autre bar.",
@@ -196,7 +196,7 @@ export function RulesSheet({ onClose, lake }) {
                   {open === title && (
                     <div data-rule-text style={{ fontSize: "13.5px", lineHeight: 1.5, padding: "0 2px 14px" }}>
                       {before}
-                      {lines.map((l, k) => <Fragment key={l}>{k > 0 && <br />}<BrandWords>{l}</BrandWords></Fragment>)}
+                      {lines.map((l, k) => <Fragment key={l}>{k > 0 && <br />}<BrandWords>{l.split("**").map((x, n) => (n % 2 ? <strong key={n} style={{ fontWeight: 700 }}>{x}</strong> : <Fragment key={n}>{x}</Fragment>))}</BrandWords></Fragment>)}
                     </div>
                   )}
                 </div>
