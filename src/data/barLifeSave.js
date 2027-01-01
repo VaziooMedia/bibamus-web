@@ -1,5 +1,5 @@
-// BarLife sur le serveur (script bibamus-sql-barlife-2-terrasse-cuisine.sql) : ma partie (`bar_saves`), mes pièces ouvertes avec des Fizz (`fizz_ledger`) et l'heure du serveur.
-// Chaque fonction rend null si le serveur ne répond pas (script pas lancé, réseau, visiteur) : le jeu continue alors sur l'appareil, sans ouvrir de pièce.
+// BarLife sur le serveur : ma partie (`bar_saves`), ma société côté portefeuille privé (`bar_companies`) et l'heure du serveur.
+// Chaque fonction rend null si le serveur ne répond pas (script pas lancé, réseau, visiteur) : le jeu continue alors sur l'appareil, sans pouvoir ouvrir de bar.
 import { supabase } from "../supabaseClient.js";
 
 export async function currentUserId() {
@@ -22,11 +22,11 @@ async function call(name, args) {
     return null;
   }
 }
-// { state (ou null), rev, rooms: ["terrace", "kitchen"], rush: { until (ms ou null), used }, balance, now }
+// { state (ou null), rev, company: { opened, debt, dividends, taken }, balance, now }
 export const loadServerBar = () => call("get_my_bar");
-// { ok: true, rev } ou { ok: false, state, rev, rooms } si un autre appareil a enregistré entre-temps.
+// { ok: true, rev } ou { ok: false, state, rev } si un autre appareil a enregistré entre-temps.
 export const saveServerBar = (state, rev) => call("save_my_bar", { p_state: state, p_rev: rev });
-// { ok, rooms, balance } ; ok faux = pas assez de Fizz.
-// Le coup de feu (script bibamus-sql-barlife-4-coup-de-feu.sql) : { ok, rush, balance }.
-export const startServerRush = () => call("start_bar_rush");
-export const openServerRoom = (room) => call("open_bar_room", { p_room: room });
+// La société (script bibamus-sql-fizz-6-societe.sql). Chacune rend { ok, why, company, balance } : tout ce qui touche au portefeuille privé se calcule sur le serveur.
+export const openServerCompany = (number, own) => call("open_bar_company", { p_number: number, p_own: own });
+export const repayServerLoan = (amount) => call("repay_bar_loan", { p_amount: amount });
+export const takeServerDividend = () => call("take_bar_dividend");

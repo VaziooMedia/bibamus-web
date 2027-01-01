@@ -1,6 +1,6 @@
 // ============================================================
 // BibaPlay : le portefeuille de Fizz (Mehdi, 2026-12-31). Un seul portefeuille pour tous les jeux : le solde, les checks et notes du jour, les mouvements.
-// Règles des gains : docs/JEU-DU-BAR.md. Rien ne se dépense encore. `FizzToken` = l'icône choisie par Mehdi (le jeton avec un F) ; `WalletCard` = la ligne fixe en haut de BibaPlay.
+// Règles des gains : docs/JEU-DU-BAR.md. Il sert à créer sa société dans BarLife, à ouvrir des bars et à rembourser la banque. `FizzToken` = l'icône choisie par Mehdi (le jeton avec un F) ; `WalletCard` = la ligne fixe en haut de BibaPlay.
 // ============================================================
 import React, { useEffect, useState } from "react";
 import { COLORS } from "../constants.js";
@@ -62,11 +62,14 @@ const REASONS = {
   drink_rating: "Première note d'un produit",
   venue_check: "Premier check d'un lieu",
   venue_rating: "Première note d'un lieu",
+  drink_recheck: "Check d'un produit déjà connu",
+  venue_recheck: "Check d'un lieu déjà connu",
   new_drink: "Nouveau produit validé",
   new_venue: "Nouveau lieu validé",
   new_shop: "Nouveau shop validé",
   report: "Suggestion acceptée",
   collection: "Collection terminée",
+  dividend: "Dividendes de ma société",
   game: "Jeu",
 };
 function dayText(at) {
@@ -82,6 +85,7 @@ function dayText(at) {
 // Le nombre de chaque ligne vient de `useFizzAmounts` (réglé dans la Gestion) ; un gain mis à 0 n'est pas montré.
 const GAINS = [
   ["Checks et notes, la première fois", [["Checker un lieu", "venue_check"], ["Checker un produit", "drink_check"], ["Noter un lieu", "venue_rating"], ["Noter un produit", "drink_rating"]]],
+  ["Checks suivants", [["Un lieu déjà checké", "venue_recheck"], ["Un produit déjà checké", "drink_recheck"]]],
   ["Contributions à BibAtlas, une fois validées", [["Nouveau produit", "new_drink"], ["Nouveau lieu", "new_venue"], ["Nouveau shop", "new_shop"], ["Suggestion acceptée", "report"]]],
   ["Collections de BarLife", [["Collection terminée", "collection"]]],
 ];
@@ -116,6 +120,12 @@ function GainsSheet({ cap, onClose }) {
                     Les cafés et les softs comptent aussi.
                   </>
                 ) : i === 1 ? (
+                  <>
+                    Une fois par jour pour chaque lieu et chaque produit.
+                    <br />
+                    {amounts.recheck_cap} Fizz par jour au maximum, compris dans les {cap}.
+                  </>
+                ) : i === 2 ? (
                   "Sans maximum par jour."
                 ) : (
                   "Une collection payée par jour."
@@ -201,7 +211,7 @@ export function WalletScreen({ onBack }) {
           )}
         </>
       )}
-      {rules && <GainsSheet cap={wallet ? wallet.cap : 10} onClose={() => setRules(false)} />}
+      {rules && <GainsSheet cap={wallet ? wallet.cap : 50} onClose={() => setRules(false)} />}
       <div style={{ flex: 1 }} />
       <PageFooterNav onBack={onBack} />
     </div>

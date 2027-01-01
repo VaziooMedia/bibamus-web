@@ -131,7 +131,7 @@ function LakeRow({ n, onOpenLake }) {
       <BarLifeDisc size={40} />
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: "14px", overflowWrap: "anywhere" }}>{n.type === "bar_tip" ? <><strong>{who}</strong> a visité ta ville et t'a laissé un pourboire.</> : n.type === "lake_invitation" ? <><strong>{who}</strong> t'invite à t'associer au bar {bar}.</> : n.type === "lake_vote" ? <><strong>{who}</strong> propose un vote au bar {bar}.</> : <>Le bar {bar} {LAKE_NEWS[info.k] || "a changé"}.</>}</span>
-        {Number(info.n) > 0 && <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, color: COLORS.bobYellow, marginTop: "2px" }}>+ {Number(info.n).toLocaleString("fr-BE")} Caps</span>}
+        {Number(info.n) > 0 && <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, color: COLORS.bobYellow, marginTop: "2px" }}>+ {Number(info.n).toLocaleString("fr-BE")} Fizz</span>}
         <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{timeAgo(n.createdAt)}</div>
       </span>
       {!n.read && <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0 }} />}

@@ -9,7 +9,7 @@ import { KitchenScene, TerraceScene } from "./BarLifeFizzRooms.jsx";
 import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { CityScene, Dots, FIT_TEXT, SKILL, ThemeScene } from "./BarLifeCity.jsx";
 import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, PLACES, THEME, cityLevel, fitOf, hiredIn, placed, roleName } from "../barCity.js";
-import { FIZZ_ROOMS, MAX_LEVEL, OBJECT, OBJECTS, ROOM_STAFF, STAFF, barLevel, hasRoom, levelOf, tenantOf } from "../barLife.js";
+import { companyName, FIZZ_ROOMS, MAX_LEVEL, OBJECT, OBJECTS, ROOM_STAFF, STAFF, barLevel, hasRoom, levelOf, tenantOf } from "../barLife.js";
 import { notify } from "./MessageToast.jsx";
 import { leaveTip, loadNeighbors, loadVisit } from "../data/barLifeVisit.js";
 
@@ -32,7 +32,7 @@ const Title = ({ title, text, left, children }) => (
   </div>
 );
 const HINT = "Touche un objet pour voir son niveau";
-const groupOf = (n) => `${n.group || n.name} Group`;
+const groupOf = (n) => companyName(n, n.name);
 
 // Ce qu'on a touché : son nom et son niveau.
 function Info({ name, level, max, text, hint }) {

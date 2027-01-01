@@ -12,7 +12,7 @@ export async function loadNeighbors() {
     const people = await loadConversationProfiles(data.map((n) => n.id));
     return data.map((n) => {
       const p = people[n.id] || {};
-      return { id: n.id, name: p.displayName || "Un Bibax", avatarUrl: p.avatarUrl, group: n.group, bars: n.bars, tip: n.tip };
+      return { id: n.id, name: p.displayName || "Un Bibax", avatarUrl: p.avatarUrl, group: n.group, big: n.big === true, bars: n.bars, tip: n.tip };
     });
   } catch {
     return null;

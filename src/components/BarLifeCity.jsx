@@ -3,17 +3,18 @@ import { useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { OpenPayment } from "./BarLifeCompany.jsx";
 import { NavIcon } from "./icons.jsx";
-import { Caps } from "./CapsIcon.jsx";
+import { Fizz } from "./FizzAmount.jsx";
 import { CREW, CREW_IDS, POSTS, crewSales, hiredIn, roleName } from "../barCity.js";
 import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
 import { startRate } from "../barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
 import { ANSWER_HOURS, GUARDS, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE } from "../barTrouble.js";
-import { barCount, betOf, priceOfGuard, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
+import { companyName, nextOpening, barCount, betOf, priceOfGuard, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
-const YELLOW = COLORS.bobYellow;
+
 const GREEN = COLORS.amber;
 const CREAM = "#F2F2E8";
 export const LOSS = "#FF7FB6"; // un rose lisible en petit, pour ce qui coûte
@@ -24,16 +25,16 @@ export const FIT_TEXT = { 1: "peu adapté", 2: "adapté", 3: "idéal ici" };
 const THEME_COLOR = { beer: "#FFC145", wine: "#E0527A", coffee: "#D9A066", spirits: "#5BC8C0" };
 const days = (n) => `${n} jour${n > 1 ? "s" : ""}`;
 const since = (ms) => new Date(ms).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" });
-export const groupName = (bar, firstName) => `${bar.city.group || firstName || "Mon"} Group`;
+export const groupName = (bar, firstName) => companyName(bar.city, firstName || "Ma société");
 
 // Le prix est toujours affiché, même quand il manque de l'argent (demande de Mehdi, 2027-01-01).
-export const Missing = ({ children }) => <span data-bar-missing style={{ display: "block", fontSize: "13px", fontWeight: 600, color: YELLOW, marginTop: "3px" }}>Il te manque {children}</span>;
+export const Missing = ({ children }) => <span data-bar-missing style={{ display: "block", fontSize: "13px", fontWeight: 600, color: GREEN, marginTop: "3px" }}>Il te manque {children}</span>;
 export function MoneyButton({ price, cash, label, onClick, ...rest }) {
   const ok = cash >= price;
   return (
-    <button type="button" disabled={!ok} onClick={onClick} {...rest} style={{ width: "100%", padding: ok ? "14px" : "9px 14px", borderRadius: "10px", border: "none", background: ok ? YELLOW : COLORS.paperAlt, color: ok ? COLORS.paper : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: ok ? "pointer" : "default" }}>
-      {label} pour <Caps n={price} />
-      {!ok && <Missing>{fmt(Math.ceil(price - cash))} Caps</Missing>}
+    <button type="button" disabled={!ok} onClick={onClick} {...rest} style={{ width: "100%", padding: ok ? "14px" : "9px 14px", borderRadius: "10px", border: "none", background: ok ? GREEN : COLORS.paperAlt, color: ok ? COLORS.paper : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", cursor: ok ? "pointer" : "default" }}>
+      {label} pour <Fizz n={price} />
+      {!ok && <Missing>{fmt(Math.ceil(price - cash))} Fizz</Missing>}
     </button>
   );
 }
@@ -88,7 +89,7 @@ export function CityScene({ bar, barName, selected, onSelect, lake = null, visit
         const t = tenantOf(bar, d.id);
         const classic = t === "classic";
         const title = classic ? barName : t ? t.name || THEME[t.theme].name : visit ? "Libre" : "À louer";
-        const sub = classic ? "Classique" : t ? THEME[t.theme].name : visit ? "" : `loyer ${d.rent} Caps`;
+        const sub = classic ? "Classique" : t ? THEME[t.theme].name : visit ? "" : `loyer ${d.rent} Fizz`;
         const color = classic ? GREEN : t ? THEME_COLOR[t.theme] : CREAM;
         const width = Math.max(title.length * 7.9, sub.length * 6.5) + 24;
         const on = selected === d.id;
@@ -165,7 +166,8 @@ export const ThemeIcon = ({ id, size = 34 }) => (
 );
 
 // Le quartier choisi : ouvrir un bar, ou entrer dans le sien (et le vendre).
-export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, onSell }) {
+// `pay` : { balance, company, openPaid, amounts, name } : mon portefeuille privé, ma société, et si l'apport est déjà payé.
+export function DistrictPanel({ bar, district, barName, now, pay, onOpen, onEnter, onSell }) {
   const [theme, setTheme] = useState(null);
   const box = useRef(null);
   useEffect(() => {
@@ -177,19 +179,19 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
     return (
       <div ref={box}>
         <div style={{ fontWeight: 700, fontSize: "16px" }}>{d.name}</div>
-        <div style={{ ...small, margin: "2px 0 12px" }}>Surtout des {PUBLICS[d.people]}, loyer {d.rent} Caps par heure</div>
+        <div style={{ ...small, margin: "2px 0 12px" }}>Surtout des {PUBLICS[d.people]}, loyer {d.rent} Fizz par heure</div>
         {THEMES.map((x) => (
           <button key={x.id} type="button" data-city-theme={x.id} aria-pressed={theme === x.id} onClick={() => setTheme(x.id)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "14px", background: COLORS.surface, border: `2px solid ${theme === x.id ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
             <ThemeIcon id={x.id} />
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: "block", fontWeight: 700, fontSize: "15px", marginBottom: "5px" }}>{x.name}</span>
               <span style={{ display: "flex", alignItems: "center", gap: "8px", ...small, fontSize: "12.5px" }}><Dots n={x.fits[district]} max={3} label={FIT_TEXT[x.fits[district]]} />{FIT_TEXT[x.fits[district]]}</span>
-              <span data-city-start={startRate(x.id, district)} style={{ display: "block", ...small, fontSize: "12.5px", marginTop: "4px", whiteSpace: "nowrap", color: startRate(x.id, district) < 0 ? LOSS : COLORS.inkSoft }}>Vide : {signed(startRate(x.id, district))} Caps / h</span>
+              <span data-city-start={startRate(x.id, district)} style={{ display: "block", ...small, fontSize: "12.5px", marginTop: "4px", whiteSpace: "nowrap", color: startRate(x.id, district) < 0 ? LOSS : COLORS.inkSoft }}>Vide : {signed(startRate(x.id, district))} Fizz / h</span>
             </span>
-            <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: YELLOW }}><Caps n={openPrice(x.id, bar.city.bars.length)} /></span>
+            <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: GREEN }}><Fizz n={openPrice(x.id, bar.city.bars.length)} /></span>
           </button>
         ))}
-        {theme && <MoneyButton data-city-open={theme} price={openPrice(theme, bar.city.bars.length)} cash={bar.cash} label="Ouvrir" onClick={() => onOpen(theme)} />}
+        {theme && <OpenPayment total={pay.amounts[`open_${nextOpening(bar)}`]} price={openPrice(theme, bar.city.bars.length)} cash={bar.cash} balance={pay.balance} debt={pay.company ? pay.company.debt : 0} paid={pay.openPaid} maxRate={pay.amounts.loan_rate} company={pay.name} onOpen={(own) => onOpen(theme, own)} />}
       </div>
     );
   }
@@ -202,9 +204,9 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
   const sell = async () => {
     const age = daysOpen(opened, now);
     const story = classic
-      ? `Ton premier bar, ouvert le ${since(opened)}.${age > 0 ? `\n${days(age)} d'histoire.` : ""}${bar.rooms.length ? "\nSes pièces ouvertes avec des Fizz partent avec lui." : ""}\nTu ne pourras pas le racheter.`
+      ? `Ton premier bar, ouvert le ${since(opened)}.${age > 0 ? `\n${days(age)} d'histoire.` : ""}${bar.rooms.length ? "\nSes pièces ouvertes partent avec lui." : ""}\nTu ne pourras pas le racheter.`
       : `Ouvert le ${since(opened)}.\nTous ses objets partent avec lui.${hiredIn(t).length ? "\nTon équipe aussi." : ""}`;
-    if (await askConfirm({ title: `Vendre ${name} pour ${fmt(worth)} Caps ?`, message: story, confirmLabel: "Vendre" })) onSell(id);
+    if (await askConfirm({ title: `Vendre ${name} pour ${fmt(worth)} Fizz ?`, message: story, confirmLabel: "Vendre" })) onSell(id);
   };
   return (
     <div ref={box}>
@@ -214,15 +216,15 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
           <div style={{ ...small, marginTop: "2px" }}>Ouvert le {since(opened)}</div>
         </div>
         <div style={{ textAlign: "right", flexShrink: 0 }}>
-          <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: !classic && barRate(t) < 0 ? LOSS : YELLOW }}>{signed(classic ? ratePerHour(bar) : barRate(t))}</div>
-          <div style={small}>Caps par heure</div>
+          <div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: !classic && barRate(t) < 0 ? LOSS : GREEN }}>{signed(classic ? ratePerHour(bar) : barRate(t))}</div>
+          <div style={small}>Fizz par heure</div>
         </div>
       </div>
       <BarEffects b={classic ? bar : t} now={now} />
       <PrimaryButton onClick={() => onEnter(id)} style={{ width: "100%" }}><span data-city-enter={id}>Entrer</span></PrimaryButton>
       {barCount(bar) > 1 && (
         <QuietButton data-city-sell={worth} disabled={!canSellBar(bar, id, now)} onClick={sell}>
-          {wait > 0 ? `Se vend dans ${days(wait)}` : <>Vendre pour <span style={{ color: YELLOW }}><Caps n={worth} size={15} /></span></>}
+          {wait > 0 ? `Se vend dans ${days(wait)}` : <>Vendre pour <span style={{ color: GREEN }}><Fizz n={worth} size={15} /></span></>}
         </QuietButton>
       )}
     </div>
@@ -233,7 +235,7 @@ export function DistrictPanel({ bar, district, barName, now, onOpen, onEnter, on
 const Choice = ({ text, children, ...rest }) => (
   <button type="button" {...rest} style={{ display: "block", width: "100%", boxSizing: "border-box", textAlign: "left", background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", padding: "10px 12px", marginBottom: "8px", cursor: rest.disabled ? "default" : "pointer", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif" }}>
     <span style={{ display: "block", fontWeight: 700, fontSize: "14.5px" }}>{text}</span>
-    <span style={{ display: "block", fontSize: "13px", color: YELLOW, marginTop: "3px" }}>{children}</span>
+    <span style={{ display: "block", fontSize: "13px", color: GREEN, marginTop: "3px" }}>{children}</span>
   </button>
 );
 const ChoiceCard = ({ title, color, name, text, children, ...rest }) => (
@@ -248,7 +250,7 @@ const ChoiceCard = ({ title, color, name, text, children, ...rest }) => (
 );
 // La décision du jour : un choix prudent, un choix risqué (ses chances et ses montants sont affichés).
 export function DailyCard({ bar, daily, name, onDecide }) {
-  const effect = (kind) => (kind === "cash" ? `+ ${fmt(dailyCash(bar, daily.barId))} Caps tout de suite` : kind === "boost" ? `+ ${BOOST_PCT} % de ventes pendant ${BOOST_HOURS} h` : kind === "longer" ? `La caisse tourne ${LONGER_HOURS} h de plus, une fois` : `+ ${RENOWN_PCT} % sur le prix du bar, pour toujours`);
+  const effect = (kind) => (kind === "cash" ? `+ ${fmt(dailyCash(bar, daily.barId))} Fizz tout de suite` : kind === "boost" ? `+ ${BOOST_PCT} % de ventes pendant ${BOOST_HOURS} h` : kind === "longer" ? `La caisse tourne ${LONGER_HOURS} h de plus, une fois` : `+ ${RENOWN_PCT} % sur le prix du bar, pour toujours`);
   const { win, lose } = betOf(bar, daily.barId);
   return (
     <ChoiceCard data-daily={daily.barId} title="Décision du jour" color={GREEN} name={name} text={daily.text}>
@@ -256,8 +258,8 @@ export function DailyCard({ bar, daily, name, onDecide }) {
         <Choice key={c} data-daily-choice={daily[c][1]} onClick={() => onDecide(c)} text={daily[c][0]}>
           {daily[c][1] === "bet" ? (
             <>
-              {BET.chance * 10} chances sur 10 : + {fmt(win)} Caps
-              <span style={{ display: "block", color: LOSS, marginTop: "2px" }}>Sinon : − {fmt(lose)} Caps</span>
+              {BET.chance * 10} chances sur 10 : + {fmt(win)} Fizz
+              <span style={{ display: "block", color: LOSS, marginTop: "2px" }}>Sinon : − {fmt(lose)} Fizz</span>
             </>
           ) : effect(daily[c][1])}
         </Choice>
@@ -274,8 +276,8 @@ export function TroubleCard({ bar, name, now, onAnswer }) {
   return (
     <ChoiceCard data-trouble={issue.id} title={`Imprévu, encore ${left} h`} color={COLORS.pinkFluo} name={name} text={t.text}>
       <Choice data-trouble-answer="pay" disabled={!ok} onClick={() => onAnswer("pay")} text={t.pay[0]}>
-        <span style={{ color: LOSS }}>− {fmt(issue.cost)} Caps</span>
-        {!ok && <Missing>{fmt(Math.ceil(issue.cost - bar.cash))} Caps</Missing>}
+        <span style={{ color: LOSS }}>− {fmt(issue.cost)} Fizz</span>
+        {!ok && <Missing>{fmt(Math.ceil(issue.cost - bar.cash))} Fizz</Missing>}
       </Choice>
       <Choice data-trouble-answer="skip" onClick={() => onAnswer("skip")} text={t.skip}>
         <span style={{ color: LOSS }}>− {SLOW_PCT} % de ventes pendant {SLOW_HOURS} h</span>
@@ -291,7 +293,7 @@ export const Guards = ({ bar, now, onBuy }) => <GuardList price={priceOfGuard(ba
 export function GuardList({ price, cash, guards, now, onBuy, onPropose, blocked = false }) {
   const buy = async (g) => {
     if (onPropose) return onPropose(g.id);
-    if (await askConfirm({ title: `${g.name} pour ${fmt(price)} Caps ?`, message: `${g.text} évités pendant ${GUARD_DAYS} jours, dans tous tes bars.`.replace("Pannes et fuites évités", "Pannes et fuites évitées"), confirmLabel: "Signer" })) onBuy(g.id);
+    if (await askConfirm({ title: `${g.name} pour ${fmt(price)} Fizz ?`, message: `${g.text} évités pendant ${GUARD_DAYS} jours, dans tous tes bars.`.replace("Pannes et fuites évités", "Pannes et fuites évitées"), confirmLabel: "Signer" })) onBuy(g.id);
   };
   return (
     <div style={{ marginTop: "20px" }}>
@@ -308,7 +310,7 @@ export function GuardList({ price, cash, guards, now, onBuy, onPropose, blocked 
             {on ? (
               <span style={{ color: GREEN, fontWeight: 700, whiteSpace: "nowrap" }}>encore {days(Math.ceil((guards[g.id] - now) / 86400000))}</span>
             ) : (
-              <button type="button" data-guard-buy={price} disabled={!ok} aria-label={`${g.name}, ${GUARD_DAYS} jours pour ${fmt(price)} Caps`} onClick={() => buy(g)} style={{ flexShrink: 0, padding: "8px 12px", borderRadius: "9px", border: `2px solid ${ok ? YELLOW : COLORS.paperAlt}`, background: "none", color: ok ? YELLOW : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "13.5px", cursor: ok ? "pointer" : "default", whiteSpace: "nowrap" }}><Caps n={price} size={14} /></button>
+              <button type="button" data-guard-buy={price} disabled={!ok} aria-label={`${g.name}, ${GUARD_DAYS} jours pour ${fmt(price)} Fizz`} onClick={() => buy(g)} style={{ flexShrink: 0, padding: "8px 12px", borderRadius: "9px", border: `2px solid ${ok ? GREEN : COLORS.paperAlt}`, background: "none", color: ok ? GREEN : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "13.5px", cursor: ok ? "pointer" : "default", whiteSpace: "nowrap" }}><Fizz n={price} size={14} /></button>
             )}
           </Row>
         );
@@ -327,7 +329,7 @@ export function TroubleLog({ log, barName }) {
             {l.text}
             <span style={{ display: "block", color: COLORS.inkSoft, fontSize: "12.5px", marginTop: "1px" }}>{l.bar || barName}</span>
           </span>
-          <span style={{ color: OUT[l.out], fontWeight: 700, whiteSpace: "nowrap" }}>{l.out === "shield" ? "évité" : l.out === "slow" ? `− ${SLOW_PCT} % de ventes` : <Caps n={l.n} size={14} sign={l.out === "win" ? "+" : "−"} />}</span>
+          <span style={{ color: OUT[l.out], fontWeight: 700, whiteSpace: "nowrap" }}>{l.out === "shield" ? "évité" : l.out === "slow" ? `− ${SLOW_PCT} % de ventes` : <Fizz n={l.n} size={14} sign={l.out === "win" ? "+" : "−"} />}</span>
         </Row>
       ))}
     </div>
@@ -357,7 +359,7 @@ export function SoldBars({ sold }) {
       {[...sold].reverse().map((s) => (
         <div key={`${s.opened}-${s.at}`} data-city-sold style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "7px 0", borderTop: `1px solid ${COLORS.paperAlt}`, fontSize: "13.5px" }}>
           <span style={{ minWidth: 0 }}>{s.name || (s.theme ? THEME[s.theme].name : "Mon bar")}<span style={{ color: COLORS.inkSoft }}>, {days(Math.max(1, daysOpen(s.opened, s.at)))}</span></span>
-          <span style={{ color: YELLOW, fontWeight: 700, whiteSpace: "nowrap" }}><Caps n={s.price} size={14} /></span>
+          <span style={{ color: GREEN, fontWeight: 700, whiteSpace: "nowrap" }}><Fizz n={s.price} size={14} /></span>
         </div>
       ))}
     </div>
@@ -489,7 +491,7 @@ function TeamPanel({ bar, b, onHire, onDismiss, onRename }) {
           </div>
           <div style={{ textAlign: "right", flexShrink: 0 }}>
             <div data-city-profit={profit} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "18px", lineHeight: 1.1, color: profit > 0 ? GREEN : COLORS.pinkFluo }}>{profit > 0 ? "+" : "−"} {fmt(Math.abs(profit))}</div>
-            <div style={{ ...small, fontSize: "12px" }}>Caps par heure</div>
+            <div style={{ ...small, fontSize: "12px" }}>Fizz par heure</div>
             {here && <button type="button" data-city-dismiss={r} aria-label="Te séparer de cette personne" title="Te séparer de cette personne" onClick={() => dismiss(r)} style={{ background: "none", border: "none", padding: "6px", margin: "4px -6px -6px 0", cursor: "pointer", display: "inline-flex" }}><NavIcon name="x" size={17} color={COLORS.inkSoft} /></button>}
           </div>
         </div>
@@ -511,7 +513,7 @@ export function ItemCard({ b, o, cash, selected = false, onClick }) {
         <span style={{ display: "block", fontSize: "12.5px", color: w.good ? GREEN : COLORS.inkSoft, marginTop: "2px" }}>{w.text}</span>
       </span>
       <span style={{ textAlign: "right", flexShrink: 0 }}>
-        <span style={{ display: "block", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: ok ? YELLOW : COLORS.inkSoft }}><Caps n={p} /></span>
+        <span style={{ display: "block", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: ok ? GREEN : COLORS.inkSoft }}><Fizz n={p} /></span>
         <span style={{ display: "block", ...small, fontSize: "12px" }}>+ {fmt(itemSales(b, o.id, 1))} / h</span>
       </span>
     </button>
@@ -526,7 +528,7 @@ export function ThemeBar({ trouble = null, bar, b, now, pending, full, onBuy, on
   const refund = id ? itemRefund(b, id) : 0;
   const fit = fitOf(b.theme, b.district);
   const sell = async () => {
-    if (!(await askConfirm({ title: `Revendre ${CITY_OBJECT[id].name} ?`, message: `Tu récupères ${fmt(refund)} Caps, la moitié de son prix.\nLa place redevient libre.`, confirmLabel: "Revendre" }))) return;
+    if (!(await askConfirm({ title: `Revendre ${CITY_OBJECT[id].name} ?`, message: `Tu récupères ${fmt(refund)} Fizz, la moitié de son prix.\nLa place redevient libre.`, confirmLabel: "Revendre" }))) return;
     onSellItem(id);
     setSlot(null);
   };
@@ -541,13 +543,13 @@ export function ThemeBar({ trouble = null, bar, b, now, pending, full, onBuy, on
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: "16px" }}>{CITY_OBJECT[id].name}</div>
-                <div style={{ ...small, marginTop: "2px" }}>Rapporte {fmt(itemSales(b, id, lvl))} Caps par heure{price !== null && `, puis ${fmt(itemSales(b, id, lvl + 1))}`}</div>
+                <div style={{ ...small, marginTop: "2px" }}>Rapporte {fmt(itemSales(b, id, lvl))} Fizz par heure{price !== null && `, puis ${fmt(itemSales(b, id, lvl + 1))}`}</div>
                 <div style={{ ...small, marginTop: "2px", color: why(b, id).good ? GREEN : COLORS.inkSoft }}>{why(b, id).text}</div>
               </div>
               <Dots n={lvl} max={CITY_MAX_LEVEL} label={`Niveau ${lvl} sur ${CITY_MAX_LEVEL}`} />
             </div>
             {price === null ? <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", color: GREEN, padding: "13px 0" }}>Niveau maximum</div> : <MoneyButton data-city-up={price} price={price} cash={bar.cash} label="Améliorer" onClick={() => onBuy(id, slot)} />}
-            <QuietButton data-city-refund={refund} onClick={sell}>Revendre pour <span style={{ color: YELLOW }}><Caps n={refund} size={15} /></span></QuietButton>
+            <QuietButton data-city-refund={refund} onClick={sell}>Revendre pour <span style={{ color: GREEN }}><Fizz n={refund} size={15} /></span></QuietButton>
           </>
         ) : slot !== null ? (
           catalogue(b.theme).filter((o) => cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id)).map((o) => <ItemCard key={o.id} b={b} o={o} cash={bar.cash} onClick={() => onBuy(o.id, slot)} />)
@@ -557,7 +559,7 @@ export function ThemeBar({ trouble = null, bar, b, now, pending, full, onBuy, on
               {full ? "La caisse est pleine !" : <><Dots n={fit} max={3} label={FIT_TEXT[fit]} />{FIT_TEXT[fit]}, {placed(b).length} place{placed(b).length > 1 ? "s" : ""} sur {PLACES}</>}
             </div>
             <BarEffects b={b} now={now} />
-            <PrimaryButton onClick={onCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-city-pending={pending}>{pending < 1 ? (barRate(b) < 0 ? "Ce bar perd de l'argent" : "La caisse se remplit") : <>Encaisser <Caps n={pending} /></>}</span></PrimaryButton>
+            <PrimaryButton onClick={onCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-city-pending={pending}>{pending < 1 ? (barRate(b) < 0 ? "Ce bar perd de l'argent" : "La caisse se remplit") : <>Encaisser <Fizz n={pending} /></>}</span></PrimaryButton>
             {trouble}
           </>
         )}

@@ -4,7 +4,7 @@
 // Chaque imprévu laisse choisir : payer tout de suite, ou ne rien payer et vendre moins pendant SLOW_HOURS heures. Sans réponse après ANSWER_HOURS heures, c'est le deuxième choix.
 // Un contrat de protection (GUARD_DAYS jours) évite les imprévus de sa famille ; les factures (sans famille) ne s'évitent pas.
 // Le hasard est tiré de la partie elle-même (`draw`) : fermer et rouvrir le jeu ne change pas le résultat.
-// Limites : jamais sous 0 Caps, jamais de Fizz, et on ne perd jamais un bar.
+// Limites : jamais sous 0, jamais le portefeuille privé, et on ne perd jamais un bar.
 // ============================================================
 const HOUR = 3600 * 1000;
 export const SAFE_DAYS = 3;
@@ -56,7 +56,7 @@ export function pickTrouble(seed, n) {
   const before = n > 0 ? Math.floor(draw(seed, `what${n - 1}`) * TROUBLES.length) : -1;
   return TROUBLES[i === before ? (i + 5) % TROUBLES.length : i];
 }
-export const guardPrice = (hourly, bars) => Math.max(10, Math.round((hourly * at(GUARD_HOURS, bars)) / 10) * 10);
+export const guardPrice = (hourly, bars) => Math.max(1, Math.round(hourly * at(GUARD_HOURS, bars)));
 
 export const newTrouble = () => ({ n: 0, next: 0, issue: null, guards: {}, log: [] });
 const OUTS = ["paid", "slow", "shield", "loss", "win"];

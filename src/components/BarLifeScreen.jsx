@@ -1,6 +1,6 @@
 // ============================================================
 // BarLife (BibaPlay) : l'essai du jeu du bar qui grandit (Mehdi, 2026-12-31). Règles : docs/JEU-DU-BAR.md ; calcul : barLife.js ; dessins : BarLifeScenes.jsx.
-// Trois vues (Plan, Bar, Jeux une fois la salle ouverte), la caisse qui se remplit même app fermée, 12 objets à améliorer. La partie est gardée sur l'appareil ET sur le serveur (data/barLifeSave.js) ; la Terrasse et la Cuisine s'ouvrent avec des Fizz.
+// Trois vues (Plan, Bar, Jeux une fois la salle ouverte), la caisse qui se remplit même app fermée, 12 objets à améliorer. La partie est gardée sur l'appareil ET sur le serveur (data/barLifeSave.js) ; la société, la banque et les dividendes : BarLifeCompany.jsx.
 // Affiché dans BibaPlay depuis le 2026-12-31 (avant : caché) ; son état, sa place, son nom et son texte se règlent dans la Gestion (table `play_games`, clé `barLife`).
 // Pour le retirer : supprimer ce fichier, BarLifeScenes.jsx, BarLifeGamesRoom.jsx et barLife.js, puis les lignes « barLife » / « BarLife » de App.jsx, bottomNav.js et BibaPlayHubScreen.jsx.
 // ============================================================
@@ -10,10 +10,9 @@ import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx
 import { PillTabs } from "./PillTabs.jsx";
 import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
 import { KitchenScene, TerraceScene } from "./BarLifeFizzRooms.jsx";
-import { FizzToken } from "./WalletScreen.jsx";
 import { loadFizzAmounts, useFizzAmounts } from "../data/fizzAmounts.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
-import { currentUserId, loadServerBar, openServerRoom, saveServerBar, startServerRush } from "../data/barLifeSave.js";
+import { currentUserId, loadServerBar, openServerCompany, repayServerLoan, saveServerBar, takeServerDividend } from "../data/barLifeSave.js";
 import { BarMenu } from "./BarLifeMenu.jsx";
 import { loadMyBarMenu, menuPoints } from "../data/barLifeMenu.js";
 import { notify } from "./MessageToast.jsx";
@@ -26,14 +25,15 @@ import { BarVisits } from "./BarLifeVisit.jsx";
 import { loadMyTips } from "../data/barLifeVisit.js";
 import { useLake } from "../data/lake.js";
 import { BrandWords } from "./BrandWords.jsx";
-import { Caps, CapsIcon } from "./CapsIcon.jsx";
-import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, Missing, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
+import { Fizz } from "./FizzAmount.jsx";
+import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
+import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { CREW, PLACES, POSTS, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
 import { ANSWER_HOURS, GUARD_DAYS, SAFE_DAYS, TROUBLE } from "../barTrouble.js";
-import { applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
+import { applyDividends, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
-const YELLOW = COLORS.bobYellow;
+const GREEN = COLORS.amber;
 const BAR_KEY = "bibamus.barlife.v1";
 const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
 
@@ -89,12 +89,11 @@ function NameSheet({ title, value, onSave, onClose }) {
   );
 }
 
-// La différence entre les deux monnaies (Mehdi, 2027-01-01 : « c'est ce qui va vraiment porter à confusion ») : côte à côte, mêmes lignes, même ordre.
-function TwoCoins({ lake }) {
-  const coin = (icon, name, color, role, lines) => (
-    <div data-bar-coin={name} style={{ display: "grid", gridRow: "span 4", gridTemplateRows: "subgrid", alignContent: "start", minWidth: 0, boxSizing: "border-box", background: NAVY, border: `2px solid ${color}`, borderRadius: "12px", padding: "12px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "7px", color, fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "18px" }}>{icon}{name}</div>
-      <div style={{ fontWeight: 700, fontSize: "13.5px", lineHeight: 1.35 }}><BrandWords>{role}</BrandWords></div>
+// Une seule monnaie, deux caisses (Mehdi, 2027-01-01) : côte à côte, mêmes lignes, même ordre.
+function TwoBoxes({ lake }) {
+  const box = (name, lines) => (
+    <div data-bar-box={name} style={{ display: "grid", gridRow: "span 3", gridTemplateRows: "subgrid", alignContent: "start", minWidth: 0, boxSizing: "border-box", background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "12px" }}>
+      <div style={{ fontWeight: 700, fontSize: "14.5px", lineHeight: 1.3 }}>{name}</div>
       {lines.map(([label, value]) => (
         <div key={label} style={{ fontSize: "13px", lineHeight: 1.4 }}>
           <div style={{ color: COLORS.inkSoft, fontSize: "12px" }}>{label}</div>
@@ -104,27 +103,10 @@ function TwoCoins({ lake }) {
     </div>
   );
   return (
-    <>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 10px", margin: "12px 0 10px" }}>
-        {coin(<CapsIcon size={20} />, "Caps", "#F2C94C", "L'argent de BarLife", [
-          ["Tu les gagnes avec", "Tes bars, pendant le jeu"],
-          ["Ils servent à", "Acheter, engager, ouvrir des bars"],
-        ])}
-        {coin(<FizzToken size={20} />, "Fizz", COLORS.amber, "Ta récompense Bibamus", [
-          ["Tu les gagnes avec", "Tes checks, tes notes et BibAtlas"],
-          ["Ils servent à", `Terrasse, Cuisine, coup de feu${lake ? ", bar à trois" : ""}`],
-        ])}
-      </div>
-      <p style={{ fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 20px" }}>
-        <BrandWords>
-        Les Caps existent seulement dans BarLife.
-        <br />
-        Les Fizz sont dans ton portefeuille BibaPlay.
-        <br />
-        Tu ne peux pas échanger les uns contre les autres.
-        </BrandWords>
-      </p>
-    </>
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 10px", margin: "12px 0 10px" }}>
+      {box("Ton portefeuille privé", [["Se remplit avec", "Tes checks, tes notes et BibAtlas"], ["Sert à", `Créer ta société, ouvrir un bar${lake ? ", entrer dans un bar à trois" : ""}, rembourser la banque`]])}
+      {box("Ta société", [["Se remplit avec", "Ce que gagnent tes bars"], ["Sert à", "Acheter, engager, agrandir, payer les imprévus"]])}
+    </div>
   );
 }
 
@@ -147,13 +129,30 @@ function RulesSheet({ onClose, lake }) {
           <p style={text}>
             Fais grandir ton bar, jour après jour.
             <br />
-            Tu peux perdre des Caps, mais jamais ton bar ni tes Fizz.
+            Ta société peut perdre des Fizz, mais jamais ton bar ni ton portefeuille privé.
           </p>
-          <SectionTitle>Caps ou Fizz ?</SectionTitle>
-          <TwoCoins lake={lake} />
+          <SectionTitle>Tes deux caisses</SectionTitle>
+          <TwoBoxes lake={!!lake.view} />
+          <p style={text}>
+            Touche le montant en haut pour voir les deux.
+            <br />
+            Une fois par semaine, ta société peut te verser des dividendes : {amounts.dividend} Fizz par bar.
+            <br />
+            C'est le seul moyen de sortir de l'argent de ta société.
+          </p>
+          <SectionTitle>La banque</SectionTitle>
+          <p style={text}>
+            À chaque ouverture, tu mets au moins 10&nbsp;% de l'apport et la banque peut prêter le reste.
+            <br />
+            Plus elle prête, plus les intérêts montent, jusqu'à {`${amounts.loan_rate}\u00a0%`}.
+            <br />
+            Tant que tu lui dois des Fizz, tes dividendes la remboursent d'abord.
+            <br />
+            Rembourse tout avant d'ouvrir un autre bar.
+          </p>
           <SectionTitle>La caisse</SectionTitle>
           <p style={text}>
-            Ton bar gagne des Caps tout seul, même quand l'app est fermée.
+            Ton bar gagne des Fizz tout seul, même quand l'app est fermée.
             <br />
             Reviens toucher « Encaisser » pour les récupérer.
             <br />
@@ -179,7 +178,9 @@ function RulesSheet({ onClose, lake }) {
             <br />
             Un bar mal placé ou mal équipé perd de l'argent, à toi de l'équiper ou de le vendre.
             <br />
-            Chaque bar de plus coûte plus cher à ouvrir.
+            Chaque bar de plus coûte plus cher à ouvrir : ta société paie le bar, toi et la banque mettez l'apport privé.
+            <br />
+            Au troisième bar, ta société devient un groupe.
           </p>
           <SectionTitle>Les bars à thème</SectionTitle>
           <p style={text}>
@@ -199,7 +200,7 @@ function RulesSheet({ onClose, lake }) {
             <br />
             L'une est prudente : son effet est sûr.
             <br />
-            L'autre est risquée : elle peut rapporter plus, ou te coûter des Caps.
+            L'autre est risquée : elle peut rapporter plus, ou te coûter des Fizz.
             <br />
             Tu la trouves dans la Ville.
           </p>
@@ -221,7 +222,7 @@ function RulesSheet({ onClose, lake }) {
             <br />
             Tes Bibax peuvent visiter ta ville aussi.
             <br />
-            Personne ne voit tes Caps, tes Fizz ni les prénoms de ton équipe.
+            Personne ne voit tes Fizz ni les prénoms de ton équipe.
             <br />
             Tu peux laisser un pourboire par jour à chaque Bibax : il est offert par le jeu.
             <br />
@@ -263,19 +264,19 @@ function RulesSheet({ onClose, lake }) {
             <br />
             Chaque jeu installé fait vendre {Math.round(CROWD_BONUS * 100)} % de plus au bar, fléchettes comprises.
             <br />
-            Au niveau {GAMES_ROOM.level}, tu peux ouvrir la Salle de jeux depuis le Plan pour {fmt(GAMES_ROOM.price)} Caps.
+            Au niveau {GAMES_ROOM.level}, tu peux ouvrir la Salle de jeux depuis le Plan pour {fmt(GAMES_ROOM.price)} Fizz.
             <br />
             Tu y installes un kicker, un flipper, un billard et une borne d'arcade.
           </p>
           <SectionTitle>La Terrasse et la Cuisine</SectionTitle>
           <p style={text}>
-            Ces deux pièces s'ouvrent depuis le Plan avec des Fizz.
+            Ces deux pièces s'ouvrent depuis le Plan.
             <br />
-            La Terrasse coûte {amounts.price_terrace} Fizz et la Cuisine {amounts.price_kitchen}.
+            La Terrasse coûte {fmt(amounts.price_terrace)} Fizz à ta société, et la Cuisine {fmt(amounts.price_kitchen)}.
           </p>
           <SectionTitle>Le coup de feu</SectionTitle>
           <p style={text}>
-            Pour {amounts.price_rush} Fizz, tes ventes doublent pendant {RUSH.hours} heures.
+            Tes ventes doublent pendant {RUSH.hours} heures, pour le prix de {RUSH.price} heures de ventes.
             <br />
             Tu peux en lancer un par jour.
             <br />
@@ -305,7 +306,9 @@ function RulesSheet({ onClose, lake }) {
             <br />
             Elle peut avoir 3 points : checkée, notée, fiche complétée par toi.
             <br />
-            Chaque point rapporte {MENU_POINT} Caps de plus par heure.
+            {1 / MENU_POINT} points rapportent 1 Fizz de plus par heure.
+            <br />
+            Ta carte rapporte au maximum autant que les ventes de ton bar.
             <br />
             {amounts.collection > 0 && <>Une collection terminée te donne {amounts.collection} Fizz, une seule par jour.<br /></>}
             Les boissons sans alcool comptent autant que les autres.
@@ -340,8 +343,10 @@ function RulesSheet({ onClose, lake }) {
 const SAVE_DELAY = 1200;
 function useBarSave() {
   const [bar, setBar] = useState(null); // null = en train de lire
-  const [balance, setBalance] = useState(null); // mes Fizz ; null = serveur absent, les pièces à Fizz ne se proposent pas
-  const [rushUsed, setRushUsed] = useState(null); // le coup de feu du jour est-il déjà pris ; null = pas proposé (serveur absent, script pas lancé)
+  const [balance, setBalance] = useState(null); // mon portefeuille privé ; null = serveur absent
+  const [company, setCompany] = useState(null); // ma société vue du serveur : { opened, debt, dividends, taken } ; null = serveur absent
+  const [guest, setGuest] = useState(false); // pas de compte connecté
+  const [tries, setTries] = useState(0);
   const net = useRef({ on: false, rev: 0, sent: "", timer: null, busy: false });
   const latest = useRef(null);
   latest.current = bar;
@@ -352,6 +357,7 @@ function useBarSave() {
       const user = await currentUserId();
       const srv = await Promise.race([user ? loadServerBar() : null, new Promise((done) => setTimeout(() => done(null), 5000))]);
       if (!alive) return;
+      setGuest(!user);
       if (srv && Number.isFinite(srv.now)) clockOffset = Math.abs(srv.now - Date.now()) > 60000 ? srv.now - Date.now() : 0;
       const owner = getItem(OWNER_KEY);
       const mine = !owner || !user || owner === user;
@@ -361,26 +367,26 @@ function useBarSave() {
         const saved = srv.state ? readBar(srv.state, clock()) : null;
         const known = mine ? getItem(REV_KEY) : null;
         if (saved && !(local && (known === null ? groupProgress(local) > groupProgress(saved) : Number(known) === srv.rev))) chosen = saved;
-        net.current = { ...net.current, on: true, rev: srv.rev, sent: chosen === saved && saved ? JSON.stringify(withRooms(saved, srv.rooms)) : "" };
+        net.current = { ...net.current, on: true, rev: srv.rev, sent: chosen === saved && saved ? JSON.stringify(saved) : "" };
         setItem(REV_KEY, srv.rev);
         setBalance(srv.balance);
-        if (srv.rush) setRushUsed(srv.rush.used === true);
+        setCompany(srv.company || null);
       }
       if (user) setItem(OWNER_KEY, user);
       const start = chosen || newBar(clock());
-      setBar(srv ? withRush(withRooms(start, srv.rooms), srv.rush ? srv.rush.until : null, clock()) : start);
+      setBar(srv && srv.company && isFounded(start) ? applyDividends(start, srv.company.dividends) : start);
     })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [tries]);
 
   const push = async () => {
     const n = net.current;
     clearTimeout(n.timer);
     n.timer = null;
     const text = JSON.stringify(latest.current);
-    if (!n.on || n.busy || !latest.current || text === n.sent) return;
+    if (!n.on || n.busy || !latest.current || !isFounded(latest.current) || text === n.sent) return;
     n.busy = true;
     const res = await saveServerBar(latest.current, n.rev);
     n.busy = false;
@@ -394,15 +400,14 @@ function useBarSave() {
     }
     const other = readBar(res.state, clock()); // un autre appareil a joué entre-temps : on reprend sa partie
     if (other) {
-      const next = withRush(withRooms(other, res.rooms), latest.current.rush && latest.current.rush.to > other.from ? Math.max(latest.current.rush.to, other.rush ? other.rush.to : 0) : null, clock());
-      n.sent = JSON.stringify(next);
-      setBar(next);
+      n.sent = JSON.stringify(other);
+      setBar(other);
     }
   };
   const pushRef = useRef(push);
   pushRef.current = push;
   useEffect(() => {
-    if (!bar) return;
+    if (!bar || !isFounded(bar)) return; // une société pas encore créée ne s'enregistre pas
     save(bar);
     clearTimeout(net.current.timer);
     net.current.timer = setTimeout(() => pushRef.current(), SAVE_DELAY);
@@ -416,7 +421,7 @@ function useBarSave() {
       pushRef.current();
     };
   }, []);
-  return { bar, setBar, balance, setBalance, rushUsed, setRushUsed, flush: () => pushRef.current() };
+  return { bar, setBar, balance, setBalance, company, setCompany, guest, retry: () => { setBar(null); setTries((n) => n + 1); }, flush: () => pushRef.current() };
 }
 
 let comeBack = null; // en ouvrant une fiche depuis la carte : l'étagère à retrouver au retour
@@ -430,10 +435,38 @@ export function BarLifeScreen({ onBack, firstName, onOpenDrink, onDiscover, star
       </div>
     );
   }
+  if (!isFounded(store.bar)) return <Founding {...store} onBack={onBack} firstName={firstName} />;
   return <BarLifeGame {...store} onBack={onBack} firstName={firstName} onOpenDrink={onOpenDrink} onDiscover={onDiscover} startOnLake={startOnLake} />;
 }
 
-function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, flush, onBack, firstName, onOpenDrink, onDiscover, startOnLake }) {
+// Ce que le serveur répond quand il refuse une ouverture.
+const WHY = { debt: "Rembourse d'abord la banque.", fizz: "Ton portefeuille privé ne suffit plus.", again: "Ta société a changé sur un autre appareil.\nRouvre le jeu pour la retrouver." };
+const OFFLINE = "Connexion impossible.\nRéessaie dans un instant.";
+
+// La création de la société. `company.opened` > 0 sans partie : elle est déjà payée, il ne reste qu'à la nommer.
+function Founding({ setBar, balance, setBalance, company, setCompany, guest, retry, onBack, firstName }) {
+  const gameName = usePlayGames().names.barLife;
+  const amounts = useFizzAmounts();
+  const paid = !!company && company.opened > 0;
+  const found = async (name, own) => {
+    let now = company;
+    if (!paid) {
+      const res = await openServerCompany(1, own);
+      if (!res) return notify(OFFLINE);
+      setBalance(res.balance);
+      setCompany(res.company);
+      now = res.company;
+      if (!res.ok && res.why !== "again") return notify(WHY[res.why] || OFFLINE);
+    }
+    setBar((b) => {
+      const next = foundCompany(b, name, amounts.open_1, clock());
+      return { ...next, city: { ...next.city, dividends: now.dividends } };
+    });
+  };
+  return <FoundScreen onBack={onBack} name={gameName || <BarLifeName />} firstName={firstName} balance={company ? balance : null} guest={guest} amounts={amounts} paid={paid} onFound={found} onRetry={retry} />;
+}
+
+function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, flush, onBack, firstName, onOpenDrink, onDiscover, startOnLake }) {
   const gameName = usePlayGames().names.barLife; // le nom réglé dans la Gestion, s'il y en a un
   const [now, setNow] = useState(() => clock());
   // Où je suis : la ville ("city"), le bar classique ("classic") ou un bar à thème (son id). Un groupe de plusieurs bars s'ouvre sur la ville.
@@ -536,7 +569,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
       if (after === before) return;
       const n = after.city.tips - before.city.tips;
       setBar((b) => applyTips(b, total));
-      notify(`${n > 1 ? `${n} pourboires reçus` : "Un pourboire reçu"} de tes Bibax !\n+ ${fmt(after.cash - before.cash)} Caps`, "info");
+      notify(`${n > 1 ? `${n} pourboires reçus` : "Un pourboire reçu"} de tes Bibax !\n+ ${fmt(after.cash - before.cash)} Fizz`, "info");
     });
     read();
     document.addEventListener("visibilitychange", read);
@@ -563,18 +596,9 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
   const rushing = rushOn(bar, now);
   const amounts = useFizzAmounts();
   const priceOfRoom = (room) => amounts[`price_${room}`];
-  const [starting, setStarting] = useState(false);
   const doRush = async () => {
-    if (starting) return;
-    const { price_rush } = await loadFizzAmounts(); // le prix du moment, avant de demander
-    if (!(await askConfirm({ title: "Lancer un coup de feu ?", message: `Tes ventes doublent pendant ${RUSH.hours} heures.\n${price_rush} Fizz seront retirés de ton portefeuille.`, confirmLabel: "Lancer" }))) return;
-    setStarting(true);
-    const res = await startServerRush();
-    setStarting(false);
-    if (!res) return notify("Le coup de feu n'a pas pu partir.\nRéessaie dans un instant.");
-    setBalance(res.balance);
-    setRushUsed(res.rush.used === true);
-    if (res.ok) setBar((b) => withRush(b, res.rush.until, clock()));
+    if (!(await askConfirm({ title: "Lancer un coup de feu ?", message: `Tes ventes doublent pendant ${RUSH.hours} heures.\nTa société paie ${fmt(rushPrice(bar))} Fizz.`, confirmLabel: "Lancer" }))) return;
+    setBar((b) => startRush(b, clock()));
     setNow(clock());
   };
   const rushLeft = () => {
@@ -606,24 +630,13 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
     setNow(t);
     setNaming(crewRoom || next.staff.length - 1); // on lui donne tout de suite un prénom
   };
-  const [opening, setOpening] = useState(false);
-  const doOpenFizz = async (room) => {
-    if (opening) return;
-    const { name } = FIZZ_ROOMS[room];
-    const fizz = (await loadFizzAmounts())[`price_${room}`]; // le prix du moment, avant de demander
-    if (!(await askConfirm({ title: `Ouvrir la ${name} ?`, message: `${fizz} Fizz seront retirés de ton portefeuille.`, confirmLabel: "Ouvrir" }))) return;
-    setOpening(true);
-    const res = await openServerRoom(room);
-    setOpening(false);
-    if (!res) return setFizzError(true);
-    setFizzError(false);
-    setBalance(res.balance);
-    setBar((b) => withRooms(b, res.rooms));
-    if (!res.ok) return;
+  const doOpenRoom = (room) => {
+    const next = openRoom(bar, room, priceOfRoom(room));
+    if (next === bar) return;
+    setBar(next);
     setSelected(null);
     setView(room);
   };
-  const [fizzError, setFizzError] = useState(false);
   const doOpenGames = () => {
     const next = openGames(bar);
     if (next === bar) return;
@@ -654,13 +667,41 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
     setNow(clock());
     return true;
   };
-  const doOpenBar = (theme) => {
-    const next = openCityBar(bar, theme, district, clock());
+  // Ouvrir un bar : le serveur prend l'apport privé (et note le prêt), puis la société paie le bar. Déjà payé mais pas encore ouvert : on ne repaie pas.
+  const openPaid = !!company && company.opened > bar.city.opened;
+  const doOpenBar = async (theme, own) => {
+    if (openCityBar(bar, theme, district, clock()) === bar) return;
+    if (!openPaid) {
+      const res = await openServerCompany(nextOpening(bar), own);
+      if (!res) return notify(OFFLINE);
+      setBalance(res.balance);
+      setCompany(res.company);
+      if (!res.ok) return notify(WHY[res.why] || OFFLINE);
+    }
+    const next = openCityBar(latestBar.current, theme, district, clock());
     if (!act(next)) return;
     const made = next.city.bars[next.city.bars.length - 1];
     enter(made.id);
     setNaming(`city:${made.id}`); // on lui donne tout de suite un nom
   };
+  // Mes deux caisses : les dividendes et la banque. L'argent de la société est d'abord enregistré : c'est là que le serveur vérifie.
+  const [money, setMoney] = useState(false);
+  const doDividend = async () => {
+    await flush();
+    const res = await takeServerDividend();
+    if (!res) return notify(OFFLINE);
+    setBalance(res.balance);
+    setCompany(res.company);
+    setBar((b) => applyDividends(b, res.company.dividends));
+    if (!res.ok) notify(res.why === "cash" ? "Ta société n'a pas assez de Fizz." : "Les dividendes de la semaine sont déjà sortis.");
+  };
+  const doRepay = async (n) => {
+    const res = await repayServerLoan(n);
+    if (!res) return notify(OFFLINE);
+    setBalance(res.balance);
+    setCompany(res.company);
+  };
+  const cheering = bar.city.big && !bar.city.cheer; // le troisième bar vient d'ouvrir
   const doSellBar = (id) => {
     const next = sellBar(bar, id, clock());
     if (!act(next)) return;
@@ -677,7 +718,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
     if (next.cash !== bar.cash) showGain(next.cash - bar.cash, clock());
     if (daily[choice][1] === "bet") {
       const l = next.city.trouble.log[next.city.trouble.log.length - 1];
-      notify(`${l.text}\n${l.out === "win" ? "+" : "−"} ${fmt(l.n)} Caps`, l.out === "win" ? "info" : "error");
+      notify(`${l.text}\n${l.out === "win" ? "+" : "−"} ${fmt(l.n)} Fizz`, l.out === "win" ? "info" : "error");
     }
   };
   // Les imprévus : vérifiés à l'ouverture, puis chaque minute. Les pertes d'un bar mal placé se paient à l'ouverture.
@@ -751,8 +792,8 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
             <div style={{ ...small, textAlign: "center", marginBottom: "10px" }}>
               <span style={{ color: COLORS.ink, fontWeight: 700 }}>« {past.title} »</span> a rempli ton bar
             </div>
-            <button type="button" data-bar-event={eventBonus(bar, past)} onClick={doCollectEvent} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: YELLOW, color: COLORS.paper, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "16px", cursor: "pointer" }}>
-              Encaisser <Caps n={eventBonus(bar, past)} />
+            <button type="button" data-bar-event={eventBonus(bar, past)} onClick={doCollectEvent} style={{ width: "100%", padding: "14px", borderRadius: "10px", border: "none", background: GREEN, color: COLORS.paper, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "16px", cursor: "pointer" }}>
+              Encaisser <Fizz n={eventBonus(bar, past)} />
             </button>
           </>
   );
@@ -773,12 +814,12 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
                   <div style={{ width: `${Math.min(100, (100 * (bar.rush.to - now)) / (RUSH.hours * 3600000))}%`, height: "100%", background: COLORS.pinkFluo, borderRadius: "3px" }} />
                 </div>
               </div>
-            ) : rushUsed ? (
+            ) : !rushReady(bar, now) ? (
               <div data-bar-rush="used" style={{ ...small, textAlign: "center", marginTop: "12px" }}>Prochain coup de feu demain</div>
-            ) : rushUsed === false && balance !== null && (
-              <button type="button" data-bar-rush="ready" disabled={balance < amounts.price_rush || starting} onClick={doRush} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", boxSizing: "border-box", marginTop: "10px", padding: "11px 16px", borderRadius: "10px", border: `2px solid ${balance < amounts.price_rush ? COLORS.paperAlt : COLORS.pinkFluo}`, background: "transparent", color: balance < amounts.price_rush ? COLORS.inkSoft : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: balance < amounts.price_rush ? "default" : "pointer" }}>
+            ) : (
+              <button type="button" data-bar-rush="ready" disabled={bar.cash < rushPrice(bar)} onClick={doRush} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", boxSizing: "border-box", marginTop: "10px", padding: "11px 16px", borderRadius: "10px", border: `2px solid ${bar.cash < rushPrice(bar) ? COLORS.paperAlt : COLORS.pinkFluo}`, background: "transparent", color: bar.cash < rushPrice(bar) ? COLORS.inkSoft : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: bar.cash < rushPrice(bar) ? "default" : "pointer" }}>
                 <span>Coup de feu, × 2 pendant {RUSH.hours} h</span>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "17px", color: balance < amounts.price_rush ? COLORS.inkSoft : COLORS.amber }}><FizzToken size={17} />{amounts.price_rush}</span>
+                <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "17px", color: bar.cash < rushPrice(bar) ? COLORS.inkSoft : GREEN }}><Fizz n={rushPrice(bar)} size={17} /></span>
               </button>
             );
 
@@ -798,18 +839,18 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
               <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{inCity ? groupName(bar, firstName) : onLake ? onLake.name : themed ? nameOf(themed) : barName}</span>
               {!inCity && !themed && !onLake && <span style={{ flexShrink: 0, whiteSpace: "pre" }}>, niveau {barLevel(bar)}</span>}
             </span>
-            {pencil(inCity ? "Changer le nom du groupe" : "Changer le nom du bar", () => setNaming(inCity ? "group" : onLake ? "lake" : themed ? `city:${themed.id}` : "bar"))}
+            {pencil(inCity ? (bar.city.big ? "Changer le nom du groupe" : "Changer le nom de ta société") : "Changer le nom du bar", () => setNaming(inCity ? "group" : onLake ? "lake" : themed ? `city:${themed.id}` : "bar"))}
           </div>
         </div>
         <div style={{ position: "relative", textAlign: "right", flexShrink: 0 }}>
-          <div data-bar-cash={Math.floor(onLake ? onLake.cash : bar.cash)} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1.1, color: YELLOW }}><Caps n={onLake ? onLake.cash : bar.cash} size={20} /></div>
-          <div data-bar-rate style={rushing && !themed && !onLake ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{signed(onLake ? (onLake.b ? barRate(onLake.b) : 0) : themed ? barRate(themed) : (inCity ? allRate : ratePerHour(bar)) + (rushing ? rushExtra(bar) : 0))} Caps / h</div>
-          {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: gain.n < 0 ? "#FF7FB6" : COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}><Caps n={Math.abs(gain.n)} size={17} sign={gain.n < 0 ? "−" : "+"} /></div>}
+          <button type="button" data-bar-cash={Math.floor(onLake ? onLake.cash : bar.cash)} aria-label={onLake ? "La caisse commune" : "Mes Fizz"} disabled={!!onLake} onClick={() => setMoney(true)} style={{ display: "block", marginLeft: "auto", background: "none", border: "none", padding: "6px 0 2px", cursor: onLake ? "default" : "pointer", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1.1, color: GREEN }}><Fizz n={onLake ? onLake.cash : bar.cash} size={20} /></button>
+          <div data-bar-rate style={rushing && !themed && !onLake ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{signed(onLake ? (onLake.b ? barRate(onLake.b) : 0) : themed ? barRate(themed) : (inCity ? allRate : ratePerHour(bar)) + (rushing ? rushExtra(bar) : 0))} Fizz / h</div>
+          {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: gain.n < 0 ? "#FF7FB6" : COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}><Fizz n={Math.abs(gain.n)} size={17} sign={gain.n < 0 ? "−" : "+"} /></div>}
         </div>
       </div>
       <PillTabs tabs={inCity ? [cityTab, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(balance !== null ? [{ key: "visits", label: "Visites" }] : [])] : onLake ? [cityTab, { key: "lakebar", label: "Bar" }, { key: "partners", label: "Associés" }] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
       {view === "menu" ? (
-        <BarMenu menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id))} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
+        <BarMenu bar={bar} menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id))} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
       ) : view === "visits" ? (
         <BarVisits />
       ) : onLake ? (
@@ -823,13 +864,13 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
             {district === "lake" ? (
               lakeSpot ? <LakePanel view={lake.view} people={lake.people} me={me} act={lakeAct} busy={lakeBusy} onEnter={() => enter("lake")} onName={(ids) => { setInvitees(ids); setNaming("lake-new"); }} /> : <p style={{ ...small, textAlign: "center" }}>Chargement...</p>
             ) : district ? (
-              <DistrictPanel key={district} bar={bar} district={district} barName={barName} now={now} onOpen={doOpenBar} onEnter={enter} onSell={doSellBar} />
+              <DistrictPanel key={district} bar={bar} district={district} barName={barName} now={now} pay={{ balance, company, openPaid, amounts, name: groupName(bar, firstName) }} onOpen={doOpenBar} onEnter={enter} onSell={doSellBar} />
             ) : past ? (
               pastPanel
             ) : (
               <>
                 {partyPanel || <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: anyFull ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: anyFull ? 700 : 400 }}>{anyFull ? "Une caisse est pleine !" : "Touche un quartier"}</div>}
-                <PrimaryButton onClick={() => doCollectCity(collectAll(bar, clock()))} disabled={allPending < 1} style={{ width: "100%" }}><span data-city-all={allPending}>{allPending < 1 ? "La caisse se remplit" : <>Encaisser <Caps n={allPending} /></>}</span></PrimaryButton>
+                <PrimaryButton onClick={() => doCollectCity(collectAll(bar, clock()))} disabled={allPending < 1} style={{ width: "100%" }}><span data-city-all={allPending}>{allPending < 1 ? "La caisse se remplit" : <>Encaisser <Fizz n={allPending} /></>}</span></PrimaryButton>
                 {troubleCard}
                 {daily && <DailyCard bar={bar} daily={daily} name={daily.barId === "classic" ? barName : nameOf(cityBar(bar, daily.barId))} onDecide={doDecide} />}
                 {rushPanel}
@@ -844,7 +885,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
       <>
       <div style={{ margin: "0 -20px" }}>
         {view === "plan" ? (
-          <BarPlanScene bar={bar} onOpenBar={() => { setSelected(null); setView("bar"); }} gamesReady={gamesReady(bar)} selected={selected} fizz={balance !== null} onFizzRoom={(room) => { setFizzError(false); if (hasRoom(bar, room)) { setSelected(null); setView(room); } else setSelected(selected === room ? null : room); }} onGames={() => (bar.games ? setView("games") : setSelected(selected === "games" ? null : "games"))} />
+          <BarPlanScene bar={bar} onOpenBar={() => { setSelected(null); setView("bar"); }} gamesReady={gamesReady(bar)} selected={selected} onFizzRoom={(room) => { if (hasRoom(bar, room)) { setSelected(null); setView(room); } else setSelected(selected === room ? null : room); }} onGames={() => (bar.games ? setView("games") : setSelected(selected === "games" ? null : "games"))} />
         ) : view === "terrace" ? (
           <TerraceScene {...roomProps("terrace")} />
         ) : view === "kitchen" ? (
@@ -867,22 +908,11 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
           </>
         ) : FIZZ_ROOMS[selected] ? (
           <>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "16px" }}>{FIZZ_ROOMS[selected].name}</div>
-                <div style={{ ...small, marginTop: "2px" }}>{selected === "terrace" ? "Quatre objets et une serveuse" : "Quatre objets et un cuisinier"}</div>
-              </div>
-              <div data-bar-fizz={balance} style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0, fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: COLORS.amber }}>
-                <FizzToken size={20} />
-                {fmt(balance || 0)}
-              </div>
+            <div style={{ marginBottom: "12px" }}>
+              <div style={{ fontWeight: 700, fontSize: "16px" }}>{FIZZ_ROOMS[selected].name}</div>
+              <div style={{ ...small, marginTop: "2px" }}>{selected === "terrace" ? "Quatre objets et une serveuse" : "Quatre objets et un cuisinier"}</div>
             </div>
-            {balance >= priceOfRoom(selected) ? (
-              <PrimaryButton onClick={() => doOpenFizz(selected)} disabled={opening} style={{ width: "100%" }}><span data-bar-open-fizz={selected}>Ouvrir pour {priceOfRoom(selected)} Fizz</span></PrimaryButton>
-            ) : (
-              <PrimaryButton disabled style={{ width: "100%", padding: "9px 20px", color: COLORS.ink }}><span>Ouvrir pour {priceOfRoom(selected)} Fizz</span><Missing>{priceOfRoom(selected) - (balance || 0)} Fizz</Missing></PrimaryButton>
-            )}
-            {fizzError && <div role="alert" style={{ ...small, color: COLORS.pinkFluo, textAlign: "center", marginTop: "8px" }}>La pièce n'a pas pu s'ouvrir. Réessaie dans un instant.</div>}
+            <MoneyButton data-bar-open-room={selected} price={priceOfRoom(selected)} cash={bar.cash} label="Ouvrir" onClick={() => doOpenRoom(selected)} />
           </>
         ) : who ? (
           <>
@@ -892,13 +922,13 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
                   <span data-bar-person>{who.name || who.role}</span>
                   {who.hired && pencil("Changer le prénom", () => setNaming(who.key))}
                 </div>
-                <div style={{ ...small, marginTop: "2px" }}>{who.key === 0 ? `Tient le bar, coûte ${who.wage} Caps par heure` : `Rapporte ${fmt(who.sales)}, coûte ${who.wage}`}</div>
+                <div style={{ ...small, marginTop: "2px" }}>{who.key === 0 ? `Tient le bar, coûte ${who.wage} Fizz par heure` : `Rapporte ${fmt(who.sales)}, coûte ${who.wage}`}</div>
                 {who.key !== 0 && <div style={{ ...small, marginTop: "2px" }}>{who.hired ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`}</div>}
               </div>
               {who.key !== 0 && (
                 <div style={{ textAlign: "right", flexShrink: 0 }}>
                   <div data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: COLORS.amber }}>+ {fmt(who.sales - who.wage)}</div>
-                  <div style={small}>Caps par heure</div>
+                  <div style={small}>Fizz par heure</div>
                 </div>
               )}
             </div>
@@ -911,7 +941,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: "16px" }}>{obj.name}</div>
-                <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${sales(1)} Caps par heure` : price === null ? `Rapporte ${sales(lvl)} Caps par heure` : `Rapporte ${sales(lvl)} Caps par heure, puis ${sales(lvl + 1)}`}</div>
+                <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${sales(1)} Fizz par heure` : price === null ? `Rapporte ${sales(lvl)} Fizz par heure` : `Rapporte ${sales(lvl)} Fizz par heure, puis ${sales(lvl + 1)}`}</div>
                 {obj.game && <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? "Fera vendre" : "Fait vendre"} {Math.round(CROWD_BONUS * 100)} % de plus au bar</div>}
               </div>
               <div role="img" aria-label={`Niveau ${lvl} sur ${MAX_LEVEL}`} style={{ display: "flex", gap: "5px", flexShrink: 0 }}>
@@ -933,7 +963,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
               {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : isMaxed(bar) ? "Ouvre une nouvelle pièce depuis le Plan" : view === "bar" || view === "terrace" || view === "kitchen" ? "Touche un objet pour l'améliorer" : view === "games" ? "Touche un jeu pour l'améliorer" : bar.games || bar.rooms.length > 0 ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
             </div>}
             <BarEffects b={bar} now={now} />
-            <PrimaryButton onClick={doCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-bar-pending={pending}>{pending < 1 ? "La caisse se remplit" : <>Encaisser <Caps n={pending} /></>}</span></PrimaryButton>
+            <PrimaryButton onClick={doCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-bar-pending={pending}>{pending < 1 ? "La caisse se remplit" : <>Encaisser <Fizz n={pending} /></>}</span></PrimaryButton>
             {issue && issue.barId === "classic" && troubleCard}
             {rushPanel}
           </>
@@ -942,7 +972,9 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
       </>
       )}
       {rules && <RulesSheet onClose={() => setRules(false)} lake={lake} />}
-      {naming !== null && <NameSheet key={naming} title={naming === "lake" || naming === "lake-new" ? "Le nom de votre bar" : namingCrew ? "Son prénom" : naming === "group" ? "Le nom de ton groupe" : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "lake" ? (onLake || {}).name || "" : naming === "lake-new" ? "" : namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
+      {money && <MoneySheet bar={bar} firstName={firstName} balance={balance} company={company} amounts={amounts} rate={allRate} onDividend={doDividend} onRepay={doRepay} onClose={() => setMoney(false)} />}
+      {cheering && <GroupCheer group={bar.city.group || firstName || "Ma société"} onDone={() => setBar((b) => ({ ...b, city: { ...b.city, cheer: true } }))} />}
+      {naming !== null && !cheering && <NameSheet key={naming} title={naming === "lake" || naming === "lake-new" ? "Le nom de votre bar" : namingCrew ? "Son prénom" : naming === "group" ? (bar.city.big ? "Le nom de ton groupe" : "Le nom de ta société") : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "lake" ? (onLake || {}).name || "" : naming === "lake-new" ? "" : namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
       <style>{`
         @keyframes barGain { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
         @media (prefers-reduced-motion: reduce) { @keyframes barGain { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }
