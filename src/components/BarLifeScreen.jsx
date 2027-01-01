@@ -5,6 +5,7 @@
 // Pour le retirer : supprimer ce fichier, BarLifeScenes.jsx, BarLifeGamesRoom.jsx et barLife.js, puis les lignes « barLife » / « BarLife » de App.jsx, bottomNav.js et BibaPlayHubScreen.jsx.
 // ============================================================
 import React, { useEffect, useRef, useState } from "react";
+import { thousands } from "../thousands.js";
 import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav, PrimaryButton, SectionTitle } from "./ui.jsx";
 import { PillTabs } from "./PillTabs.jsx";
@@ -28,14 +29,14 @@ import { BrandWords } from "./BrandWords.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
-import { CREW, PLACES, POSTS, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
+import { CREW, PLACES, POSTS, SELL_DAYS, WALLS_DAY_PCT, WALLS_MAX_PCT, THEME, barFull, barPending, barRate } from "../barCity.js";
 import { ANSWER_HOURS, GUARD_DAYS, SAFE_DAYS, TROUBLE } from "../barTrouble.js";
-import { applyDividends, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
+import { CLASSIC_RENT, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
 const BAR_KEY = "bibamus.barlife.v1";
-const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
+const fmt = (n) => thousands(Math.floor(n));
 
 const safe = (fn, fallback) => {
   try {
@@ -170,7 +171,7 @@ function RulesSheet({ onClose, lake }) {
           </p>
           <SectionTitle>BibaCity</SectionTitle>
           <p style={text}>
-            Ton premier bar est un bar classique, dans la Vieille Ville.
+            Ton premier bar est un bar classique, dans la Vieille Ville, avec un petit loyer de {CLASSIC_RENT} Fizz par heure.
             <br />
             Depuis la Ville, tu peux ouvrir un bar à thème dans chaque quartier libre.
             <br />
@@ -181,6 +182,16 @@ function RulesSheet({ onClose, lake }) {
             Chaque bar de plus coûte plus cher à ouvrir : ta société paie le bar, toi et la banque mettez l'apport privé.
             <br />
             Au troisième bar, ta société devient un groupe.
+          </p>
+          <SectionTitle>Louer ou acheter</SectionTitle>
+          <p style={text}>
+            Pour chaque bar à thème, tu peux louer, ou acheter les murs et ne plus payer de loyer.
+            <br />
+            Tu peux louer d'abord et acheter plus tard, aussi pour ton premier bar.
+            <br />
+            Les murs prennent {WALLS_DAY_PCT}&nbsp;% par jour, jusqu'à {WALLS_MAX_PCT}&nbsp;% de plus, et se revendent avec le bar.
+            <br />
+            C'est un placement sûr, mais un bon objet rapporte plus vite.
           </p>
           <SectionTitle>Les bars à thème</SectionTitle>
           <p style={text}>
@@ -669,8 +680,8 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
   };
   // Ouvrir un bar : le serveur prend l'apport privé (et note le prêt), puis la société paie le bar. Déjà payé mais pas encore ouvert : on ne repaie pas.
   const openPaid = !!company && company.opened > bar.city.opened;
-  const doOpenBar = async (theme, own) => {
-    if (openCityBar(bar, theme, district, clock()) === bar) return;
+  const doOpenBar = async (theme, own, buyIt) => {
+    if (openCityBar(bar, theme, district, clock(), buyIt) === bar) return;
     if (!openPaid) {
       const res = await openServerCompany(nextOpening(bar), own);
       if (!res) return notify(OFFLINE);
@@ -678,7 +689,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
       setCompany(res.company);
       if (!res.ok) return notify(WHY[res.why] || OFFLINE);
     }
-    const next = openCityBar(latestBar.current, theme, district, clock());
+    const next = openCityBar(latestBar.current, theme, district, clock(), buyIt);
     if (!act(next)) return;
     const made = next.city.bars[next.city.bars.length - 1];
     enter(made.id);
@@ -864,7 +875,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
             {district === "lake" ? (
               lakeSpot ? <LakePanel view={lake.view} people={lake.people} me={me} act={lakeAct} busy={lakeBusy} onEnter={() => enter("lake")} onName={(ids) => { setInvitees(ids); setNaming("lake-new"); }} /> : <p style={{ ...small, textAlign: "center" }}>Chargement...</p>
             ) : district ? (
-              <DistrictPanel key={district} bar={bar} district={district} barName={barName} now={now} pay={{ balance, company, openPaid, amounts, name: groupName(bar, firstName) }} onOpen={doOpenBar} onEnter={enter} onSell={doSellBar} />
+              <DistrictPanel key={district} bar={bar} district={district} barName={barName} now={now} pay={{ balance, company, openPaid, amounts, name: groupName(bar, firstName) }} onOpen={doOpenBar} onEnter={enter} onSell={doSellBar} onWalls={(id) => act(buyWalls(bar, id, clock()))} />
             ) : past ? (
               pastPanel
             ) : (

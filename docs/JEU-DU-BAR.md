@@ -30,8 +30,17 @@
 **Limite connue** : la caisse de la société est calculée sur l'appareil. La gonfler ne permet pas de sortir plus que les dividendes.
 
 **Étapes suivantes, dans cet ordre (accord de Mehdi)**
-1. **Acheter ou louer** : acheter les murs coûte environ 6 semaines de loyer en plus de l'ouverture, jamais pour le premier bar ; on peut louer puis acheter ; les murs comptent à la revente.
+1. **Acheter ou louer** : fait, voir « Louer ou acheter » juste en dessous.
 2. **Sa propre bière « à façon »**, débloquée au stade « Group » : nom, style, couleurs, étiquette dessinée, investissement par brassin, plus rentable que celle du fournisseur. Visible par les Bibax en visite, jamais dans BibAtlas.
+
+### Louer ou acheter (Mehdi, 2027-01-01, 20:05 à 20:17)
+
+- Murs = 1.000 heures de loyer (environ 6 semaines), payés par la société : Place du Marché 6.000, Campus 9.000, Gare 10.000, Vieille Ville 12.000. À l'ouverture ou plus tard. Plus de loyer ensuite.
+- Ils prennent 1 % de leur prix par jour, jusqu'à + 30 % (accord de Mehdi) : sinon un objet au même prix rapporte toujours plus. Ils s'ajoutent au prix de vente ; la valeur du bar lui-même se calcule toujours avec le loyer.
+- **Le premier bar paie 1 Fizz de loyer par heure** (« Rien n'est gratuit », « un loyer très raisonnable pour le principe »). Ses murs s'achètent plus tard pour 1.000 Fizz, mêmes règles (accord de Mehdi, 20:34), jamais à la création.
+- La banque ne prête pas pour les murs. Le bar à trois reste loué.
+- Milliers avec un point : « 1.000 » (`thousands.js`). Le jeton Fizz accompagne aussi le loyer.
+- Code : `walls` dans chaque bar de la ville (`barCity.js`), `buyWalls`, `openCost`, `CLASSIC_RENT` (`barLife.js`). Aucun SQL.
 
 ## 1. L'idée
 

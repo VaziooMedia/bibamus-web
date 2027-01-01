@@ -2,6 +2,7 @@
 // le portefeuille privé (serveur) fonde la société, ouvre ses bars et rembourse la banque ; la société paie tout le reste. Retour possible : les dividendes, une fois par semaine.
 import { useState } from "react";
 import { COLORS } from "../constants.js";
+import { thousands } from "../thousands.js";
 import { PageFooterNav, PageHeader, PrimaryButton } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
 import { BrandWords } from "./BrandWords.jsx";
@@ -14,7 +15,7 @@ const GREEN = COLORS.amber;
 const GOLD = COLORS.bobYellow; // tout ce qui vient de la banque
 const LOSS = "#FF7FB6";
 const NAVY = "#0D1B2A";
-const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
+const fmt = (n) => thousands(Math.floor(n));
 const small = { fontSize: "13px", color: COLORS.inkSoft };
 const number = { fontFamily: "'Urbanist', sans-serif", fontWeight: 900 };
 const title = { fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "20px", margin: 0 };
@@ -187,9 +188,24 @@ export function MoneySheet({ bar, firstName, balance, company, amounts, rate, on
 }
 
 // Ouvrir un bar de plus : l'apport privé (avec la banque), et le prix payé par la société.
-export function OpenPayment({ total, price, cash, balance, debt, paid, maxRate, company, onOpen }) {
+// Louer ou acheter les murs : `rent` par heure ou `walls` tout de suite.
+export function RentOrBuy({ rent, walls, buy, onBuy }) {
+  return (
+    <div role="group" aria-label="Louer ou acheter" style={{ display: "flex", gap: "4px", background: COLORS.paper, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "3px", marginBottom: "8px" }}>
+      {[[false, "Louer", rent, " / h"], [true, "Acheter", walls, ""]].map(([value, text, n, unit]) => (
+        <button key={text} type="button" data-open-buy={value} aria-pressed={buy === value} onClick={() => onBuy(value)} style={{ flex: 1, padding: "9px 6px", borderRadius: "9px", border: "none", background: buy === value ? GREEN : "none", color: buy === value ? COLORS.paper : COLORS.ink, fontFamily: "'Work Sans', sans-serif", cursor: "pointer" }}>
+          <span style={{ display: "block", fontWeight: 700, fontSize: "15px", marginBottom: "2px" }}>{text}</span>
+          <span style={{ display: "inline-flex", fontSize: "13px" }}><Fizz n={n} size={13} unit={unit} /></span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function OpenPayment({ total, bar, rent, walls, buy, onBuy, cash, balance, debt, paid, maxRate, company, onOpen }) {
   const [picked, setPicked] = useState(null);
   const [busy, setBusy] = useState(false);
+  const price = bar + (buy ? walls : 0);
   const own = picked === null ? firstOwn(total, balance || 0) : picked;
   const lacks = cash < price ? [price - cash, company] : !paid && balance !== null && balance < minOwn(total) ? [minOwn(total) - balance, "ton FizzWallet"] : null;
   const blocked = !paid && debt > 0;
@@ -197,8 +213,11 @@ export function OpenPayment({ total, price, cash, balance, debt, paid, maxRate, 
   const ok = !lacks && !blocked && !offline && !busy;
   return (
     <div data-open-payment style={{ background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "12px 14px 14px", marginTop: "12px" }}>
-      {!paid && (blocked || (balance !== null && balance < minOwn(total)) ? <Line first icon={<Me size={19} />} label="Ton apport privé"><span style={{ color: GREEN }}><Fizz n={total} /></span></Line> : balance !== null && <LoanChoice total={total} balance={balance} own={own} onOwn={setPicked} maxRate={maxRate} label="Apport privé" />)}
-      <Line first={paid || offline} icon={<Firm size={19} />} label={company}><span style={{ color: GREEN }}><Fizz n={price} /></span></Line>
+      <RentOrBuy rent={rent} walls={walls} buy={buy} onBuy={onBuy} />
+      <Line first label="Le bar"><span style={{ color: GREEN }}><Fizz n={bar} /></span></Line>
+      {buy && <Line label="Les murs"><span style={{ color: GREEN }}><Fizz n={walls} /></span></Line>}
+      {buy && <Line label={`${company} paie`}><span data-open-total={price} style={{ color: GREEN }}><Fizz n={price} /></span></Line>}
+      {!paid && (blocked || (balance !== null && balance < minOwn(total)) ? <Line label="Ton apport privé"><span style={{ color: GREEN }}><Fizz n={total} /></span></Line> : balance !== null && <div style={{ borderTop: `1px solid ${COLORS.paperAlt}`, paddingTop: "12px" }}><LoanChoice total={total} balance={balance} own={own} onOwn={setPicked} maxRate={maxRate} label="Ton apport privé" /></div>)}
       {(blocked || lacks || offline) && <div data-open-why style={{ ...small, color: LOSS, fontWeight: 700, lineHeight: 1.45, margin: "2px 0 10px" }}>{blocked ? `Rembourse d'abord la banque : ${fmt(debt)} Fizz` : offline ? "Connexion impossible pour le moment" : `Il manque ${fmt(Math.ceil(lacks[0]))} Fizz dans ${lacks[1]}`}</div>}
       <PrimaryButton disabled={!ok} onClick={async () => { setBusy(true); await onOpen(own); setBusy(false); }} style={{ width: "100%", marginTop: "4px" }}><span data-open-go>Ouvrir ce bar</span></PrimaryButton>
     </div>

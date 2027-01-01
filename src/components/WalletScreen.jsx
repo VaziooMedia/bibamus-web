@@ -3,6 +3,7 @@
 // Règles des gains : docs/JEU-DU-BAR.md. Il sert à créer sa société dans BarLife, à ouvrir des bars et à rembourser la banque. `FizzToken` = l'icône choisie par Mehdi (le jeton avec un F) ; `WalletCard` = la ligne fixe en haut de BibaPlay.
 // ============================================================
 import React, { useEffect, useState } from "react";
+import { thousands } from "../thousands.js";
 import { COLORS } from "../constants.js";
 import { PageHeader, PageFooterNav, SectionTitle } from "./ui.jsx";
 import { BrandWords } from "./BrandWords.jsx";
@@ -11,7 +12,7 @@ import { supabase } from "../supabaseClient.js";
 import { loadMyWallet } from "../data/wallet.js";
 import { useFizzAmounts } from "../data/fizzAmounts.js";
 
-const fmt = (n) => n.toLocaleString("fr-BE");
+const fmt = (n) => thousands(n);
 const PAGE = 50;
 let lastWallet = null; // la dernière lecture de cette session : le solde s'affiche tout de suite au retour
 supabase.auth.onAuthStateChange((event) => {
