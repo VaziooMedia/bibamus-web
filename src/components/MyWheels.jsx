@@ -138,11 +138,12 @@ export function MyWheelCards({ wheels, onPlay, onEdit, onDelete, onCreate, onMov
 // Le curseur « Taille du texte » de l'éditeur (demandé par Mehdi le 2027-01-01, 23:31 : « il faudrait absolument un réglage de la taille du texte côté app ») : de 50 à 100 %, par pas de 5,
 // comme dans la Gestion ; 100 % = la taille calculée par le dessin. Même dessin que le curseur du rayon de BibaCal (trait vert fluo jusqu'à la valeur, rond vert fluo). La roue d'aperçu change en direct ;
 // la taille s'enregistre avec le reste (le rond vert « ✓ »).
+// Pas de pourcentage écrit à côté (retouche de Mehdi, 23:59 : « On voit et on se fie visuellement sur la taille du texte affiché dans la roulette ») : la barre prend toute la largeur. `aria-valuetext` garde la valeur pour les lecteurs d'écran.
 const TEXT_SCALE_STEP = 5;
 function TextScaleRange({ value, onChange }) {
   const percent = ((value - TEXT_SCALE_MIN) / (TEXT_SCALE_MAX - TEXT_SCALE_MIN)) * 100;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "14px", marginBottom: "22px" }}>
+    <div style={{ display: "flex", alignItems: "center", marginBottom: "22px" }}>
       <input
         type="range"
         className="my-wheel-scale"
@@ -159,7 +160,6 @@ function TextScaleRange({ value, onChange }) {
         }}
         style={{ flex: 1, minWidth: 0, height: "8px", borderRadius: "999px", appearance: "none", WebkitAppearance: "none", background: `linear-gradient(to right, ${COLORS.amber} ${percent}%, ${COLORS.paperAlt} ${percent}%)`, outline: "none", cursor: "pointer", margin: "6px 0" }}
       />
-      <span data-my-wheel-scale-value style={{ width: "52px", textAlign: "right", flexShrink: 0, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "16px", color: COLORS.amber }}>{`${value} %`}</span>
       <style>{`
         input.my-wheel-scale::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: ${COLORS.amber}; border: 3px solid ${COLORS.paper}; box-shadow: 0 0 0 2px ${COLORS.amber}; cursor: pointer; }
         input.my-wheel-scale::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: ${COLORS.amber}; border: 3px solid ${COLORS.paper}; box-shadow: 0 0 0 2px ${COLORS.amber}; cursor: pointer; }
