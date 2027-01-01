@@ -442,6 +442,7 @@ export default function App() {
   const [screenBeforeBrandDirectory, setScreenBeforeBrandDirectory] = useState("atlasSearch");
   const [screenBeforeShopDirectory, setScreenBeforeShopDirectory] = useState("atlasSearch");
   const [screenBeforeDrinksDirectory, setScreenBeforeDrinksDirectory] = useState("atlasSearch");
+  const [barLifeOnLake, setBarLifeOnLake] = useState(false); // BarLife ouvert depuis une notification du bar commun : sur le Lac
   const [screenBeforeDrinkDetail, setScreenBeforeDrinkDetail] = useState("drinksDirectory");
   // Onglet à rouvrir sur la fiche d'un lieu au retour d'un produit ouvert depuis son onglet Biba360 (« Produits les plus populaires ici ») : { venueId, tab } ; vidé par la fiche une fois lu,
   // et dès qu'on quitte le parcours lieu / produit / marque / producteur sans revenir.
@@ -4176,7 +4177,10 @@ export default function App() {
                 onSelectFortune={() => setScreen("fortuneWheel")}
                 onSelectCheckers={() => setScreen("checkers")}
                 onSelectNox={() => setScreen("bibaNox")}
-                onSelectBarLife={() => setScreen("barLife")}
+                onSelectBarLife={() => {
+                  setBarLifeOnLake(false);
+                  setScreen("barLife");
+                }}
                 onSelectWallet={() => openWallet("games")}
               />
             )}
@@ -4190,7 +4194,11 @@ export default function App() {
             {screen === "wallet" && <WalletScreen onBack={() => setScreen(walletBack)} />}
             {screen === "barLife" && (
               <BarLifeScreen
-                onBack={() => setScreen("games")}
+                onBack={() => {
+                  setBarLifeOnLake(false);
+                  setScreen("games");
+                }}
+                startOnLake={barLifeOnLake}
                 firstName={profile.name}
                 onOpenDrink={(id) => {
                   setScreenBeforeDrinkDetail("barLife");
@@ -4346,6 +4354,10 @@ export default function App() {
                 myGender={profile.gender}
                 myName={profile.name}
                 onOpenWallet={() => openWallet("notificationsFeed")}
+                onOpenLake={() => {
+                  setBarLifeOnLake(true);
+                  setScreen("barLife");
+                }}
                 onOpenCheckersGame={(game) => {
                   setCheckersOpenGame(game);
                   setScreen("checkers");

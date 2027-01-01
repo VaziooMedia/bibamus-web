@@ -6,6 +6,7 @@
 // ============================================================
 import React, { useState, useEffect } from "react";
 import { FizzToken } from "./WalletScreen.jsx";
+import { BarLifeDisc } from "./BarLifeScreen.jsx";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { PageHeader, EntityAvatar } from "./ui.jsx";
@@ -113,6 +114,29 @@ function PrivateEventRestoredRow({ n, onOpenEvent }) {
 // Une contribution validée dans la Gestion (type `fizz_credit`, 2026-12-31, accord de Mehdi à 19:45) : pas de personne derrière, le jeton Fizz ; `previewText` = le nom de la fiche (vide pour une
 // suggestion), `postPreview` = JSON { n: les Fizz gagnés, r: la raison }. Y toucher ouvre le portefeuille.
 const FIZZ_TEXTS = { new_drink: ["Ton produit", "est validé"], new_venue: ["Ton lieu", "est validé"], new_shop: ["Ton shop", "est validé"], report: ["Ta suggestion", "est acceptée"] };
+// Le bar commun de BarLife (script bibamus-sql-barlife-5-associes.sql) : `previewText` = le nom du bar, `postPreview` = JSON { k: ce qui s'est passé, n: ma part }. Y toucher ouvre le Lac.
+const LAKE_NEWS = { open: "est à vous trois. Choisissez son thème", yes: "a un associé de plus", no: "attend toujours : une invitation est refusée", left: "perd un associé. Tu peux inviter quelqu'un d'autre", sold: "est vendu" };
+function LakeRow({ n, onOpenLake }) {
+  let info = {};
+  try {
+    info = JSON.parse(n.postPreview || "{}") || {};
+  } catch (e) {
+    info = {};
+  }
+  const who = n.actorName || "Un de tes Bibax";
+  const bar = <strong>« {n.previewText} »</strong>;
+  return (
+    <div data-lake-news={n.type} onClick={() => onOpenLake && onOpenLake()} style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "14px", textAlign: "left", cursor: "pointer", color: COLORS.ink, opacity: n.read ? 0.7 : 1, boxSizing: "border-box" }}>
+      <BarLifeDisc size={40} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: "14px", overflowWrap: "anywhere" }}>{n.type === "lake_invitation" ? <><strong>{who}</strong> t'invite à t'associer au bar {bar}.</> : n.type === "lake_vote" ? <><strong>{who}</strong> propose un vote au bar {bar}.</> : <>Le bar {bar} {LAKE_NEWS[info.k] || "a changé"}.</>}</span>
+        {Number(info.n) > 0 && <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, color: COLORS.bobYellow, marginTop: "2px" }}>+ {Number(info.n).toLocaleString("fr-BE")} Caps</span>}
+        <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{timeAgo(n.createdAt)}</div>
+      </span>
+      {!n.read && <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0 }} />}
+    </div>
+  );
+}
 function FizzCreditRow({ n, onOpenWallet }) {
   let info = {};
   try {
@@ -161,7 +185,7 @@ function timeAgo(iso) {
 // Les lignes qui portent « Jouer à <nom du jeu> » (le refus n'en a pas : il n'y a rien à jouer).
 const CHECKERS_PLAY_TYPES = ["checkers_invitation", "checkers_invitation_accepted"];
 
-export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenCheckersGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
+export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenLake, onOpenCheckersGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
   const [notifications, setNotifications] = useState(null);
   const [pendingBibax, setPendingBibax] = useState([]);
   const [respondedIds, setRespondedIds] = useState({});
@@ -380,6 +404,7 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
               // Rappel BibaCal : une ligne à part (titre de l'événement, jour et heure, trois gestes), sans personne derrière la notification.
               if (n.type === "event_reminder") return <EventReminderRow key={n.id} n={n} timeAgo={timeAgo} onOpenEvent={onOpenEvent} />;
               if (n.type === "fizz_credit") return <FizzCreditRow key={n.id} n={n} onOpenWallet={onOpenWallet} />;
+              if (["lake_invitation", "lake_vote", "lake_news"].includes(n.type)) return <LakeRow key={n.id} n={n} onOpenLake={onOpenLake} />;
               if (n.type === "private_event_hidden") return <PrivateEventHiddenRow key={n.id} n={n} onOpenEvent={onOpenEvent} />;
               if (n.type === "private_event_restored") return <PrivateEventRestoredRow key={n.id} n={n} onOpenEvent={onOpenEvent} />;
               const pendingRequest = n.type === "bibax_request" ? pendingBibax.find((r) => r.userId === n.actorId) : null;

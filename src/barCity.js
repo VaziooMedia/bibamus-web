@@ -25,7 +25,9 @@ export const DISTRICTS = [
   { id: "market", name: "Place du Marché", people: "families", rent: 60 },
   { id: "campus", name: "Campus", people: "students", rent: 90 },
 ];
-export const DISTRICT = Object.fromEntries(DISTRICTS.map((d) => [d.id, d]));
+// Le Lac : le bar commun à trois associés (data/lake.js). Calculé par le serveur ; ici, les mêmes nombres servent à l'affichage (script bibamus-sql-barlife-5-associes.sql : changer les deux ensemble).
+export const LAKE = { id: "lake", name: "Le Lac", people: ["tourists", "families"], rent: 120, hours: 12, fits: { coffee: 2, beer: 3, wine: 3, spirits: 2 }, prices: { coffee: 75000, beer: 110000, wine: 160000, spirits: 210000 } };
+export const DISTRICT = { ...Object.fromEntries(DISTRICTS.map((d) => [d.id, d])), lake: LAKE };
 // `counter` : ce que le bar vend sans aucun objet ; `fits` : 3 idéal, 2 adapté, 1 peu adapté.
 export const THEMES = [
   { id: "coffee", name: "Coffee bar", price: 15000, counter: 130, fits: { old: 2, station: 3, market: 2, campus: 3 } },
@@ -74,11 +76,11 @@ export const CREW_IDS = Object.keys(CREW);
 const SPECIALIST = { coffee: "Barista", beer: "Spécialiste bières", wine: "Spécialiste vins", spirits: "Mixologue" }; // des noms qui vont à tous les prénoms
 export const roleName = (theme, id) => (id === "specialist" ? SPECIALIST[theme] : id === "host" ? "Responsable d'ambiance" : "Bras droit");
 export const hiredIn = (b) => CREW_IDS.filter((id) => b.crew[id] !== undefined);
-export const newCity = () => ({ group: "", bars: [], sold: [], day: "" });
+export const newCity = () => ({ group: "", bars: [], sold: [], day: "", net: 0 });
 export const openedBar = (id, theme, district, now, paid = THEME[theme].price) => ({ id, theme, district, name: "", paid, opened: now, slots: Array(PLACES).fill(null), levels: {}, crew: {}, pending: 0, from: now, last: now, ...NO_EFFECTS });
 
-export const fitOf = (theme, district) => THEME[theme].fits[district];
-export const boosts = (b, id) => ({ theme: CITY_OBJECT[id].theme === b.theme, people: CITY_OBJECT[id].people === DISTRICT[b.district].people });
+export const fitOf = (theme, district) => (district === "lake" ? LAKE.fits[theme] : THEME[theme].fits[district]);
+export const boosts = (b, id) => ({ theme: CITY_OBJECT[id].theme === b.theme, people: [].concat(DISTRICT[b.district].people).includes(CITY_OBJECT[id].people) });
 export const cityLevel = (b, id) => b.levels[id] || 0;
 // Ce que rapporte un objet de ce bar à un niveau donné, sans puis avec l'équipe.
 const plainSales = (b, id, level) => {
@@ -111,7 +113,7 @@ export const daysOpen = (opened, now) => Math.max(0, Math.floor((now - opened) /
 export const daysToSell = (opened, now) => Math.max(0, Math.ceil((opened + SELL_DAYS * DAY - now) / DAY));
 
 // La caisse de chaque bar, comme au bar classique.
-export const cityCap = (b) => CITY_CAP_HOURS + hiredIn(b).reduce((n, r) => n + CREW[r].hours, 0) + b.longer;
+export const cityCap = (b) => (DISTRICT[b.district].hours || CITY_CAP_HOURS) + hiredIn(b).reduce((n, r) => n + CREW[r].hours, 0) + b.longer;
 export function settleBar(b, now) {
   const end = Math.min(now, b.from + cityCap(b) * HOUR);
   const more = (barSales(b) * (BOOST_PCT / 100) * boostedMs(b.boost, b.last, end)) / HOUR; // la décision du jour
@@ -126,7 +128,7 @@ export function readCity(raw, now, clean) {
   if (!raw || typeof raw !== "object") return newCity();
   const taken = new Set();
   const bars = (Array.isArray(raw.bars) ? raw.bars : []).filter((b) => {
-    const ok = b && typeof b.id === "string" && THEME[b.theme] && DISTRICT[b.district] && !taken.has(b.district) && [b.opened, b.from, b.last, b.pending].every(Number.isFinite) && Array.isArray(b.slots) && b.levels;
+    const ok = b && typeof b.id === "string" && THEME[b.theme] && DISTRICT[b.district] && b.district !== "lake" && !taken.has(b.district) && [b.opened, b.from, b.last, b.pending].every(Number.isFinite) && Array.isArray(b.slots) && b.levels;
     if (ok) taken.add(b.district);
     return ok;
   }).map((b) => {
@@ -136,5 +138,5 @@ export function readCity(raw, now, clean) {
     return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, crew: Object.fromEntries(CREW_IDS.filter((r) => b.crew && typeof b.crew[r] === "string").slice(0, POSTS).map((r) => [r, clean(b.crew[r])])), pending: Math.max(0, b.pending), from: Math.min(b.from, now), last: Math.min(b.last, now), ...readEffects(b) };
   });
   const sold = (Array.isArray(raw.sold) ? raw.sold : []).filter((s) => s && Number.isFinite(s.at) && Number.isFinite(s.opened) && Number.isFinite(s.price)).slice(-20).map((s) => ({ name: clean(s.name), theme: THEME[s.theme] ? s.theme : null, opened: s.opened, at: s.at, price: s.price }));
-  return { group: clean(raw.group), bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "" };
+  return { group: clean(raw.group), bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "", net: Number.isFinite(raw.net) ? raw.net : 0 };
 }

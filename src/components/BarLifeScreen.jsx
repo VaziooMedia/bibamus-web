@@ -21,10 +21,12 @@ import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { usePlayGames } from "../data/playGames.js";
 import { loadMyBarEvents } from "../data/barLifeEvents.js";
 import { NavIcon } from "./icons.jsx";
+import { LakeBar, LakePanel, openVotes } from "./BarLifeLake.jsx";
+import { useLake } from "../data/lake.js";
 import { Caps } from "./CapsIcon.jsx";
 import { BarEffects, CityScene, DailyCard, DistrictPanel, Missing, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { CREW, PLACES, POSTS, SELL_DAYS, THEME, barFull, barPending, barRate } from "../barCity.js";
-import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
+import { CAP_HOURS, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, withRooms, withRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const YELLOW = COLORS.bobYellow;
@@ -83,7 +85,7 @@ function NameSheet({ title, value, onSave, onClose }) {
   );
 }
 
-function RulesSheet({ onClose }) {
+function RulesSheet({ onClose, lake }) {
   const amounts = useFizzAmounts();
   const text = { fontSize: "13.5px", lineHeight: 1.5, color: COLORS.ink, margin: "0 0 20px" };
   const maxHours = CAP_HOURS + HOURS_PER_STAFF * (STAFF.length - 1 + Object.keys(ROOM_STAFF).length);
@@ -163,6 +165,24 @@ function RulesSheet({ onClose }) {
             <br />
             Tu gardes toujours au moins un bar.
           </p>
+          {lake.view && (
+            <>
+              <SectionTitle>Le bar à trois</SectionTitle>
+              <p style={text}>
+                Sur le Lac, tu peux ouvrir un bar avec deux de tes Bibax.
+                <br />
+                Chacun met le même apport, et le bar a sa propre caisse.
+                <br />
+                Chacun peut encaisser et améliorer un objet.
+                <br />
+                Le reste se vote entre deux choix : deux voix suffisent.
+                <br />
+                Après 24 heures, les votes reçus décident, et à égalité le premier l'emporte.
+                <br />
+                Si tu pars, la caisse commune paie ta part, ou le bar est vendu et l'argent partagé.
+              </p>
+            </>
+          )}
           <SectionTitle>Les jeux</SectionTitle>
           <p style={text}>
             Les clients paient pour jouer, et les jeux amènent du monde.
@@ -323,11 +343,11 @@ function useBarSave() {
       pushRef.current();
     };
   }, []);
-  return { bar, setBar, balance, setBalance, rushUsed, setRushUsed };
+  return { bar, setBar, balance, setBalance, rushUsed, setRushUsed, flush: () => pushRef.current() };
 }
 
 let comeBack = null; // en ouvrant une fiche depuis la carte : l'étagère à retrouver au retour
-export function BarLifeScreen({ onBack, firstName, onOpenDrink, onDiscover }) {
+export function BarLifeScreen({ onBack, firstName, onOpenDrink, onDiscover, startOnLake = false }) {
   const store = useBarSave();
   if (!store.bar) {
     return (
@@ -337,16 +357,45 @@ export function BarLifeScreen({ onBack, firstName, onOpenDrink, onDiscover }) {
       </div>
     );
   }
-  return <BarLifeGame {...store} onBack={onBack} firstName={firstName} onOpenDrink={onOpenDrink} onDiscover={onDiscover} />;
+  return <BarLifeGame {...store} onBack={onBack} firstName={firstName} onOpenDrink={onOpenDrink} onDiscover={onDiscover} startOnLake={startOnLake} />;
 }
 
-function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, onBack, firstName, onOpenDrink, onDiscover }) {
+function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, flush, onBack, firstName, onOpenDrink, onDiscover, startOnLake }) {
   const gameName = usePlayGames().names.barLife; // le nom réglé dans la Gestion, s'il y en a un
   const [now, setNow] = useState(() => clock());
   // Où je suis : la ville ("city"), le bar classique ("classic") ou un bar à thème (son id). Un groupe de plusieurs bars s'ouvre sur la ville.
-  const [place, setPlace] = useState(() => (comeBack ? comeBack.place : bar.gone || bar.city.bars.length > 0 ? "city" : "classic"));
+  const [place, setPlace] = useState(() => (comeBack ? comeBack.place : startOnLake || bar.gone || bar.city.bars.length > 0 ? "city" : "classic"));
   const [view, setView] = useState(() => (comeBack ? "menu" : place === "city" ? "city" : "bar"));
-  const [district, setDistrict] = useState(null);
+  const [district, setDistrict] = useState(() => (startOnLake && !comeBack ? "lake" : null));
+  // Le bar commun du Lac.
+  const [me, setMe] = useState(null);
+  useEffect(() => {
+    currentUserId().then(setMe);
+  }, []);
+  const lake = useLake(place === "lake" || (place === "city" && district === "lake"));
+  const [lakeBusy, setLakeBusy] = useState(false);
+  const [invitees, setInvitees] = useState(null); // les deux Bibax choisis, en attendant le nom du bar
+  const net = lake.view ? lake.view.net : null;
+  useEffect(() => {
+    if (net !== null && net !== bar.city.net) setBar((b) => applyNet(b, net));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [net, bar.cash]);
+  const lakeFizz = lake.view ? lake.view.fizz : null;
+  useEffect(() => {
+    if (lakeFizz !== null) setBalance((b) => (b === null ? b : lakeFizz));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lakeFizz]);
+  // Lance une action du Lac ; rend vrai si elle a réussi. Mon argent est d'abord enregistré : c'est là que le serveur vérifie l'apport.
+  const lakeAct = async (name, ...args) => {
+    if (lakeBusy) return false;
+    setLakeBusy(true);
+    if (name === "create" || name === "answer") await flush();
+    const error = await lake.run(name, ...args);
+    setLakeBusy(false);
+    if (error) notify(error);
+    return !error;
+  };
+  const lakeBar = lake.view && lake.view.bar && lake.view.bar.status === "open" ? lake.view.bar : null;
   // La carte des boissons : lue à l'ouverture du jeu (elle paie la collection terminée) ; ses points comptent dans les ventes.
   const [menu, setMenu] = useState(null);
   const [menuFailed, setMenuFailed] = useState(false);
@@ -489,7 +538,10 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
   };
   // La ville.
   const themed = cityBar(bar, place);
-  const inCity = place === "city" || (place !== "classic" && !themed);
+  const onLake = place === "lake" && lakeBar && me ? lakeBar : null;
+  const inCity = place === "city" || (place !== "classic" && !themed && !onLake);
+  const lakeVotes = openVotes(lake.view, me);
+  const lakeSpot = lake.view && me ? (lake.view.bar ? { name: lake.view.bar.name, sub: lakeBar ? "À trois" : "Bientôt", open: !!lakeBar, alert: lakeVotes > 0 } : { name: "Le Lac", sub: "Un bar à trois", open: false, alert: lake.view.invitations.length > 0 }) : null;
   const goCity = () => {
     setPlace("city");
     setView("city");
@@ -498,7 +550,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
   };
   const enter = (id) => {
     setPlace(id);
-    setView(id === "classic" ? "bar" : "theme");
+    setView(id === "classic" ? "bar" : id === "lake" ? "lakebar" : "theme");
     setSelected(null);
   };
   const act = (next) => {
@@ -529,12 +581,18 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
     if (act(next) && next.cash > bar.cash) showGain(next.cash - bar.cash, clock());
   };
   // Un point rose sur « Ville » quand la décision du jour attend.
-  const cityTab = { key: "city", label: "Ville", badge: daily && !inCity ? <span data-daily-dot style={{ position: "absolute", top: "-4px", right: "4px", width: "11px", height: "11px", borderRadius: "50%", background: COLORS.pinkFluo, border: `2px solid ${COLORS.paper}` }} /> : null };
+  const cityTab = { key: "city", label: "Ville", badge: (daily || (lakeVotes > 0 && !onLake)) && !inCity ? <span data-daily-dot style={{ position: "absolute", top: "-4px", right: "4px", width: "11px", height: "11px", borderRadius: "50%", background: COLORS.pinkFluo, border: `2px solid ${COLORS.paper}` }} /> : null };
   const anyFull = (full && !bar.gone) || bar.city.bars.some((b) => barFull(b, now));
   const nameOf = (b) => b.name || THEME[b.theme].name;
   const namingCity = typeof naming === "string" && naming.startsWith("city:") ? naming.slice(5) : null;
   const namingCrew = themed && typeof naming === "string" && naming.startsWith("crew:") ? naming.slice(5) : null;
   const saveName = (name) => {
+    if (naming === "lake-new" || naming === "lake") {
+      setNaming(null);
+      if (naming === "lake") lakeAct("rename", name);
+      else lakeAct("create", name, invitees[0], invitees[1]);
+      return;
+    }
     if (namingCrew) {
       setBar(renameCityCrew(bar, themed.id, namingCrew, name));
       return setNaming(null);
@@ -620,28 +678,32 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
           </h1>
           <div style={{ ...small, marginTop: "2px", display: "flex", alignItems: "center" }}>
             <span data-bar-title style={{ display: "flex", minWidth: 0, whiteSpace: "nowrap" }}>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{inCity ? groupName(bar, firstName) : themed ? nameOf(themed) : barName}</span>
-              {!inCity && !themed && <span style={{ flexShrink: 0, whiteSpace: "pre" }}>, niveau {barLevel(bar)}</span>}
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{inCity ? groupName(bar, firstName) : onLake ? onLake.name : themed ? nameOf(themed) : barName}</span>
+              {!inCity && !themed && !onLake && <span style={{ flexShrink: 0, whiteSpace: "pre" }}>, niveau {barLevel(bar)}</span>}
             </span>
-            {pencil(inCity ? "Changer le nom du groupe" : "Changer le nom du bar", () => setNaming(inCity ? "group" : themed ? `city:${themed.id}` : "bar"))}
+            {pencil(inCity ? "Changer le nom du groupe" : "Changer le nom du bar", () => setNaming(inCity ? "group" : onLake ? "lake" : themed ? `city:${themed.id}` : "bar"))}
           </div>
         </div>
         <div style={{ position: "relative", textAlign: "right", flexShrink: 0 }}>
-          <div data-bar-cash={Math.floor(bar.cash)} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1.1, color: YELLOW }}><Caps n={bar.cash} size={20} /></div>
-          <div data-bar-rate style={rushing && !themed ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{fmt(themed ? barRate(themed) : (inCity ? allRate : ratePerHour(bar)) + (rushing ? rushExtra(bar) : 0))} Caps / h</div>
+          <div data-bar-cash={Math.floor(onLake ? onLake.cash : bar.cash)} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1.1, color: YELLOW }}><Caps n={onLake ? onLake.cash : bar.cash} size={20} /></div>
+          <div data-bar-rate style={rushing && !themed && !onLake ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{fmt(onLake ? (onLake.b ? barRate(onLake.b) : 0) : themed ? barRate(themed) : (inCity ? allRate : ratePerHour(bar)) + (rushing ? rushExtra(bar) : 0))} Caps / h</div>
           {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}><Caps n={gain.n} size={17} sign="+" /></div>}
         </div>
       </div>
-      <PillTabs tabs={inCity ? [cityTab, ...(menu ? [{ key: "menu", label: "Carte" }] : [])] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
+      <PillTabs tabs={inCity ? [cityTab, ...(menu ? [{ key: "menu", label: "Carte" }] : [])] : onLake ? [cityTab, { key: "lakebar", label: "Bar" }, { key: "partners", label: "Associés" }] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
       {view === "menu" ? (
         <BarMenu menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id))} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
+      ) : onLake ? (
+        <LakeBar view={lake.view} people={lake.people} me={me} now={now} tab={view} act={lakeAct} busy={lakeBusy} />
       ) : themed ? (
         <ThemeBar key={themed.id} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} onHire={(role) => act(hireCity(bar, themed.id, role, clock())) && setNaming(`crew:${role}`)} onDismiss={(role) => act(dismissCity(bar, themed.id, role, clock()))} onRename={(role) => setNaming(`crew:${role}`)} />
       ) : inCity ? (
         <>
-          <div style={{ margin: "0 -20px" }}><CityScene bar={bar} barName={barName} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
+          <div style={{ margin: "0 -20px" }}><CityScene bar={bar} barName={barName} lake={lakeSpot} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
           <div style={{ minHeight: "122px", paddingTop: "14px" }}>
-            {district ? (
+            {district === "lake" ? (
+              lakeSpot ? <LakePanel view={lake.view} people={lake.people} me={me} act={lakeAct} busy={lakeBusy} onEnter={() => enter("lake")} onName={(ids) => { setInvitees(ids); setNaming("lake-new"); }} /> : <p style={{ ...small, textAlign: "center" }}>Chargement...</p>
+            ) : district ? (
               <DistrictPanel key={district} bar={bar} district={district} barName={barName} now={now} onOpen={doOpenBar} onEnter={enter} onSell={doSellBar} />
             ) : past ? (
               pastPanel
@@ -756,8 +818,8 @@ function BarLifeGame({ bar, setBar, balance, setBalance, rushUsed, setRushUsed, 
       </div>
       </>
       )}
-      {rules && <RulesSheet onClose={() => setRules(false)} />}
-      {naming !== null && <NameSheet key={naming} title={namingCrew ? "Son prénom" : naming === "group" ? "Le nom de ton groupe" : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
+      {rules && <RulesSheet onClose={() => setRules(false)} lake={lake} />}
+      {naming !== null && <NameSheet key={naming} title={naming === "lake" || naming === "lake-new" ? "Le nom de votre bar" : namingCrew ? "Son prénom" : naming === "group" ? "Le nom de ton groupe" : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "lake" ? (onLake || {}).name || "" : naming === "lake-new" ? "" : namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
       <style>{`
         @keyframes barGain { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
         @media (prefers-reduced-motion: reduce) { @keyframes barGain { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }

@@ -6,7 +6,7 @@ import { supabase } from "../supabaseClient.js";
 export const FIZZ_DEFAULTS = {
   drink_check: 1, drink_rating: 1, venue_check: 2, venue_rating: 1, daily_cap: 10,
   new_drink: 20, new_venue: 20, new_shop: 15, report: 5, collection: 25,
-  price_terrace: 25, price_kitchen: 60, price_rush: 5,
+  price_terrace: 25, price_kitchen: 60, price_rush: 5, lake_caps: 100000, lake_fizz: 20,
 };
 const CACHE_KEY = "bibamus.fizzAmounts.v1";
 const FRESH_MS = 60 * 1000;
