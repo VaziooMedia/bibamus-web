@@ -266,6 +266,14 @@ export function sellBar(bar, id, now) {
   return { ...s, cash: s.cash + price, city: { ...s.city, sold, bars: s.city.bars.filter((x) => x.id !== id) } };
 }
 
+// Les comptes avec le bar commun (data/lake.js) : le serveur tient un seul nombre, tout ce que j'y ai reçu moins tout ce que j'y ai mis ; la partie retient ce qui est déjà passé dans mon argent.
+// Un retrait plus grand que mon argent se fait en plusieurs fois. Rien ne se compte deux fois, même si l'app se ferme au mauvais moment.
+export function applyNet(bar, net) {
+  if (!Number.isFinite(net)) return bar;
+  const delta = Math.max(-Math.floor(bar.cash), Math.round(net - bar.city.net));
+  return delta === 0 ? bar : { ...bar, cash: bar.cash + delta, city: { ...bar.city, net: bar.city.net + delta } };
+}
+
 // ---- La décision du jour (barDaily.js) ----
 const dailyBars = (bar) => [...(bar.gone ? [] : [{ id: "classic", people: DISTRICT[CLASSIC_DISTRICT].people, theme: null }]), ...bar.city.bars.map((b) => ({ id: b.id, people: DISTRICT[b.district].people, theme: b.theme }))];
 // La décision qui m'attend, ou null si elle est déjà prise aujourd'hui.

@@ -175,6 +175,17 @@ Une collection terminée : 25 Fizz, une seule fois.
 - Chaque **décision stratégique** est soumise au vote, avec **2 choix possibles** (d'où les 3 associés : pas d'égalité).
 - Propositions de Claude, à trancher : 3 ou 5 associés (à 4, l'égalité est possible) ; décision prise dès que la majorité est atteinte, sinon après 24 heures avec les votes reçus ; pas de vote pour les petites améliorations ; règle de départ d'un associé à prévoir ; chacun garde son bar personnel.
 - Demande un bar gardé par le serveur : à faire après les Fizz et le portefeuille.
+- **Tranché par Mehdi (2027-01-01, 06:32)** : **3 associés** ; une décision passe dès que **2 sont d'accord**, sinon après 24 heures avec les votes reçus, et à égalité le premier vote l'emporte ; un associé qui part se fait **racheter sa part au prix du bar ce jour-là**, sinon le bar est vendu et l'argent partagé en trois.
+- **Tranché par Mehdi (06:37 et 06:40)** : bar commun sur le Lac ; apport de **100 000 Caps et 20 Fizz** chacun (réglables dans la Gestion ; il voulait payer avec les bénéfices des premiers bars) ; **pas de conversion** entre Caps et Fizz ; encaisser et améliorer sont libres, le reste est voté ; un départ est payé par la caisse commune, sinon le bar est vendu.
+- **Écrit le 2027-01-01** : script `bibamus-sql-barlife-5-associes.sql` (tenu de côté, testé sur un Postgres 16 local, **LANCÉ par Claude le 2027-01-01 dans Supabase avec l'accord de Mehdi**, contrôle 4 / 11 / 0 / 0 / 2, les 43 fonctions identiques à la version testée). Tables fermées `lake_bars`, `lake_partners`, `lake_votes`, `lake_ballots` ; 11 fonctions ouvertes aux comptes connectés (`get_my_lake`, `lake_create`, `lake_invite`, `lake_answer`, `lake_cancel`, `lake_propose`, `lake_vote`, `lake_collect`, `lake_upgrade`, `lake_rename`, `lake_leave`). Sans le script, le Lac n'apparaît pas.
+  - **Les nombres sont à deux endroits** : `src/barCity.js` (affichage) et `lake_items`, `lake_themes`, `lake_roles` dans la base (calcul). Les changer ensemble ; le test `lake.mjs` compare 600 bars tirés au hasard.
+  - Le Lac : loyer 120, caisse de 12 heures, public touristes et familles ; bières et vins idéaux ; thèmes à 75 000, 110 000, 160 000 et 210 000. Un seul bar commun par personne.
+  - Vote : un seul à la fois, plus la décision du jour (8 situations du Lac). Celui qui propose vote pour son premier choix. On peut changer de voix tant que le vote est ouvert.
+  - **Argent** : le serveur tient un seul nombre par personne (reçu moins mis) ; la partie le rattrape (`applyNet` dans `barLife.js`), donc rien ne se compte deux fois. Les Caps de l'apport se lisent dans la partie enregistrée : on peut les truquer, mais ils vont aux associés, jamais en Fizz.
+  - Un remplaçant paie la valeur d'une part, pas l'apport de départ : sinon il pourrait entrer pour peu et repartir avec beaucoup. Vendre ou partir : après 3 jours.
+  - Notifications `lake_invitation`, `lake_vote`, `lake_news` (centre de notifications et téléphone) ; y toucher ouvre le Lac.
+  - App : `src/data/lake.js`, `src/components/BarLifeLake.jsx`.
+- **Obligatoire** : tout le bar commun (caisse, achats, votes) est calculé par le **serveur**, jamais par un téléphone : une triche y léserait les deux autres.
 
 **Durée mesurée par simulation** (premier jet, sans le personnel, un joueur qui achète toujours le moins cher) :
 

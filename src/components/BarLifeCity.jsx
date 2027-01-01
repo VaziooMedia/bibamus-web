@@ -16,7 +16,7 @@ const GREEN = COLORS.amber;
 const CREAM = "#F2F2E8";
 const fmt = (n) => Math.floor(n).toLocaleString("fr-BE");
 const small = { fontSize: "13px", color: COLORS.inkSoft };
-const FIT_TEXT = { 1: "peu adapté", 2: "adapté", 3: "idéal ici" };
+export const FIT_TEXT = { 1: "peu adapté", 2: "adapté", 3: "idéal ici" };
 const THEME_COLOR = { beer: "#FFC145", wine: "#E0527A", coffee: "#D9A066", spirits: "#5BC8C0" };
 const days = (n) => `${n} jour${n > 1 ? "s" : ""}`;
 const since = (ms) => new Date(ms).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" });
@@ -33,10 +33,10 @@ export function MoneyButton({ price, cash, label, onClick, ...rest }) {
     </button>
   );
 }
-const QuietButton = ({ children, ...rest }) => (
-  <button type="button" {...rest} style={{ width: "100%", padding: "12px", marginTop: "10px", borderRadius: "10px", border: `2px solid ${COLORS.paperAlt}`, background: "none", color: rest.disabled ? COLORS.inkSoft : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14px", cursor: rest.disabled ? "default" : "pointer" }}>{children}</button>
+export const QuietButton = ({ children, style, ...rest }) => (
+  <button type="button" {...rest} style={{ width: "100%", padding: "12px", marginTop: "10px", borderRadius: "10px", border: `2px solid ${COLORS.paperAlt}`, background: "none", color: rest.disabled ? COLORS.inkSoft : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14px", cursor: rest.disabled ? "default" : "pointer", ...style }}>{children}</button>
 );
-const Dots = ({ n, max, label }) => (
+export const Dots = ({ n, max, label }) => (
   <span role="img" aria-label={label} style={{ display: "inline-flex", gap: "5px", flexShrink: 0 }}>
     {Array.from({ length: max }, (_, i) => <span key={i} style={{ width: "10px", height: "10px", borderRadius: "50%", background: i < n ? GREEN : COLORS.paperAlt }} />)}
   </span>
@@ -59,11 +59,13 @@ function House({ x, y, wall, roof, awning }) {
 }
 const TREES = [[24, 48], [158, 44], [152, 150], [236, 150], [228, 44], [368, 152], [22, 250], [156, 246], [232, 246], [370, 250], [152, 352], [236, 354], [24, 356], [370, 350]];
 const HOUSE = { beer: ["#D9A066", "#8A5A33"], wine: ["#8E6A86", "#4E2F4B"], coffee: ["#C9B79A", "#6B4A33"], spirits: ["#4F7F86", "#24474D"] };
-export function CityScene({ bar, barName, selected, onSelect }) {
+// `lake` : le bar commun sur le Lac ({ name, sub, open, alert }), ou null tant que le serveur ne répond pas.
+export function CityScene({ bar, barName, selected, onSelect, lake = null }) {
+  const high = lake ? 490 : 440;
   return (
-    <svg viewBox="0 0 390 440" style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="BibaCity">
-      <rect width="390" height="440" fill="#24503F" />
-      <path d="M0 400C70 380 130 424 210 408S330 430 390 412V440H0z" fill="#1F6FA8" />
+    <svg viewBox={`0 0 390 ${high}`} style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="BibaCity">
+      <rect width="390" height={high} fill="#24503F" />
+      <path d="M0 400C70 380 130 424 210 408S330 430 390 412V490H0z" fill="#1F6FA8" />
       <path d="M0 410C70 390 130 434 210 418S330 440 390 422" fill="none" stroke="#5FB2E2" strokeWidth="3" opacity="0.6" />
       <path d="M195 0V396M0 200H390" stroke="#3B4657" strokeWidth="30" />
       <path d="M195 0V396M0 200H390" stroke="#E8E3C8" strokeWidth="2" strokeDasharray="10 9" />
@@ -104,6 +106,25 @@ export function CityScene({ bar, barName, selected, onSelect }) {
           </g>
         );
       })}
+      {lake && (
+        <g data-city="lake" role="button" tabIndex="0" aria-label={`Le Lac : ${lake.name}`} onClick={() => onSelect("lake")} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect("lake")} style={{ cursor: "pointer", outline: "none" }}>
+          <rect y="398" width="390" height="92" fill="transparent" />
+          <path d="M72 466v18M104 466v20M136 466v18M160 466v16" stroke="#6B452F" strokeWidth="6" />
+          <rect x="58" y="458" width="116" height="11" rx="2" fill="#D9A066" />
+          {lake.open ? (
+            <g transform="translate(64 0) scale(0.86)"><House x={60} y={484} wall="#3E7C94" roof="#24506A" awning={COLORS.pinkFluo} /></g>
+          ) : (
+            <>
+              <circle cx="116" cy="438" r="14" fill={GREEN} />
+              <path d="M116 431v14M109 438h14" stroke={NAVY} strokeWidth="3.5" strokeLinecap="round" />
+            </>
+          )}
+          <rect x={268 - Math.max(lake.name.length * 7.9, lake.sub.length * 6.5) / 2 - 12} y="430" width={Math.max(lake.name.length * 7.9, lake.sub.length * 6.5) + 24} height="40" rx="10" fill={NAVY} stroke={COLORS.pinkFluo} strokeWidth={selected === "lake" ? 3 : 2} />
+          <text x="268" y="447" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13.5" fontWeight="700" fill={CREAM}>{lake.name}</text>
+          <text x="268" y="462" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="11.5" fontWeight="700" fill="#FF8CC4">{lake.sub}</text>
+          {lake.alert && <circle data-lake-alert cx={268 + Math.max(lake.name.length * 7.9, lake.sub.length * 6.5) / 2 + 10} cy="431" r="6" fill={COLORS.pinkFluo} stroke={NAVY} strokeWidth="2" />}
+        </g>
+      )}
     </svg>
   );
 }
@@ -282,7 +303,7 @@ const Person = ({ x, hair, shirt, skin = "#E8B58C" }) => (
   </g>
 );
 const LOOK = { specialist: { hair: "#8A4B22", shirt: CREAM }, host: { hair: "#1F1A18", shirt: "#FF7A59", skin: "#B97A52" }, manager: { hair: "#C9A35B", shirt: "#3A4B63" } };
-function ThemeScene({ b, slot, onSlot, team, onTeam }) {
+export function ThemeScene({ b, slot, onSlot, team, onTeam }) {
   const hired = hiredIn(b);
   const spots = { 0: [70], 1: [48, 92], 2: [34, 70, 106] }[hired.length];
   const [wall, floor, desk] = ROOM[b.theme];
@@ -335,14 +356,14 @@ function ThemeScene({ b, slot, onSlot, team, onTeam }) {
 }
 
 // Pourquoi un objet rapporte plus ici.
-const why = (b, id) => {
+export const why = (b, id) => {
   const x = boosts(b, id);
   const o = CITY_OBJECT[id];
   if (x.theme || x.people) return { good: true, text: `${x.theme ? THEME[b.theme].name : `Plaît aux ${PUBLICS[o.people]}`}, + 50 %` };
   return { good: false, text: `Plaît aux ${PUBLICS[o.people]}` };
 };
 // L'équipe : 3 profils pour 2 postes.
-const SKILL = { specialist: "Objets du thème : + 30 %", host: "Autres objets : + 30 %", manager: "Tous : + 10 %, caisse + 6 h" };
+export const SKILL = { specialist: "Objets du thème : + 30 %", host: "Autres objets : + 30 %", manager: "Tous : + 10 %, caisse + 6 h" };
 function TeamPanel({ bar, b, onHire, onDismiss, onRename }) {
   const hired = hiredIn(b);
   const dismiss = async (r) => {
@@ -377,6 +398,25 @@ function TeamPanel({ bar, b, onHire, onDismiss, onRename }) {
     );
   });
 }
+// Un objet à acheter : son dessin, pourquoi il rapporte ici, son prix. Grisé s'il est trop cher.
+export function ItemCard({ b, o, cash, selected = false, onClick }) {
+  const p = itemPrice(b, o.id);
+  const ok = cash >= p;
+  const w = why(b, o.id);
+  return (
+    <button type="button" data-city-item={o.id} aria-pressed={selected} disabled={!ok} onClick={onClick} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "12px", background: COLORS.surface, border: `2px solid ${selected ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", padding: "8px 14px 8px 10px", marginBottom: "8px", color: COLORS.ink, cursor: ok ? "pointer" : "default", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
+      <svg width="42" height="42" viewBox="0 0 80 80" aria-hidden="true" style={{ flexShrink: 0, opacity: ok ? 1 : 0.5 }}>{ART[o.id]}</svg>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontWeight: 700, fontSize: "14.5px" }}>{o.name}</span>
+        <span style={{ display: "block", fontSize: "12.5px", color: w.good ? GREEN : COLORS.inkSoft, marginTop: "2px" }}>{w.text}</span>
+      </span>
+      <span style={{ textAlign: "right", flexShrink: 0 }}>
+        <span style={{ display: "block", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: ok ? YELLOW : COLORS.inkSoft }}><Caps n={p} /></span>
+        <span style={{ display: "block", ...small, fontSize: "12px" }}>+ {fmt(itemSales(b, o.id, 1))} / h</span>
+      </span>
+    </button>
+  );
+}
 export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onCollect, onHire, onDismiss, onRename }) {
   const [slot, setSlot] = useState(null);
   const [team, setTeam] = useState(false);
@@ -410,24 +450,7 @@ export function ThemeBar({ bar, b, now, pending, full, onBuy, onSellItem, onColl
             <QuietButton data-city-refund={refund} onClick={sell}>Revendre pour <span style={{ color: YELLOW }}><Caps n={refund} size={15} /></span></QuietButton>
           </>
         ) : slot !== null ? (
-          catalogue(b.theme).filter((o) => cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id)).map((o) => {
-            const p = itemPrice(b, o.id);
-            const ok = bar.cash >= p;
-            const w = why(b, o.id);
-            return (
-              <button key={o.id} type="button" data-city-item={o.id} disabled={!ok} onClick={() => onBuy(o.id, slot)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "12px", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "8px 14px 8px 10px", marginBottom: "8px", color: COLORS.ink, cursor: ok ? "pointer" : "default", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
-                <svg width="42" height="42" viewBox="0 0 80 80" aria-hidden="true" style={{ flexShrink: 0, opacity: ok ? 1 : 0.5 }}>{ART[o.id]}</svg>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", fontWeight: 700, fontSize: "14.5px" }}>{o.name}</span>
-                  <span style={{ display: "block", fontSize: "12.5px", color: w.good ? GREEN : COLORS.inkSoft, marginTop: "2px" }}>{w.text}</span>
-                </span>
-                <span style={{ textAlign: "right", flexShrink: 0 }}>
-                  <span style={{ display: "block", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: ok ? YELLOW : COLORS.inkSoft }}><Caps n={p} /></span>
-                  <span style={{ display: "block", ...small, fontSize: "12px" }}>+ {fmt(itemSales(b, o.id, 1))} / h</span>
-                </span>
-              </button>
-            );
-          })
+          catalogue(b.theme).filter((o) => cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id)).map((o) => <ItemCard key={o.id} b={b} o={o} cash={bar.cash} onClick={() => onBuy(o.id, slot)} />)
         ) : (
           <>
             <div style={{ ...small, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
