@@ -1,6 +1,7 @@
 // BarLife, BibaCity : le plan de la ville, l'ouverture d'un bar à thème et l'intérieur d'un bar à places. Calcul : src/barCity.js et src/barLife.js.
 import { useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
+import { fitText, textWidth } from "../textFit.js";
 import { PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { OpenPayment } from "./BarLifeCompany.jsx";
@@ -91,7 +92,8 @@ export function CityScene({ bar, barName, selected, onSelect, lake = null, visit
         const title = classic ? barName : t ? t.name || THEME[t.theme].name : visit ? "Libre" : "À louer";
         const sub = classic ? "Classique" : t ? THEME[t.theme].name : visit ? "" : `loyer ${d.rent} Fizz`;
         const color = classic ? GREEN : t ? THEME_COLOR[t.theme] : CREAM;
-        const width = Math.max(title.length * 7.9, sub.length * 6.5) + 24;
+        const fit = fitText(title, { size: 13.5, max: 158, family: "'Work Sans', sans-serif", weight: 700 });
+        const width = Math.max(textWidth(title, fit.size, "'Work Sans', sans-serif", 700), textWidth(sub, 11.5, "'Work Sans', sans-serif", 700)) + 24;
         const on = selected === d.id;
         return (
           <g key={d.id} data-city={d.id} role="button" tabIndex="0" aria-label={`${d.name} : ${title}`} onClick={() => onSelect(d.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect(d.id)} style={{ cursor: "pointer", outline: "none" }}>
@@ -107,7 +109,7 @@ export function CityScene({ bar, barName, selected, onSelect, lake = null, visit
               </>
             )}
             <rect x={x - width / 2} y={y + 58} width={width} height={sub ? 40 : 27} rx="10" fill={NAVY} stroke={color} strokeWidth={on ? 3 : 2} />
-            <text x={x} y={y + 75} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13.5" fontWeight="700" fill={CREAM}>{title}</text>
+            <text x={x} y={y + 75} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize={fit.size} fontWeight="700" fill={CREAM}>{title}</text>
             <text x={x} y={y + 90} textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="11.5" fontWeight="700" fill={color}>{sub}</text>
           </g>
         );

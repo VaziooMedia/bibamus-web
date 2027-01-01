@@ -68,9 +68,9 @@ export function LoanChoice({ total, balance, own, onOwn, maxRate, label }) {
 }
 
 // La création : le nom et la mise de départ. `paid` : déjà payée (l'app s'était fermée au mauvais moment), il ne reste que le nom.
-export function FoundScreen({ onBack, name, firstName, balance, guest, amounts, paid, onFound, onRetry }) {
+export function FoundScreen({ onBack, name, balance, guest, amounts, paid, onFound, onRetry }) {
   const total = amounts.open_1;
-  const [text, setText] = useState(firstName || "");
+  const [text, setText] = useState("");
   const [picked, setPicked] = useState(null);
   const [busy, setBusy] = useState(false);
   const own = picked === null ? firstOwn(total, balance || 0) : picked;
@@ -111,7 +111,7 @@ export function FoundScreen({ onBack, name, firstName, balance, guest, amounts, 
             <>
               <label style={{ display: "block", ...small, marginBottom: "18px" }}>
                 Nom de ta société
-                <input value={text} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ display: "block", width: `calc(${NAME_MAX}ch + 28px)`, maxWidth: "100%", boxSizing: "border-box", marginTop: "6px", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: COLORS.paper, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none" }} />
+                <input value={text} placeholder={`${NAME_MAX} caractères max.`} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ display: "block", width: `calc(${NAME_MAX}ch + 28px)`, maxWidth: "100%", boxSizing: "border-box", marginTop: "6px", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: COLORS.paper, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none" }} />
               </label>
               {!paid && <LoanChoice total={total} balance={balance} own={own} onOwn={setPicked} maxRate={amounts.loan_rate} label="Mise de départ" />}
               <PrimaryButton disabled={!ok} style={{ width: "100%", marginTop: "8px" }}><span data-bar-found-go>Créer et ouvrir mon premier bar</span></PrimaryButton>
