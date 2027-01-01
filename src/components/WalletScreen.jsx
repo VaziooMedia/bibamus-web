@@ -182,7 +182,15 @@ export function WalletScreen({ onBack }) {
             <span data-wallet-balance={wallet.balance} style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "64px", lineHeight: 1, color: COLORS.amber }}>{fmt(wallet.balance)}</span>
           </div>
           <div style={{ textAlign: "center", fontSize: "16px", fontWeight: 700, marginTop: "6px" }}>Fizz</div>
-          <div data-wallet-source style={{ ...small, textAlign: "center", marginTop: "4px" }}><BrandWords>Checks, notes, BibAtlas</BrandWords></div>
+          <div data-wallet-source style={{ ...small, textAlign: "center", lineHeight: 1.5, marginTop: "8px" }}>
+            <BrandWords>
+              Contribution à BibAtlas
+              <br />
+              (checks, notes, ajouts de lieux et&nbsp;de&nbsp;produits&nbsp;manquants)
+              <br />
+              Dividendes de BarLife
+            </BrandWords>
+          </div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13.5px", marginTop: "24px" }}>
             <span>Checks et notes aujourd'hui</span>
             <span data-wallet-today={wallet.today} style={{ fontWeight: 700 }}>
