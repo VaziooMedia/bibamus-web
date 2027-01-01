@@ -138,6 +138,14 @@ Une collection terminée : 25 Fizz, une seule fois.
 - Le check compte d'une heure avant le début jusqu'à la fin. Sans heure de fin : 6 heures. « Toute la journée » : le bar se remplit à partir de midi. Plusieurs événements le même jour : seul le meilleur compte.
 - App : `src/data/barLifeEvents.js` (lecture), `src/barLife.js` (calcul), pendant l'événement la pièce Bar a une guirlande et des clients debout.
 
+### Stratégie, bars à thème et BibaCity (2027-01-01, rien de codé)
+
+- **Constat de Mehdi (04:27)** : « Le jeu impose ce qu'on va ajouter. On doit juste attendre que l'argent rentre. Sans stratégie d'investissement ». Vérifié dans `barLife.js` : chaque objet attend le précédent, et le moins cher est presque toujours le plus vite remboursé.
+- **Direction acceptée par Mehdi (04:35, « Oui. »)** : ordre d'achat libre, places limitées par pièce, objets qui plaisent à un public, une décision par jour entre 2 choix. La partie en cours est conservée.
+- **Idées de Mehdi (04:35)** : le premier bar est d'office un bar « classique » ; pour s'étendre, on crée des **bars à thème** (bières, vins, gins…) ; chacun crée son **groupe HoReCa** dans une ville fictive, **BibaCity** (il note que « HoReCa » est « très belgo-belge »).
+- **Propositions de Claude, à trancher** : le thème remplace le choix du public ; chaque quartier a son public et son loyer, la stratégie est de marier thème et quartier ; revente d'un objet à moitié prix ; restaurants et hôtels plus tard ; dire « Groupe » plutôt que « HoReCa » ; une ville par joueur au début.
+- Maquette envoyée le 2027-01-01 (ville, choix du thème, bar à places) ; ses nombres sont des exemples.
+
 ### S'associer entre Bibax (idée de Mehdi, 2026-12-31, 18:14 ; POUR PLUS TARD, rien de codé)
 
 - Au minimum **3 associés** pour gérer un ou plusieurs bars. Chacun met un **apport égal en Fizz**.
