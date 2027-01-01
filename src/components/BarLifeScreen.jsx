@@ -551,9 +551,9 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
   );
   const partyPanel = party && (
               <div data-bar-now style={{ ...small, textAlign: "center", marginBottom: "10px" }}>
-                <span style={{ color: COLORS.ink, fontWeight: 700 }}>« {party.title} »</span> : <span style={{ color: COLORS.amber, fontWeight: 700, whiteSpace: "nowrap" }}>ventes × {String(eventFactor(party)).replace(".", ",")}</span>
+                <span style={{ color: COLORS.ink, fontWeight: 700 }}>« {party.title} »</span>{eventFull(party) && <> : <span style={{ color: COLORS.amber, fontWeight: 700, whiteSpace: "nowrap" }}>ventes × {eventFactor(party)}</span></>}
                 <br />
-                {eventFull(party) ? "Tu encaisses ce gain à la fin de l'événement" : `Checke le lieu pour passer à × ${eventMax(party)}`}
+                {eventFull(party) ? "Tu encaisses ce gain à la fin de l'événement" : `Checke le lieu sur place : ventes × ${eventMax(party)}`}
               </div>
             );
   const rushPanel = rushing ? (
@@ -645,7 +645,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         ) : view === "games" ? (
           <GamesRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
         ) : (
-          <BarRoomScene bar={bar} party={party ? "event" : rushing ? "rush" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
+          <BarRoomScene bar={bar} party={party && eventFull(party) ? "event" : rushing ? "rush" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}
       </div>
 

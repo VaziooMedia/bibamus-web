@@ -1,5 +1,5 @@
 // BarLife : les règles, derrière le « ? » (remaniées le 2027-01-01, 20:39). Cinq parties dans l'ordre où le jeu se découvre, des chapitres fermés qu'on ouvre d'un toucher (un seul à la fois).
-// Un texte = une phrase par ligne. Mots choisis : « caisse » = seulement celle d'un bar, à encaisser ; l'argent = « ta société » ou « ton FizzWallet ». Tous les nombres viennent du code ou de la Gestion.
+// Un texte = une phrase par ligne ; **mot** = en gras. Mots choisis : « caisse » = seulement celle d'un bar, à encaisser ; l'argent = « ta société » ou « ton FizzWallet ». Tous les nombres viennent du code ou de la Gestion.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { SectionTitle } from "./ui.jsx";
@@ -10,8 +10,9 @@ import { useFizzAmounts } from "../data/fizzAmounts.js";
 import { BOOST, CREW, PLACES, POSTS, SELL_DAYS, WALLS_DAY_PCT, WALLS_MAX_PCT } from "../barCity.js";
 import { MIN_SHARE } from "../companyLoan.js";
 import { ANSWER_HOURS, GUARD_DAYS, SAFE_DAYS, SLOW_PCT } from "../barTrouble.js";
-import { CAP_HOURS, CLASSIC_RENT, CROWD_BONUS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS } from "../barLife.js";
+import { CAP_HOURS, CLASSIC_RENT, CROWD_BONUS, EVENT_FACTOR, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS } from "../barLife.js";
 
+const FIRE = "«\u00a0**On\u00a0Fire\u00a0!**\u00a0»";
 const pct = (n) => `${n}\u00a0%`;
 const MAX_HOURS = CAP_HOURS + HOURS_PER_STAFF * (STAFF.length - 1 + Object.keys(ROOM_STAFF).length);
 
@@ -40,16 +41,16 @@ function TwoBoxes({ lake }) {
 const book = (a, lake) => [
   ["Pour commencer", [
     ["Le but", [
-      "Fais grandir ton bar, puis ouvres-en d'autres dans la ville.",
-      "Ta société peut perdre des Fizz, mais jamais un bar ni ton FizzWallet.",
+      "Crée ta société, ouvre ton premier bar, puis ouvres-en d'autres pour grandir et développer ton groupe.",
+      "En cas de rentabilité de tes bars, ta société te reversera des dividendes.",
     ]],
-    ["Ton argent", [
+    ["Tes Fizz", [
       "Touche le montant en haut pour voir les deux.",
-      `Chaque semaine, tu peux te verser ${a.dividend} Fizz de dividendes par bar.`,
-      "C'est le seul moyen de sortir de l'argent de ta société.",
+      `Chaque semaine, tu peux te verser **maximum** ${a.dividend} Fizz de dividendes par bar.`,
+      "C'est le seul moyen de sortir des Fizz de ta société.",
     ], <TwoBoxes key="boxes" lake={lake} />],
     ["La banque", [
-      `Pour ouvrir un bar, tu mets au moins ${pct(100 * MIN_SHARE)} de l'apport et la banque peut prêter le reste.`,
+      `Pour ouvrir un bar, tu mets au **minimum** ${pct(100 * MIN_SHARE)} de l'apport et la banque peut prêter le reste.`,
       `Plus elle prête, plus les intérêts montent, jusqu'à ${pct(a.loan_rate)}.`,
       "Tes dividendes la remboursent d'abord.",
       "Rembourse tout avant d'ouvrir un autre bar.",
@@ -112,12 +113,12 @@ const book = (a, lake) => [
       "Une fois par jour, même si ta caisse est pleine.",
     ]],
     ["Les événements BibaCal", [
-      "Réponds « On Fire ! » à un événement : ton bar se remplit pendant qu'il a lieu.",
-      "Les ventes montent jusqu'à × 2 pour un événement privé et × 3 pour un public.",
-      "« On Fire ! » donne la moitié du bonus, checker le lieu sur place donne le reste.",
+      "Quand tu participes physiquement à un événement réel présent sur BibaCal, ton bar BarLife se remplit également dans le jeu, durant l'événement réel.",
+      `Événement privé : réponds ${FIRE} si tu y vas, et tes ventes sont multipliées par ${EVENT_FACTOR.private}.`,
+      `Il compte à partir de 3 personnes ${FIRE}.`,
+      `Événement public : réponds ${FIRE} et checke le lieu une fois sur place, et tes ventes sont multipliées par ${EVENT_FACTOR.public}.`,
       "Le gain s'encaisse à la fin, même si ta caisse est pleine.",
       "Un seul événement par jour, pour 8 heures au maximum.",
-      "Un événement privé compte à partir de 3 personnes « On Fire ! ».",
     ]],
   ]],
   ["Ta ville", [
@@ -125,7 +126,7 @@ const book = (a, lake) => [
       `Ton premier bar est dans la Vieille Ville, avec un petit loyer de ${CLASSIC_RENT} Fizz par heure.`,
       "Dans chaque quartier libre, tu peux ouvrir un bar à thème.",
       "Chaque quartier a son public et son loyer, chaque thème a ses frais : choisis bien.",
-      "Un bar mal placé ou mal équipé perd de l'argent.",
+      "Un bar mal placé ou mal équipé perd des Fizz.",
       "Chaque bar coûte plus cher que le précédent.",
       "Au troisième bar, ta société devient un groupe.",
     ]],
@@ -158,11 +159,11 @@ const book = (a, lake) => [
     ]],
     ...(lake ? [["Le bar à trois", [
       "Sur le Lac, ouvre un bar avec deux de tes Bibax.",
-      "Chacun met le même apport, et le bar a son propre argent.",
+      "Chacun met le même apport, et le bar a ses propres Fizz.",
       "Chacun peut encaisser et améliorer un objet, le reste se vote.",
       "Deux voix suffisent.",
       "Après 24 heures, les votes reçus décident, et à égalité le premier l'emporte.",
-      "Si tu pars, le bar te paie ta part, ou il est vendu et l'argent partagé.",
+      "Si tu pars, le bar te paie ta part, ou il est vendu et les Fizz partagés.",
     ]]] : []),
   ]],
 ];
@@ -196,7 +197,7 @@ export function RulesSheet({ onClose, lake }) {
                   {open === title && (
                     <div data-rule-text style={{ fontSize: "13.5px", lineHeight: 1.5, padding: "0 2px 14px" }}>
                       {before}
-                      {lines.map((l, k) => <Fragment key={l}>{k > 0 && <br />}<BrandWords>{l}</BrandWords></Fragment>)}
+                      {lines.map((l, k) => <Fragment key={l}>{k > 0 && <br />}<BrandWords>{l.split("**").map((x, n) => (n % 2 ? <strong key={n} style={{ fontWeight: 700 }}>{x}</strong> : <Fragment key={n}>{x}</Fragment>))}</BrandWords></Fragment>)}
                     </div>
                   )}
                 </div>
