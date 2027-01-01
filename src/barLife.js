@@ -26,7 +26,7 @@ export const CAP_HOURS = 8;
 export const HOURS_PER_STAFF = 2;
 export const CROWD_BONUS = 0.05;
 export const GAMES_ROOM = { level: 6, price: 800 };
-export const MENU_POINT = 0.5; // la carte des boissons : 2 points (checké, noté, fiche complétée) rapportent 1 Fizz par heure. `bar.menu` = le nombre de points, lu sur le serveur.
+export const MENU_POINT = 0.5; // la carte des boissons : 2 points (checké, noté, ajouté par moi ou suggestion acceptée) rapportent 1 Fizz par heure. `bar.menu` = le nombre de points, lu sur le serveur.
 export const STAFF_BONUS = 0.2;
 export const NAME_MAX = 18;
 const HOUR = 3600 * 1000;

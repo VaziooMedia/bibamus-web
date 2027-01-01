@@ -151,7 +151,7 @@ export function BarMenu({ bar, menu, failed, shelf, onShelf, onOpenDrink, onDisc
           ))}
         </div>
         <div style={{ margin: "16px 0", border: `1.5px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "12px 14px", display: "flex", flexDirection: "column", gap: "9px", fontSize: "13.5px" }}>
-          {[["Checké", {}], ["Noté", { rated: true }], ["Fiche complétée par toi", { rated: true, done: true }]].map(([label, item]) => (
+          {[["Checké", {}], ["Noté", { rated: true }], ["Ajouté par toi, ou suggestion acceptée", { rated: true, done: true }]].map(([label, item]) => (
             <span key={label} style={{ display: "flex", alignItems: "center", gap: "12px" }}><Dots item={item} />{label}</span>
           ))}
         </div>

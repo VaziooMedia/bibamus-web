@@ -87,11 +87,12 @@ const book = (a, lake) => [
     ]],
     ["La carte et les collections", [
       "Chaque boisson que tu checkes dans Bibamus entre à la carte de ton bar.",
-      "Elle peut avoir 3 points : checkée, notée, fiche complétée par toi.",
+      "Elle peut avoir 3 points : checkée, notée, ajoutée à BibAtlas par toi.",
+      "Si elle existait déjà, une de tes suggestions acceptées donne aussi le troisième point.",
       `${1 / MENU_POINT} points rapportent 1 Fizz de plus par heure.`,
       "Ta carte rapporte au maximum autant que les ventes de ton bar.",
       ...(a.collection > 0 ? [`Une collection terminée te donne ${a.collection} Fizz dans ton FizzWallet, une seule par jour.`] : []),
-      "Les boissons sans alcool comptent autant que les autres.",
+      "Tous les types de boissons ont la même valeur.",
     ]],
   ]],
   ["Jour après jour", [
