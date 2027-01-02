@@ -17,8 +17,9 @@
 // ============================================================
 
 
-import { GROUP_BARS, CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, WALLS_HOURS, readWalls, wallsPrice, wallsWorth, newCity, readCity, settleBar, barFull } from "./barCity.js";
+import { GROUP_BARS, CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barSales, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, WALLS_HOURS, readWalls, wallsPrice, wallsWorth, newCity, readCity, settleBar, barFull } from "./barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
+import { BATCHES, PACKS, STYLE, batchPrice, beerSales, canBrew, newBatch, styleOf, stylePrice, takeBeer } from "./barBeer.js";
 import { ANSWER_HOURS, GUARD, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE, draw, firstTrouble, guardPrice, nextTrouble, pickTrouble } from "./barTrouble.js";
 
 export const MAX_LEVEL = 5;
@@ -165,9 +166,10 @@ export function hireCrew(bar, room, now) {
   const s = settle(bar, now);
   return { ...s, cash: s.cash - ROOM_STAFF[room].price, crew: { ...s.crew, [room]: "" }, last: Math.max(s.last, now) };
 }
-export const renameCrew = (bar, room, name) => ({ ...bar, crew: { ...bar.crew, [room]: cleanName(name) } });
+// Un prénom se donne une fois, à l'engagement, puis ne change plus (Mehdi, 2027-01-02, 00:43).
+export const renameCrew = (bar, room, name) => bar.crew[room] ? bar : ({ ...bar, crew: { ...bar.crew, [room]: cleanName(name) } });
 export const renameBar = (bar, name) => ({ ...bar, name: cleanName(name) });
-export const renameStaff = (bar, i, name) => ({ ...bar, staff: bar.staff.map((n, k) => (k === i ? cleanName(name) : n)) });
+export const renameStaff = (bar, i, name) => ({ ...bar, staff: bar.staff.map((n, k) => (k === i && !n ? cleanName(name) : n)) });
 
 // ---- Les événements BibaCal (idée de Mehdi, 2026-12-31, 17:55 et 17:58) ----
 // Privé : « On Fire ! » suffit, ventes × 2 (l'hôte me connaît, Mehdi, 2027-01-01, 21:06). Public : « On Fire ! » ET le check du Lieu pendant l'événement, ventes × 3 ;
@@ -273,7 +275,7 @@ export function dismissCity(bar, barId, role, now) {
   delete crew[role];
   return setCityBar(settle(bar, now), barId, { ...t, crew });
 }
-export const renameCityCrew = (bar, barId, role, name) => setCityBar(bar, barId, { ...cityBar(bar, barId), crew: { ...cityBar(bar, barId).crew, [role]: cleanName(name) } });
+export const renameCityCrew = (bar, barId, role, name) => cityBar(bar, barId).crew[role] ? bar : setCityBar(bar, barId, { ...cityBar(bar, barId), crew: { ...cityBar(bar, barId).crew, [role]: cleanName(name) } });
 export function collectCityBar(bar, barId, now) {
   const t = settleBar(cityBar(bar, barId), now);
   const got = Math.floor(t.pending);
@@ -289,7 +291,7 @@ export function payLosses(bar, now) {
     return logged(setCityBar(paid, b.id, { ...t, pending: 0, from: now, last: now, longer: 0 }), b.id, "Charges pas couvertes", "loss", acc.cash - paid.cash, now);
   }, bar);
 }
-export const collectAll = (bar, now) => bar.city.bars.reduce((acc, b) => collectCityBar(acc, b.id, now), collect(payLosses(bar, now), now));
+export const collectAll = (bar, now) => collectBeer(bar.city.bars.reduce((acc, b) => collectCityBar(acc, b.id, now), collect(payLosses(bar, now), now)), now);
 // Le bar classique est l'historique du joueur, et il ne se rachète pas : il vaut 72 heures de ce qu'il rapporte (au moins ce qu'on y a mis), plus 10 %, plus 2 % par jour d'ancienneté (jusqu'à + 50 %).
 // Les points de la carte des boissons ne comptent pas : ils restent au joueur.
 const CLASSIC_HOURS = 72;
@@ -328,6 +330,39 @@ export const tipWorth = (bar) => Math.max(5, barIds(bar).reduce((n, id) => n + h
 export function applyTips(bar, total) {
   const more = Number.isInteger(total) ? total - bar.city.tips : 0;
   return more < 1 ? bar : { ...bar, cash: bar.cash + more * tipWorth(bar), city: { ...bar.city, tips: total } };
+}
+
+// ---- Ta propre bière (barBeer.js) ----
+// Les bars où elle se vend, avec leurs ventes sans la carte des boissons.
+export const beerBars = (bar) => [
+  ...(bar.gone ? [] : [{ id: "classic", sales: Math.round(objectSales(bar) * staffFactor(bar)), people: peopleOf(CLASSIC_DISTRICT) }]),
+  ...bar.city.bars.map((b) => ({ id: b.id, sales: barSales(b), people: peopleOf(b.district) })),
+];
+const peopleOf = (district) => [DISTRICT[district].people, DISTRICT[district].also];
+const setBeer = (bar, beer) => ({ ...bar, city: { ...bar.city, beer } });
+// Le premier style crée la marque (`look` : nom, forme et dessin de l'étiquette) ; les suivants gardent son nom et son dessin. `style` = { id, pack, bg, fg }.
+export function addBeerStyle(bar, style, look) {
+  const { beer } = bar.city;
+  const price = stylePrice(beer);
+  if (!bar.city.big || !STYLE[style.id] || !PACKS[style.pack] || styleOf(beer, style.id) || bar.cash < price || (!beer && !cleanName(look.name))) return bar;
+  const made = { ...style, made: 0, batches: [] };
+  return setBeer({ ...bar, cash: bar.cash - price }, beer ? { ...beer, styles: [...beer.styles, made] } : { name: cleanName(look.name), shape: look.shape, icon: look.icon, styles: [made] });
+}
+// L'étiquette se redessine gratuitement ; le nom, le style et la canette ou la bouteille ne changent plus.
+export const redrawBeer = (bar, id, { shape, icon, bg, fg }) => setBeer(bar, { ...bar.city.beer, shape, icon, styles: bar.city.beer.styles.map((s) => (s.id === id ? { ...s, bg, fg } : s)) });
+export function brewBeer(bar, id, days, now) {
+  const { beer } = bar.city;
+  const s = styleOf(beer, id);
+  if (!s || !BATCHES[days] || !canBrew(beer, s, now)) return bar;
+  const bars = beerBars(bar);
+  const price = batchPrice(bars, days);
+  if (bar.cash < price) return bar;
+  const batch = newBatch(s, beerSales(beer, id, s.pack, bars), days, price, now);
+  return setBeer({ ...bar, cash: bar.cash - price }, { ...beer, styles: beer.styles.map((x) => (x.id === id ? { ...x, made: x.made + 1, batches: [...x.batches, batch] } : x)) });
+}
+export function collectBeer(bar, now) {
+  const { got, beer } = takeBeer(bar.city.beer, now);
+  return got < 1 ? bar : setBeer({ ...bar, cash: bar.cash + got }, beer);
 }
 
 // ---- La décision du jour (barDaily.js) ----

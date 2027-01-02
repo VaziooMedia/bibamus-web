@@ -33,6 +33,18 @@
 1. **Acheter ou louer** : fait, voir « Louer ou acheter » juste en dessous.
 2. **Sa propre bière « à façon »**, débloquée au stade « Group » : nom, style, couleurs, étiquette dessinée, investissement par brassin, plus rentable que celle du fournisseur. Visible par les Bibax en visite, jamais dans BibAtlas.
 
+### Ta propre bière (Mehdi, 2027-01-02, 01:07 et 01:17 ; construite le même jour)
+
+- Débloquée au stade « Group » : onglet « Bière » de la Ville, et un rond au milieu du plan. Calcul : `barBeer.js` ; écrans : `BarLifeBeer.jsx` ; rangée dans `city.beer`.
+- **8 styles**, chacun plaît à deux clientèles (+ 50 %) : Blonde (étudiants, habitués), Ambrée (habitués, aînés), Triple (touristes, after-work), Brune (touristes, aînés), IPA (after-work, sportifs), Black (voyageurs, sportifs), Fruitée (étudiants, voyageurs), Sans alcool (familles, voyageurs). Chaque style couvre deux quartiers. Pas de « plaît aux femmes » (Claude l'a déconseillé, Mehdi est d'accord avec les étudiants).
+- **Une deuxième clientèle par quartier** (idée de Mehdi) : habitués (Vieille Ville), after-work (Gare), aînés (Marché), sportifs (Campus). Seule la bière en tient compte ; aucun objet ne leur plaît encore.
+- **Canette ou bouteille**, une fois par style : + 10 % (canette : étudiants, sportifs, voyageurs, after-work ; bouteille : touristes, habitués, familles, aînés). Les deux bonus s'additionnent.
+- **Brassin** : 24 heures de cuve, puis vente pendant 1, 3 ou 7 jours. Prix : 60, 55 ou 50 % des ventes attendues sans bonus. Ventes : 10 % de celles de chaque bar (sans la carte), fixées au lancement. Pas au bar à trois. Le suivant se prépare pendant la vente. La vente ne s'arrête pas quand l'app est fermée.
+- **Gamme** : le 1er style coûte 5.000, le 2e 10.000, le 3e 15.000… Chaque style ajouté donne + 10 % aux prochains brassins de tous. 3 styles au plus en même temps (cuve ou vente).
+- Équilibre calculé : une première bière ajoute 7 à 9 % au gain du groupe ; les huit styles créés, trois en vente, environ la moitié.
+- Nom, style et emballage définitifs ; l'étiquette se redessine gratuitement (forme et dessin communs à la marque, couleurs par style).
+- **Notification** « Ton brassin est prêt » (centre et push) et bière visible en visite, sans montant : script `bibamus-sql-barlife-9-biere.sql` (tenu de côté, testé sur un Postgres local, **LANCÉ par Claude le 2027-01-02 vers 01:45 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 3 / false / true / 1 / false / 0, conforme).
+
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
 
 - « Si ça n'est pas très clair pour moi, ça le sera encore moins pour l'utilisateur » : un petit « ? » à côté de chaque chose à expliquer (`Help` dans `BarLifeRules.jsx`, `about` = le titre du chapitre). Il ouvre ce chapitre seul. Un seul texte pour les règles et les aides.
@@ -47,6 +59,14 @@
 - La banque ne prête pas pour les murs. Le bar à trois reste loué.
 - Milliers avec un point : « 1.000 » (`thousands.js`). Le jeton Fizz accompagne aussi le loyer.
 - Code : `walls` dans chaque bar de la ville (`barCity.js`), `buyWalls`, `openCost`, `CLASSIC_RENT` (`barLife.js`). Aucun SQL.
+
+
+### Améliorer un objet : une flèche, puis une bulle (Mehdi, 2 janvier 2027)
+- Dans le dessin, **une seule indication** : une flèche verte (le rose a été essayé puis abandonné) sur les objets que la caisse permet d'améliorer. Points de niveau, prix et cadres essayés puis refusés : « ça fait trop rempli ».
+- On touche **la flèche** (pas l'objet), ou une personne : ses infos s'affichent dans **une bulle** à côté (`SceneBubble.jsx`), plus sous le dessin. Nom, niveau, ce qu'il rapporte, le bouton (et Revendre dans un bar à thème).
+- Un objet sans flèche ne réagit pas ; la ligne sous le dessin dit combien de Fizz manquent pour la prochaine amélioration. Exception, les bars à thème : un objet sans flèche reste touchable, sinon on ne pourrait pas le revendre.
+- Toucher ailleurs ferme la bulle. « Encaisser » reste toujours en place dessous.
+- Restent sous le dessin, car trop longs pour une bulle : le catalogue d'une place vide, l'équipe d'un bar à thème, l'ouverture d'une pièce depuis le Plan.
 
 ## 1. L'idée
 
@@ -143,7 +163,7 @@ Une collection terminée : 25 Fizz, une seule fois.
 ### Nom et personnel (idées de Mehdi, 2026-12-31, 16:48)
 
 - Chaque bar a son **nom**, choisi par le joueur, car il pourra en avoir plusieurs. Le nom s'affiche sur l'enseigne dans la pièce.
-- Le **personnel** grandit avec le bar, et chacun reçoit un **prénom** choisi par le joueur.
+- Le **personnel** grandit avec le bar, et chacun reçoit un **prénom** choisi par le joueur à l'engagement, qui **ne change plus ensuite** (Mehdi, 2027-01-02). Le barman du premier bar est nommé juste après le bar. Un prénom jamais donné peut encore l'être une fois (crayon).
 - Le personnel a un **coût par heure** et doit être **rentable** (Mehdi, 17:50).
 - Chiffres proposés : chaque personne engagée fait vendre **20 % de plus** et tourner la caisse **2 heures de plus**. Salaires par heure : barman 10, barmaid 30, serveur 120.
 - Vérifié sur toutes les parties possibles : au niveau d'embauche, la barmaid rapporte au moins 40 par heure de plus que son salaire, le serveur au moins 120.

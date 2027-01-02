@@ -26,12 +26,15 @@ import { BarVisits } from "./BarLifeVisit.jsx";
 import { loadMyTips } from "../data/barLifeVisit.js";
 import { useLake } from "../data/lake.js";
 import { Help, RulesSheet } from "./BarLifeRules.jsx";
+import { BubbleHead, SceneBubble } from "./SceneBubble.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
-import { BarEffects, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
+import { BeerTab, beerLines } from "./BarLifeBeer.jsx";
+import { beerPending, beerRate } from "../barBeer.js";
+import { BarEffects, BeerGain, Dots, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { THEME, barFull, barPending, barRate } from "../barCity.js";
 import { TROUBLE } from "../barTrouble.js";
-import { applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
+import { addBeerStyle, brewBeer, collectBeer, redrawBeer, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
@@ -71,7 +74,7 @@ export function BarLifeDisc({ size = 24 }) {
 }
 
 // Donner un nom (au bar, ou à quelqu'un du personnel). En haut de l'écran, pour que le clavier ne le cache pas.
-function NameSheet({ title, value, onSave, onClose }) {
+function NameSheet({ title, value, note = null, onSave, onClose }) {
   const [text, setText] = useState(value);
   const ok = cleanName(text).length > 0;
   return (
@@ -84,6 +87,7 @@ function NameSheet({ title, value, onSave, onClose }) {
           </button>
         </div>
         <input aria-label={title} autoFocus value={text} placeholder={`${NAME_MAX} caractères max.`} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setText(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: "12px", fontSize: "16px", fontFamily: "'Work Sans', sans-serif", fontWeight: 600, color: COLORS.ink, background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", outline: "none", marginBottom: "12px" }} />
+        {note && <div style={{ fontSize: "13px", color: COLORS.inkSoft, marginBottom: "12px" }}>{note}</div>}
         <PrimaryButton disabled={!ok} style={{ width: "100%" }}>Valider</PrimaryButton>
       </form>
     </div>
@@ -462,8 +466,8 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
     setDistrict(null);
   };
   const doCollectCity = (next) => act(next) && showGain(next.cash - bar.cash, clock());
-  const allPending = pending + bar.city.bars.reduce((n, b) => n + barPending(b, now), 0);
-  const allRate = ratePerHour(bar) + bar.city.bars.reduce((n, b) => n + barRate(b), 0);
+  const allPending = pending + bar.city.bars.reduce((n, b) => n + barPending(b, now), 0) + beerPending(bar.city.beer, now);
+  const allRate = ratePerHour(bar) + bar.city.bars.reduce((n, b) => n + barRate(b), 0) + beerRate(bar.city.beer, now);
   const daily = dailyOf(bar, now);
   const doDecide = (choice) => {
     const next = decide(bar, choice, clock());
@@ -512,7 +516,11 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
       setBar(namingCity ? renameCityBar(bar, namingCity, name) : renameGroup(bar, name));
       return setNaming(null);
     }
-    setBar(naming === "bar" ? renameBar(bar, name) : ROOM_STAFF[naming] ? renameCrew(bar, naming, name) : renameStaff(bar, naming, name));
+    if (naming === "bar") {
+      setBar(renameBar(bar, name));
+      return setNaming(!bar.name && bar.staff[0] === "" ? 0 : null); // un bar tout neuf : on nomme aussi son barman
+    }
+    setBar(ROOM_STAFF[naming] ? renameCrew(bar, naming, name) : renameStaff(bar, naming, name));
     setNaming(null);
   };
   const barName = bar.name || (firstName ? `Chez ${firstName}` : "Mon bar");
@@ -535,11 +543,36 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
 
   const obj = selected && OBJECT[selected];
   const inRoom = ["bar", "terrace", "kitchen", "games"].includes(view);
+  const nextUp = Math.min(...OBJECTS.filter((o) => (o.room || "bar") === view && levelOf(bar, o.id) > 0).map((o) => priceOf(bar, o.id) ?? Infinity)); // l'amélioration la moins chère de la pièce
   const freeSpots = OBJECTS.some((o) => (o.room || "bar") === view && levelOf(bar, o.id) === 0);
   const lvl = obj ? levelOf(bar, obj.id) : 0;
   const sales = (n) => fmt(Math.round(obj.base * n * objectFactor(bar, obj.id) * staffFactor(bar))); // ce que l'objet rapporte avec l'équipe actuelle
   const price = obj ? priceOf(bar, obj.id) : null;
   const small = { fontSize: "13px", color: COLORS.inkSoft };
+
+  // La bulle : la personne ou l'objet touché dans une pièce.
+  // Ma bière, touchée sur son étagère.
+  const beerRateNow = beerRate(bar.city.beer, now);
+  const beerOn = selected === "beer" && beerRateNow > 0;
+  const bubble = beerOn ? <BubbleHead name={bar.city.beer.name} side={<BeerGain n={beerRate(bar.city.beer, now, "classic")} />} lines={beerLines(bar.city.beer, now, groupName(bar, firstName))} /> : who ? (
+    <>
+      <BubbleHead
+        name={<span style={{ display: "flex", alignItems: "center", gap: "2px" }}><span data-bar-person>{who.name || who.role}</span>{who.hired && !who.name && pencil("Donner un prénom", () => setNaming(who.key))}</span>}
+        side={who.key !== 0 && <span data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: GREEN, whiteSpace: "nowrap" }}>+ {fmt(who.sales - who.wage)} / h</span>}
+        lines={[who.key === 0 ? `Tient le bar, coûte ${who.wage} Fizz / h` : `Rapporte ${fmt(who.sales)}, coûte ${who.wage}`, who.key !== 0 && (who.hired ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`)]}
+      />
+      {!who.hired && <MoneyButton data-bar-hire={who.price} price={who.price} cash={bar.cash} label="Engager" onClick={doHire} />}
+    </>
+  ) : obj && (
+    <>
+      <BubbleHead
+        name={obj.name}
+        side={<Dots n={lvl} max={MAX_LEVEL} label={`Niveau ${lvl} sur ${MAX_LEVEL}`} />}
+        lines={[lvl === 0 ? `Rapporte ${sales(1)} Fizz / h` : price === null ? `Rapporte ${sales(lvl)} Fizz / h` : `Rapporte ${sales(lvl)} Fizz / h, puis ${sales(lvl + 1)}`, obj.game && `${lvl === 0 ? "Fera vendre" : "Fait vendre"} ${Math.round(CROWD_BONUS * 100)} % de plus au bar`]}
+      />
+      {price === null ? <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14px", color: GREEN }}>Niveau maximum</div> : <MoneyButton data-bar-buy={price} price={price} cash={bar.cash} label={lvl === 0 ? "Installer" : "Améliorer"} onClick={doBuy} />}
+    </>
+  );
 
   // Communs à la ville et au bar classique : l'événement à encaisser, l'événement en cours, le coup de feu (ils comptent pour tout le groupe).
   const pastPanel = past && (
@@ -607,18 +640,20 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
           {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: gain.n < 0 ? "#FF7FB6" : COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}><Fizz n={Math.abs(gain.n)} size={17} sign={gain.n < 0 ? "−" : "+"} /></div>}
         </div>
       </div>
-      <PillTabs tabs={inCity ? [cityTab, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(balance !== null ? [{ key: "visits", label: "Visites" }] : [])] : onLake ? [cityTab, { key: "lakebar", label: "Bar" }, { key: "partners", label: "Associés" }] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
+      <PillTabs tabs={inCity ? [cityTab, ...(bar.city.big ? [{ key: "beer", label: "Bière" }] : []), ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(balance !== null ? [{ key: "visits", label: "Visites" }] : [])] : onLake ? [cityTab, { key: "lakebar", label: "Bar" }, { key: "partners", label: "Associés" }] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
       {view === "menu" ? (
         <BarMenu bar={bar} menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id), id)} seen={seen} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
+      ) : view === "beer" && bar.city.big ? (
+        <BeerTab bar={bar} now={now} barName={(id) => (id === "classic" ? barName : nameOf(cityBar(bar, id)))} onAdd={(style, look) => act(addBeerStyle(bar, style, look))} onRedraw={(id, look) => act(redrawBeer(bar, id, look))} onBrew={(id, days) => act(brewBeer(bar, id, days, clock()))} onCollect={() => doCollectCity(collectBeer(bar, clock()))} />
       ) : view === "visits" ? (
         <BarVisits />
       ) : onLake ? (
         <LakeBar view={lake.view} people={lake.people} me={me} now={now} tab={view} act={lakeAct} busy={lakeBusy} />
       ) : themed ? (
-        <ThemeBar trouble={issue && issue.barId === themed.id ? troubleCard : null} key={themed.id} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} onHire={(role) => act(hireCity(bar, themed.id, role, clock())) && setNaming(`crew:${role}`)} onDismiss={(role) => act(dismissCity(bar, themed.id, role, clock()))} onRename={(role) => setNaming(`crew:${role}`)} />
+        <ThemeBar trouble={issue && issue.barId === themed.id ? troubleCard : null} key={themed.id} group={groupName(bar, firstName)} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} onHire={(role) => act(hireCity(bar, themed.id, role, clock())) && setNaming(`crew:${role}`)} onDismiss={(role) => act(dismissCity(bar, themed.id, role, clock()))} onRename={(role) => setNaming(`crew:${role}`)} />
       ) : inCity ? (
         <>
-          <div style={{ margin: "0 -20px" }}><CityScene bar={bar} barName={barName} lake={lakeSpot} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
+          <div style={{ margin: "0 -20px" }}><CityScene bar={bar} barName={barName} onBeer={bar.city.big ? () => setView("beer") : null} lake={lakeSpot} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
           <div style={{ minHeight: "122px", paddingTop: "14px" }}>
             {district === "lake" ? (
               lakeSpot ? <LakePanel view={lake.view} people={lake.people} me={me} act={lakeAct} busy={lakeBusy} onEnter={() => enter("lake")} onName={(ids) => { setInvitees(ids); setNaming("lake-new"); }} /> : <p style={{ ...small, textAlign: "center" }}>Chargement...</p>
@@ -642,7 +677,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         </>
       ) : (
       <>
-      <div style={{ margin: "0 -20px" }}>
+      <SceneBubble target={(who || obj || beerOn) && inRoom ? `[data-bar-zone="${selected}"]` : null} bubble={bubble} onClose={() => setSelected(null)}>
         {view === "plan" ? (
           <BarPlanScene bar={bar} onOpenBar={() => { setSelected(null); setView("bar"); }} gamesReady={gamesReady(bar)} selected={selected} onFizzRoom={(room) => { if (hasRoom(bar, room)) { setSelected(null); setView(room); } else setSelected(selected === room ? null : room); }} onGames={() => (bar.games ? setView("games") : setSelected(selected === "games" ? null : "games"))} />
         ) : view === "terrace" ? (
@@ -652,9 +687,9 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         ) : view === "games" ? (
           <GamesRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
         ) : (
-          <BarRoomScene bar={bar} party={party && eventFull(party) ? "event" : rushing ? "rush" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
+          <BarRoomScene bar={bar} now={now} party={party && eventFull(party) ? "event" : rushing ? "rush" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}
-      </div>
+      </SceneBubble>
 
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
         {selected === "games" ? (
@@ -673,53 +708,13 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
             </div>
             <MoneyButton data-bar-open-room={selected} price={priceOfRoom(selected)} cash={bar.cash} label="Ouvrir" onClick={() => doOpenRoom(selected)} />
           </>
-        ) : who ? (
-          <>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "2px" }}>
-                  <span data-bar-person>{who.name || who.role}</span>
-                  {who.hired && pencil("Changer le prénom", () => setNaming(who.key))}
-                </div>
-                <div style={{ ...small, marginTop: "2px" }}>{who.key === 0 ? `Tient le bar, coûte ${who.wage} Fizz par heure` : `Rapporte ${fmt(who.sales)}, coûte ${who.wage}`}</div>
-                {who.key !== 0 && <div style={{ ...small, marginTop: "2px" }}>{who.hired ? `La caisse tourne ${capHours(bar)} heures` : `La caisse tournera ${capHours(bar) + HOURS_PER_STAFF} heures au lieu de ${capHours(bar)}`}</div>}
-              </div>
-              {who.key !== 0 && (
-                <div style={{ textAlign: "right", flexShrink: 0 }}>
-                  <div data-bar-profit style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", lineHeight: 1.1, color: COLORS.amber }}>+ {fmt(who.sales - who.wage)}</div>
-                  <div style={small}>Fizz par heure</div>
-                </div>
-              )}
-            </div>
-            {!who.hired && (
-              <MoneyButton data-bar-hire={who.price} price={who.price} cash={bar.cash} label="Engager" onClick={doHire} />
-            )}
-          </>
-        ) : obj ? (
-          <>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "8px" }}>{obj.name}<Help about="Les objets et le niveau" /></div>
-                <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? `Rapporte ${sales(1)} Fizz par heure` : price === null ? `Rapporte ${sales(lvl)} Fizz par heure` : `Rapporte ${sales(lvl)} Fizz par heure, puis ${sales(lvl + 1)}`}</div>
-                {obj.game && <div style={{ ...small, marginTop: "2px" }}>{lvl === 0 ? "Fera vendre" : "Fait vendre"} {Math.round(CROWD_BONUS * 100)} % de plus au bar</div>}
-              </div>
-              <div role="img" aria-label={`Niveau ${lvl} sur ${MAX_LEVEL}`} style={{ display: "flex", gap: "5px", flexShrink: 0 }}>
-                {Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} style={{ width: "10px", height: "10px", borderRadius: "50%", background: i < lvl ? COLORS.amber : COLORS.paperAlt }} />)}
-              </div>
-            </div>
-            {price === null ? (
-              <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", color: COLORS.amber, padding: "13px 0" }}>Niveau maximum</div>
-            ) : (
-              <MoneyButton data-bar-buy={price} price={price} cash={bar.cash} label={lvl === 0 ? "Installer" : "Améliorer"} onClick={doBuy} />
-            )}
-          </>
         ) : past ? (
           pastPanel
         ) : (
           <>
             {partyPanel}
             {!party && <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>
-              {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : isMaxed(bar) ? "Ouvre une nouvelle pièce depuis le Plan" : inRoom ? (freeSpots ? `Touche un « + » pour installer un ${view === "games" ? "jeu" : "objet"}` : `Touche un ${view === "games" ? "jeu" : "objet"} pour l'améliorer`) : bar.games || bar.rooms.length > 0 ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
+              {full ? "La caisse est pleine !" : isComplete(bar) ? "Ton bar est au maximum !" : isMaxed(bar) ? "Ouvre une nouvelle pièce depuis le Plan" : inRoom ? (freeSpots ? `Touche un « + » pour installer un ${view === "games" ? "jeu" : "objet"}` : nextUp === Infinity ? "Tout est au maximum ici" : nextUp <= bar.cash ? "Touche une flèche pour améliorer" : `Encore ${fmt(nextUp - bar.cash)} Fizz pour améliorer`) : bar.games || bar.rooms.length > 0 ? "Touche une pièce pour y entrer" : "Touche le Bar pour y entrer"}
               {inRoom && <span style={{ marginLeft: "8px" }}><Help about="Les objets et le niveau" /></span>}
             </div>}
             <BarEffects b={bar} now={now} />
@@ -734,7 +729,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
       {rules && <RulesSheet onClose={() => setRules(false)} lake={!!lake.view} />}
       {money && <MoneySheet bar={bar} firstName={firstName} balance={balance} company={company} amounts={amounts} rate={allRate} onDividend={doDividend} onRepay={doRepay} onClose={() => setMoney(false)} />}
       {cheering && <GroupCheer group={bar.city.group || firstName || "Ma société"} onDone={() => setBar((b) => ({ ...b, city: { ...b.city, cheer: true } }))} />}
-      {naming !== null && !cheering && <NameSheet key={naming} title={naming === "lake" || naming === "lake-new" ? "Le nom de votre bar" : namingCrew ? "Son prénom" : naming === "group" ? (bar.city.big ? "Le nom de ton groupe" : "Le nom de ta société") : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : "Son prénom"} value={naming === "lake" ? (onLake || {}).name || "" : naming === "lake-new" ? "" : namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
+      {naming !== null && !cheering && <NameSheet key={naming} note={namingCrew || ROOM_STAFF[naming] || typeof naming === "number" ? "Il ne changera plus." : null} title={naming === "lake" || naming === "lake-new" ? "Le nom de votre bar" : namingCrew ? "Son prénom" : naming === "group" ? (bar.city.big ? "Le nom de ton groupe" : "Le nom de ta société") : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : naming === 0 ? "Le prénom de ton barman" : "Son prénom"} value={naming === "lake" ? (onLake || {}).name || "" : naming === "lake-new" ? "" : namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}
       <style>{`
         @keyframes barGain { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
         @media (prefers-reduced-motion: reduce) { @keyframes barGain { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } }

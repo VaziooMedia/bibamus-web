@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { COLORS } from "../constants.js";
 import { SectionTitle } from "./ui.jsx";
+import { BREW_HOURS, PACK_BOOST, RANGE_BOOST, STYLE_BOOST, TAPS } from "../barBeer.js";
 import { NavIcon } from "./icons.jsx";
 import { Switch } from "./CheckersParts.jsx";
 import { BrandWords } from "./BrandWords.jsx";
@@ -66,7 +67,9 @@ const book = (a, lake) => [
   ["Ton premier bar", [
     ["Les objets et le niveau", [
       "Ton bar s'améliore objet par objet : tabourets, tables, pompe, juke-box...",
-      "Touche un « + » pour installer un objet, puis touche l'objet pour l'améliorer.",
+      "Touche un « + » pour installer un objet.",
+      "Une flèche verte apparaît quand tu peux améliorer un objet.",
+      "Touche-la pour voir ses infos et l'améliorer.",
       `Un objet va jusqu'au niveau ${MAX_LEVEL}, et chaque niveau rapporte plus par heure.`,
       `Il y a ${OBJECTS.filter((o) => !o.room).length} objets dans le Bar, dans l'ordre que tu veux.`,
       "Ton bar gagne un niveau toutes les 3 améliorations.",
@@ -77,7 +80,8 @@ const book = (a, lake) => [
       `La Terrasse a sa serveuse (niveau ${ROOM_STAFF.terrace.level}) et la Cuisine son cuisinier (niveau ${ROOM_STAFF.kitchen.level}).`,
       `Chaque personne engagée fait vendre ${pct(STAFF_BONUS * 100)} de plus et fait tourner la caisse ${HOURS_PER_STAFF} heures de plus, jusqu'à ${MAX_HOURS} heures.`,
       "Les salaires sont déjà retirés du montant par heure affiché en haut.",
-      "Touche quelqu'un pour lui donner un prénom.",
+      "Tu donnes un prénom à chaque personne en l'engageant.",
+      "Il ne change plus ensuite.",
     ]],
     ["Les jeux", [
       `Chaque jeu rapporte et fait vendre ${pct(Math.round(CROWD_BONUS * 100))} de plus au bar, fléchettes comprises.`,
@@ -151,6 +155,16 @@ const book = (a, lake) => [
       "Tu peux louer d'abord et acheter plus tard, aussi pour ton premier bar.",
       `Les murs prennent ${pct(WALLS_DAY_PCT)} par jour, jusqu'à ${pct(WALLS_MAX_PCT)} de plus, et se revendent avec le bar.`,
       "C'est un placement sûr, mais un bon objet rapporte plus vite.",
+    ]],
+    ["Ta propre bière", [
+      "Quand ta société devient un groupe, crée ta bière : un nom, un style, une étiquette.",
+      "Chaque style plaît à certains clients : un bar où ils viennent en vend " + pct(100 * STYLE_BOOST) + " de plus.",
+      `La canette ou la bouteille ajoute ${pct(100 * PACK_BOOST)} auprès de ses amateurs.`,
+      `Un brassin se paie d'avance et met ${BREW_HOURS} heures à être prêt.`,
+      "Il se vend ensuite tout seul dans tous tes bars, sauf au bar à trois.",
+      `Chaque style en plus ajoute ${pct(100 * RANGE_BOOST)} aux prochains brassins de toute la gamme.`,
+      `${TAPS} styles au maximum en même temps, en cuve ou en vente.`,
+      "L'étiquette se redessine quand tu veux, le nom ne change plus.",
     ]],
     ["Vendre un bar", [
       `Un bar se vend après ${SELL_DAYS} jours d'ouverture.`,

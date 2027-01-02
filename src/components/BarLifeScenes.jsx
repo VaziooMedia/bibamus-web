@@ -4,6 +4,7 @@
 // ============================================================
 import React from "react";
 import { thousands } from "../thousands.js";
+import { BeerShelf } from "./BarLifeBeer.jsx";
 import { COLORS } from "../constants.js";
 import { fitText } from "../textFit.js";
 import { FIZZ_ROOMS, GAMES_ROOM, OBJECTS, STAFF, hasRoom, levelOf, priceOf, upgradesDone } from "../barLife.js";
@@ -73,20 +74,38 @@ export function Crew({ x, y, skin, hair, beard, long, tray }) {
   );
 }
 
+// La flèche verte : ma société peut améliorer cet objet tout de suite. Rien si les Fizz manquent, au niveau 5, ou en visite.
+// C'est elle, et elle seule, qu'on touche pour ouvrir la bulle de l'objet (Mehdi, 2027-01-02, 00:43) ; le grand rond invisible aide le doigt.
+export const UpArrow = ({ x, y, label, onClick }) => (
+  <g data-bar-up role="button" tabIndex={0} aria-label={`Améliorer : ${label}`} transform={`translate(${x} ${y})`} onClick={onClick} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } }} style={{ cursor: "pointer", outline: "none" }}>
+    <circle r="20" fill="transparent" />
+    <circle r="10" fill={GREEN} stroke={DARK} strokeWidth="2.500" />
+    <path d="M0 5v-9M-4-0.500l4-4 4 4" fill="none" stroke={DARK} strokeWidth="2.500" strokeLinecap="round" strokeLinejoin="round" />
+  </g>
+);
+
+// Sa place quand le coin de la zone est trop loin du dessin.
+const UP_AT = { counter: [214, 268], stools: [57, 326], tables: [314, 372], parasols: [118, 198], decktables: [75, 384], stove: [100, 222], fryer: [165, 240], kicker: [178, 322] };
+
 // Une zone à toucher : en pointillé avec un « + » si l'emplacement est libre, cadre vert si elle est choisie.
 // `price` : le prix sous le « + » (jaune si j'ai assez, gris sinon), pour comparer sans tout toucher (Mehdi, 2027-01-01).
-export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect, price, cash }) {
+export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect, price, cash, up = false }) {
   const cy = y + h / 2 - (price ? 9 : 0);
+  // Un objet déjà installé ne se touche pas lui-même, seulement sa flèche ; en visite (pas de caisse), il montre son niveau.
+  const still = up && !free && cash !== undefined;
+  const touch = still ? {} : { role: "button", tabIndex: 0, "aria-label": label, "aria-pressed": on, onClick: () => onSelect(id), onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(id); } }, style: { cursor: "pointer", outline: "none" } };
   return (
-    <g role="button" tabIndex={0} aria-label={label} aria-pressed={on} data-bar-zone={id} onClick={() => onSelect(id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(id); } }} style={{ cursor: "pointer", outline: "none" }}>
-      <rect x={x} y={y} width={w} height={h} rx="10" fill={free ? DARK : GREEN} fillOpacity={free ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : free ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={free && !on ? "6 5" : "none"} />
+    <g data-bar-zone={id} {...touch}>
+      <rect x={x} y={y} width={w} height={h} rx="10" pointerEvents={still ? "none" : undefined} fill={free ? DARK : GREEN} fillOpacity={free ? 0.5 : on ? 0.1 : 0} stroke={on ? GREEN : free ? "#F2F2E8" : "none"} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={free && !on ? "6 5" : "none"} />
       {free && <path d={`M${x + w / 2} ${cy - 8}v16M${x + w / 2 - 8} ${cy}h16`} stroke={GREEN} strokeWidth="3.500" strokeLinecap="round" />}
       {free && price > 0 && <text data-bar-tag={price} x={x + w / 2} y={cy + 25} textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontSize={w < 50 ? 12 : 14} fontWeight="900" fill={cash >= price ? GREEN : "#B9C3D3"}>{thousands(price)}</text>}
+      {still && !on && price > 0 && cash >= price && <UpArrow label={label} onClick={() => onSelect(id)} x={UP_AT[id] ? UP_AT[id][0] : x + w - 9} y={UP_AT[id] ? UP_AT[id][1] : y + 9} />}
     </g>
   );
 }
 
-export function BarRoomScene({ bar, selected, onSelect, names, available, hiring, party }) {
+// `now` : pour savoir quels styles de ma bière sont en vente (son étagère, sous l'enseigne).
+export function BarRoomScene({ bar, selected, onSelect, names, available, hiring, party, now }) {
   const sign = fitText(bar.name || "", { size: 16, max: 124, family: "'Urbanist', sans-serif", weight: 900, small: 13 }); // l'enseigne : 18 caractères au plus
   const L = (id) => levelOf(bar, id);
   const total = OBJECTS.reduce((n, o) => n + (o.room ? 0 : L(o.id)), 0); // la pièce Bar seulement
@@ -215,6 +234,7 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
         </g>
       )}
 
+      <BeerShelf beer={bar.city.beer} now={now} x={240} y={160} on={selected === "beer"} onSelect={() => onSelect("beer")} />
       {bar.staff.length > 2 && <Crew {...CREW[2]} />}
 
       {/* tabourets et clients */}
@@ -255,7 +275,7 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
       {Object.entries(ZONES).map(([id, box]) => {
         const empty = L(id) === 0;
         if (empty && !available(id)) return null;
-        return <Zone key={id} id={id} box={box} free={empty} on={selected === id} label={names(id)} onSelect={onSelect} price={priceOf(bar, id)} cash={bar.cash} />;
+        return <Zone key={id} id={id} box={box} free={empty} on={selected === id} label={names(id)} onSelect={onSelect} price={priceOf(bar, id)} cash={bar.cash} up />;
       })}
     </svg>
   );
