@@ -54,7 +54,7 @@
 - **Idée de Mehdi, à développer** : de vrais matchs de football, reliés à un jeu de pronostics Bibamus, sans argent. Proposition de Claude : lus par le serveur (une source de données, jamais l'app directement), pronostic gratuit sans aucune mise, même en Fizz (la loi belge vise « un enjeu de nature quelconque » : à faire vérifier), pas de logos de clubs, clubs inventés quand il n'y a pas de match.
 - **Construit** : `barMatch.js` (calendrier, score, gains ; le même match pour tout le monde), quartier `stadium` dans `barCity.js`, `Stadium` et `MatchCard` dans `BarLifeCity.jsx`. Un match dure 4 heures. Huit adversaires inventés, victoire une fois sur deux. Les 4 derniers matchs non encaissés sont gardés. Fermé avant le « Group ». Deux objets pour les supporters, utiles dès maintenant : Mur d'écharpes et Écran géant (pas au bar à trois : le serveur tient sa propre liste).
 - Pour brancher de vrais matchs : remplacer `matchOf` dans `barMatch.js`.
-- **Notification** 5 heures avant, sauf si le match est déjà préparé : script `bibamus-sql-barlife-10-matchs.sql` (tenu de côté, testé sur un Postgres local, **PAS ENCORE LANCÉ**).
+- **Notification** 5 heures avant, sauf si le match est déjà préparé : script `bibamus-sql-barlife-10-matchs.sql` (tenu de côté, testé sur un Postgres local, **LANCÉ par Claude le 2027-01-02 vers 02:30 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 1 / false / 1, conforme).
 - Ensuite (accord de Mehdi) : des objets pour les autres nouveaux publics (habitués, after-work, aînés, sportifs, profs).
 
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
