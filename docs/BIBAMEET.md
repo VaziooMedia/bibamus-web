@@ -1,6 +1,6 @@
 # BibaMeet : rencontrer de nouvelles personnes autour d'un verre (CADRAGE)
 
-> **Statut : cadrage écrit le 2027-01-02 (Mehdi, 11:03 à 11:20). Le script SQL 1 est écrit et testé en local (180 contrôles), pas encore lancé sur Supabase ; rien d'autre n'est codé.** Tous les choix de Claude (c1 à c10) sont validés par Mehdi (11:26 et 11:32, avec un changement sur c3).
+> **Statut : cadrage écrit le 2027-01-02 (Mehdi, 11:03 à 11:20). Le script SQL 1 est écrit, testé en local (180 contrôles) et **lancé sur Supabase le 2027-01-02** (contrôle `3|12|1|1|0`, tables vides) ; rien d'autre n'est codé.** Tous les choix de Claude (c1 à c10) sont validés par Mehdi (11:26 et 11:32, avec un changement sur c3).
 > Dernière mise à jour : 2027-01-02 (cadrage écrit).
 
 ## Ce que Mehdi a décidé (2027-01-02)
@@ -64,8 +64,9 @@ Même méthode que BarLife et les événements privés : tables **fermées**, to
 - Les propositions et les personnes signalées dans « Signalements », avec le masquage et la décision.
 - L'état du bouton de l'accueil reste réglé dans Fonctionnalités → Affichage.
 
-## Script SQL 1 (écrit et testé en local le 2027-01-02, PAS ENCORE LANCÉ sur Supabase)
+## Script SQL 1 (écrit et testé en local, puis lancé sur Supabase le 2027-01-02)
 
+- **Lancé sur Supabase** avec l'accord de Mehdi (11:5x) : contrôle `3|12|1|1|0` obtenu ; tâche `purge-meet-proposals` présente (3 h 40 UTC) ; règles de sécurité actives sur les 3 tables ; 0 ligne dans les tables ; 9 profils inchangés ; le verrou est actif mais ne joue qu'après une première ouverture de BibaMeet (personne n'a encore ouvert).
 - **Fichiers** (tenus de côté, hors du dépôt public) : `bibamus-sql-meet-1-base.sql` et `bibamus-sql-meet-1-retour-arriere.sql`. Contrôle attendu après le script : `3|12|1|1|0` (tables, fonctions de l'app, verrou de la date de naissance, tâche de purge, droits anonymes) ; après le retour arrière : `0|0|0`.
 - **Tables fermées** (aucun droit direct ; les administrateurs lisent seulement les propositions et les demandes, pour la Gestion) : `meet_settings`, `meet_proposals`, `meet_requests`. Règles dans la base : intention parmi amical, pro, rencard ; 1 à 3 places (1 pour un Rencard) ; mot de 140 caractères au plus, sans espace autour ; distance de 10 à 50 km ; une seule demande par personne et par proposition.
 - **Douze fonctions pour les comptes connectés** : `meet_get_state`, `meet_open` (première ouverture : date de naissance confirmée puis verrouillée, règles acceptées, intentions, distance), `meet_save_settings`, `meet_create_proposal`, `meet_list_proposals`, `meet_request`, `meet_withdraw_request`, `meet_accept`, `meet_decline`, `meet_cancel_proposal`, `meet_my_proposals`, `meet_my_requests`. Les fonctions internes (`_meet_…`) ne sont appelables par personne.
