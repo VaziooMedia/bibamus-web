@@ -9,7 +9,7 @@ import { Crest } from "./ClubCrest.jsx";
 import { FOOTBALL_CREDIT } from "../data/football.js";
 import { Fizz } from "./FizzAmount.jsx";
 import { notify } from "./MessageToast.jsx";
-import { predictApi } from "../data/predict.js";
+import { GAPS, predictApi } from "../data/predict.js";
 import { usePlayGameName } from "../data/playGames.js";
 import { loadConversationProfiles } from "../data/messaging.js";
 import { loadMyBibaxOrNull } from "../data/sharedDirectories.js";
@@ -27,7 +27,24 @@ function when(at, now, long = false) {
   const day = days === 0 ? (long ? "aujourd'hui" : "auj.") : days === 1 ? "demain" : days === -1 ? "hier" : d.toLocaleDateString("fr-BE", { weekday: long ? "long" : "short" });
   return long ? [day, hour(d)] : `${day} ${hour(d)}`;
 }
-const pickText = (m, pick, guess) => `${pick === 1 ? "Nul" : pick === 0 ? m.home : m.away}${guess ? `, ${guess[0]} - ${guess[1]}` : ""}`;
+const hand = (m) => m.sport === "handball"; // au handball, l'écart remplace le score exact
+const has = (x) => x !== null && x !== undefined;
+const pickText = (m, pick, guess, gap) => `${pick === 1 ? "Nul" : pick === 0 ? m.home : m.away}${guess ? `, ${guess[0]} - ${guess[1]}` : has(gap) ? `, ${GAPS[gap]}` : ""}`;
+const SPORTS = [
+  { key: "football", label: "Foot", lines: <><path d="M12 7.5l4.3 3.1-1.6 5h-5.4l-1.6-5z" fill="currentColor" /><path d="M12 2v5.5M21.5 9.5l-5.2 1.1M17.8 20l-3.1-4.4M6.2 20l3.1-4.4M2.5 9.5l5.2 1.1" /></> },
+  { key: "handball", label: "Handball", lines: <path d="M12 2c3.5 5 3.5 15 0 20M2.3 9.5c6 3.2 13.4 3.2 19.4 0M4 18c4-4 12-4 16 0" /> },
+];
+// Le choix du sport, au-dessus des matchs. Montré seulement quand les deux sports ont des matchs.
+const SportTabs = ({ sport, onPick }) => (
+  <div style={{ display: "flex", justifyContent: "center", gap: "18px", margin: "14px 0 2px" }}>
+    {SPORTS.map((s) => (
+      <button key={s.key} type="button" data-predict-sport={s.key} aria-pressed={sport === s.key} onClick={() => onPick(s.key)} style={{ display: "flex", alignItems: "center", gap: "7px", background: "none", border: "none", borderBottom: `2px solid ${sport === s.key ? GREEN : "transparent"}`, padding: "5px 5px 8px", color: sport === s.key ? GREEN : COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: "pointer" }}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10" />{s.lines}</svg>
+        {s.label}
+      </button>
+    ))}
+  </div>
+);
 const Title = ({ children, side, open, onClick }) => (
   <button type="button" disabled={!onClick} aria-expanded={onClick ? open : undefined} onClick={onClick} style={{ display: "flex", alignItems: "center", gap: "9px", width: "100%", background: "none", border: "none", padding: "6px 0", margin: "10px 0 6px", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15.5px", textAlign: "left", cursor: onClick ? "pointer" : "default" }}>
     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style={{ flexShrink: 0, transform: onClick && open ? "rotate(90deg)" : "none" }}><path d="M2 0l9 6-9 6z" fill={GREEN} /></svg>
@@ -53,7 +70,7 @@ function Choices({ m, value, onPick, closed, crests = false }) {
     </div>
   );
 }
-// Un match dans la liste : la date (ou le score), puis les trois cases. Toucher une case suffit ; « Score et défi » ouvre le match.
+// Un match dans la liste : la date (ou le score), puis les trois cases. Toucher une case suffit ; « Score et défi » (« Écart et défi » au handball) ouvre le match.
 function MatchRow({ m, now, onPick, onOpen }) {
   const closed = m.at <= now || m.status !== "planned";
   return (
@@ -61,7 +78,8 @@ function MatchRow({ m, now, onPick, onOpen }) {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", minHeight: "26px", marginBottom: "7px", ...small }}>
         {m.score ? <span style={{ ...number, fontSize: "18px", color: COLORS.ink }}>{m.score[0]} - {m.score[1]}</span> : <span style={{ color: m.at <= now ? "#FF7FB6" : COLORS.inkSoft }}>{m.at <= now ? "En cours" : when(m.at, now).replace(/^./, (c) => c.toUpperCase())}</span>}
         {m.guess && <span>Ton score : {m.guess[0]} - {m.guess[1]}</span>}
-        {m.points > 0 ? <span style={{ color: GREEN, fontWeight: 700 }}>{m.points === 3 ? "Score exact !" : "Bien vu !"}</span> : m.points === 0 ? <span>Raté</span> : !closed && <button type="button" data-predict-open={m.id} onClick={onOpen} style={{ background: "none", border: "none", padding: "8px", margin: "-8px", color: GREEN, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "13px", cursor: "pointer" }}>{m.guess ? "Ouvrir" : "Score et défi"}</button>}
+        {has(m.gap) && <span>Ton écart : {GAPS[m.gap]}</span>}
+        {m.points > 0 ? <span style={{ color: GREEN, fontWeight: 700 }}>{m.points === 3 ? "Score exact !" : m.points === 2 ? "Bon écart !" : "Bien vu !"}</span> : m.points === 0 ? <span>Raté</span> : !closed && <button type="button" data-predict-open={m.id} onClick={onOpen} style={{ background: "none", border: "none", padding: "8px", margin: "-8px", color: GREEN, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "13px", cursor: "pointer" }}>{m.guess || has(m.gap) ? "Ouvrir" : hand(m) ? "Écart et défi" : "Score et défi"}</button>}
       </div>
       <Choices crests m={m} value={m.pick} closed={closed} onPick={onPick} />
     </div>
@@ -79,9 +97,11 @@ const Line = ({ label, children }) => <div style={{ display: "flex", justifyCont
 function MatchPage({ m, now, amounts, duels, people, busy, onSave, onChallenge, onClose }) {
   const [pick, setPick] = useState(m.pick);
   const [guess, setGuess] = useState(m.guess);
+  const [gap, setGap] = useState(has(m.gap) ? m.gap : null);
   const [day, time] = when(m.at, now, true);
   const choose = (i) => {
     setPick(i);
+    if (i === 1) setGap(null);
     if (guess && i !== (guess[0] > guess[1] ? 0 : guess[0] === guess[1] ? 1 : 2)) setGuess(null);
   };
   // Le score donne aussi le pronostic.
@@ -91,7 +111,7 @@ function MatchPage({ m, now, amounts, duels, people, busy, onSave, onChallenge, 
     setGuess(g);
     setPick(g[0] > g[1] ? 0 : g[0] === g[1] ? 1 : 2);
   };
-  const same = pick === m.pick && String(guess) === String(m.guess);
+  const same = pick === m.pick && String(guess) === String(m.guess) && gap === (has(m.gap) ? m.gap : null);
   const mine = duels.filter((d) => d.match === m.id);
   const side = (name) => <div style={{ width: "116px", textAlign: "center", fontWeight: 700, fontSize: "15px", lineHeight: 1.25 }}><div style={{ display: "flex", justifyContent: "center", marginBottom: "6px" }}><Crest name={name} size={56} /></div>{name}</div>;
   const wheel = (k) => (
@@ -110,11 +130,19 @@ function MatchPage({ m, now, amounts, duels, people, busy, onSave, onChallenge, 
       </div>
       <Title>Ton pronostic</Title>
       <Choices m={m} value={pick} onPick={choose} />
-      <Title side="si tu veux">Le score exact</Title>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-around", marginBottom: "8px" }}>{wheel(0)}<span style={small}>à</span>{wheel(1)}</div>
+      {!hand(m) && <Title side="si tu veux">Le score exact</Title>}
+      {!hand(m) && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-around", marginBottom: "8px" }}>{wheel(0)}<span style={small}>à</span>{wheel(1)}</div>}
+      {hand(m) && pick !== 1 && <Title side="si tu veux">L'écart à la fin</Title>}
+      {hand(m) && pick !== 1 && (
+        <div style={{ display: "flex", gap: "7px", marginBottom: "8px" }}>
+          {GAPS.map((label, i) => (
+            <button key={i} type="button" data-predict-gap={i} aria-pressed={gap === i} disabled={pick === null} onClick={() => setGap(gap === i ? null : i)} style={{ flex: "1 1 0", border: `2px solid ${gap === i ? GREEN : COLORS.paperAlt}`, background: gap === i ? COLORS.surface : "none", color: gap === i ? GREEN : pick === null ? COLORS.inkSoft : COLORS.ink, borderRadius: "9px", padding: "8px 2px 7px", fontFamily: "'Work Sans', sans-serif", cursor: pick === null ? "default" : "pointer" }}><span style={{ ...number, display: "block", fontSize: "19px" }}>{label}</span><span style={{ ...small, fontSize: "12.5px" }}>buts</span></button>
+          ))}
+        </div>
+      )}
       <Line label="Bon résultat"><Fizz n={amounts.result} /></Line>
-      <Line label="Score exact"><Fizz n={amounts.exact} /></Line>
-      <PrimaryButton disabled={busy || pick === null || same} onClick={() => onSave(pick, guess)} style={{ width: "100%", marginTop: "16px" }}><span data-predict-save>{same && m.pick !== null ? "Enregistré" : "Valider"}</span></PrimaryButton>
+      {hand(m) ? pick !== 1 && <Line label="Bon écart"><Fizz n={amounts.gap} /></Line> : <Line label="Score exact"><Fizz n={amounts.exact} /></Line>}
+      <PrimaryButton disabled={busy || pick === null || same} onClick={() => onSave(pick, guess, gap)} style={{ width: "100%", marginTop: "16px" }}><span data-predict-save>{same && m.pick !== null ? "Enregistré" : "Valider"}</span></PrimaryButton>
       <Outline data-predict-duel disabled={m.pick === null || !same} onClick={onChallenge} style={{ marginTop: "10px" }}>Défier un Bibax</Outline>
       <div style={{ ...small, textAlign: "center", marginTop: "10px" }}>{m.pick === null || !same ? "Valide ton pronostic pour lancer un défi" : "Modifiable jusqu'au coup d'envoi"}</div>
       {mine.length > 0 && <div style={{ ...small, textAlign: "center", marginTop: "6px", color: COLORS.ink }}>Défi en cours avec {mine.map((d) => (people[d.other] || {}).displayName || "un Bibax").join(", ")}</div>}
@@ -159,7 +187,7 @@ function DuelCard({ d, now, me, them, busy, amount, onPick, onAnswer }) {
   const started = d.at <= now;
   const asked = d.state === "open" && !d.mine;
   const face = (p, name, text) => <div style={{ width: "112px", textAlign: "center" }}><div style={{ display: "flex", justifyContent: "center" }}><EntityAvatar photoUrl={p && p.avatarUrl} size={46} /></div><div style={{ fontWeight: 700, fontSize: "14.5px", marginTop: "5px", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div><div style={small}>{text}</div></div>;
-  const theirs = started ? (d.otherPick === null ? "aucun pronostic" : pickText(d, d.otherPick, d.otherGuess)) : d.ready ? "caché" : "pas encore joué";
+  const theirs = started ? (d.otherPick === null ? "aucun pronostic" : pickText(d, d.otherPick, d.otherGuess, d.otherGap)) : d.ready ? "caché" : "pas encore joué";
   const name = (them && them.displayName) || "Un Bibax";
   return (
     <div data-predict-duel-card={d.state} style={{ ...box, borderColor: asked ? COLORS.pinkFluo : d.result === "win" ? GREEN : COLORS.paperAlt }}>
@@ -167,7 +195,7 @@ function DuelCard({ d, now, me, them, busy, amount, onPick, onAnswer }) {
         <Crest name={d.home} size={24} /><span>{d.home} {d.score ? `${d.score[0]} - ${d.score[1]}` : "-"} {d.away}</span><Crest name={d.away} size={24} />
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        {face(me, "Toi", d.pick === null ? "pas encore joué" : pickText(d, d.pick, d.guess))}
+        {face(me, "Toi", d.pick === null ? "pas encore joué" : pickText(d, d.pick, d.guess, d.gap))}
         <span style={{ ...number, fontSize: "20px", color: COLORS.pinkFluo }}>VS</span>
         {face(them, name, theirs)}
       </div>
@@ -193,6 +221,7 @@ export function PredictScreen({ onBack }) {
   const [tab, setTab] = useState("matches");
   const [page, setPage] = useState(null); // { match, duel: true si on choisit un Bibax }
   const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState(null); // le sport choisi ; null : le premier qui a des matchs à venir
   const [shut, setShut] = useState(null); // les sections repliées ; null : le réglage de départ
   const [now, setNow] = useState(Date.now());
   const offset = view ? view.offset : 0;
@@ -225,20 +254,23 @@ export function PredictScreen({ onBack }) {
   const matches = view ? view.matches : [];
   const open = page && matches.find((m) => m.id === page.match);
   const waiting = view ? view.duels.filter((d) => d.state === "open" && !d.mine && d.at > time).length : 0;
-  const coming = matches.filter((m) => m.status !== "done");
-  const ended = matches.filter((m) => m.status === "done").reverse();
+  const played = SPORTS.map((s) => s.key).filter((k) => matches.some((m) => (m.sport || "football") === k));
+  const sport = played.includes(chosen) ? chosen : played.find((k) => matches.some((m) => (m.sport || "football") === k && m.status !== "done")) || played[0] || "football";
+  const mineSport = matches.filter((m) => (m.sport || "football") === sport);
+  const coming = mineSport.filter((m) => m.status !== "done");
+  const ended = mineSport.filter((m) => m.status === "done").reverse();
   const cups = [...new Set(coming.map((m) => m.competition))];
   // Au départ : les premières compétitions ouvertes, jusqu'à une douzaine de matchs ; le reste et les résultats repliés.
   const folded = cups.filter((c, i) => i > 0 && cups.slice(0, i + 1).reduce((n, x) => n + coming.filter((m) => m.competition === x).length, 0) > 12);
   const isOpen = (c) => !(shut || folded).includes(c);
   const flip = (c) => setShut((old) => { const list = old || folded.concat(cups.length ? ["#ended"] : []); return list.includes(c) ? list.filter((x) => x !== c) : [...list, c]; });
   const endedOpen = shut ? !shut.includes("#ended") : cups.length === 0;
-  const row = (m) => <MatchRow key={m.id} m={m} now={time} onOpen={() => setPage({ match: m.id })} onPick={(i) => !busy && act(predictApi.pick(m.id, i, m.guess && i === (m.guess[0] > m.guess[1] ? 0 : m.guess[0] === m.guess[1] ? 1 : 2) ? m.guess : null))} />;
+  const row = (m) => <MatchRow key={m.id} m={m} now={time} onOpen={() => setPage({ match: m.id })} onPick={(i) => !busy && act(predictApi.pick(m.id, i, m.guess && i === (m.guess[0] > m.guess[1] ? 0 : m.guess[0] === m.guess[1] ? 1 : 2) ? m.guess : null, i === m.pick && has(m.gap) ? m.gap : null))} />;
   const body = () => {
     if (view === undefined) return note("Chargement...");
     if (view === null) return note("Connexion impossible.\nRéessaie dans un instant.");
     if (open && page.duel) return <Challenge m={open} amounts={view.amounts} wins={view.wins} taken={view.duels.filter((d) => d.match === open.id).map((d) => d.other)} busy={busy} onClose={() => setPage({ match: open.id })} onSend={async (id) => { if (await act(predictApi.challenge(open.id, id))) { setPage(null); setTab("duels"); } }} />;
-    if (open) return <MatchPage key={open.id} m={open} now={time} amounts={view.amounts} duels={view.duels} people={people} busy={busy} onClose={() => setPage(null)} onSave={(p, g) => act(predictApi.pick(open.id, p, g))} onChallenge={() => setPage({ match: open.id, duel: true })} />;
+    if (open) return <MatchPage key={open.id} m={open} now={time} amounts={view.amounts} duels={view.duels} people={people} busy={busy} onClose={() => setPage(null)} onSave={(p, g, e) => act(predictApi.pick(open.id, p, g, e))} onChallenge={() => setPage({ match: open.id, duel: true })} />;
     if (tab === "duels") return view.duels.length === 0 ? note("Aucun défi pour le moment.\nOuvre un match pour défier un Bibax.") : <div style={{ paddingTop: "16px" }}>{[...view.duels].sort((a, b) => (b.state === "open" && !b.mine) - (a.state === "open" && !a.mine)).map((d) => <DuelCard key={d.id} d={d} now={time} me={people[view.me]} them={people[d.other]} busy={busy} amount={view.amounts.duel} onPick={() => setPage({ match: d.match })} onAnswer={(yes) => act(predictApi.answer(d.id, yes))} />)}</div>;
     if (tab === "board") {
       return (
@@ -255,12 +287,13 @@ export function PredictScreen({ onBack }) {
               </div>
             );
           })}
-          <div style={{ ...small, textAlign: "center", marginTop: "16px" }}>Bon résultat : 1 point<br />Score exact : 3 points</div>
+          <div style={{ ...small, textAlign: "center", marginTop: "16px" }}>Bon résultat : 1 point{played.includes("handball") && <><br />Bon écart au handball : 2 points</>}<br />Score exact{played.includes("handball") && " au foot"} : 3 points</div>
         </>
       );
     }
     return (
       <>
+        {played.length > 1 && <SportTabs sport={sport} onPick={(s) => { setChosen(s); setShut(null); }} />}
         {matches.length === 0 && note("Aucun match dans les prochains jours")}
         {cups.map((c) => {
           const list = coming.filter((m) => m.competition === c);
@@ -287,7 +320,7 @@ export function PredictScreen({ onBack }) {
       </div>
       {!page && <PillTabs tabs={[{ key: "matches", label: "Matchs" }, { key: "duels", label: "Défis", badge: waiting > 0 && tab !== "duels" ? <span data-predict-dot style={{ position: "absolute", top: "-4px", right: "4px", width: "11px", height: "11px", borderRadius: "50%", background: COLORS.pinkFluo, border: `2px solid ${COLORS.paper}` }} /> : null }, { key: "board", label: "Classement" }]} active={tab} onChange={setTab} marginBottom="0" />}
       {body()}
-      {view && !page && <div data-predict-credit style={{ fontSize: "11px", color: COLORS.inkSoft, textAlign: "center", margin: "22px 0 4px" }}>{FOOTBALL_CREDIT}</div>}
+      {view && !page && (tab === "matches" ? sport === "football" : played.includes("football")) && <div data-predict-credit style={{ fontSize: "11px", color: COLORS.inkSoft, textAlign: "center", margin: "22px 0 4px" }}>{FOOTBALL_CREDIT}</div>}
       <PageFooterNav onBack={onBack} />
     </div>
   );
