@@ -13,7 +13,8 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, BlockTitle } from "./ui.jsx";
 import { notify } from "./MessageToast.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
-import { loadMyProposals, loadMyRequests, acceptMeetRequest, declineMeetRequest, cancelMeetProposal, withdrawMeet, meetPendingCount, meetWhen, meetErrorText, MEET_FAILED, MEET_INTENTS } from "../data/bibaMeet.js";
+import { loadMyProposals, loadMyRequests, acceptMeetRequest, declineMeetRequest, cancelMeetProposal, withdrawMeet, meetPendingCount, meetWhen, meetErrorText, meetChatTitle, MEET_FAILED, MEET_INTENTS } from "../data/bibaMeet.js";
+import { BibaMeetChat } from "./BibaMeetChat.jsx";
 
 const cardStyle = { background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "14px", padding: "14px 16px" };
 const intentLabel = (key) => MEET_INTENTS.find((i) => i.key === key)?.label || key;
@@ -26,8 +27,8 @@ function Avatar({ url, size }) {
   );
 }
 
-// Un petit bouton rond : ✓ (accepter) ou croix (refuser, annuler, retirer).
-function RoundIcon({ name, label, accent, onClick, disabled, dataKey }) {
+// Un petit bouton rond : ✓ (accepter), croix (refuser, annuler, retirer) ou l'avion de BibaPing (la conversation, icône verte sur un rond gris).
+function RoundIcon({ name, label, accent, onClick, disabled, dataKey, iconColor }) {
   return (
     <button
       type="button"
@@ -38,7 +39,7 @@ function RoundIcon({ name, label, accent, onClick, disabled, dataKey }) {
       onClick={onClick}
       style={{ width: "36px", height: "36px", padding: 0, borderRadius: "50%", border: `2px solid ${accent ? COLORS.amber : COLORS.paperAlt}`, background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}
     >
-      <NavIcon name={name} size={name === "check" ? 17 : 14} color={accent ? COLORS.amber : COLORS.inkSoft} />
+      <NavIcon name={name} size={name === "check" ? 17 : name === "send" ? 16 : 14} color={iconColor || (accent ? COLORS.amber : COLORS.inkSoft)} />
     </button>
   );
 }
@@ -71,6 +72,8 @@ export function BibaMeetMine({ onClose, onCount, focusId = null }) {
   // Ouverte depuis une alerte (2027-01-02) : la carte de cette proposition est mise en avant (bordure verte) et amenée à l'écran ; si elle n'existe plus, un message le dit.
   const rootRef = useRef(null);
   const focusDone = useRef(false);
+  // La conversation d'une rencontre ouverte par-dessus : { id, title, open } ou null.
+  const [chat, setChat] = useState(null);
   const [busy, setBusy] = useState(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -158,7 +161,10 @@ export function BibaMeetMine({ onClose, onCount, focusId = null }) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <WhereWhen venue={p.venueName} startsAt={p.startsAt} />
           </div>
-          {canCancel && <RoundIcon name="x" label="Annuler ma proposition" dataKey={"cancel:" + p.id} disabled={!!busy} onClick={() => cancel(p)} />}
+          <span style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
+            {p.conversationId && <RoundIcon name="send" iconColor={COLORS.amber} label="Ouvrir la conversation" dataKey={"chat:" + p.id} onClick={() => setChat({ id: p.conversationId, title: meetChatTitle(p.venueName), open: p.chatOpen })} />}
+            {canCancel && <RoundIcon name="x" label="Annuler ma proposition" dataKey={"cancel:" + p.id} disabled={!!busy} onClick={() => cancel(p)} />}
+          </span>
         </div>
         {p.note && (
           <div data-mine-note style={{ fontSize: "13.5px", lineHeight: 1.45, color: COLORS.ink, fontStyle: "italic", overflowWrap: "anywhere" }}>{`« ${p.note} »`}</div>
@@ -223,7 +229,10 @@ export function BibaMeetMine({ onClose, onCount, focusId = null }) {
               {cancelled ? "Annulée" : q.requestStatus === "accepted" ? "Tu es accepté" : "Demande envoyée"}
             </div>
           </div>
-          {!cancelled && !past && <RoundIcon name="x" label="Retirer ma demande" dataKey={"withdraw:" + q.proposalId} disabled={!!busy} onClick={() => withdraw(q)} />}
+          <span style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
+            {q.conversationId && <RoundIcon name="send" iconColor={COLORS.amber} label="Ouvrir la conversation" dataKey={"chat:" + q.proposalId} onClick={() => setChat({ id: q.conversationId, title: meetChatTitle(q.venueName), open: q.chatOpen })} />}
+            {!cancelled && !past && <RoundIcon name="x" label="Retirer ma demande" dataKey={"withdraw:" + q.proposalId} disabled={!!busy} onClick={() => withdraw(q)} />}
+          </span>
         </div>
         <div style={{ height: "1px", background: COLORS.paperAlt }} />
         <WhereWhen venue={q.venueName} startsAt={q.startsAt} />
@@ -271,6 +280,7 @@ export function BibaMeetMine({ onClose, onCount, focusId = null }) {
           <PageFooterNav onBack={onClose} />
         </div>
       </div>
+      {chat && <BibaMeetChat conversationId={chat.id} title={chat.title} chatOpen={chat.open} onClose={() => setChat(null)} />}
     </div>,
     document.body
   );
