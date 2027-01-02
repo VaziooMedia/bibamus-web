@@ -11,6 +11,7 @@ import { GamesRoomScene } from "./BarLifeGamesRoom.jsx";
 import { CityScene, Dots, FIT_TEXT, SKILL, ThemeScene } from "./BarLifeCity.jsx";
 import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, PLACES, THEME, cityLevel, fitOf, hiredIn, placed, roleName } from "../barCity.js";
 import { companyName, FIZZ_ROOMS, MAX_LEVEL, OBJECT, OBJECTS, ROOM_STAFF, STAFF, barLevel, hasRoom, levelOf, tenantOf } from "../barLife.js";
+import { stylesText } from "./BarLifeBeer.jsx";
 import { notify } from "./MessageToast.jsx";
 import { leaveTip, loadNeighbors, loadVisit } from "../data/barLifeVisit.js";
 
@@ -51,34 +52,37 @@ function Info({ name, level, max, text, hint }) {
     </div>
   );
 }
-function ClassicVisit({ bar }) {
+function ClassicVisit({ bar, group }) {
+  const { beer } = bar.city;
+  const now = Date.now();
   const [room, setRoom] = useState("bar");
   const [selected, setSelected] = useState(null);
   const pick = (id) => setSelected(selected === id ? null : id);
   const rooms = [{ key: "bar", label: "Bar" }, ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))];
-  const nameOf = (id) => (OBJECT[id] ? OBJECT[id].name : id.startsWith("crew_") ? ROOM_STAFF[id.slice(5)].role : (STAFF[Number(id.slice(5))] || STAFF[0]).role);
+  const nameOf = (id) => (id === "beer" ? beer.name : OBJECT[id] ? OBJECT[id].name : id.startsWith("crew_") ? ROOM_STAFF[id.slice(5)].role : (STAFF[Number(id.slice(5))] || STAFF[0]).role);
   // sans caisse : les dessins savent que c'est une visite, pas de flèche et chaque objet se touche
   const props = { bar: { ...bar, cash: undefined }, selected, onSelect: pick, names: nameOf, available: () => false, hiring: false };
   return (
     <>
       {rooms.length > 1 && <PillTabs tabs={rooms} active={room} onChange={(r) => { setRoom(r); setSelected(null); }} marginBottom="0" />}
-      <div style={{ margin: "0 -20px" }}>{room === "terrace" ? <TerraceScene {...props} /> : room === "kitchen" ? <KitchenScene {...props} /> : room === "games" ? <GamesRoomScene {...props} /> : <BarRoomScene {...props} party={null} />}</div>
-      <Info name={selected && nameOf(selected)} level={selected && OBJECT[selected] ? levelOf(bar, selected) : 0} max={MAX_LEVEL} hint={OBJECTS.some((o) => (o.room || "bar") === room && levelOf(bar, o.id) > 0) ? HINT : "Encore vide"} />
+      <div style={{ margin: "0 -20px" }}>{room === "terrace" ? <TerraceScene {...props} /> : room === "kitchen" ? <KitchenScene {...props} /> : room === "games" ? <GamesRoomScene {...props} /> : <BarRoomScene {...props} now={now} party={null} />}</div>
+      <Info name={selected && nameOf(selected)} level={selected && OBJECT[selected] ? levelOf(bar, selected) : 0} max={MAX_LEVEL} text={selected === "beer" && `La bière de ${group}, ${stylesText(beer, now)}`} hint={OBJECTS.some((o) => (o.room || "bar") === room && levelOf(bar, o.id) > 0) ? HINT : "Encore vide"} />
     </>
   );
 }
-function ThemedVisit({ b }) {
+function ThemedVisit({ b, beer = null, group }) {
+  const now = Date.now();
   const [slot, setSlot] = useState(null);
   const [team, setTeam] = useState(false);
   const id = slot === null ? null : b.slots[slot];
   const crew = hiredIn(b);
   return (
     <>
-      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} visit slot={slot} team={team} onTeam={() => { setSlot(null); setTeam(!team); }} onSlot={(i) => { setTeam(false); setSlot(slot === i ? null : i); }} /></div>
+      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} beer={beer} now={now} visit slot={slot} team={team} onTeam={() => { setSlot(null); setTeam(!team); }} onSlot={(i) => { setTeam(false); setSlot(slot === i ? null : i); }} /></div>
       {team ? (
         <div data-visit-team style={{ paddingTop: "14px" }}>{crew.length === 0 ? note("Personne n'est encore engagé") : crew.map((r) => <div key={r} style={{ marginBottom: "10px" }}><div style={{ fontWeight: 700, fontSize: "15px" }}>{roleName(b.theme, r)}</div><div style={{ ...small, marginTop: "2px" }}>{SKILL[r]}</div></div>)}</div>
       ) : (
-        <Info name={id && CITY_OBJECT[id].name} level={id ? cityLevel(b, id) : 0} max={CITY_MAX_LEVEL} hint={placed(b).length > 0 ? HINT : "Encore vide"} />
+        <Info name={slot === "beer" ? beer.name : id && CITY_OBJECT[id].name} text={slot === "beer" && `La bière de ${group}, ${stylesText(beer, now)}`} level={id ? cityLevel(b, id) : 0} max={CITY_MAX_LEVEL} hint={placed(b).length > 0 ? HINT : "Encore vide"} />
       )}
     </>
   );
@@ -122,7 +126,7 @@ function CityVisit({ who, onClose, onTip }) {
     return (
       <div style={{ paddingTop: "14px" }}>
         <div style={{ marginBottom: "12px" }}><Title left={face} title={name} text={kind}><Close label="Sortir du bar" onClick={() => setInside(false)} /></Title></div>
-        {classic ? <ClassicVisit bar={bar} /> : <ThemedVisit b={t} />}
+        {classic ? <ClassicVisit bar={bar} group={groupOf(who)} /> : <ThemedVisit b={t} beer={district === "lake" ? null : bar.city.beer} group={groupOf(who)} />}
       </div>
     );
   }

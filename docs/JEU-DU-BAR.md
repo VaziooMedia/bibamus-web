@@ -33,15 +33,17 @@
 1. **Acheter ou louer** : fait, voir « Louer ou acheter » juste en dessous.
 2. **Sa propre bière « à façon »**, débloquée au stade « Group » : nom, style, couleurs, étiquette dessinée, investissement par brassin, plus rentable que celle du fournisseur. Visible par les Bibax en visite, jamais dans BibAtlas.
 
-### Ta propre bière (Mehdi, 2027-01-02, 01:07 ; maquette, rien de codé)
+### Ta propre bière (Mehdi, 2027-01-02, 01:07 et 01:17 ; construite le même jour)
 
-- Débloquée au stade « Group », depuis une brasserie dans la Ville. Maquette en six écrans validée dans son principe (« vraiment chouette »).
-- **8 styles** demandés : Blonde, Ambrée, Triple, Brune, IPA, Black, Fruitée, Sans alcool. Chaque style plaît à un public du jeu (+ 50 %).
-- **Canette ou bouteille**, un seul choix par style ; une même marque peut avoir les deux. Proposition de Claude : + 10 % auprès de deux publics (canette : étudiants et voyageurs ; bouteille : touristes et familles).
-- **Un brassin met 24 heures** : « l'utilisateur va se réjouir toute la journée ».
-- **Nom définitif**, étiquette modifiable.
-- **Une seule bière pour commencer**, puis la même marque se décline en d'autres styles. Plus elle a de styles, plus elle est rentable (proposition de Claude : + 10 % sur toute la gamme par style ajouté).
-- Montants de la maquette (5.000 la création, 1.200 / 3.000 / 6.000 le brassin, 12.500 un style de plus) : propositions, à calculer avant de coder.
+- Débloquée au stade « Group » : onglet « Bière » de la Ville, et un rond au milieu du plan. Calcul : `barBeer.js` ; écrans : `BarLifeBeer.jsx` ; rangée dans `city.beer`.
+- **8 styles**, chacun plaît à deux clientèles (+ 50 %) : Blonde (étudiants, habitués), Ambrée (habitués, aînés), Triple (touristes, collègues), Brune (touristes, aînés), IPA (collègues, sportifs), Black (voyageurs, sportifs), Fruitée (étudiants, voyageurs), Sans alcool (familles, voyageurs). Chaque style couvre deux quartiers. Pas de « plaît aux femmes » (Claude l'a déconseillé, Mehdi est d'accord avec les étudiants).
+- **Une deuxième clientèle par quartier** (idée de Mehdi) : habitués (Vieille Ville), collègues (Gare), aînés (Marché), sportifs (Campus). Seule la bière en tient compte ; aucun objet ne leur plaît encore.
+- **Canette ou bouteille**, une fois par style : + 10 % (canette : étudiants, sportifs, voyageurs, collègues ; bouteille : touristes, habitués, familles, aînés). Les deux bonus s'additionnent.
+- **Brassin** : 24 heures de cuve, puis vente pendant 1, 3 ou 7 jours. Prix : 60, 55 ou 50 % des ventes attendues sans bonus. Ventes : 10 % de celles de chaque bar (sans la carte), fixées au lancement. Pas au bar à trois. Le suivant se prépare pendant la vente. La vente ne s'arrête pas quand l'app est fermée.
+- **Gamme** : le 1er style coûte 5.000, le 2e 10.000, le 3e 15.000… Chaque style ajouté donne + 10 % aux prochains brassins de tous. 3 styles au plus en même temps (cuve ou vente).
+- Équilibre calculé : une première bière ajoute 7 à 9 % au gain du groupe ; les huit styles créés, trois en vente, environ la moitié.
+- Nom, style et emballage définitifs ; l'étiquette se redessine gratuitement (forme et dessin communs à la marque, couleurs par style).
+- **Notification** « Ton brassin est prêt » (centre et push) et bière visible en visite, sans montant : script `bibamus-sql-barlife-9-biere.sql` (tenu de côté, testé sur un Postgres local, **PAS ENCORE LANCÉ**). Sans lui, tout le reste marche.
 
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
 

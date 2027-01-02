@@ -29,10 +29,12 @@ import { Help, RulesSheet } from "./BarLifeRules.jsx";
 import { BubbleHead, SceneBubble } from "./SceneBubble.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
-import { BarEffects, Dots, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
+import { BeerTab, beerLines } from "./BarLifeBeer.jsx";
+import { beerPending, beerRate } from "../barBeer.js";
+import { BarEffects, BeerGain, Dots, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { THEME, barFull, barPending, barRate } from "../barCity.js";
 import { TROUBLE } from "../barTrouble.js";
-import { applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
+import { addBeerStyle, brewBeer, collectBeer, redrawBeer, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
@@ -464,8 +466,8 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
     setDistrict(null);
   };
   const doCollectCity = (next) => act(next) && showGain(next.cash - bar.cash, clock());
-  const allPending = pending + bar.city.bars.reduce((n, b) => n + barPending(b, now), 0);
-  const allRate = ratePerHour(bar) + bar.city.bars.reduce((n, b) => n + barRate(b), 0);
+  const allPending = pending + bar.city.bars.reduce((n, b) => n + barPending(b, now), 0) + beerPending(bar.city.beer, now);
+  const allRate = ratePerHour(bar) + bar.city.bars.reduce((n, b) => n + barRate(b), 0) + beerRate(bar.city.beer, now);
   const daily = dailyOf(bar, now);
   const doDecide = (choice) => {
     const next = decide(bar, choice, clock());
@@ -549,7 +551,10 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
   const small = { fontSize: "13px", color: COLORS.inkSoft };
 
   // La bulle : la personne ou l'objet touché dans une pièce.
-  const bubble = who ? (
+  // Ma bière, touchée sur son étagère.
+  const beerRateNow = beerRate(bar.city.beer, now);
+  const beerOn = selected === "beer" && beerRateNow > 0;
+  const bubble = beerOn ? <BubbleHead name={bar.city.beer.name} side={<BeerGain n={beerRate(bar.city.beer, now, "classic")} />} lines={beerLines(bar.city.beer, now, groupName(bar, firstName))} /> : who ? (
     <>
       <BubbleHead
         name={<span style={{ display: "flex", alignItems: "center", gap: "2px" }}><span data-bar-person>{who.name || who.role}</span>{who.hired && !who.name && pencil("Donner un prénom", () => setNaming(who.key))}</span>}
@@ -635,18 +640,20 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
           {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: gain.n < 0 ? "#FF7FB6" : COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}><Fizz n={Math.abs(gain.n)} size={17} sign={gain.n < 0 ? "−" : "+"} /></div>}
         </div>
       </div>
-      <PillTabs tabs={inCity ? [cityTab, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(balance !== null ? [{ key: "visits", label: "Visites" }] : [])] : onLake ? [cityTab, { key: "lakebar", label: "Bar" }, { key: "partners", label: "Associés" }] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
+      <PillTabs tabs={inCity ? [cityTab, ...(bar.city.big ? [{ key: "beer", label: "Bière" }] : []), ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(balance !== null ? [{ key: "visits", label: "Visites" }] : [])] : onLake ? [cityTab, { key: "lakebar", label: "Bar" }, { key: "partners", label: "Associés" }] : themed ? [cityTab, { key: "theme", label: "Bar" }] : [cityTab, { key: "plan", label: "Plan" }, { key: "bar", label: "Bar" }, ...(menu ? [{ key: "menu", label: "Carte" }] : []), ...(bar.games ? [{ key: "games", label: "Jeux" }] : []), ...Object.keys(FIZZ_ROOMS).filter((k) => hasRoom(bar, k)).map((k) => ({ key: k, label: FIZZ_ROOMS[k].name }))]} scroll tight={bar.rooms.length > 0} medium={bar.games && bar.rooms.length === 2} active={view} onChange={(v) => { if (v === "city") return goCity(); setView(v); setSelected(null); setShelf(null); }} marginBottom="0" />
       {view === "menu" ? (
         <BarMenu bar={bar} menu={menu} failed={menuFailed} shelf={shelf} onShelf={setShelf} onOpenDrink={(id) => leaveTo(() => onOpenDrink(id), id)} seen={seen} onDiscover={(category) => leaveTo(() => onDiscover(category))} />
+      ) : view === "beer" && bar.city.big ? (
+        <BeerTab bar={bar} now={now} barName={(id) => (id === "classic" ? barName : nameOf(cityBar(bar, id)))} onAdd={(style, look) => act(addBeerStyle(bar, style, look))} onRedraw={(id, look) => act(redrawBeer(bar, id, look))} onBrew={(id, days) => act(brewBeer(bar, id, days, clock()))} onCollect={() => doCollectCity(collectBeer(bar, clock()))} />
       ) : view === "visits" ? (
         <BarVisits />
       ) : onLake ? (
         <LakeBar view={lake.view} people={lake.people} me={me} now={now} tab={view} act={lakeAct} busy={lakeBusy} />
       ) : themed ? (
-        <ThemeBar trouble={issue && issue.barId === themed.id ? troubleCard : null} key={themed.id} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} onHire={(role) => act(hireCity(bar, themed.id, role, clock())) && setNaming(`crew:${role}`)} onDismiss={(role) => act(dismissCity(bar, themed.id, role, clock()))} onRename={(role) => setNaming(`crew:${role}`)} />
+        <ThemeBar trouble={issue && issue.barId === themed.id ? troubleCard : null} key={themed.id} group={groupName(bar, firstName)} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} onHire={(role) => act(hireCity(bar, themed.id, role, clock())) && setNaming(`crew:${role}`)} onDismiss={(role) => act(dismissCity(bar, themed.id, role, clock()))} onRename={(role) => setNaming(`crew:${role}`)} />
       ) : inCity ? (
         <>
-          <div style={{ margin: "0 -20px" }}><CityScene bar={bar} barName={barName} lake={lakeSpot} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
+          <div style={{ margin: "0 -20px" }}><CityScene bar={bar} barName={barName} onBeer={bar.city.big ? () => setView("beer") : null} lake={lakeSpot} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
           <div style={{ minHeight: "122px", paddingTop: "14px" }}>
             {district === "lake" ? (
               lakeSpot ? <LakePanel view={lake.view} people={lake.people} me={me} act={lakeAct} busy={lakeBusy} onEnter={() => enter("lake")} onName={(ids) => { setInvitees(ids); setNaming("lake-new"); }} /> : <p style={{ ...small, textAlign: "center" }}>Chargement...</p>
@@ -670,7 +677,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         </>
       ) : (
       <>
-      <SceneBubble target={(who || obj) && inRoom ? `[data-bar-zone="${selected}"]` : null} bubble={bubble} onClose={() => setSelected(null)}>
+      <SceneBubble target={(who || obj || beerOn) && inRoom ? `[data-bar-zone="${selected}"]` : null} bubble={bubble} onClose={() => setSelected(null)}>
         {view === "plan" ? (
           <BarPlanScene bar={bar} onOpenBar={() => { setSelected(null); setView("bar"); }} gamesReady={gamesReady(bar)} selected={selected} onFizzRoom={(room) => { if (hasRoom(bar, room)) { setSelected(null); setView(room); } else setSelected(selected === room ? null : room); }} onGames={() => (bar.games ? setView("games") : setSelected(selected === "games" ? null : "games"))} />
         ) : view === "terrace" ? (
@@ -680,7 +687,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         ) : view === "games" ? (
           <GamesRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
         ) : (
-          <BarRoomScene bar={bar} party={party && eventFull(party) ? "event" : rushing ? "rush" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
+          <BarRoomScene bar={bar} now={now} party={party && eventFull(party) ? "event" : rushing ? "rush" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}
       </SceneBubble>
 
