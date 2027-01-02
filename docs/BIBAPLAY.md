@@ -1149,6 +1149,16 @@ Textes de Mehdi (2026-12-30) : 19:14 « Tu es capable de mettre en place un jeu 
 - **Pas construit** : « La Soirée du jour » (mêmes cartes pour tous, classement entre Bibax), le duel, les niveaux de difficulté, le son.
 - **Pour le retirer** : supprimer les deux fichiers ci-dessus, puis les lignes `nox` / `bibaNox` de `App.jsx`, `bottomNav.js`, `data/playGames.js` et `BibaPlayHubScreen.jsx`.
 
+## The Pool Game (billard, à l'essai)
+
+2027-01-02 à 17:45, Mehdi : « Oui » à l'essai jouable, et le nom « The Pool Game ». Règles du 8-ball. Rien dans l'app : essai à part, page privée « The Pool Game » (claude.ai/artifact/JdzXvpGuN5XqoTbHkvdkfw), sources dans `/home/claude/pool/` (`engine.js` la physique, les règles et BibAI ; `ui.js` la table et les doigts ; `sim.js` les essais en nombre), pas dans le dépôt.
+
+- Gestes : glisser sur la table fait tourner la visée autour de la blanche (loin d'elle, c'est plus précis) ; toucher une bille vise cette bille ; tirer la queue vers le bas dans la colonne de droite règle la force, lâcher joue, remonter annule. La blanche en haut à droite ouvre le choix de l'effet. Après une faute, la blanche se déplace au doigt.
+- Règles : table ouverte après la casse, la première bille rentrée ensuite donne les pleines ou les rayées. Faute : blanche tombée, mauvaise bille touchée en premier, aucune bille touchée. Noire trop tôt ou avec une faute : perdu. À la casse, elle revient sur la table. Pas de poche à annoncer, ni de bande obligatoire.
+- Seul : vider la table avec le moins de coups, dans n'importe quel ordre, la noire en dernier.
+- La physique n'emploie que + - * / et la racine carrée, avec un pas fixe d'une milliseconde : le même coup donne le même résultat sur deux téléphones. En ligne, il suffira d'envoyer le coup.
+- En simulation, un joueur simulé moyen bat Facile 8 fois sur 10, Moyen 6 sur 10, Difficile 3 sur 10 (30 parties chacun). À confirmer par le ressenti de Mehdi.
+
 ## Connu comme incomplet / non construit
 
 - Pas d'autre jeu que Predict, The Coin Flip, The Lucky Spin, The Dice Roll, The Number Draw et The Fortune Wheel (EN LIGNE le 2026-12-29, app PR 638, Gestion PR 140 ; masqué tant qu'il n'est pas mis « Actif ») ; plus de carte « D'autres jeux : Bientôt »
