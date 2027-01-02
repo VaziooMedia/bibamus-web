@@ -23,7 +23,7 @@ import { BibaMeetMine } from "./BibaMeetMine.jsx";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
 import { RoundIcon } from "./BibaMeetParts.jsx";
 import { computeAgeFromBirthDate } from "../utils.js";
-import { loadMeetState, openMeet, loadMeetProposals, loadMyProposals, meetPendingCount, requestMeet, withdrawMeet, meetWhen, meetSeatsText, meetDayLong, meetTime, meetActiveRequest, meetErrorText, MEET_FAILED, MEET_INTENTS, MEET_RADIUS, MEET_ADULT_AGE } from "../data/bibaMeet.js";
+import { loadMeetState, openMeet, loadMeetProposals, loadMyProposals, meetPendingCount, requestMeet, withdrawMeet, meetWhen, meetSeatsText, meetDayLong, meetTime, meetActiveRequest, meetErrorText, meetAcceptedText, MEET_FAILED, MEET_INTENTS, MEET_RADIUS, MEET_ADULT_AGE } from "../data/bibaMeet.js";
 
 // Les règles, en trois lignes (décidé le 2027-01-02 : lieu public, respect, signalement).
 const RULES = ["Tu proposes un verre\ndans un lieu public.", "Le respect avant tout.", "Tu peux signaler ou bloquer\nà tout moment."];
@@ -193,7 +193,7 @@ function MeetOpening({ state, onOpened, goToPhoto }) {
 
 // La page d'arrivée : les onglets des intentions choisies (les propositions viendront dessous).
 // Une proposition : la personne (photo, prénom et âge, ville, Bibax en commun), puis le lieu, le moment, le mot, et en bas « Sans alcool » et les places.
-function ProposalCard({ proposal: p, onOpen }) {
+function ProposalCard({ proposal: p, myGender, onOpen }) {
   const who = [p.city, p.commonBibax > 0 ? `${p.commonBibax} Bibax en commun` : null].filter(Boolean).join(" · ");
   const seats = meetSeatsText(p);
   const asked = meetActiveRequest(p);
@@ -222,7 +222,7 @@ function ProposalCard({ proposal: p, onOpen }) {
           {who && <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{who}</div>}
         </div>
         {asked && (
-          <span data-meet-asked={asked} title={asked === "accepted" ? "Tu es accepté" : "Demande envoyée"} style={{ marginLeft: "auto", display: "flex", flexShrink: 0 }}>
+          <span data-meet-asked={asked} title={asked === "accepted" ? meetAcceptedText(myGender) : "Demande envoyée"} style={{ marginLeft: "auto", display: "flex", flexShrink: 0 }}>
             <NavIcon name="check" size={20} color={COLORS.amber} />
           </span>
         )}
@@ -266,7 +266,7 @@ function ProposalCard({ proposal: p, onOpen }) {
 // La fiche d'une proposition (décidé par Mehdi le 2027-01-02 : « fiche en touchant la carte »). Elle ne montre rien de plus que la carte (pas de nom de famille, pas de contact,
 // jamais de distance) : le jour en toutes lettres, l'intention, et l'action : « Je suis partant », ou sa demande envoyée avec une petite croix pour la retirer.
 // `visible` : faux quand « Apparaître dans BibaMeet » est coupé (demande de Mehdi, 2027-01-02, 19 h 24) : « Je suis partant » n'est plus offert et la ligne « Tes propositions ne sont plus visibles » prend sa place (19 h 48) ; une demande déjà envoyée garde sa croix pour la retirer.
-function ProposalSheet({ proposal: p, hasPhoto, visible = true, goToPhoto, onClose, onChanged, onGone }) {
+function ProposalSheet({ proposal: p, hasPhoto, visible = true, myGender, goToPhoto, onClose, onChanged, onGone }) {
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false); // « Signaler » : la fenêtre de signalement (la personne signalée est l'auteur de la proposition)
   const asked = meetActiveRequest(p);
@@ -356,7 +356,7 @@ function ProposalSheet({ proposal: p, hasPhoto, visible = true, goToPhoto, onClo
             {asked ? (
               <div data-meet-answered={asked} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", padding: "6px 0" }}>
                 <NavIcon name="check" size={22} color={COLORS.amber} />
-                <span style={{ fontSize: "15px", fontWeight: 700, color: COLORS.amber }}>{asked === "accepted" ? "Tu es accepté" : "Demande envoyée"}</span>
+                <span style={{ fontSize: "15px", fontWeight: 700, color: COLORS.amber }}>{asked === "accepted" ? meetAcceptedText(myGender) : "Demande envoyée"}</span>
                 <button type="button" data-meet-withdraw aria-label="Retirer ma demande" title="Retirer ma demande" disabled={busy} onClick={withdraw} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
                   <NavIcon name="x" size={18} color={COLORS.inkSoft} />
                 </button>
@@ -383,7 +383,7 @@ function ProposalSheet({ proposal: p, hasPhoto, visible = true, goToPhoto, onClo
 }
 
 // Les cartes de l'intention choisie. `null` : lecture en cours (rien à montrer) ; "failed" : lecture impossible.
-function ProposalList({ intent, hasPhoto, visible = true, goToPhoto }) {
+function ProposalList({ intent, hasPhoto, visible = true, myGender, goToPhoto }) {
   const [list, setList] = useState(null);
   const [openId, setOpenId] = useState(null);
   const load = useCallback(async () => {
@@ -423,9 +423,9 @@ function ProposalList({ intent, hasPhoto, visible = true, goToPhoto }) {
   return (
     <div data-meet-list style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
       {list.map((p) => (
-        <ProposalCard key={p.id} proposal={p} onOpen={() => setOpenId(p.id)} />
+        <ProposalCard key={p.id} proposal={p} myGender={myGender} onOpen={() => setOpenId(p.id)} />
       ))}
-      {opened && <ProposalSheet proposal={opened} hasPhoto={hasPhoto} visible={visible} goToPhoto={goToPhoto} onClose={() => setOpenId(null)} onChanged={changed} onGone={gone} />}
+      {opened && <ProposalSheet proposal={opened} hasPhoto={hasPhoto} visible={visible} myGender={myGender} goToPhoto={goToPhoto} onClose={() => setOpenId(null)} onChanged={changed} onGone={gone} />}
     </div>
   );
 }
@@ -460,7 +460,7 @@ function HiddenRow() {
   );
 }
 
-function MeetHome({ state, tab, setTab, goToPhoto, pending, onMine }) {
+function MeetHome({ state, tab, setTab, goToPhoto, pending, myGender, onMine }) {
   const tabs = MEET_INTENTS.filter((i) => state.intents.includes(i.key)).map((i) => ({ key: i.key, label: i.label }));
   return (
     <>
@@ -472,7 +472,7 @@ function MeetHome({ state, tab, setTab, goToPhoto, pending, onMine }) {
           <PhotoRow onClick={goToPhoto} />
         </div>
       )}
-      {tab && <ProposalList key={tab} intent={tab} hasPhoto={state.hasPhoto} visible={state.visible !== false} goToPhoto={goToPhoto} />}
+      {tab && <ProposalList key={tab} intent={tab} hasPhoto={state.hasPhoto} visible={state.visible !== false} myGender={myGender} goToPhoto={goToPhoto} />}
     </>
   );
 }
@@ -480,7 +480,7 @@ function MeetHome({ state, tab, setTab, goToPhoto, pending, onMine }) {
 // `hasLocalPhoto` : l'app connaît déjà la photo (elle vient d'être ajoutée), même si le serveur ne l'a pas encore reçue.
 // `openMine` : l'identifiant d'une proposition quand on arrive depuis une alerte (centre de notifications ou Push) : « Mes propositions » s'ouvre tout de suite sur sa carte.
 // `openDay` : l'alerte est une alerte du jour J (« arrivé », « rappel ») : le jour J de cette rencontre s'ouvre par-dessus.
-export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false, openMine = null, openDay = false }) {
+export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false, openMine = null, openDay = false, myGender = null }) {
   const [state, setState] = useState(null); // null : lecture en cours ; "failed" : lecture impossible
   // L'onglet (l'intention) choisi et la fenêtre « Proposer un verre », ici pour que la fenêtre s'ouvre sur l'onglet en cours et que l'onglet ne change pas en la fermant.
   const [tab, setTab] = useState(null);
@@ -538,9 +538,10 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false, openM
         </div>
       )}
       {state && state !== "failed" && !state.opened && <MeetOpening state={state} onOpened={setState} goToPhoto={goToPhoto} />}
-      {opened && <MeetHome state={state} tab={activeTab} setTab={setTab} goToPhoto={goToPhoto} pending={pending} onMine={() => setMine(true)} />}
+      {opened && <MeetHome state={state} tab={activeTab} setTab={setTab} goToPhoto={goToPhoto} pending={pending} myGender={myGender} onMine={() => setMine(true)} />}
       {opened && mine && (
         <BibaMeetMine
+          myGender={myGender}
           focusId={focusId}
           dayFirst={openDay ? openMine : null}
           onClose={() => {
