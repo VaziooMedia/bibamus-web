@@ -265,7 +265,7 @@ function ProposalCard({ proposal: p, onOpen }) {
 
 // La fiche d'une proposition (décidé par Mehdi le 2027-01-02 : « fiche en touchant la carte »). Elle ne montre rien de plus que la carte (pas de nom de famille, pas de contact,
 // jamais de distance) : le jour en toutes lettres, l'intention, et l'action : « Je suis partant », ou sa demande envoyée avec une petite croix pour la retirer.
-// `visible` : faux quand « Apparaître dans BibaMeet » est coupé (demande de Mehdi, 2027-01-02, 19 h 24) : « Je suis partant » n'est plus offert (une demande déjà envoyée garde sa croix pour la retirer).
+// `visible` : faux quand « Apparaître dans BibaMeet » est coupé (demande de Mehdi, 2027-01-02, 19 h 24) : « Je suis partant » n'est plus offert et la ligne « Tes propositions ne sont plus visibles » prend sa place (19 h 48) ; une demande déjà envoyée garde sa croix pour la retirer.
 function ProposalSheet({ proposal: p, hasPhoto, visible = true, goToPhoto, onClose, onChanged, onGone }) {
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false); // « Signaler » : la fenêtre de signalement (la personne signalée est l'auteur de la proposition)
@@ -362,10 +362,12 @@ function ProposalSheet({ proposal: p, hasPhoto, visible = true, goToPhoto, onClo
                 </button>
               </div>
             ) : hasPhoto ? (
-              visible && (
+              visible ? (
                 <div style={{ display: "flex", justifyContent: "center" }}>
                   <PrimaryButton withCheck disabled={busy} onClick={answer}>Je suis partant</PrimaryButton>
                 </div>
+              ) : (
+                <HiddenRow />
               )
             ) : (
               <PhotoRow onClick={goToPhoto} />
