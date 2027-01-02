@@ -43,12 +43,22 @@ function timeAgo(iso) {
   return new Intl.DateTimeFormat("fr-BE", { day: "numeric", month: "short" }).format(new Date(iso));
 }
 
-export function BibaPingScreen({ myUserId, myBibroCode, bibros = [], onBack, onConversationOpenChange, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer }) {
+// `openRequest` : { conversation, k } : une conversation à ouvrir dès l'arrivée (le toucher du Push d'un message de rencontre), une seule fois par valeur de `k` ; `onOpenRequestHandled` prévient l'appelant
+// une fois la conversation ouverte (il vide la demande : un retour ultérieur sur BibaPing ne la rouvre pas).
+export function BibaPingScreen({ myUserId, myBibroCode, bibros = [], openRequest = null, onOpenRequestHandled, onBack, onConversationOpenChange, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer }) {
   // null = pas encore chargé OU échec ; le drapeau d'erreur distingue les deux.
   const [conversations, setConversations] = useState(null);
   const [profilesById, setProfilesById] = useState({});
   const [failed, setFailed] = useState(false);
   const [openConversation, setOpenConversation] = useState(null);
+  const openedRequestRef = React.useRef(null);
+  useEffect(() => {
+    if (!openRequest || openedRequestRef.current === openRequest.k) return;
+    openedRequestRef.current = openRequest.k;
+    setOpenConversation(openRequest.conversation);
+    if (onOpenRequestHandled) onOpenRequestHandled();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest]);
   // « + » : l'écran où l'on choisit à qui écrire.
   const [choosingRecipient, setChoosingRecipient] = useState(false);
   const [showArchived, setShowArchived] = useState(false);

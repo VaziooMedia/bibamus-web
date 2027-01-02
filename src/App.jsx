@@ -83,7 +83,8 @@ import { SettingsScreen, EventSettingsScreen, WaterAlertSettingsScreen } from ".
 import { MyProductsHubScreen, MyProductsListScreen } from "./components/MyProductsScreens.jsx";
 import { MyDrinkChecksScreen } from "./components/MyDrinkChecksScreen.jsx";
 import { AccountScreen, FieldEditScreen, GenderEditScreen, EmailViewScreen, UsernameEditScreen, PhoneEditScreen, LocationEditScreen, PhotoEditScreen, DeactivateAccountScreen, SettingsComingSoonScreen, PublicProfileScreen, SocialLinkEditScreen } from "./components/AccountScreen.jsx";
-import { consumePushDestination, parsePrivateEventPush, findPrivateEventIdForPush, findMeetPushTarget, findTurnForPush } from "./data/pushDestination.js";
+import { consumePushDestination, parsePrivateEventPush, findPrivateEventIdForPush, findMeetPushTarget, findMeetChatForPush, findTurnForPush } from "./data/pushDestination.js";
+import { loadMyConversations } from "./data/messaging.js";
 import { MEET_NOTIFICATION_DAY } from "./data/bibaMeet.js";
 import { FeaturesScreen, FeaturesClubsScreen, FeaturesBibaCalScreen, FeaturesBibaFlashScreen, FeaturesBibaCareScreen, FeaturesBibaMeetScreen } from "./components/FeaturesScreens.jsx";
 import { SecurityScreen, PasswordChangeScreen, EmailVerifyScreen, ResetSessionsScreen, DataExportScreen, BlockedUsersScreen, PermissionsScreen, MyStatsPrivacyScreen, StoryTagsPrivacyScreen } from "./components/SecurityScreen.jsx";
@@ -237,6 +238,8 @@ const OPEN_BIBACARE_AT_START = new URLSearchParams(window.location.search).get("
 const OPEN_WALLET_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "fizz";
 // Et pour une partie en ligne qui attend (Push « À toi de jouer ») : /?ouvrir=jeux, BibaPlay.
 const OPEN_GAMES_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "jeux";
+// Et pour le message d'une conversation de rencontre (Push « Verre à <lieu> ») : /?ouvrir=ping, BibaPing (la note du service worker décide ensuite de la conversation).
+const OPEN_PING_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "ping";
 // Les pages de BibaCare : un seul composant, gardé monté de l'une à l'autre. "reminder" : l'arrivée depuis le Push du soir, qui mène à la pause à remplir.
 const CARE_VIEWS = { bibaCare: "hub", bibaCarePause: "pause", bibaCareDays: "days", bibaCareTobacco: "tobacco", bibaCareCaffeine: "caffeine", bibaCareDayAfter: "dayafter", bibaCareReminder: "reminder" };
 const CARE_SCREENS = { hub: "bibaCare", pause: "bibaCarePause", days: "bibaCareDays", tobacco: "bibaCareTobacco", caffeine: "bibaCareCaffeine", dayafter: "bibaCareDayAfter" };
@@ -257,11 +260,12 @@ export default function App() {
     if (OPEN_BIBACARE_AT_START) return "bibaCareReminder";
     if (OPEN_WALLET_AT_START) return "wallet";
     if (OPEN_GAMES_AT_START) return "games";
+    if (OPEN_PING_AT_START) return "bibaPing";
     return "home";
   });
   // Après avoir lu l'adresse (une seule fois, plus haut), on la nettoie : un rechargement ne ramènera pas sur les notifications.
   useEffect(() => {
-    if (OPEN_NOTIFICATIONS_AT_START || OPEN_BIBAFLASH_AT_START || OPEN_BIBACARE_AT_START || OPEN_WALLET_AT_START || OPEN_GAMES_AT_START) window.history.replaceState(null, "", "/");
+    if (OPEN_NOTIFICATIONS_AT_START || OPEN_BIBAFLASH_AT_START || OPEN_BIBACARE_AT_START || OPEN_WALLET_AT_START || OPEN_GAMES_AT_START || OPEN_PING_AT_START) window.history.replaceState(null, "", "/");
   }, []);
 
   // Changer d'écran ne recharge jamais vraiment la page (tout reste dans le même conteneur
@@ -1308,6 +1312,7 @@ export default function App() {
           if (fallbackType === "open-bibacare") setScreen("bibaCareReminder");
           if (fallbackType === "open-wallet") openWallet("games");
           if (fallbackType === "open-games") setScreen("games");
+          if (fallbackType === "open-bibaping") setScreen("bibaPing");
           return;
         }
         if (dest.kind === "bibaflash") {
@@ -1328,6 +1333,12 @@ export default function App() {
           if (turn && turn.screen === "checkers") setCheckersOpenGame(turn.game || null);
           setGameOpening((n) => n + 1); // si l'écran du jeu est déjà ouvert, il repart sur cette partie
           setScreen(turn ? turn.screen : "games");
+          return;
+        }
+        if (dest.kind === "bibameetchat") {
+          const chat = findMeetChatForPush(dest.title, dest.body, await loadMyConversations(50, null, false));
+          setPingOpen(chat ? { conversation: chat, k: Date.now() } : null);
+          setScreen("bibaPing");
           return;
         }
         if (dest.kind === "bibameet") {
@@ -1673,6 +1684,8 @@ export default function App() {
   const [photoBack, setPhotoBack] = useState("account");
   // BibaMeet (2027-01-02) : arriver depuis une alerte ouvre « Mes propositions » sur la bonne proposition ({ id, k } ; k change à chaque ouverture pour que l'écran se recrée) ; meetBack = où mène « Retour ».
   const [meetOpen, setMeetOpen] = useState(null);
+  // La conversation de BibaPing à ouvrir dès l'arrivée (toucher du Push d'un message de rencontre) : { conversation, k } ; BibaPing l'ouvre une fois, selon k.
+  const [pingOpen, setPingOpen] = useState(null);
   const [meetBack, setMeetBack] = useState("home");
   const [viewedSecuritySub, setViewedSecuritySub] = useState(null);
   const [viewedChoiceKey, setViewedChoiceKey] = useState(null);
@@ -4110,6 +4123,8 @@ export default function App() {
                 onBack={() => setScreen("home")}
                 onConversationOpenChange={setBibaPingChatOpen}
                 onOpenConversation={(id) => console.log("conversation", id)}
+                openRequest={pingOpen}
+                onOpenRequestHandled={() => setPingOpen(null)}
                 myBibroCode={profile.myBibroCode}
                 onOpenVenue={(id) => {
                   setScreenBeforeVenueDetail("bibaPing");
