@@ -14,7 +14,7 @@ import { BeerPack, BeerShelf, beerLines } from "./BarLifeBeer.jsx";
 import { beerRate, selling } from "../barBeer.js";
 import { Fizz } from "./FizzAmount.jsx";
 import { CREW, CREW_IDS, POSTS, crewSales, hiredIn, roleName } from "../barCity.js";
-import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
+import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, publicName, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
 import { startRate, wallsPrice, wallsWorth } from "../barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
 import { ANSWER_HOURS, GUARDS, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE } from "../barTrouble.js";
@@ -199,7 +199,7 @@ export function DistrictPanel({ bar, district, barName, now, pay, onOpen, onEnte
     return (
       <div ref={box}>
         <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "8px" }}>{d.name}<Help about="Ouvrir d'autres bars" /></div>
-        <div style={{ ...small, margin: "2px 0 12px" }}>Surtout des {PUBLICS[d.people]} et des {PUBLICS[d.also]}</div>
+        <div style={{ ...small, margin: "2px 0 12px" }}>{publicName(d.people)}, {publicName(d.also)}</div>
         {THEMES.map((x) => (
           <button key={x.id} type="button" data-city-theme={x.id} aria-pressed={theme === x.id} onClick={() => setTheme(x.id)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "14px", background: COLORS.surface, border: `2px solid ${theme === x.id ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
             <ThemeIcon id={x.id} />

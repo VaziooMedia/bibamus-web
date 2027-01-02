@@ -36,9 +36,9 @@
 ### Ta propre bière (Mehdi, 2027-01-02, 01:07 et 01:17 ; construite le même jour)
 
 - Débloquée au stade « Group » : onglet « Bière » de la Ville, et un rond au milieu du plan. Calcul : `barBeer.js` ; écrans : `BarLifeBeer.jsx` ; rangée dans `city.beer`.
-- **8 styles**, chacun plaît à deux clientèles (+ 50 %) : Blonde (étudiants, habitués), Ambrée (habitués, aînés), Triple (touristes, collègues), Brune (touristes, aînés), IPA (collègues, sportifs), Black (voyageurs, sportifs), Fruitée (étudiants, voyageurs), Sans alcool (familles, voyageurs). Chaque style couvre deux quartiers. Pas de « plaît aux femmes » (Claude l'a déconseillé, Mehdi est d'accord avec les étudiants).
-- **Une deuxième clientèle par quartier** (idée de Mehdi) : habitués (Vieille Ville), collègues (Gare), aînés (Marché), sportifs (Campus). Seule la bière en tient compte ; aucun objet ne leur plaît encore.
-- **Canette ou bouteille**, une fois par style : + 10 % (canette : étudiants, sportifs, voyageurs, collègues ; bouteille : touristes, habitués, familles, aînés). Les deux bonus s'additionnent.
+- **8 styles**, chacun plaît à deux clientèles (+ 50 %) : Blonde (étudiants, habitués), Ambrée (habitués, aînés), Triple (touristes, after-work), Brune (touristes, aînés), IPA (after-work, sportifs), Black (voyageurs, sportifs), Fruitée (étudiants, voyageurs), Sans alcool (familles, voyageurs). Chaque style couvre deux quartiers. Pas de « plaît aux femmes » (Claude l'a déconseillé, Mehdi est d'accord avec les étudiants).
+- **Une deuxième clientèle par quartier** (idée de Mehdi) : habitués (Vieille Ville), after-work (Gare), aînés (Marché), sportifs (Campus). Seule la bière en tient compte ; aucun objet ne leur plaît encore.
+- **Canette ou bouteille**, une fois par style : + 10 % (canette : étudiants, sportifs, voyageurs, after-work ; bouteille : touristes, habitués, familles, aînés). Les deux bonus s'additionnent.
 - **Brassin** : 24 heures de cuve, puis vente pendant 1, 3 ou 7 jours. Prix : 60, 55 ou 50 % des ventes attendues sans bonus. Ventes : 10 % de celles de chaque bar (sans la carte), fixées au lancement. Pas au bar à trois. Le suivant se prépare pendant la vente. La vente ne s'arrête pas quand l'app est fermée.
 - **Gamme** : le 1er style coûte 5.000, le 2e 10.000, le 3e 15.000… Chaque style ajouté donne + 10 % aux prochains brassins de tous. 3 styles au plus en même temps (cuve ou vente).
 - Équilibre calculé : une première bière ajoute 7 à 9 % au gain du groupe ; les huit styles créés, trois en vente, environ la moitié.

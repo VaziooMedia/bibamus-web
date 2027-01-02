@@ -20,7 +20,8 @@ export const OBJECT_SELL = 0.5; // un objet se revend la moitié de ce qu'il a c
 const HOUR = 3600 * 1000;
 export const DAY = 24 * HOUR;
 
-export const PUBLICS = { tourists: "touristes", families: "familles", students: "étudiants", travellers: "voyageurs", regulars: "habitués", colleagues: "collègues", seniors: "aînés", athletes: "sportifs" };
+export const PUBLICS = { tourists: "touristes", families: "familles", students: "étudiants", travellers: "voyageurs", regulars: "habitués", colleagues: "after-work", seniors: "aînés", athletes: "sportifs" };
+export const publicName = (p) => PUBLICS[p].charAt(0).toUpperCase() + PUBLICS[p].slice(1); // seul dans une liste : majuscule (Mehdi, 2027-01-02, 01:38)
 // `also` : la deuxième clientèle du quartier (idée de Mehdi, 2027-01-02, 01:17 : les plus vieux, les habitués, les sportifs d'après match…). Pour l'instant, seule la bière en tient compte.
 export const DISTRICTS = [
   { id: "old", name: "Vieille Ville", people: "tourists", rent: 12, also: "regulars" }, // le bar classique y est d'office

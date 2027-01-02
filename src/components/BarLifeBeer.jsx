@@ -1,7 +1,7 @@
 // BarLife, ta propre bière : la recette, l'étiquette, le brassin, la cuve, la gamme, et son étagère dans les bars. Calcul : src/barBeer.js et src/barLife.js.
 import { useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
-import { PUBLICS } from "../barCity.js";
+import { publicName } from "../barCity.js";
 import { BATCHES, DRAWINGS, DRAWING_COLORS, LABEL_COLORS, PACKS, RANGE_BOOST, SHAPES, STYLE, STYLES, TAPS, batchPrice, beerPending, beerSales, brewing, canBrew, rangeBoost, selling, stylePrice, styleOf, timeLeft, BREW_HOURS } from "../barBeer.js";
 import { NAME_MAX, beerBars, cleanName } from "../barLife.js";
 import { thousands } from "../thousands.js";
@@ -18,7 +18,6 @@ const fmt = (n) => thousands(Math.floor(n));
 const small = { fontSize: "13px", color: COLORS.inkSoft, lineHeight: 1.4 };
 const number = { fontFamily: "'Urbanist', sans-serif", fontWeight: 900, color: GREEN, whiteSpace: "nowrap" };
 const list = (words) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} et ${words[words.length - 1]}`);
-const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 // « 2 jours et 3 h », « 14 h 20 », « 12 min ».
 export function beerTime(ms) {
   const min = Math.max(1, Math.ceil(ms / 60000));
@@ -169,7 +168,7 @@ function Recipe({ beer, name, setName, pick, setPick, onNext, onClose }) {
             <Mug color={s.color} />
             <span style={{ minWidth: 0 }}>
               <span style={{ display: "block", fontWeight: 700, fontSize: "15px" }}>{s.name}</span>
-              <span style={{ ...small, display: "block", fontSize: "12.5px" }}>{s.people.map((p) => <span key={p} style={{ display: "block" }}>{PUBLICS[p]}</span>)}</span>
+              <span style={{ ...small, display: "block", fontSize: "12.5px" }}>{s.people.map((p) => <span key={p} style={{ display: "block" }}>{publicName(p)}</span>)}</span>
             </span>
           </button>
         ))}
@@ -201,7 +200,7 @@ function LabelEditor({ look, setLook, fixed, title, onClose, children }) {
                 <span style={{ width: "28px", display: "flex", justifyContent: "center", flexShrink: 0 }}><BeerPack look={{ ...look, pack: id }} height={id === "can" ? 48 : 56} /></span>
                 <span style={{ minWidth: 0 }}>
                   <span style={{ display: "block", fontWeight: 700, fontSize: "15px" }}>{p.name}</span>
-                  <span style={{ ...small, display: "block", fontSize: "12.5px" }}>{p.people.map((x) => PUBLICS[x]).join(", ")}</span>
+                  <span style={{ ...small, display: "block", fontSize: "12.5px" }}>{p.people.map(publicName).join(", ")}</span>
                 </span>
               </button>
             ))}
@@ -248,7 +247,7 @@ function Brew({ bar, s, now, barName, onBrew, onClose }) {
         <div key={b.id} data-beer-bar={b.rate} style={row}>
           <span style={{ minWidth: 0 }}>
             <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{barName(b.id)}</span>
-            {b.pct > 0 && <span style={{ ...small, display: "block", color: GREEN }}>{b.people.length ? capital(list(b.people.map((p) => PUBLICS[p]))) : PACKS[s.pack].name}, + {b.pct} %</span>}
+            {b.pct > 0 && <span style={{ ...small, display: "block", color: GREEN }}>{b.people.length ? b.people.map(publicName).join(", ") : PACKS[s.pack].name}, + {b.pct} %</span>}
           </span>
           <span style={{ ...number, fontSize: "16px" }}><Fizz n={b.rate} unit=" / h" /></span>
         </div>
