@@ -152,7 +152,7 @@ Dans le dépôt, dossier `docs/` (état au 2026-10-09 ; chacun porte sa propre d
 - `SECURITY.md` — correctifs appliqués et points ouverts (version publiable)
 - `ADMIN-PLATFORM.md` — plateforme de gestion
 - `BIBACAL-EVENEMENTS-PRIVES.md` — cadrage des événements privés créés par les utilisateurs (invités = Bibax ou BibaClub ; **construit par étapes : SQL 23 à 27 lancés par Mehdi et app jusqu'à l'étape 3 plus le rappel ; l'image (SQL 28 lancé et app en ligne le 2026-12-25) ; la purge à 30 jours (SQL 29 lancé le 2026-12-25 ; fonction Edge `purge-private-event-images` déployée le 2026-12-25)**)
-- `BIBAMEET.md` — cadrage de BibaMeet (rencontrer de nouvelles personnes autour d'un verre : propositions de verre dans un lieu public, trois intentions, garde-fous ; tous les choix validés par Mehdi le 2027-01-02 ; **scripts SQL 1, 2, 3 et 4 lancés sur Supabase le 2027-01-02** ; rien d'autre n'est codé)
+- `BIBAMEET.md` — cadrage de BibaMeet (rencontrer de nouvelles personnes autour d'un verre : propositions de verre dans un lieu public, trois intentions, garde-fous ; tous les choix validés par Mehdi le 2027-01-02 ; **scripts SQL 1, 2, 3, 4 et 4b lancés sur Supabase le 2027-01-02** ; côté app, l'écran d'ouverture est écrit et simulé en local, pas encore en ligne ; rien d'autre n'est codé)
 - `BIBAROUND.md` — prise de commande rapide d'une tournée (écran, mémoire sur le téléphone, bouton de l'accueil)
 - `JEU-DU-BAR.md` — BarLife (jeu du bar qui grandit), Fizz et portefeuille de BibaPlay (règles proposées le 2026-12-31, à relire par Mehdi, l'essai est affiché dans BibaPlay, sans Fizz)
 - `BIBACARE.md` — santé et bien-être (pauses, jours sans alcool, rappel, base de données)
