@@ -39,11 +39,20 @@ const TEXTS = {
   meet_intent_off: "Cette intention n'est pas\nactivée pour toi.",
   // Mes propositions : accepter une demande quand toutes les places sont prises.
   meet_full: "Toutes les places\nsont prises.",
+  // Le jour J : « Je suis arrivé » de 1 h avant à 6 h après, « Prévenir un Bibax de confiance » de 24 h avant à 12 h après (2 au plus), « Tout s'est bien passé » dès l'heure du rendez-vous.
+  meet_too_early: "C'est trop tôt\npour ça.",
+  meet_too_late: "C'est trop tard\npour ça.",
+  meet_trusted_invalid: "Ce Bibax ne peut pas\nêtre prévenu.",
+  meet_limit_trusted: "Tu as déjà prévenu\n2 Bibax de confiance.",
+  // Signaler une personne de la rencontre.
+  meet_report_invalid: "Tu ne peux pas signaler\ncette personne.",
 };
 // Des textes qui changent selon ce qu'on fait : en proposant, la photo manquante se dit « pour proposer » ; en répondant à une demande, « introuvable » parle de la demande.
 const CONTEXT_TEXTS = {
   proposing: { meet_photo_required: "Ajoute une photo de profil\npour proposer." },
   request: { meet_not_found: "Cette demande\nn'est plus disponible." },
+  // Le jour J et le signalement : la rencontre a pu être annulée ou masquée entre-temps.
+  day: { meet_not_found: "Cette rencontre\nn'est plus disponible." },
 };
 export const MEET_FAILED = "Impossible pour le moment.\nRéessaie dans un instant.";
 
@@ -236,6 +245,8 @@ export async function loadMeetChatOpen(conversationId) {
 export const MEET_NOTIFICATION_TYPES = ["meet_request", "meet_left", "meet_accepted", "meet_cancelled", "meet_reminder", "meet_arrived", "meet_trust", "meet_done", "meet_hidden", "meet_restored"];
 // Celles dont le toucher ouvre « Mes propositions » sur la bonne carte : un Bibax de confiance (`meet_trust`, `meet_done`) n'est pas dans la rencontre, il n'a rien à y ouvrir.
 export const MEET_NOTIFICATION_OPENABLE = MEET_NOTIFICATION_TYPES.filter((t) => t !== "meet_trust" && t !== "meet_done");
+// Les alertes du jour J (une personne est arrivée, ton verre commence bientôt) ouvrent le jour J de la rencontre (2027-01-02), les autres « Mes propositions ».
+export const MEET_NOTIFICATION_DAY = ["meet_arrived", "meet_reminder"];
 
 // Le contenu d'une alerte : { startsAt (Date ou null), others (texte ou "") } ; jamais d'erreur si le JSON est illisible.
 export function parseMeetNotificationInfo(postPreview) {
@@ -348,3 +359,75 @@ export const acceptMeetRequest = (requestId) => answerRpc("meet_accept", { p_req
 export const declineMeetRequest = (requestId) => answerRpc("meet_decline", { p_request_id: requestId });
 // Annuler sa proposition (les personnes acceptées sont prévenues). Rend { status: "cancelled" } ou { error }.
 export const cancelMeetProposal = (proposalId) => answerRpc("meet_cancel_proposal", { p_proposal_id: proposalId });
+
+// ============================================================
+// Le jour J (décidé par Mehdi le 2027-01-02, voir docs/BIBAMEET.md) : lu avec `meet_day_state`, trois gestes (`meet_arrive`, `meet_warn_trusted`, `meet_done`),
+// « Annuler » (les fonctions existantes) et « Signaler » (`meet_report`).
+// ============================================================
+
+// Le jour J s'ouvre de 24 heures avant le rendez-vous (« Prévenir un Bibax de confiance ») jusqu'à 10 jours après (« Tout s'est bien passé ») ; le serveur juge chaque geste.
+export const meetDayOpen = (startsAt, now = new Date()) => now.getTime() >= startsAt.getTime() - 24 * 3600 * 1000 && now.getTime() <= startsAt.getTime() + 10 * 24 * 3600 * 1000;
+
+const toDate = (value) => (value ? new Date(value) : null);
+
+// L'état du jour J : { role ("author" | "partant"), startsAt, arrivedAt, doneAt, canArrive, canWarn, canDone, others: [{ userId, firstName, avatarUrl, arrivedAt }], trusted: [{ userId, firstName }] }, ou { error }.
+export async function loadMeetDay(proposalId) {
+  const { data, error } = await supabase.rpc("meet_day_state", { p_proposal_id: proposalId });
+  if (error || !data || typeof data !== "object" || !data.starts_at) {
+    console.error("meet_day_state:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return {
+    day: {
+      role: data.role === "author" ? "author" : "partant",
+      startsAt: new Date(data.starts_at),
+      arrivedAt: toDate(data.arrived_at),
+      doneAt: toDate(data.done_at),
+      canArrive: data.can_arrive === true,
+      canWarn: data.can_warn === true,
+      canDone: data.can_done === true,
+      others: (Array.isArray(data.others) ? data.others : []).map((o) => ({ userId: o.user_id, firstName: o.first_name || "", avatarUrl: o.avatar_url || null, arrivedAt: toDate(o.arrived_at) })),
+      trusted: (Array.isArray(data.trusted) ? data.trusted : []).map((t) => ({ userId: t.user_id, firstName: t.first_name || "" })),
+    },
+  };
+}
+
+// « Je suis arrivé » (les autres sont prévenus). Rend { arrivedAt } ou { error }.
+export async function meetArrive(proposalId) {
+  const { data, error } = await supabase.rpc("meet_arrive", { p_proposal_id: proposalId });
+  if (error || !data || !data.arrived_at) {
+    console.error("meet_arrive:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { arrivedAt: new Date(data.arrived_at) };
+}
+
+// « Prévenir un Bibax de confiance » : le lieu, le moment et les prénoms des autres lui sont envoyés. Rend { status: "sent" | "already" } ou { error }.
+export const meetWarnTrusted = (proposalId, bibaxUserId) => answerRpc("meet_warn_trusted", { p_proposal_id: proposalId, p_bibax_id: bibaxUserId });
+
+// « Tout s'est bien passé » (les Bibax de confiance déjà prévenus le sont aussi). Rend { doneAt } ou { error }.
+export async function meetDone(proposalId) {
+  const { data, error } = await supabase.rpc("meet_done", { p_proposal_id: proposalId });
+  if (error || !data || !data.done_at) {
+    console.error("meet_done:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { doneAt: new Date(data.done_at) };
+}
+
+// Signaler une personne de la rencontre (trois raisons, commentaire obligatoire de 500 signes au plus). Rend { ok: true }, { alreadyReported: true } ou { error }.
+export const MEET_REPORT_REASONS = [
+  { key: "inappropriate", label: "Contenu inapproprié" },
+  { key: "unsafe", label: "Comportement inquiétant" },
+  { key: "other", label: "Autre raison" },
+];
+export const MEET_REPORT_COMMENT_MAX = 500;
+export async function reportMeet(proposalId, reason, comment, reportedUserId) {
+  const { error } = await supabase.rpc("meet_report", { p_proposal_id: proposalId, p_reason: reason, p_comment: comment, p_reported_id: reportedUserId || null });
+  if (error) {
+    if (error.code === "23505") return { alreadyReported: true };
+    console.error("meet_report:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { ok: true };
+}

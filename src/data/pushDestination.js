@@ -87,10 +87,12 @@ const MEET_PUSH_WORDS = {
   meet_hidden: /masquée/,
   meet_restored: /de nouveau visible/,
 };
-export function findMeetProposalIdForPush(body, notifications) {
+export function findMeetPushTarget(body, notifications) {
   const text = String(body || "");
   const rows = (notifications || []).filter((n) => MEET_NOTIFICATION_TYPES.includes(n.type) && n.entityId);
   const sameVenue = rows.filter((n) => n.previewText && text.includes(n.previewText));
   const row = sameVenue.find((n) => MEET_PUSH_WORDS[n.type] && MEET_PUSH_WORDS[n.type].test(text)) || sameVenue[0] || rows[0];
-  return row && MEET_NOTIFICATION_OPENABLE.includes(row.type) ? row.entityId : null;
+  return row && MEET_NOTIFICATION_OPENABLE.includes(row.type) ? { id: row.entityId, type: row.type } : null;
 }
+// L'identifiant seul (comme avant le jour J).
+export const findMeetProposalIdForPush = (body, notifications) => findMeetPushTarget(body, notifications)?.id || null;

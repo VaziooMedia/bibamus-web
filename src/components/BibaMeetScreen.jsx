@@ -450,7 +450,8 @@ function MeetHome({ state, tab, setTab, goToPhoto, pending, onMine }) {
 
 // `hasLocalPhoto` : l'app connaît déjà la photo (elle vient d'être ajoutée), même si le serveur ne l'a pas encore reçue.
 // `openMine` : l'identifiant d'une proposition quand on arrive depuis une alerte (centre de notifications ou Push) : « Mes propositions » s'ouvre tout de suite sur sa carte.
-export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false, openMine = null }) {
+// `openDay` : l'alerte est une alerte du jour J (« arrivé », « rappel ») : le jour J de cette rencontre s'ouvre par-dessus.
+export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false, openMine = null, openDay = false }) {
   const [state, setState] = useState(null); // null : lecture en cours ; "failed" : lecture impossible
   // L'onglet (l'intention) choisi et la fenêtre « Proposer un verre », ici pour que la fenêtre s'ouvre sur l'onglet en cours et que l'onglet ne change pas en la fermant.
   const [tab, setTab] = useState(null);
@@ -510,6 +511,7 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false, openM
       {opened && mine && (
         <BibaMeetMine
           focusId={focusId}
+          dayFirst={openDay ? openMine : null}
           onClose={() => {
             setMine(false);
             setFocusId(null);

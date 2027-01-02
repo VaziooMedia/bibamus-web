@@ -82,7 +82,8 @@ import { SettingsScreen, EventSettingsScreen, WaterAlertSettingsScreen } from ".
 import { MyProductsHubScreen, MyProductsListScreen } from "./components/MyProductsScreens.jsx";
 import { MyDrinkChecksScreen } from "./components/MyDrinkChecksScreen.jsx";
 import { AccountScreen, FieldEditScreen, GenderEditScreen, EmailViewScreen, UsernameEditScreen, PhoneEditScreen, LocationEditScreen, PhotoEditScreen, DeactivateAccountScreen, SettingsComingSoonScreen, PublicProfileScreen, SocialLinkEditScreen } from "./components/AccountScreen.jsx";
-import { consumePushDestination, parsePrivateEventPush, findPrivateEventIdForPush, findMeetProposalIdForPush } from "./data/pushDestination.js";
+import { consumePushDestination, parsePrivateEventPush, findPrivateEventIdForPush, findMeetPushTarget } from "./data/pushDestination.js";
+import { MEET_NOTIFICATION_DAY } from "./data/bibaMeet.js";
 import { FeaturesScreen, FeaturesClubsScreen, FeaturesBibaCalScreen, FeaturesBibaFlashScreen, FeaturesBibaCareScreen, FeaturesBibaMeetScreen } from "./components/FeaturesScreens.jsx";
 import { SecurityScreen, PasswordChangeScreen, EmailVerifyScreen, ResetSessionsScreen, DataExportScreen, BlockedUsersScreen, PermissionsScreen, MyStatsPrivacyScreen, StoryTagsPrivacyScreen } from "./components/SecurityScreen.jsx";
 import { NotificationsScreen } from "./components/NotificationsScreen.jsx";
@@ -1313,9 +1314,9 @@ export default function App() {
           return;
         }
         if (dest.kind === "bibameet") {
-          const proposalId = findMeetProposalIdForPush(dest.body, await loadMyNotifications(30));
-          if (proposalId) {
-            setMeetOpen({ id: proposalId, k: Date.now() });
+          const target = findMeetPushTarget(dest.body, await loadMyNotifications(30));
+          if (target) {
+            setMeetOpen({ id: target.id, day: MEET_NOTIFICATION_DAY.includes(target.type), k: Date.now() });
             setMeetBack("home");
             setScreen("bibaMeet");
             return;
@@ -3996,6 +3997,7 @@ export default function App() {
               <BibaMeetScreen
                 key={meetOpen ? meetOpen.k : "home"}
                 openMine={meetOpen ? meetOpen.id : null}
+                openDay={!!(meetOpen && meetOpen.day)}
                 onBack={() => {
                   setMeetOpen(null);
                   setScreen(meetBack);
@@ -4231,8 +4233,8 @@ export default function App() {
                   setCalOpenEventId(eventId);
                   setScreen("bibaCal");
                 }}
-                onOpenMeet={(proposalId) => {
-                  setMeetOpen({ id: proposalId, k: Date.now() });
+                onOpenMeet={(proposalId, type) => {
+                  setMeetOpen({ id: proposalId, day: MEET_NOTIFICATION_DAY.includes(type), k: Date.now() });
                   setMeetBack("notificationsFeed");
                   setScreen("bibaMeet");
                 }}
