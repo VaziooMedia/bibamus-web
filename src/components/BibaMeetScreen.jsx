@@ -20,6 +20,8 @@ import { notify } from "./MessageToast.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { BibaMeetPropose } from "./BibaMeetPropose.jsx";
 import { BibaMeetMine } from "./BibaMeetMine.jsx";
+import { ReportModal, ReportIcon } from "./ReportModal.jsx";
+import { RoundIcon } from "./BibaMeetParts.jsx";
 import { computeAgeFromBirthDate } from "../utils.js";
 import { loadMeetState, openMeet, loadMeetProposals, loadMyProposals, meetPendingCount, requestMeet, withdrawMeet, meetWhen, meetSeatsText, meetDayLong, meetTime, meetActiveRequest, meetErrorText, MEET_FAILED, MEET_INTENTS, MEET_RADIUS, MEET_ADULT_AGE } from "../data/bibaMeet.js";
 
@@ -259,6 +261,7 @@ function ProposalCard({ proposal: p, onOpen }) {
 // jamais de distance) : le jour en toutes lettres, l'intention, et l'action : « Je suis partant », ou sa demande envoyée avec une petite croix pour la retirer.
 function ProposalSheet({ proposal: p, hasPhoto, goToPhoto, onClose, onChanged, onGone }) {
   const [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState(false); // « Signaler » : la fenêtre de signalement (la personne signalée est l'auteur de la proposition)
   const asked = meetActiveRequest(p);
   const who = [p.city, p.commonBibax > 0 ? `${p.commonBibax} Bibax en commun` : null].filter(Boolean).join(" · ");
   const seats = meetSeatsText(p);
@@ -320,6 +323,9 @@ function ProposalSheet({ proposal: p, hasPhoto, goToPhoto, onClose, onChanged, o
               </h1>
               {who && <div style={{ fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "4px" }}>{who}</div>}
             </div>
+            <span style={{ marginLeft: "auto", display: "flex", flexShrink: 0 }}>
+              <RoundIcon dataAttr="data-meet-sheet-act" dataKey="report" label={`Signaler ${p.firstName}`} icon={<ReportIcon size={16} />} onClick={() => setReporting(true)} />
+            </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
             {intent && <span style={{ ...pill, background: COLORS.paperAlt, color: COLORS.ink }}>{intent}</span>}
@@ -359,6 +365,7 @@ function ProposalSheet({ proposal: p, hasPhoto, goToPhoto, onClose, onChanged, o
           <PageFooterNav onBack={onClose} />
         </div>
       </div>
+      {reporting && <ReportModal entityType="meet_proposal" entityId={p.id} onClose={() => setReporting(false)} />}
     </div>,
     document.body
   );
