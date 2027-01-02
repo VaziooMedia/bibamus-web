@@ -45,6 +45,13 @@
 - Nom, style et emballage définitifs ; l'étiquette se redessine gratuitement (forme et dessin communs à la marque, couleurs par style).
 - **Notification** « Ton brassin est prêt » (centre et push) et bière visible en visite, sans montant : script `bibamus-sql-barlife-9-biere.sql` (tenu de côté, testé sur un Postgres local, **LANCÉ par Claude le 2027-01-02 vers 01:45 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 3 / false / true / 1 / false / 0, conforme).
 
+### Le Stade, cinquième quartier (idée des supporters : Mehdi, 2027-01-02, 01:38 ; principe accepté à 01:42 ; maquette, rien de codé)
+
+- Publics : Supporters et Sportifs. Le Campus garde les Étudiants et gagne les Profs. La Blonde plaît aussi aux Supporters.
+- Deux matchs par semaine (mercredi 20 h, samedi 18 h), 4 heures. Loyer le plus cher (20 par heure). Le gain s'encaisse à la fin, même caisse pleine.
+- Calcul : × 3 seul ne suffit pas (le bar ne ferait pas mieux qu'ailleurs). Proposition : × 3 sans rien faire, × 6 si le match est préparé (3 heures de ventes payées d'avance), + 25 % en cas de victoire. À objets égaux, le Stade rapporte alors environ 20 % de plus que la Gare si les matchs sont préparés, moins de 10 % sinon.
+- Ensuite (accord de Mehdi) : des objets pour les nouveaux publics.
+
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
 
 - « Si ça n'est pas très clair pour moi, ça le sera encore moins pour l'utilisateur » : un petit « ? » à côté de chaque chose à expliquer (`Help` dans `BarLifeRules.jsx`, `about` = le titre du chapitre). Il ouvre ce chapitre seul. Un seul texte pour les règles et les aides.
