@@ -1271,7 +1271,7 @@ export default function App() {
   const [searchInitialTab, setSearchInitialTab] = useState("lieux");
   // Fiche d'un événement à ouvrir dès l'arrivée sur BibaCal (touche sur une notification de rappel) ; BibaCal le remet à vide une fois l'ouverture tentée.
   const [calOpenEventId, setCalOpenEventId] = useState(null);
-  // Le portefeuille de Fizz s'ouvre depuis BibaPlay, le centre de notifications ou un Push : le retour ramène d'où l'on vient.
+  // Le portefeuille de Fizz s'ouvre depuis la pastille de l'accueil, BibaPlay, le centre de notifications ou un Push : le retour ramène d'où l'on vient.
   const [walletBack, setWalletBack] = useState("games");
   const openWallet = (from) => {
     setWalletBack(from);

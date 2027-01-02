@@ -67,6 +67,7 @@ export function WalletChip({ onOpen }) {
     <button
       type="button"
       data-wallet-chip={wallet.balance}
+      aria-label="Ouvrir le FizzWallet"
       onClick={onOpen}
       style={{ display: "flex", alignItems: "center", gap: "6px", background: COLORS.paperAlt, border: "none", borderRadius: "999px", padding: "3px 10px 3px 4px", cursor: "pointer", whiteSpace: "nowrap" }}
     >
