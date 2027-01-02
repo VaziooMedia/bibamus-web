@@ -62,10 +62,14 @@
 - Pour une place vide, la liste montre d'abord les 7 objets à bonus ; les autres sont derrière « Les autres objets ».
 - Mehdi : « le port d'écharpe est totalement rare ». Le mur d'écharpes est devenu un mur de maillots, et les supporters ont un fanion.
 
-### Pronos et défis (idée de Mehdi, 2027-01-02 ; à dessiner)
+### Predict : vrais matchs et défis (idée de Mehdi, 2027-01-02 ; maquette, rien de codé)
 
-- Vrais matchs lus par le serveur (Ligue des champions et grands championnats d'abord, le championnat belge peut attendre).
-- Défi entre Bibax sur un match, **sans mise** : le gagnant reçoit des Fizz offerts par l'app (maximum par semaine). Pas de gage (Mehdi a refusé l'écharpe).
+- **Predict existe déjà dans BibaPlay** (questions en direct entre amis, 15 secondes pour répondre, l'hôte valide à la main), masqué dans la Gestion. Proposition de Claude : ne pas créer un jeu de plus, mais réveiller Predict avec les vrais matchs. Le jeu actuel devient l'onglet « En direct ».
+- Onglets de la maquette : Matchs (victoire, nul, défaite, score exact facultatif, modifiable jusqu'au coup d'envoi), Défis, Classement de la semaine, En direct.
+- Vrais matchs lus par le serveur (Ligue des champions et grands championnats d'abord, le championnat belge peut attendre). Noms des clubs et initiales, jamais leurs logos.
+- Défi entre Bibax sur un match, **sans mise ni gage** : le gagnant reçoit des Fizz offerts par l'app. Pronostics cachés jusqu'au coup d'envoi.
+- Montants proposés : bon résultat 5, score exact 15, défi gagné 10, 60 au maximum par semaine (FizzWallet).
+- Lien avec BarLife : on choisit son club, ses vrais matchs remplissent le bar du Stade ; FC BibaCity quand il ne joue pas.
 
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
 
