@@ -4031,6 +4031,7 @@ export default function App() {
                 key={meetOpen ? meetOpen.k : "home"}
                 openMine={meetOpen ? meetOpen.id : null}
                 openDay={!!(meetOpen && meetOpen.day)}
+                myGender={profile.gender}
                 onBack={() => {
                   setMeetOpen(null);
                   setScreen(meetBack);

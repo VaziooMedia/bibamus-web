@@ -568,7 +568,7 @@ export function HomeScreen({
           { key: "club", name: "Club", subtitle: "Tes Clubs privés et publics", onClick: goToBibaClubs },
           { key: "cal", name: "Cal", subtitle: "Agenda des events autour de toi", onClick: goToBibaCal },
           { key: "play", name: "Play", subtitle: "Jeux et défis autour d'un verre", onClick: goToGames },
-          { key: "meet", name: "Meet", subtitle: "Découvrir et rencontrer des Bibax", onClick: goToBibaMeet },
+          { key: "meet", name: "Meet", subtitle: "Rencontrer du monde autour d'un verre", onClick: goToBibaMeet },
           { key: "care", name: "Care", subtitle: "Suivi santé", onClick: goToBibaCare },
           { key: "flash", name: "Flash", subtitle: "Infos et anecdotes en bref", onClick: goToBibaFlash },
           { key: "round", name: "Round", subtitle: "Commande rapide d'une tournée", onClick: goToBibaRound },

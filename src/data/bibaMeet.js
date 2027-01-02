@@ -249,6 +249,9 @@ export const MEET_BIRTH_LOCKED = "Date de naissance verrouillée\ndepuis BibaMee
 /* ---------------- La conversation de la rencontre (BibaPing, type « meet », 2027-01-02, voir docs/BIBAMEET.md) ----------------
    Créée par le serveur au premier partant accepté, titre « Verre à <lieu> ». Ouverte tant que la proposition est ouverte ou complète, non masquée, et jusqu'à 24 h après le rendez-vous ; ensuite en lecture seule. */
 export const meetChatTitle = (venueName) => `Verre à ${venueName}`;
+// Les deux textes qui parlent à la personne qui lit s'accordent à son genre (demande de Mehdi, 2027-01-02, 20 h 23, comme le tag de Story : « acceptée » seulement pour « female », le masculin sinon).
+export const meetAcceptedText = (myGender) => (myGender === "female" ? "Tu es acceptée" : "Tu es accepté");
+export const meetArrivedText = (myGender) => (myGender === "female" ? "Tu es arrivée" : "Tu es arrivé");
 export const MEET_CHAT_CLOSED = "Conversation fermée.";
 export const MEET_CHAT_CLOSED_TOAST = "Cette conversation\nest fermée.";
 
