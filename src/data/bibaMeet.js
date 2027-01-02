@@ -211,7 +211,7 @@ export async function loadMeetBirthLocked() {
   }
   return data === true;
 }
-export const MEET_BIRTH_LOCKED = "Date de naissance verrouillée\ndepuis BibaMeet.\nÉcris au support pour la corriger.";
+export const MEET_BIRTH_LOCKED = "Date de naissance verrouillée\ndepuis BibaMeet.\nÉcris à support@bibamus.app\npour la corriger.";
 
 // Mes propositions : ce que la personne a proposé (avec les demandes reçues) et ce à quoi elle a répondu « Je suis partant ».
 // ---------------------------------------------------------------------------------------------------------------------------------------------
