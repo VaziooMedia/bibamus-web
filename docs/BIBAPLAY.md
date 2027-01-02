@@ -44,9 +44,10 @@ BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, é
 ## Les jeux du bar (idée de Mehdi, 2027-01-02, 14:12 ; essai des fléchettes, rien de codé dans l'app)
 - **L'idée** : les jeux de la Salle de jeux de BarLife se jouent pour de vrai dans BibaPlay. Ouverts à tous, même sans BarLife ; posséder l'objet donne un plus dans BarLife (accord de Mehdi, 14:14).
 - **Ordre proposé** : fléchettes, billard, flipper, borne d'arcade, kicker. Un seul à la fois, avec un essai jouable d'abord.
-- **Fléchettes, l'essai** : page privée « Les fléchettes », à part de l'app. 301 sans double pour finir ; on pose le doigt, un viseur tremble au-dessus, on lâche pour lancer. Seul, contre le barman (trois niveaux) ou à deux sur le même téléphone. Le duel en ligne entre Bibax viendrait dans l'app.
+- **Fléchettes, l'essai** : page privée « Les fléchettes », à part de l'app. 301 sans double pour finir ; on pose le doigt, un viseur tremble au-dessus, on lâche pour lancer. Seul, contre un client du bar (trois, de plus en plus forts) ou à deux sur le même téléphone. Le duel en ligne entre Bibax viendrait dans l'app.
 - **Réglage** (retour de Mehdi, 14:24 : geste agréable, mais sans faute, trop facile) : tremblement plus grand, plus rapide et irrégulier ; la fléchette s'écarte si le viseur bouge vite au moment de lâcher, et le viseur devient petit et vert quand la main est calme. Joueur simulé : triple visé touché 2 fois sur 10 (98 % avant), partie finie en 15 à 17 fléchettes (6 avant).
 - **Dessin** (demande de Mehdi, 14:33 : « plus Bibamus ») : plus de mur en bois. Fond bleu nuit, cible néon (cases bleu nuit et bleu acier, anneaux vert fluo et rose), titres en bande verte, cartes et pastilles de l'app. Fléchettes jaunes pour soi, cyan pour l'adversaire.
+- **Trois clients à la place du barman** (idée de Mehdi, 14:42) : le touriste débute, le supporter se débrouille, l'habitué est le plus fort. Mêmes dessins que dans le service de BarLife. Un client battu garde un ✓.
 
 ## The Coin Flip (d'abord « Pile ou face »)
 
