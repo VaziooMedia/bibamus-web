@@ -246,17 +246,18 @@ export function End({ g, foe, won = g.winner === 0, gaveUp, record, prize, again
   const left = gaveUp ? (won ? `${foe.name} a abandonné.` : "Tu as abandonné.") : !foe || duo || won ? "" : start ? `Il te restait ${p.left} points.` : g.game === "world" ? `Tu en étais ${worldTarget(p) === 25 ? "au centre" : `au ${worldTarget(p)}`}.` : allClosed(p) ? "Il avait plus de points." : `Il te restait ${CRICKET.filter((n) => p.marks[n] < 3).length} à fermer.`;
   return <EndPage tag="dart" won={won} face={client ? foe.client : foe && !duo && !won ? (foe.name ? "me" : "cpu") : null} {...{ title, left, record, prize, facts, note, again, onAgain, onBack, backLabel }} />;
 }
-// La page de fin, commune aux jeux du bar (Dart Fever, The Pool Game). `face` : le visage en haut (rien = la coupe) ; `facts` : [[nombre, texte]].
-export function EndPage({ tag, won, face, title, left, record, prize, facts, note, again, onAgain, onBack, backLabel }) {
+// La page de fin, commune aux jeux du bar (Dart Fever, The Pool Game). `face` : le visage en haut (rien = la coupe) ; `facts` : [[nombre, texte]] ; `score` : un grand nombre sous le titre.
+export function EndPage({ tag, won, face, title, score, left, record, prize, facts, note, again, onAgain, onBack, backLabel }) {
   return (
     <div {...{ [`data-${tag}-end`]: won ? "won" : "lost" }} style={{ flex: 1, display: "flex", flexDirection: "column" }}>
       <div style={{ margin: "auto 0", padding: "24px 0", textAlign: "center" }}>
         <div style={{ display: "flex", justifyContent: "center" }}>{face ? <Face who={face} size={84} /> : <span style={{ width: "76px", height: "76px", borderRadius: "50%", background: NAVY, border: `3px solid ${won ? GREEN : COLORS.inkSoft}`, display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={won ? GREEN : COLORS.inkSoft} strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4q0 4.500 3.600 5M17 6h3q0 4.500-3.600 5M12 15v4M8 20h8" /></svg></span>}</div>
         <h2 style={{ ...big, fontSize: "28px", lineHeight: 1.1, margin: "14px 0 0" }}>{title}</h2>
+        {score && <div {...{ [`data-${tag}-total`]: true }} style={{ ...big, fontSize: "46px", lineHeight: 1.1, color: GREEN, margin: "8px 0 0" }}>{score}</div>}
         {left && <p style={{ ...small, fontSize: "14.5px", margin: "8px 0 0" }}>{left}</p>}
         {record && <p {...{ [`data-${tag}-record`]: true }} style={{ color: GREEN, fontWeight: 700, margin: "8px 0 0" }}>Ton nouveau record</p>}
         {prize > 0 && <div {...{ [`data-${tag}-prize`]: prize }} style={{ ...big, fontSize: "32px", color: GREEN, display: "flex", justifyContent: "center", marginTop: "14px" }}><Fizz n={prize} size={28} sign="+" /></div>}
-        <div style={{ display: "flex", gap: "10px", marginTop: "24px" }}>{facts.map(([n, t]) => <div key={t} style={{ flex: 1, background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 6px" }}><div style={{ ...big, fontSize: "25px", lineHeight: 1.15, color: GREEN }}>{n}</div><div style={{ ...small, fontSize: "12.5px", lineHeight: 1.3 }}>{t}</div></div>)}</div>
+        <div style={{ display: "flex", gap: "10px", marginTop: "24px" }}>{facts.map(([n, t], i) => <div key={i} style={{ flex: 1, background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 6px" }}><div style={{ ...big, fontSize: "25px", lineHeight: 1.15, color: GREEN }}>{n}</div><div style={{ ...small, fontSize: "12.5px", lineHeight: 1.3 }}>{t}</div></div>)}</div>
       </div>
       {note && <p {...{ [`data-${tag}-note`]: true }} style={{ textAlign: "center", fontSize: "14.5px", margin: "0 0 12px" }}>{note}</p>}
       {again && <PrimaryButton onClick={onAgain} style={{ width: "100%" }}>{again}</PrimaryButton>}

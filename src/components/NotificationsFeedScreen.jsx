@@ -19,6 +19,7 @@ import { loadBibroCodes } from "../data/profiles.js";
 import { answerCheckersInvitation, getCheckersGame } from "../data/checkersGames.js";
 import { answerDartsInvitation, getDartsGame } from "../data/dartsGames.js";
 import { answerPoolInvitation, getPoolGame } from "../data/poolGames.js";
+import { answerPinballInvitation, getPinballGame } from "../data/pinballGames.js";
 import { sendPushNotification } from "../data/sharedDirectories.js";
 import { usePlayGameName } from "../data/playGames.js";
 import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
@@ -49,6 +50,9 @@ const TYPE_LABELS = (myGender) => ({
   pool_invitation: "t'invite à une partie de billard",
   pool_invitation_accepted: "a accepté ton invitation à une partie de billard",
   pool_invitation_declined: "a refusé ton invitation à une partie de billard",
+  pinball_invitation: "t'invite à une partie de flipper",
+  pinball_invitation_accepted: "a accepté ton invitation à une partie de flipper",
+  pinball_invitation_declined: "a refusé ton invitation à une partie de flipper",
   // Invitation à un événement privé de BibaCal (SQL 24, décidé par Mehdi le 2026-12-25) : le titre est dans `previewText`, le début dans `postPreview` (JSON { s }).
   private_event_invitation: "t'invite à un événement privé",
   // L'organisateur a changé le début, la fin ou le lieu (SQL 26) : la nouvelle date est dans `postPreview`. Ou il a annulé l'événement : la date prévue y est.
@@ -219,24 +223,25 @@ function timeAgo(iso) {
 }
 
 // Les lignes qui portent « Jouer à <nom du jeu> » (le refus n'en a pas : il n'y a rien à jouer).
-const CHECKERS_PLAY_TYPES = ["checkers_invitation", "checkers_invitation_accepted", "darts_invitation", "darts_invitation_accepted", "pool_invitation", "pool_invitation_accepted"];
+const CHECKERS_PLAY_TYPES = ["checkers_invitation", "checkers_invitation_accepted", "darts_invitation", "darts_invitation_accepted", "pool_invitation", "pool_invitation_accepted", "pinball_invitation", "pinball_invitation_accepted"];
 // Les jeux en ligne partagent les mêmes lignes et les mêmes gestes ; seuls changent leur nom, leurs fonctions et leur mot.
 const GAME_INVITES = {
   checkers: { word: "une partie de Dames", get: getCheckersGame, answer: answerCheckersInvitation },
   darts: { word: "une partie de fléchettes", get: getDartsGame, answer: answerDartsInvitation },
   pool: { word: "une partie de billard", get: getPoolGame, answer: answerPoolInvitation },
+  pinball: { word: "une partie de flipper", get: getPinballGame, answer: answerPinballInvitation },
 };
 const gameOfType = (type) => Object.keys(GAME_INVITES).find((k) => type.startsWith(`${k}_`)) || "checkers";
 const isGameInvite = (type) => Object.keys(GAME_INVITES).some((k) => type === `${k}_invitation`);
 
-export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenPredict, onOpenLake, onOpenCheckersGame, onOpenDartsGame, onOpenPoolGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent, onOpenMeet }) {
+export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenPredict, onOpenLake, onOpenCheckersGame, onOpenDartsGame, onOpenPoolGame, onOpenPinballGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent, onOpenMeet }) {
   const [notifications, setNotifications] = useState(null);
   const [pendingBibax, setPendingBibax] = useState([]);
   const [respondedIds, setRespondedIds] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [checkersErrors, setCheckersErrors] = useState({});
-  const gameNames = { checkers: usePlayGameName("checkers"), darts: usePlayGameName("darts"), pool: usePlayGameName("pool") };
-  const openOnline = { checkers: onOpenCheckersGame, darts: onOpenDartsGame, pool: onOpenPoolGame };
+  const gameNames = { checkers: usePlayGameName("checkers"), darts: usePlayGameName("darts"), pool: usePlayGameName("pool"), pinball: usePlayGameName("pinball") };
+  const openOnline = { checkers: onOpenCheckersGame, darts: onOpenDartsGame, pool: onOpenPoolGame, pinball: onOpenPinballGame };
   // Code Bibax par identifiant de compte — le fil ne connaît que les identifiants, alors que
   // les fiches s'ouvrent à partir d'un code.
   const [bibroCodes, setBibroCodes] = useState({});

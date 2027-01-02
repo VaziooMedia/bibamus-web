@@ -11,6 +11,7 @@
 import { getCheckersGame, myCheckersGames } from "./checkersGames.js";
 import { getDartsGame, myDartsGames } from "./dartsGames.js";
 import { getPoolGame, myPoolGames } from "./poolGames.js";
+import { getPinballGame, myPinballGames } from "./pinballGames.js";
 import { MEET_NOTIFICATION_TYPES, MEET_NOTIFICATION_OPENABLE } from "./bibaMeet.js";
 
 const DB_NAME = "bibamus-push";
@@ -118,16 +119,16 @@ export function findMeetChatForPush(title, body, conversations) {
   return pool.slice().sort((a, b) => time(b) - time(a))[0];
 }
 
-// « À toi de jouer » (2027-01-02) : le Push d'une partie en ligne qui attend. Son texte : le nom du jeu, puis « <nom> t'attend ». Rend { screen, game } : la partie retrouvée parmi les miennes par le nom de l'adversaire,
-// ou `game` absent si plusieurs lui ressemblent (l'écran du jeu montre alors mes parties en cours) ; null si rien ne correspond. `names` : { darts, pool, checkers }, les noms réglés dans la Gestion.
-const TURN_GAMES = { darts: [myDartsGames, getDartsGame], pool: [myPoolGames, getPoolGame], checkers: [myCheckersGames, getCheckersGame] };
+// « À toi de jouer » (2027-01-02) : le Push d'une partie en ligne qui attend. Son texte : le nom du jeu, puis « <nom> t'attend » (ou « <nom> a joué sa partie » : « Partie terminée », au flipper). Rend { screen, game } : la partie retrouvée parmi les miennes par le nom de l'adversaire,
+// ou `game` absent si plusieurs lui ressemblent (l'écran du jeu montre alors mes parties en cours) ; null si rien ne correspond. `names` : { darts, pool, pinball, checkers }, les noms réglés dans la Gestion.
+const TURN_GAMES = { darts: [myDartsGames, getDartsGame], pool: [myPoolGames, getPoolGame], pinball: [myPinballGames, getPinballGame], checkers: [myCheckersGames, getCheckersGame] };
 export async function findTurnForPush(body, names) {
   const [title, line] = String(body || "").split("\n").map((l) => l.trim());
   const screen = Object.keys(TURN_GAMES).find((k) => names[k] === title);
-  const foe = (line || "").replace(/ t'attend$/, "");
+  const foe = (line || "").replace(/ (t'attend|a joué sa partie)$/, "");
   if (!screen || !foe) return null;
   const [mine, get] = TURN_GAMES[screen];
-  const same = ((await mine()).games || []).filter((g) => g.status === "playing" && g.my_turn !== false && ((g.me === "host" ? g.guest_name : g.host_name) || "Un Bibax") === foe);
+  const same = ((await mine()).games || []).filter((g) => ((g.status === "playing" && g.my_turn !== false) || g.status === "finished") && ((g.me === "host" ? g.guest_name : g.host_name) || "Un Bibax") === foe);
   if (same.length !== 1) return { screen };
   const res = await get(same[0].code);
   return { screen, game: res.game || undefined };

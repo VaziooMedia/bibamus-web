@@ -229,7 +229,7 @@ Une collection terminée : 25 Fizz, une seule fois.
 - **Durée mesurée** (Terrasse au 3e jour, Cuisine au 14e) : environ 15 jours à 2 visites par jour, 18 à 1 visite.
 
 ### Les fléchettes se jouent (Mehdi, 2027-01-02)
-- Toucher les fléchettes installées ouvre **Dart Fever** contre trois clients. Détail et gains : docs/BIBAPLAY.md, « Dart Fever ». Toucher le billard de la Salle de jeux ouvre de même **The Pool Game** (docs/BIBAPLAY.md). Ce sont les seuls objets qui se touchent eux-mêmes ; les autres gardent seulement leur flèche.
+- Toucher les fléchettes installées ouvre **Dart Fever** contre trois clients. Détail et gains : docs/BIBAPLAY.md, « Dart Fever ». Toucher le billard de la Salle de jeux ouvre de même **The Pool Game**, et le flipper **The Pinball Game** (docs/BIBAPLAY.md). Ce sont les seuls objets qui se touchent eux-mêmes ; les autres gardent seulement leur flèche.
 
 ### Coup de feu (demande de Mehdi du 2026-12-31, 23:40 ; RETIRÉ le 2027-01-02, remplacé par le service, partie 0)
 
