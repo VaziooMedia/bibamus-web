@@ -200,7 +200,7 @@ function LabelEditor({ look, setLook, fixed, title, onClose, children }) {
                 <span style={{ width: "28px", display: "flex", justifyContent: "center", flexShrink: 0 }}><BeerPack look={{ ...look, pack: id }} height={id === "can" ? 48 : 56} /></span>
                 <span style={{ minWidth: 0 }}>
                   <span style={{ display: "block", fontWeight: 700, fontSize: "15px" }}>{p.name}</span>
-                  <span style={{ ...small, display: "block", fontSize: "12.5px" }}>{p.people.map(publicName).join(", ")}</span>
+                  <span style={{ ...small, display: "block", fontSize: "12.5px" }}>{p.people.map((x, i) => <span key={x}>{i > 0 && ", "}<span style={{ whiteSpace: "nowrap" }}>{publicName(x)}</span></span>)}</span>
                 </span>
               </button>
             ))}
