@@ -6,7 +6,7 @@
 // L'essai contient la pièce « Bar » (8 objets) et la « Salle de jeux » (4 jeux payants, à ouvrir), 5 niveaux chacun. Pas de Fizz, pas de serveur : tout reste sur l'appareil.
 // Un objet rapporte (base × niveau) par heure. La caisse se remplit pendant 8 heures au plus après le dernier encaissement, et 2 heures de plus par personne engagée.
 // Une seule monnaie, les Fizz, mais deux caisses (Mehdi, 2027-01-01) : `bar.cash` = l'argent de la société ; le portefeuille privé est tenu par le serveur et ne sert qu'aux ouvertures et à la banque.
-// La société paie tout le reste, Terrasse, Cuisine et coup de feu compris.
+// La société paie tout le reste, Terrasse et Cuisine compris.
 // Les jeux de bar (idée de Mehdi, 2026-12-31, 17:58) : un investissement ; ils rapportent parce qu'on paie pour jouer (leur base), et ils amènent du monde
 // (chaque jeu installé, fléchettes comprises, ajoute CROWD_BONUS aux ventes des objets de la pièce Bar).
 // Le personnel a un salaire par heure (demande de Mehdi, 2026-12-31, 17:50). Chaque personne engagée fait vendre 20 % de plus.
@@ -19,6 +19,7 @@
 
 import { GROUP_BARS, CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barSales, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, WALLS_HOURS, readWalls, wallsPrice, wallsWorth, newCity, readCity, settleBar, barFull } from "./barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
+import { addService, newService, paidShare, payOf, readService, servicesToday } from "./barService.js";
 import { BATCHES, PACKS, STYLE, batchPrice, beerSales, canBrew, newBatch, styleOf, stylePrice, takeBeer } from "./barBeer.js";
 import { isReady, liveMatch, matchGain, matchToCollect, nextMatch, prepPrice } from "./barMatch.js";
 import { ANSWER_HOURS, GUARD, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE, draw, firstTrouble, guardPrice, nextTrouble, pickTrouble } from "./barTrouble.js";
@@ -74,7 +75,7 @@ export const cleanName = (text) => String(text || "").replace(/\s+/g, " ").trim(
 export const OBJECT = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
 
 export function newBar(now) {
-  return { v: 2, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, rush: null, days: [], cash: 0, levels: { counter: 1 }, pending: 0, from: now, last: now, born: now, gone: false, walls: null, city: newCity(), ...NO_EFFECTS };
+  return { v: 2, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, service: newService(), days: [], cash: 0, levels: { counter: 1 }, pending: 0, from: now, last: now, born: now, gone: false, walls: null, city: newCity(), ...NO_EFFECTS };
 }
 
 export const levelOf = (bar, id) => bar.levels[id] || 0;
@@ -112,22 +113,15 @@ export const canBuy = (bar, id) => isAvailable(bar, id) && priceOf(bar, id) !== 
 
 // Ajoute à la caisse ce qui a été gagné depuis le dernier calcul. Une horloge reculée ne retire rien.
 export const capHours = (bar) => CAP_HOURS + HOURS_PER_STAFF * hiredCount(bar) + (bar.longer || 0);
-// Le coup de feu (payé par la société, une fois par jour) : ventes doublées pendant RUSH.hours heures. `bar.rush` = { to: sa fin ; at: jusqu'où le gain en plus est déjà compté }.
-// Il coûte RUSH.price heures de ventes, donc il rapporte toujours plus qu'il ne coûte. Ce gain s'ajoute à la caisse même si elle est pleine.
-export const RUSH = { hours: 4, price: 2 };
-export const rushExtra = (bar) => ratePerHour(bar) + costsPerHour(bar) + citySales(bar.city); // tout le groupe : les ventes, sans retirer les salaires et le loyer une deuxième fois
-export const rushOn = (bar, now) => !!bar.rush && now < bar.rush.to;
-export const rushPrice = (bar) => Math.max(1, Math.round(rushExtra(bar) * RUSH.price));
-export const rushReady = (bar, now) => !rushOn(bar, now) && !(bar.rush && dayKey(bar.rush.to - RUSH.hours * HOUR) === dayKey(now));
-export function startRush(bar, now) {
-  const price = rushPrice(bar);
-  if (!rushReady(bar, now) || bar.cash < price) return bar;
-  const s = settle(bar, now);
-  return { ...s, cash: s.cash - price, rush: { to: now + RUSH.hours * HOUR, at: now } };
+// Les ventes de tout le groupe en une heure, sans retirer les salaires et le loyer : ce que vaut un service bien joué (barService.js).
+export const groupSales = (bar) => ratePerHour(bar) + costsPerHour(bar) + citySales(bar.city);
+// Le service est fini : ses Fizz vont à la société, ses étoiles et sa série se gardent.
+export const serviceShare = (bar, now) => paidShare(servicesToday(bar.service, now));
+export function endService(bar, g, now) {
+  const got = payOf(g.points, g.night, groupSales(bar), serviceShare(bar, now));
+  return { ...bar, cash: bar.cash + got, service: addService(bar.service, g, now) };
 }
-function settle(bar0, now) {
-  const until = bar0.rush ? Math.max(bar0.rush.at, Math.min(now, bar0.rush.to)) : 0;
-  const bar = bar0.rush && until > bar0.rush.at ? { ...bar0, pending: bar0.pending + (rushExtra(bar0) * (until - bar0.rush.at)) / HOUR, rush: { ...bar0.rush, at: until } } : bar0;
+function settle(bar, now) {
   const end = Math.min(now, bar.from + capHours(bar) * HOUR);
   const gained = Math.max(0, end - bar.last);
   const more = (Math.round(objectSales(bar) * staffFactor(bar)) * ((BOOST_PCT / 100) * boostedMs(bar.boost, bar.last, end) - (SLOW_PCT / 100) * boostedMs(bar.slow, bar.last, end))) / HOUR; // la décision du jour, un imprévu pas payé
@@ -194,7 +188,7 @@ export function collectEvent(bar, ev) {
 }
 
 // ---- Le groupe : le bar classique et les bars à thème de BibaCity (barCity.js). L'argent est commun. ----
-// Le coup de feu et les événements comptent pour tout le groupe, dans la caisse principale (`bar.pending`) ; d'où le `settle` avant chaque changement dans un bar à thème.
+// Les événements comptent pour tout le groupe, dans la caisse principale (`bar.pending`) ; d'où le `settle` avant chaque changement dans un bar à thème.
 export const CLASSIC_DISTRICT = "old";
 const ROOM_WORTH = { terrace: 2000, kitchen: 4000 }; // ce que valent à la revente les pièces ouvertes
 const setCityBar = (bar, id, next) => ({ ...bar, city: { ...bar.city, bars: bar.city.bars.map((b) => (b.id === id ? next : b)) } });
@@ -478,5 +472,5 @@ export function readBar(raw, now) {
   Object.keys(ROOM_STAFF).forEach((r) => {
     if (raw.crew && typeof raw.crew[r] === "string") crew[r] = cleanName(raw.crew[r]);
   });
-  return { v: 2, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, rush: raw.rush && Number.isFinite(raw.rush.to) && Number.isFinite(raw.rush.at) ? { to: raw.rush.to, at: raw.rush.at } : null, days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now), born: Number.isFinite(raw.born) ? Math.min(raw.born, now) : Math.min(from, FIRST_DAY), gone, walls: gone ? null : readWalls(raw.walls, now), city: readCity(raw.city, now, cleanName), ...(gone ? NO_EFFECTS : readEffects(raw)) };
+  return { v: 2, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, service: readService(raw.service), days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now), born: Number.isFinite(raw.born) ? Math.min(raw.born, now) : Math.min(from, FIRST_DAY), gone, walls: gone ? null : readWalls(raw.walls, now), city: readCity(raw.city, now, cleanName), ...(gone ? NO_EFFECTS : readEffects(raw)) };
 }

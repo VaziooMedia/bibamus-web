@@ -23,6 +23,8 @@ import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
 import { ProfileNavContext } from "../contexts.js";
 import { notify } from "./MessageToast.jsx";
 import { EventReminderRow } from "./EventReminderRow.jsx";
+import { BibaMeetNotificationRow } from "./BibaMeetNotificationRow.jsx";
+import { MEET_NOTIFICATION_TYPES } from "../data/bibaMeet.js";
 import { parseReminderInfo, formatReminderWhen } from "../data/bibaCal.js";
 
 const TYPE_LABELS = (myGender) => ({
@@ -211,7 +213,7 @@ function timeAgo(iso) {
 // Les lignes qui portent « Jouer à <nom du jeu> » (le refus n'en a pas : il n'y a rien à jouer).
 const CHECKERS_PLAY_TYPES = ["checkers_invitation", "checkers_invitation_accepted"];
 
-export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenPredict, onOpenLake, onOpenCheckersGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
+export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenPredict, onOpenLake, onOpenCheckersGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent, onOpenMeet }) {
   const [notifications, setNotifications] = useState(null);
   const [pendingBibax, setPendingBibax] = useState([]);
   const [respondedIds, setRespondedIds] = useState({});
@@ -429,6 +431,8 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
             {notifications.map((n, i) => {
               // Rappel BibaCal : une ligne à part (titre de l'événement, jour et heure, trois gestes), sans personne derrière la notification.
               if (n.type === "event_reminder") return <EventReminderRow key={n.id} n={n} timeAgo={timeAgo} onOpenEvent={onOpenEvent} />;
+              // BibaMeet (2027-01-02) : dix types, une seule ligne (voir BibaMeetNotificationRow.jsx).
+              if (MEET_NOTIFICATION_TYPES.includes(n.type)) return <BibaMeetNotificationRow key={n.id} n={n} timeAgo={timeAgo} myGender={myGender} onOpenMeet={onOpenMeet} />;
               if (n.type === "predict_duel") return <PredictRow key={n.id} n={n} onOpenPredict={onOpenPredict} />;
               if (n.type === "fizz_credit") return <FizzCreditRow key={n.id} n={n} onOpenWallet={onOpenWallet} />;
               if (["lake_invitation", "lake_vote", "lake_news", "bar_tip", "beer_ready", "match_soon"].includes(n.type)) return <LakeRow key={n.id} n={n} onOpenLake={onOpenLake} />;
