@@ -31,10 +31,11 @@ import { Fizz } from "./FizzAmount.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
 import { BeerTab, beerLines } from "./BarLifeBeer.jsx";
 import { beerPending, beerRate } from "../barBeer.js";
-import { BarEffects, BeerGain, Dots, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
-import { THEME, barFull, barPending, barRate } from "../barCity.js";
+import { factorOf, liveMatch, matchToCollect } from "../barMatch.js";
+import { MatchCard, BarEffects, BeerGain, Dots, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
+import { THEME, barFull, barPending, barRate, barSales } from "../barCity.js";
 import { TROUBLE } from "../barTrouble.js";
-import { addBeerStyle, brewBeer, collectBeer, redrawBeer, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
+import { collectMatch, prepareMatch, stadiumBar, addBeerStyle, brewBeer, collectBeer, redrawBeer, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
@@ -496,7 +497,12 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
   };
   const troubleCard = issue && TROUBLE[issue.id] && (issue.barId === "classic" ? !bar.gone : cityBar(bar, issue.barId)) ? <TroubleCard bar={bar} now={now} name={issue.barId === "classic" ? bar.name || "Mon bar" : cityBar(bar, issue.barId).name || THEME[cityBar(bar, issue.barId).theme].name} onAnswer={doAnswer} /> : null;
   // Un point rose sur « Ville » quand la décision du jour ou un imprévu attend.
-  const cityTab = { key: "city", label: "Ville", badge: (daily || troubleCard || (lakeVotes > 0 && !onLake)) && !inCity ? <span data-daily-dot style={{ position: "absolute", top: "-4px", right: "4px", width: "11px", height: "11px", borderRadius: "50%", background: COLORS.pinkFluo, border: `2px solid ${COLORS.paper}` }} /> : null };
+  const stadium = stadiumBar(bar);
+  const live = stadium ? liveMatch(now) : null;
+  const playing = live && live.from >= stadium.opened ? live : null;
+  const matchNow = stadium && (matchToCollect(stadium, now) || null);
+  const matchCard = (short) => <MatchCard short={short} b={stadium} now={now} cash={bar.cash} onPrepare={() => act(prepareMatch(bar, clock()))} onCollect={() => doCollectCity(collectMatch(bar, clock()))} />;
+  const cityTab = { key: "city", label: "Ville", badge: (daily || troubleCard || matchNow || (lakeVotes > 0 && !onLake)) && !inCity ? <span data-daily-dot style={{ position: "absolute", top: "-4px", right: "4px", width: "11px", height: "11px", borderRadius: "50%", background: COLORS.pinkFluo, border: `2px solid ${COLORS.paper}` }} /> : null };
   const anyFull = (full && !bar.gone) || bar.city.bars.some((b) => barFull(b, now));
   const nameOf = (b) => b.name || THEME[b.theme].name;
   const namingCity = typeof naming === "string" && naming.startsWith("city:") ? naming.slice(5) : null;
@@ -636,7 +642,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         </div>
         <div style={{ position: "relative", textAlign: "right", flexShrink: 0 }}>
           <button type="button" data-bar-cash={Math.floor(onLake ? onLake.cash : bar.cash)} aria-label={onLake ? "La caisse commune" : "Mes Fizz"} disabled={!!onLake} onClick={() => setMoney(true)} style={{ display: "block", marginLeft: "auto", background: "none", border: "none", padding: "6px 0 2px", cursor: onLake ? "default" : "pointer", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1.1, color: GREEN }}><Fizz n={onLake ? onLake.cash : bar.cash} size={20} /></button>
-          <div data-bar-rate style={rushing && !themed && !onLake ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{signed(onLake ? (onLake.b ? barRate(onLake.b) : 0) : themed ? barRate(themed) : (inCity ? allRate : ratePerHour(bar)) + (rushing ? rushExtra(bar) : 0))} Fizz / h</div>
+          <div data-bar-rate style={(rushing && !themed && !onLake) || (playing && stadium && stadium === themed) ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{signed(onLake ? (onLake.b ? barRate(onLake.b) : 0) : themed ? barRate(themed) + (playing && stadium === themed ? barSales(themed) * (factorOf(themed, playing) - 1) : 0) : (inCity ? allRate : ratePerHour(bar)) + (rushing ? rushExtra(bar) : 0))} Fizz / h</div>
           {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: gain.n < 0 ? "#FF7FB6" : COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}><Fizz n={Math.abs(gain.n)} size={17} sign={gain.n < 0 ? "−" : "+"} /></div>}
         </div>
       </div>
@@ -650,10 +656,10 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
       ) : onLake ? (
         <LakeBar view={lake.view} people={lake.people} me={me} now={now} tab={view} act={lakeAct} busy={lakeBusy} />
       ) : themed ? (
-        <ThemeBar trouble={issue && issue.barId === themed.id ? troubleCard : null} key={themed.id} group={groupName(bar, firstName)} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} onHire={(role) => act(hireCity(bar, themed.id, role, clock())) && setNaming(`crew:${role}`)} onDismiss={(role) => act(dismissCity(bar, themed.id, role, clock()))} onRename={(role) => setNaming(`crew:${role}`)} />
+        <ThemeBar match={stadium === themed ? matchCard(false) : null} trouble={issue && issue.barId === themed.id ? troubleCard : null} key={themed.id} group={groupName(bar, firstName)} bar={bar} b={themed} now={now} pending={barPending(themed, now)} full={barFull(themed, now)} onBuy={(item, slot) => act(buyCityItem(bar, themed.id, item, slot, clock()))} onSellItem={(item) => act(sellCityItem(bar, themed.id, item, clock()))} onCollect={() => doCollectCity(collectCityBar(bar, themed.id, clock()))} onHire={(role) => act(hireCity(bar, themed.id, role, clock())) && setNaming(`crew:${role}`)} onDismiss={(role) => act(dismissCity(bar, themed.id, role, clock()))} onRename={(role) => setNaming(`crew:${role}`)} />
       ) : inCity ? (
         <>
-          <div style={{ margin: "0 -20px" }}><CityScene bar={bar} barName={barName} onBeer={bar.city.big ? () => setView("beer") : null} lake={lakeSpot} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
+          <div style={{ margin: "0 -20px" }}><CityScene now={now} bar={bar} barName={barName} onBeer={bar.city.big ? () => setView("beer") : null} lake={lakeSpot} selected={district} onSelect={(id) => setDistrict(district === id ? null : id)} /></div>
           <div style={{ minHeight: "122px", paddingTop: "14px" }}>
             {district === "lake" ? (
               lakeSpot ? <LakePanel view={lake.view} people={lake.people} me={me} act={lakeAct} busy={lakeBusy} onEnter={() => enter("lake")} onName={(ids) => { setInvitees(ids); setNaming("lake-new"); }} /> : <p style={{ ...small, textAlign: "center" }}>Chargement...</p>
@@ -665,6 +671,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
               <>
                 {partyPanel || <div style={{ ...small, textAlign: "center", marginBottom: "10px", color: anyFull ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: anyFull ? 700 : 400 }}>{anyFull ? "Une caisse est pleine !" : "Touche un quartier"}</div>}
                 <PrimaryButton onClick={() => doCollectCity(collectAll(bar, clock()))} disabled={allPending < 1} style={{ width: "100%" }}><span data-city-all={allPending}>{allPending < 1 ? "La caisse se remplit" : <>Encaisser <Fizz n={allPending} /></>}</span></PrimaryButton>
+                {stadium && <div style={{ marginTop: "14px" }}>{matchCard(true)}</div>}
                 {troubleCard}
                 {daily && <DailyCard bar={bar} daily={daily} name={daily.barId === "classic" ? barName : nameOf(cityBar(bar, daily.barId))} onDecide={doDecide} />}
                 {rushPanel}

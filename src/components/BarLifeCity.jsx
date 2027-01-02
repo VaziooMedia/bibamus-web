@@ -14,11 +14,12 @@ import { BeerPack, BeerShelf, beerLines } from "./BarLifeBeer.jsx";
 import { beerRate, selling } from "../barBeer.js";
 import { Fizz } from "./FizzAmount.jsx";
 import { CREW, CREW_IDS, POSTS, crewSales, hiredIn, roleName } from "../barCity.js";
-import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, publicName, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
+import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, publicName, THEME, THEMES, barRate, barSales, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
 import { startRate, wallsPrice, wallsWorth } from "../barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
 import { ANSWER_HOURS, GUARDS, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE } from "../barTrouble.js";
-import { CLASSIC_RENT, canBuyWalls, wallsPriceOf, companyName, nextOpening, barCount, betOf, priceOfGuard, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
+import { PLAIN, READY, WIN_PCT, factorOf, isReady, liveMatch, matchGain, matchToCollect, nextMatch, prepPrice, scoreAt } from "../barMatch.js";
+import { districtOpen, CLASSIC_RENT, canBuyWalls, wallsPriceOf, companyName, nextOpening, barCount, betOf, priceOfGuard, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 
@@ -75,15 +76,155 @@ const TREES = [[24, 48], [158, 44], [152, 150], [236, 150], [228, 44], [368, 152
 const HOUSE = { beer: ["#D9A066", "#8A5A33"], wine: ["#8E6A86", "#4E2F4B"], coffee: ["#C9B79A", "#6B4A33"], spirits: ["#4F7F86", "#24474D"] };
 // `lake` : le bar commun sur le Lac ({ name, sub, open, alert }), ou null tant que le serveur ne répond pas.
 // `visit` : la ville d'un autre (BarLifeVisit.jsx), rien à louer.
+// Le Stade (Mehdi, 2027-01-02) : allumé et plein pendant un match ; l'étiquette rose dit quand est le prochain.
+const SHORE = 146;
+export const matchDay = (m, now) => {
+  const d = new Date(m.from);
+  const today = new Date(now).toDateString() === d.toDateString();
+  return `${today ? "Aujourd'hui" : d.toLocaleDateString("fr-BE", { weekday: "long" }).replace(/^./, (c) => c.toUpperCase())}, ${d.getHours()} h`;
+};
+const SEATS = Array.from({ length: 36 }, (_, i) => [195 + 88 * Math.cos((i / 18) * Math.PI), 458 + 24.5 * Math.sin((i / 18) * Math.PI), ["#F2C94C", CREAM, COLORS.amber][i % 3]]);
+function Stadium({ bar, on, onSelect, visit, now }) {
+  const b = tenantOf(bar, "stadium");
+  const live = !visit && liveMatch(now);
+  const won = b && !visit && matchToCollect(b, now);
+  const next = visit ? null : nextMatch(now);
+  const locked = !b && !visit && !districtOpen(bar, "stadium");
+  const title = b ? b.name || THEME[b.theme].name : visit ? "Libre" : locked ? "Le Stade" : "À louer";
+  const sub = b ? THEME[b.theme].name : visit ? "" : locked ? "dès 3 bars" : `loyer ${DISTRICT.stadium.rent} Fizz`;
+  const color = b ? THEME_COLOR[b.theme] : locked ? COLORS.inkSoft : CREAM;
+  const fit = fitText(title, { size: 13.5, max: 158, family: "'Work Sans', sans-serif", weight: 700 });
+  const width = Math.max(textWidth(title, fit.size, "'Work Sans', sans-serif", 700), textWidth(sub, 11.5, "'Work Sans', sans-serif", 700)) + 24;
+  const tag = won ? (won.won ? "Victoire !" : "Match fini") : live ? "Match en cours" : next && !locked ? matchDay(next, now) : null;
+  const wide = tag ? textWidth(tag, 12, "'Work Sans', sans-serif", 700) + 20 : 0;
+  return (
+    <g data-city="stadium" role="button" tabIndex="0" aria-label={`Le Stade : ${title}`} onClick={() => onSelect("stadium")} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect("stadium")} style={{ cursor: "pointer", outline: "none" }}>
+      <rect x="62" y="392" width="266" height="152" rx="14" fill={on ? "#FFFFFF" : "transparent"} opacity={on ? 0.12 : 1} />
+      {!locked && <text x="195" y="412" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="13" fontWeight="700" fill="#CFE7DA">Le Stade</text>}
+      <ellipse cx="195" cy="467" rx="103" ry="32" fill="#1B2A3D" />
+      <ellipse cx="195" cy="458" rx="103" ry="32" fill="#8FA0B8" />
+      <ellipse cx="195" cy="458" rx="93" ry="27" fill={live ? COLORS.pinkFluo : "#5B6B84"} />
+      {live && SEATS.map(([x, y, c], i) => <circle key={i} cx={x} cy={y} r="3" fill={c} />)}
+      <ellipse cx="195" cy="458" rx="80" ry="21" fill="#2F8F5B" />
+      <path d="M195 437v42M116 452h12v12h-12M274 452h-12v12h12" stroke="#FFFFFF" strokeWidth="1.5" fill="none" />
+      <ellipse cx="195" cy="458" rx="15" ry="5" fill="none" stroke="#FFFFFF" strokeWidth="1.5" />
+      {[[92, 1], [298, -1]].map(([x, way]) => (
+        <g key={x}>
+          {live && <path d={`M${x - 8} 426L${x + way * 26} 478H${x + way * 70}L${x + 8} 422z`} fill="#FFF6B0" opacity="0.2" />}
+          <path d={`M${x} 430v36`} stroke="#C9D2DE" strokeWidth="3" />
+          <rect x={x - 11} y="414" width="22" height="17" rx="3" fill="#26374C" />
+          {[-6, 0, 6].flatMap((dx) => [0, 7].map((dy) => <circle key={`${dx}${dy}`} cx={x + dx} cy={419 + dy} r="2.6" fill={live ? "#FFF6B0" : "#8792A6"} />))}
+        </g>
+      ))}
+      {tag && (
+        <g data-city-match={live ? "live" : won ? "won" : "next"}>
+          <rect x={312 - wide / 2} y="384" width={wide} height="23" rx="11.5" fill={COLORS.pinkFluo} />
+          <text x="312" y="400" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="12" fontWeight="700" fill="#FFFFFF">{tag}</text>
+        </g>
+      )}
+      <rect x={195 - width / 2} y="497" width={width} height={sub ? 40 : 27} rx="10" fill={NAVY} stroke={color} strokeWidth={on ? 3 : 2} />
+      <text x="195" y="514" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize={fit.size} fontWeight="700" fill={CREAM}>{title}</text>
+      <text x="195" y="529" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontSize="11.5" fontWeight="700" fill={color}>{sub}</text>
+    </g>
+  );
+}
+// Un match : à encaisser, en cours, ou à préparer. Le même bloc dans le bar du Stade et dans la Ville (`short` : seulement ce qui se passe maintenant).
+const Crest = ({ club }) => (
+  <svg width="46" height="52" viewBox="0 0 46 52" aria-hidden="true">
+    <path d="M3 4h40v22c0 13-10 20-20 24C13 46 3 39 3 26z" fill={club.colors[0]} stroke={CREAM} strokeWidth="2.5" />
+    <path d="M17 5h12v42l-6 2.500-6-2.500z" fill={club.colors[1]} />
+  </svg>
+);
+function Versus({ m, children }) {
+  const side = (club) => <div style={{ width: "108px", textAlign: "center", fontWeight: 700, fontSize: "13.5px", lineHeight: 1.25 }}><Crest club={club} /><div style={{ marginTop: "4px" }}>{club.name}</div></div>;
+  return <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "2px 0 12px" }}>{side(m.home)}<div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", whiteSpace: "nowrap", textAlign: "center" }}>{children}</div>{side(m.away)}</div>;
+}
+const inTime = (ms) => {
+  const min = Math.max(1, Math.ceil(ms / 60000));
+  const h = Math.floor(min / 60);
+  return h >= 24 ? `${Math.floor(h / 24)} jour${h >= 48 ? "s" : ""}` : h ? `${h} h ${String(min % 60).padStart(2, "0")}` : `${min} min`;
+};
+export function MatchCard({ b, now, cash, short = false, onPrepare, onCollect }) {
+  const ended = matchToCollect(b, now);
+  const live = liveMatch(now);
+  const playing = live && live.from >= b.opened ? live : null;
+  const next = nextMatch(now);
+  const sales = barSales(b);
+  const [plan, setPlan] = useState(true);
+  if (short && !ended && !playing) return null;
+  const top = (left, right) => <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", fontSize: "13px", marginBottom: "10px" }}><b style={{ color: LOSS, display: "flex", alignItems: "center", gap: "8px" }}>{left}<Help about="Les matchs du Stade" size={16} /></b><span style={{ color: COLORS.inkSoft }}>{right}</span></div>;
+  const option = (on, title, factor, side, pick) => (
+    <button type="button" data-match-plan={factor} aria-pressed={on} onClick={pick} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", textAlign: "left", border: `2px solid ${on ? GREEN : COLORS.paperAlt}`, background: on ? COLORS.surface : "none", borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", cursor: "pointer" }}>
+      <span><span style={{ display: "block", fontWeight: 700, fontSize: "14.5px" }}>{title}</span><span style={small}>ventes × {factor}</span></span>{side}
+    </button>
+  );
+  return (
+    <div data-match={ended ? "ended" : playing ? "live" : "next"} style={{ border: `2px solid ${COLORS.pinkFluo}`, borderRadius: "14px", padding: "12px 14px 14px", background: NAVY, marginBottom: "12px" }}>
+      {ended ? (
+        <>
+          {top("Match fini", matchDay(ended, 0))}
+          <Versus m={ended}>{ended.score[0]} - {ended.score[1]}</Versus>
+          <div style={{ textAlign: "center", fontWeight: 700, fontSize: "15.5px" }}>{ended.won ? `Victoire de ${ended.home.name} !` : ended.score[0] === ended.score[1] ? "Match nul" : `Défaite de ${ended.home.name}`}</div>
+          <div style={{ ...small, textAlign: "center", margin: "3px 0 12px" }}>{ended.won ? `Les supporters fêtent ça chez toi, + ${WIN_PCT} %` : "Les supporters sont quand même venus"}</div>
+          <PrimaryButton onClick={onCollect} style={{ width: "100%" }}><span data-match-gain={matchGain(b, ended, sales)}>Encaisser <Fizz n={matchGain(b, ended, sales)} /></span></PrimaryButton>
+        </>
+      ) : playing ? (
+        <>
+          {top(`Match en cours, ventes × ${factorOf(b, playing)}`, `encore ${inTime(playing.to - now)}`)}
+          <Versus m={playing}><span data-match-score>{scoreAt(playing, now).join(" - ")}</span></Versus>
+          <div style={{ height: "8px", borderRadius: "4px", background: COLORS.paperAlt, overflow: "hidden" }}><div style={{ width: `${(100 * (now - playing.from)) / (playing.to - playing.from)}%`, height: "100%", background: COLORS.pinkFluo, borderRadius: "4px" }} /></div>
+          <div style={{ ...small, textAlign: "center", marginTop: "10px" }}>Le gain s'encaisse à la fin du match</div>
+        </>
+      ) : (
+        <>
+          {top("Prochain match", `dans ${inTime(next.from - now)}`)}
+          <Versus m={next}><span style={{ display: "block", fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "13px", color: COLORS.inkSoft }}>{matchDay(next, now).split(",")[0]}</span>{new Date(next.from).getHours()} h</Versus>
+          {isReady(b, next) ? (
+            <div data-match-ready style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", color: GREEN }}>Tout est prêt, ventes × {READY}</div>
+          ) : (
+            <>
+              {option(!plan, "Comme d'habitude", PLAIN, <span style={{ ...small, fontWeight: 700 }}>gratuit</span>, () => setPlan(false))}
+              {option(plan, "Renforts et stock en plus", READY, <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: GREEN }}><Fizz n={prepPrice(sales)} /></span>, () => setPlan(true))}
+              {plan && <MoneyButton data-match-prepare={prepPrice(sales)} price={prepPrice(sales)} cash={cash} label="Préparer" onClick={onPrepare} />}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+// Les supporters, devant tout le reste pendant un match.
+function Fans() {
+  return (
+    <g data-bar-fans pointerEvents="none">
+      {Array.from({ length: 10 }, (_, i) => {
+        const [x, y] = [22 + i * 38, 240 + (i % 2) * 6];
+        const skin = ["#E8B58C", "#B97A52", "#F1C9A5", "#7A4A2E"][i % 4];
+        return (
+          <g key={i} transform={`translate(${x} ${y})`}>
+            {i % 2 === 1 && <path d="M-11 20L-17-8M11 20L17-8" stroke={skin} strokeWidth="5" strokeLinecap="round" />}
+            <path d="M-14 46V22a12 12 0 0 1 12-12h4a12 12 0 0 1 12 12v24z" fill={[GREEN, "#0E8F48", GREEN, "#E9F7EC"][i % 4]} />
+            <circle r="11" fill={skin} />
+            <path d="M-11-1a11 11 0 0 1 22 0c-4-4-18-4-22 0z" fill={["#1F1A18", "#8A4B22", "#C9A35B", "#1F1A18"][(i * 3) % 4]} />
+            {i % 4 === 1 && <><path d="M-20-12h40" stroke={GREEN} strokeWidth="7" /><path d="M-12-12h7M3-12h7" stroke={NAVY} strokeWidth="7" /></>}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
 // `onBeer` : ma bière, sur le rond-point (à partir du stade « Group »).
-export function CityScene({ bar, barName, selected, onSelect, lake = null, visit = false, onBeer = null }) {
+export function CityScene({ bar, barName, selected, onSelect, lake = null, visit = false, onBeer = null, now = Date.now() }) {
   const { beer } = bar.city;
-  const high = lake ? 490 : 440;
+  const high = (lake ? 490 : 440) + SHORE; // le Stade tient entre le Campus et le Lac
   return (
     <svg viewBox={`0 0 390 ${high}`} style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="BibaCity">
       <rect width="390" height={high} fill="#24503F" />
+      <g transform={`translate(0 ${SHORE})`}>
       <path d="M0 400C70 380 130 424 210 408S330 430 390 412V490H0z" fill="#1F6FA8" />
       <path d="M0 410C70 390 130 434 210 418S330 440 390 422" fill="none" stroke="#5FB2E2" strokeWidth="3" opacity="0.6" />
+      </g>
+      <Stadium bar={bar} on={selected === "stadium"} onSelect={onSelect} visit={visit} now={now} />
       <path d="M195 0V396M0 200H390" stroke="#3B4657" strokeWidth="30" />
       <path d="M195 0V396M0 200H390" stroke="#E8E3C8" strokeWidth="2" strokeDasharray="10 9" />
       <circle cx="195" cy="200" r="33" fill="#3B4657" />
@@ -102,7 +243,7 @@ export function CityScene({ bar, barName, selected, onSelect, lake = null, visit
           <circle cx={x - 3} cy={y - 5} r="4.5" fill="#45B376" />
         </g>
       ))}
-      {DISTRICTS.map((d) => {
+      {DISTRICTS.filter((d) => SPOTS[d.id]).map((d) => {
         const [x, y] = SPOTS[d.id];
         const t = tenantOf(bar, d.id);
         const classic = t === "classic";
@@ -132,7 +273,7 @@ export function CityScene({ bar, barName, selected, onSelect, lake = null, visit
         );
       })}
       {lake && (
-        <g data-city="lake" role="button" tabIndex="0" aria-label={`Le Lac : ${lake.name}`} onClick={() => onSelect("lake")} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect("lake")} style={{ cursor: "pointer", outline: "none" }}>
+        <g data-city="lake" transform={`translate(0 ${SHORE})`} role="button" tabIndex="0" aria-label={`Le Lac : ${lake.name}`} onClick={() => onSelect("lake")} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect("lake")} style={{ cursor: "pointer", outline: "none" }}>
           <rect y="398" width="390" height="92" fill="transparent" />
           <path d="M72 466v18M104 466v20M136 466v18M160 466v16" stroke="#6B452F" strokeWidth="6" />
           <rect x="58" y="458" width="116" height="11" rx="2" fill="#D9A066" />
@@ -184,9 +325,17 @@ export const ThemeIcon = ({ id, size = 34 }) => (
   </svg>
 );
 
+const Ball = () => (
+  <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <circle cx="20" cy="20" r="17" fill={CREAM} />
+    <path d="M20 12l7 5-3 8h-8l-3-8z" fill={NAVY} />
+    <path d="M20 12V4M27 17l8-3M24 25l5 7M16 25l-5 7M13 17l-8-3" stroke={NAVY} strokeWidth="2.2" />
+  </svg>
+);
 // Le quartier choisi : ouvrir un bar, ou entrer dans le sien (et le vendre).
 // `pay` : { balance, company, openPaid, amounts, name } : mon portefeuille privé, ma société, et si l'apport est déjà payé.
 export function DistrictPanel({ bar, district, barName, now, pay, onOpen, onEnter, onSell, onWalls }) {
+  const closed = !districtOpen(bar, district);
   const [theme, setTheme] = useState(null);
   const [buy, setBuy] = useState(false); // acheter les murs en ouvrant
   const box = useRef(null);
@@ -200,7 +349,14 @@ export function DistrictPanel({ bar, district, barName, now, pay, onOpen, onEnte
       <div ref={box}>
         <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "8px" }}>{d.name}<Help about="Ouvrir d'autres bars" /></div>
         <div style={{ ...small, margin: "2px 0 12px" }}>{publicName(d.people)}, {publicName(d.also)}</div>
-        {THEMES.map((x) => (
+        {d.group && (
+          <div data-match-days style={{ display: "flex", alignItems: "center", gap: "12px", border: `2px solid ${COLORS.pinkFluo}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "10px" }}>
+            <Ball />
+            <div style={{ flex: 1 }}><div style={{ fontWeight: 700, fontSize: "15px", display: "flex", alignItems: "center", gap: "8px" }}>Deux matchs par semaine<Help about="Les matchs du Stade" size={16} /></div><div style={small}>Mercredi à 20 h, samedi à 18 h</div></div>
+          </div>
+        )}
+        {closed && <div data-city-closed style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", padding: "8px 0" }}>Ouvre quand ta société a trois bars</div>}
+        {!closed && THEMES.map((x) => (
           <button key={x.id} type="button" data-city-theme={x.id} aria-pressed={theme === x.id} onClick={() => setTheme(x.id)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "14px", background: COLORS.surface, border: `2px solid ${theme === x.id ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
             <ThemeIcon id={x.id} />
             <span style={{ flex: 1, minWidth: 0 }}>
@@ -421,6 +577,8 @@ const ART = {
   shaker: <><rect x="6" y="52" width="68" height="24" rx="3" fill={W} /><rect x="4" y="47" width="72" height="7" rx="3" fill="#D9A066" /><path d="M14 27h18l-3 20H17z" fill={M} /><path d="M16 27l3-10h8l3 10z" fill="#9AA5B8" /><rect x="20" y="12" width="6" height="6" rx="2" fill={M} /><path d="M42 22h26L55 36z" fill="#5BC8C0" /><path d="M55 36v9M48 46h14" stroke={CREAM} strokeWidth="3" strokeLinecap="round" /><circle cx="64" cy="20" r="5" fill="#7CC242" /></>,
   library: <><rect x="8" y="6" width="64" height="70" rx="3" fill="#5A3520" />{[0, 1, 2].map((r) => <g key={r}><rect x="12" y={10 + r * 22} width="56" height="18" fill="#2A1710" />{["#5BC8C0", "#D98A4E", "#E9F0F2", "#7CC242", "#FFC145"].map((c, i) => <g key={c} fill={["#5BC8C0", "#D98A4E", "#E9F0F2", "#7CC242", "#FFC145"][(i + r * 2) % 5]}><rect x={15 + i * 10.5} y={17 + r * 22} width="7" height="11" rx="1.5" /><rect x={17 + i * 10.5} y={12 + r * 22} width="3" height="6" /></g>)}</g>)}<path d="M62 8l10 68M68 8l8 68M64 26h7M66 44h8M69 62h7" stroke="#D9A066" strokeWidth="2.5" /></>,
   still: <><path d="M12 76h34" stroke="#2E3642" strokeWidth="6" /><path d="M11 72c-5-22 6-32 18-32s23 10 18 32z" fill="#D98A4E" /><path d="M22 41l3-15h8l3 15z" fill="#C0743C" /><path d="M29 27c0-16 32-14 32 6v14" fill="none" stroke="#D98A4E" strokeWidth="6" strokeLinecap="round" /><rect x="51" y="46" width="21" height="30" rx="3" fill="#8C97A8" /><path d="M54 54h15M54 61h15M54 68h15" stroke="#D98A4E" strokeWidth="3" /><path d="M11 60h36" stroke="#A8602F" strokeWidth="2.5" /></>,
+  scarves: <><path d="M8 16h64" stroke="#D9A066" strokeWidth="5" strokeLinecap="round" />{[["#39FF66", "#08131F", 14], ["#F2F2E8", "#B3262E", 31], ["#39FF66", "#F2F2E8", 48]].map(([a, c, x]) => <g key={x}><rect x={x} y="16" width="13" height="50" fill={a} /><path d={`M${x} 26h13M${x} 40h13M${x} 54h13`} stroke={c} strokeWidth="6" /><path d={`M${x + 2} 66v7M${x + 6.5} 66v7M${x + 11} 66v7`} stroke={a} strokeWidth="2" /></g>)}</>,
+  screen: <><path d="M40 60v14M26 75h28" stroke="#26374C" strokeWidth="6" strokeLinecap="round" /><rect x="4" y="14" width="72" height="46" rx="4" fill="#05080D" stroke="#26374C" strokeWidth="3" /><rect x="9" y="19" width="62" height="36" fill="#2F8F5B" /><path d="M40 19v36M9 30h8v14H9M71 30h-8v14h8" stroke="#FFFFFF" strokeWidth="1.5" fill="none" /><circle cx="40" cy="37" r="6" fill="none" stroke="#FFFFFF" strokeWidth="1.5" /><circle cx="52" cy="31" r="2.5" fill="#FFFFFF" /></>,
   foosball: <><path d="M18 52l-5 24M62 52l5 24" stroke={W} strokeWidth="6" /><rect x="10" y="34" width="60" height="20" rx="3" fill={W} /><rect x="14" y="30" width="52" height="10" fill="#2F8F5B" /><path d="M4 42h72M4 48h72" stroke={M} strokeWidth="2.5" />{[24, 40, 56].map((x, i) => <rect key={x} x={x - 2.5} y="26" width="5" height="13" rx="2" fill={i % 2 ? "#00C8FF" : "#FF2C8F"} />)}</>,
   music: <><path d="M16 76V32a24 24 0 0 1 48 0v44z" fill="#7B3FA0" /><path d="M23 62V33a17 17 0 0 1 34 0v29z" fill="#FFC145" /><path d="M28 56V35a12 12 0 0 1 24 0v21z" fill="#2A1740" /><circle cx="40" cy="38" r="8" fill="#FF2C8F" /><circle cx="40" cy="38" r="2.5" fill={CREAM} /><path d="M30 68h20" stroke={COLORS.amber} strokeWidth="4" strokeLinecap="round" /></>,
   photos: <>{[[10, 12, 26, 32], [42, 8, 28, 24], [42, 38, 28, 32], [10, 50, 26, 20]].map(([x, y, w, h]) => <g key={`${x}${y}`}><rect x={x} y={y} width={w} height={h} fill="#D9A066" /><rect x={x + 3} y={y + 3} width={w - 6} height={h - 6} fill="#E8DCC0" /><path d={`M${x + 3} ${y + h - 3}l${(w - 6) / 2} ${-(h - 6) / 1.8} ${(w - 6) / 2} ${(h - 6) / 1.8}z`} fill="#8C7A5C" /></g>)}</>,
@@ -443,6 +601,7 @@ const Person = ({ x, hair, shirt, skin = "#E8B58C" }) => (
 );
 const LOOK = { specialist: { hair: "#8A4B22", shirt: CREAM }, host: { hair: "#1F1A18", shirt: "#FF7A59", skin: "#B97A52" }, manager: { hair: "#C9A35B", shirt: "#3A4B63" } };
 export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false, cash = 0, beer = null, now = 0 }) {
+  const match = b.district === "stadium" && !visit ? liveMatch(now) : null;
   const mine = !!beer && beer.styles.some((s) => selling(s, now)); // ma bière prend la planche du bas
   const hired = hiredIn(b);
   const spots = { 0: [70], 1: [48, 92], 2: [34, 70, 106] }[hired.length];
@@ -497,6 +656,13 @@ export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false, cash 
           </g>
         );
       })}
+      {match && <Fans />}
+      {match && (
+        <g data-bar-board pointerEvents="none">
+          <rect x="196" y="127" width="136" height="27" rx="6" fill="#05080D" stroke={COLORS.pinkFluo} strokeWidth="2" />
+          <text x="264" y="146" textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontSize="16" fontWeight="900" fill={CREAM}>{match.home.short} {scoreAt(match, now).join(" - ")} {match.away.short}</text>
+        </g>
+      )}
     </svg>
   );
 }
@@ -563,7 +729,7 @@ export function ItemCard({ b, o, cash, selected = false, onClick }) {
     </button>
   );
 }
-export function ThemeBar({ trouble = null, group, bar, b, now, pending, full, onBuy, onSellItem, onCollect, onHire, onDismiss, onRename }) {
+export function ThemeBar({ trouble = null, match = null, group, bar, b, now, pending, full, onBuy, onSellItem, onCollect, onHire, onDismiss, onRename }) {
   const [slot, setSlot] = useState(null);
   const [team, setTeam] = useState(false);
   const id = slot === null ? null : b.slots[slot];
@@ -602,6 +768,7 @@ export function ThemeBar({ trouble = null, group, bar, b, now, pending, full, on
               {full ? "La caisse est pleine !" : <><Dots n={fit} max={3} label={FIT_TEXT[fit]} />{FIT_TEXT[fit]}, {placed(b).length} place{placed(b).length > 1 ? "s" : ""} sur {PLACES}<Help about="Les bars à thème" size={15} /></>}
             </div>
             <BarEffects b={b} now={now} />
+            {match}
             <PrimaryButton onClick={onCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-city-pending={pending}>{pending < 1 ? (barRate(b) < 0 ? "Ce bar perd de l'argent" : "La caisse se remplit") : <>Encaisser <Fizz n={pending} /></>}</span></PrimaryButton>
             {trouble}
           </>

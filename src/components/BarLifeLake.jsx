@@ -310,7 +310,7 @@ export function LakeBar({ view, people, me, now, tab, act, busy }) {
         ) : slot !== null && !id ? (
           <>
             <div style={{ ...small, textAlign: "center", marginBottom: "10px" }}>Choisis un objet, ou deux à comparer</div>
-            {catalogue(b.theme).filter((o) => cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id)).map((o) => <ItemCard key={o.id} b={b} o={o} cash={cash} selected={picks.includes(o.id)} onClick={() => togglePick(o.id)} />)}
+            {catalogue(b.theme).filter((o) => !o.solo && cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id)).map((o) => <ItemCard key={o.id} b={b} o={o} cash={cash} selected={picks.includes(o.id)} onClick={() => togglePick(o.id)} />)}
             <div style={{ position: "sticky", bottom: 0, background: COLORS.paper, padding: "8px 0" }}>{proposal(picks.length === 2 ? "Voter entre les deux" : "Proposer au vote", { t: "item", id: picks[0], slot }, picks[1] ? { t: "item", id: picks[1], slot } : null, picks.length === 0)}</div>
           </>
         ) : (
