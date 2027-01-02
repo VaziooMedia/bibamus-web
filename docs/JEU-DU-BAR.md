@@ -94,6 +94,12 @@
 - Toucher ailleurs ferme la bulle. « Encaisser » reste toujours en place dessous.
 - Restent sous le dessin, car trop longs pour une bulle : le catalogue d'une place vide, l'équipe d'un bar à thème, l'ouverture d'une pièce depuis le Plan.
 
+### Le service (demande de Mehdi, 2027-01-02, 13:02 ; principe accepté à 13:04 ; essai jouable, rien de codé dans l'app)
+- **Le problème** : on ne reste pas sur le jeu. On encaisse, on améliore en 2 ou 3 clics, puis il n'y a plus rien à faire.
+- **L'idée** : ouvrir le bar 90 secondes et servir soi-même. La bière se tire en gardant le doigt, puis en lâchant entre les deux traits ; le reste se touche ; toucher le client le sert.
+- **Il remplace le coup de feu** (oui de Mehdi). Prévu : les trois premiers services du jour paient plein, les suivants de moins en moins.
+- **L'essai** : page privée « BarLife, le service », à part de l'app. Ses montants et ses améliorations sont provisoires.
+
 ## 1. L'idée
 
 Tu tiens un bar qui grandit pendant des mois. Il gagne de l'argent de jeu tout seul, même quand l'app est fermée.
