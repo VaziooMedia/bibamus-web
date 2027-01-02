@@ -4,7 +4,8 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { COLORS } from "../constants.js";
 import { usePlayGames } from "../data/playGames.js";
-import { MAP_CREDIT, MASTERED, homeOf, ideasFor, KNOWN, levelOf, loadMyQuest, loadQuestZone, loadShapes } from "../data/quest.js";
+import { useListReturn } from "../hooks/useListReturn.js";
+import { MAP_CREDIT, MASTERED, homeOf, ideasFor, KNOWN, levelOf, loadMyQuest, loadQuestZone, loadShapes, shapesNow } from "../data/quest.js";
 import { NavIcon } from "./icons.jsx";
 import { FizzToken } from "./WalletScreen.jsx";
 import { PageFooterNav, PageHeader, PrimaryButton } from "./ui.jsx";
@@ -106,12 +107,15 @@ function CommuneMap({ shapes, zones, home, focus, glow, height, onPick }) {
 }
 
 // Une commune de près : mon palier, quelques lieux à découvrir, puis BibAtlas pour la liste complète (Mehdi, 2027-01-02, 12:09 : dans une grande ville, tout lister serait interminable).
-function ZonePage({ zone, mine, amounts, onClose, onOpenVenue, onOpenCity, onAddVenue }) {
-  const [near, setNear] = useState(undefined);
+function ZonePage({ zone, mine, amounts, known, onNear, onClose, onOpenVenue, onOpenCity, onAddVenue }) {
+  const [near, setNear] = useState(known); // `known` : ce qui était affiché avant d'ouvrir une fiche, remontré aussitôt au retour
   useEffect(() => {
     let alive = true;
-    setNear(undefined);
-    loadQuestZone(zone.id).then((v) => alive && setNear(v));
+    loadQuestZone(zone.id).then((v) => {
+      if (!alive) return;
+      setNear((old) => v || old || null);
+      if (v) onNear({ zone: zone.id, near: v });
+    });
     return () => {
       alive = false;
     };
@@ -138,13 +142,13 @@ function ZonePage({ zone, mine, amounts, onClose, onOpenVenue, onOpenCity, onAdd
       {venues.map((v) => (
         <button key={v.id} type="button" data-quest-venue={v.id} onClick={() => onOpenVenue(v.id)} style={{ ...line, cursor: "pointer" }}>
           <span style={{ minWidth: 0 }}>{v.name}{v.village && <span style={{ ...small, display: "block" }}>{v.village}</span>}</span>
-          <span style={{ color: GREEN, fontWeight: 700, fontSize: "14px", flexShrink: 0 }}>Voir</span>
+          <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
         </button>
       ))}
       {near && near.city && total > venues.length && (
         <button type="button" data-quest-all onClick={() => onOpenCity(near.city)} style={{ ...line, cursor: "pointer", color: GREEN, fontWeight: 700, fontSize: "14.5px", borderBottom: "none" }}>
           <span>{total > 1 ? `Voir les ${total} lieux` : "Voir le lieu"} dans <span style={{ color: COLORS.ink }}>Bib</span>Atlas</span>
-          <svg width="9" height="12" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M0 0l9 6-9 6z" fill={GREEN} /></svg>
+          <NavIcon name="chevron-right" size={14} color={GREEN} />
         </button>
       )}
       <button type="button" data-quest-add onClick={onAddVenue} style={{ width: "100%", marginTop: "18px", padding: "12px", borderRadius: "10px", border: `2px solid ${GREEN}`, background: "none", color: GREEN, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15px", cursor: "pointer" }}>Ajouter un lieu manquant</button>
@@ -201,22 +205,19 @@ function Rules({ amounts, onClose }) {
   );
 }
 
-// La commune ouverte, gardée tant que l'app reste ouverte : en revenant d'une fiche, on retrouve la commune où on était.
-let lastZone = null;
 // Les paliers payés par le serveur et pas encore montrés, gardés hors de l'écran : le quitter avant la réponse ne fait pas perdre la fête.
 let toShow = [];
 
-export function QuestScreen({ onBack, city, onOpenVenue, onOpenCity, onAddVenue }) {
+// Retour d'une fiche, de BibAtlas ou de l'ajout d'un lieu : même commune, même hauteur (norme de l'app, hooks/useListReturn.js). Une entrée depuis BibaPlay repart de la carte.
+export function QuestScreen({ onBack, city, onOpenVenue, onOpenCity, onAddVenue, mainScrollRef }) {
   const gameName = usePlayGames().names.quest; // le nom réglé dans la Gestion, s'il y en a un
-  const [shapes, setShapes] = useState(undefined);
-  const [quest, setQuest] = useState(undefined); // undefined : chargement ; null : impossible
-  const [focus, setFocusState] = useState(lastZone);
+  const { restored, save, open } = useListReturn("quest", mainScrollRef);
+  const [shapes, setShapes] = useState(shapesNow);
+  const [quest, setQuest] = useState(restored ? restored.quest : undefined); // undefined : chargement ; null : impossible
+  const [focus, setFocus] = useState(restored ? restored.focus : null);
   const [won, setWon] = useState(toShow); // [[commune, gains], ...] à montrer l'une après l'autre
   const [rules, setRules] = useState(false);
-  const setFocus = (id) => {
-    lastZone = id;
-    setFocusState(id);
-  };
+  useEffect(() => save({ focus, quest }), [focus, quest]);
   useEffect(() => {
     let alive = true;
     loadShapes().then((s) => alive && setShapes(s));
@@ -263,7 +264,7 @@ export function QuestScreen({ onBack, city, onOpenVenue, onOpenCity, onAddVenue 
           {party ? (
             <Won zone={byId[party[0]]} gain={party[1]} onNext={() => { toShow = toShow.slice(1); setWon(toShow); }} />
           ) : zone ? (
-            <ZonePage zone={zone} mine={zones[zone.id] || [0, 0, 0]} amounts={quest.amounts} onClose={() => setFocus(null)} onOpenVenue={onOpenVenue} onOpenCity={onOpenCity} onAddVenue={onAddVenue} />
+            <ZonePage key={zone.id} zone={zone} known={restored && restored.near && restored.near.zone === zone.id ? restored.near.near : undefined} onNear={(near) => save({ near })} mine={zones[zone.id] || [0, 0, 0]} amounts={quest.amounts} onClose={() => setFocus(null)} onOpenVenue={open(onOpenVenue)} onOpenCity={open(onOpenCity)} onAddVenue={open(onAddVenue)} />
           ) : (
             <>
               <div style={{ ...small, fontSize: "12px", display: "flex", justifyContent: "center", flexWrap: "wrap", gap: "4px 9px", paddingTop: "12px" }}>

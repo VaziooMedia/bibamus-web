@@ -43,11 +43,14 @@ export const FICHE_SCREENS = new Set([
   "bibaxPhotos",
 ]);
 
+// GlowMap (`quest`) ouvre aussi BibAtlas sur une commune et l'ajout d'un lieu : sa mémoire tient pendant ces deux écrans.
+const KEPT_DURING = { quest: ["venueDirectory", "submitVenue"] };
+
 export const hasListMemory = (key) => memories.has(key);
 // À appeler à chaque changement d'écran : hors d'une fiche et hors de la liste elle-même, les mémoires de liste sont effacées.
 export const pruneListMemories = (screen) => {
   if (FICHE_SCREENS.has(screen)) return;
-  for (const key of [...memories.keys()]) if (key !== screen) memories.delete(key);
+  for (const key of [...memories.keys()]) if (key !== screen && !(KEPT_DURING[key] || []).includes(screen)) memories.delete(key);
 };
 const patchListMemory = (key, part) => {
   memories.set(key, { ...(memories.get(key) || {}), ...part });

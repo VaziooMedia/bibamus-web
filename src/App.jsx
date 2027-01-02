@@ -4033,6 +4033,7 @@ export default function App() {
             {screen === "predict" && <PredictScreen onBack={() => setScreen("games")} />}
             {screen === "quest" && (
               <QuestScreen
+                mainScrollRef={mainScrollRef}
                 onBack={() => setScreen("games")}
                 city={profile.city}
                 onOpenVenue={(id) => {
