@@ -27,7 +27,7 @@ import { BibaGoTour, shouldShowBibaGoTour } from "./components/BibaGoTour.jsx";
 import { COLORS } from "./constants.js";
 import { AuthScreen, ResetPasswordScreen } from "./components/AuthScreen.jsx";
 import { PublicLinkGate } from "./components/PublicCardScreen.jsx";
-import { SessionHubScreen, RepertoireHubScreen, ComingSoonScreen } from "./components/HubScreens.jsx";
+import { SessionHubScreen, RepertoireHubScreen } from "./components/HubScreens.jsx";
 import { BibaxDirectoryScreen } from "./components/BibaxDirectoryScreen.jsx";
 import { VenueDirectoryScreen } from "./components/VenueDirectoryScreen.jsx";
 import { EventDashboardScreen } from "./components/EventDashboardScreen.jsx";
@@ -72,6 +72,7 @@ import { BibaCalScreen } from "./components/BibaCalScreen.jsx";
 import { setBibaCalDefaultRadius, setBibaCalDefaultView, loadPrivateEventGuests, setPrivateEventRoom } from "./data/bibaCal.js";
 import { BibaFlashScreen } from "./components/BibaFlashScreen.jsx";
 import { BibaCareScreen } from "./components/BibaCareScreen.jsx";
+import { BibaMeetScreen } from "./components/BibaMeetScreen.jsx";
 import { CreateClubScreen } from "./components/CreateClubScreen.jsx";
 import { ClubDetailScreen } from "./components/ClubDetailScreen.jsx";
 import { MyPhotosScreen } from "./components/MyPhotosScreen.jsx";
@@ -1638,6 +1639,8 @@ export default function App() {
   const [bibroListData, setBibroListData] = useState(null);
   const [viewedSettingsCategory, setViewedSettingsCategory] = useState(null);
   const [viewedAccountField, setViewedAccountField] = useState(null);
+  // Où revient l'écran « Photo de profil » : le Compte, ou BibaMeet quand on y arrive depuis sa page (sans photo, on ne peut ni proposer ni répondre).
+  const [photoBack, setPhotoBack] = useState("account");
   const [viewedSecuritySub, setViewedSecuritySub] = useState(null);
   const [viewedChoiceKey, setViewedChoiceKey] = useState(null);
   const [viewedBreweryId, setViewedBreweryId] = useState(null);
@@ -3396,6 +3399,7 @@ export default function App() {
                 onBack={() => setScreen("settings")}
                 goToField={(field) => {
                   setViewedAccountField(field);
+                  setPhotoBack("account");
                   const socialKeys = ["whatsapp", "facebook", "instagram", "tiktok", "snapchat", "x", "threads", "linkedin", "pinterest", "twitch"];
                   setScreen(
                     field === "location"
@@ -3448,7 +3452,10 @@ export default function App() {
                 profile={profile}
                 onUploadPhoto={(file) => uploadMyAvatarPhoto(session.user.id, file)}
                 onSaveProfile={(patch) => setProfile((p) => ({ ...p, ...patch }))}
-                onBack={() => setScreen("account")}
+                onBack={() => {
+                  setScreen(photoBack);
+                  setPhotoBack("account");
+                }}
               />
             )}
             {screen === "accountDeactivate" && <DeactivateAccountScreen onBack={() => setScreen("account")} />}
@@ -3966,18 +3973,13 @@ export default function App() {
               />
             )}
             {screen === "bibaMeet" && (
-              <ComingSoonScreen
+              <BibaMeetScreen
                 onBack={() => setScreen("home")}
-                title={
-                  <>
-                    <span style={{ color: COLORS.ink }}>Biba</span>
-                    <span style={{ color: COLORS.amber }}>Meet</span>
-                  </>
-                }
-                icon="meet"
-                iconSize={36}
-                motif="meet"
-                description="Découvre et rencontre d'autres Bibax."
+                hasLocalPhoto={!!profile.avatarUrl}
+                goToPhoto={() => {
+                  setPhotoBack("bibaMeet");
+                  setScreen("accountPhoto");
+                }}
               />
             )}
             {screen === "games" && (
