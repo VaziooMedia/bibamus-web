@@ -92,7 +92,7 @@ const GAINS = [
   ["Checks suivants", [["Un lieu déjà checké", "venue_recheck"], ["Un produit déjà checké", "drink_recheck"]]],
   ["Contributions à BibAtlas, une fois validées", [["Nouveau produit", "new_drink"], ["Nouveau lieu", "new_venue"], ["Nouveau shop", "new_shop"], ["Suggestion acceptée", "report"]]],
   ["Dividendes de BarLife", [["Par bar ouvert, chaque semaine", "dividend"]]],
-  ["Predict",  [["Bon résultat", "predict_result"], ["Score exact", "predict_exact"], ["Défi gagné", "predict_duel"]]],
+  ["Predict",  [["Bon résultat", "predict_result"], ["Score exact, au foot", "predict_exact"], ["Bon écart ou nul, au handball", "predict_gap"], ["Défi gagné", "predict_duel"]]],
   ["Collections de BarLife", [["Collection terminée", "collection"]]],
 ];
 function GainsSheet({ cap, onClose }) {
@@ -142,6 +142,8 @@ function GainsSheet({ cap, onClose }) {
                   "Sans maximum par jour."
                 ) : i === 3 ? (
                   "À sortir toi-même de ta société, dans BarLife."
+                ) : i === 4 ? (
+                  `${amounts.predict_week} Fizz par semaine au maximum.`
                 ) : (
                   "Une collection payée par jour."
                 )}

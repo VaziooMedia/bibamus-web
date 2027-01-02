@@ -22,9 +22,12 @@ async function call(name, args) {
     return { error: OFFLINE };
   }
 }
+// L'écart à la fin d'un match de handball (script bibamus-sql-jeux-15-handball.sql).
+export const GAPS = ["1 à 3", "4 à 6", "7 et +"];
 export const predictApi = {
   load: () => call("get_my_predict"),
-  pick: (match, pick, guess) => call("predict_pick", { p_match: match, p_pick: pick, p_home: guess ? guess[0] : null, p_away: guess ? guess[1] : null }),
+  // `guess` : le score exact (foot) ; `gap` : l'écart (handball), 0 à 2, voir GAPS.
+  pick: (match, pick, guess, gap = null) => call("predict_pick", { p_match: match, p_pick: pick, p_home: guess ? guess[0] : null, p_away: guess ? guess[1] : null, ...(gap === null ? null : { p_gap: gap }) }),
   challenge: (match, user) => call("predict_challenge", { p_match: match, p_user: user }),
   answer: (duel, accept) => call("predict_answer", { p_duel: duel, p_accept: accept }),
 };
