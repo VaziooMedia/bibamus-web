@@ -1,5 +1,5 @@
 import { supabase } from "../supabaseClient.js";
-import { dayKey, formatTime, formatDayMedium } from "./bibaCal.js";
+import { dayKey, formatTime, formatDayMedium, formatDayLong } from "./bibaCal.js";
 
 /* ---------------- BIBAMEET : RENCONTRER DE NOUVELLES PERSONNES AUTOUR D'UN VERRE ----------------
    Voir docs/BIBAMEET.md. Tout passe par des fonctions du serveur (les tables `meet_*` sont fermées) : `meet_get_state` lit l'état de la personne,
@@ -20,6 +20,13 @@ const TEXTS = {
   meet_birth_invalid: "Cette date de naissance\nn'est pas valable.",
   meet_birth_locked: "Ta date de naissance est déjà confirmée.\nElle ne peut plus changer.",
   meet_not_allowed: "BibaMeet n'est pas disponible\npour ce compte.",
+  meet_not_open: "BibaMeet n'est pas disponible\npour ce compte.",
+  // Répondre à une proposition : elle a pu disparaître entre-temps (complète, annulée, masquée, passée), on a pu atteindre les 5 demandes par 24 heures,
+  // la photo de profil manque, ou on a choisi de ne pas apparaître dans BibaMeet (réglage à venir).
+  meet_not_found: "Cette proposition\nn'est plus disponible.",
+  meet_limit_requests: "Tu as déjà envoyé 5 demandes\nces dernières 24 heures.\nRéessaie plus tard.",
+  meet_photo_required: "Ajoute une photo de profil\npour répondre.",
+  meet_hidden: "Tu as choisi de ne pas\napparaître dans BibaMeet.",
 };
 export const MEET_FAILED = "Impossible pour le moment.\nRéessaie dans un instant.";
 
@@ -119,3 +126,29 @@ export function meetSeatsText(proposal) {
   if (proposal.intent === "rencard") return null;
   return `${proposal.seatsLeft} ${proposal.seatsLeft > 1 ? "places" : "place"}`;
 }
+
+// « Je suis partant » : une demande à l'auteur. Rend { status: "pending" } (ou "accepted" si elle l'était déjà), ou { error }.
+export async function requestMeet(proposalId) {
+  const { data, error } = await supabase.rpc("meet_request", { p_proposal_id: proposalId });
+  if (error || !data || typeof data.status !== "string") {
+    console.error("meet_request:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { status: data.status };
+}
+
+// Retirer sa demande (en attente ou acceptée : l'auteur est prévenu d'un départ après acceptation). Rend { status: "withdrawn" } ou { error }.
+export async function withdrawMeet(proposalId) {
+  const { data, error } = await supabase.rpc("meet_withdraw_request", { p_proposal_id: proposalId });
+  if (error || !data || typeof data.status !== "string") {
+    console.error("meet_withdraw_request:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { status: data.status };
+}
+
+// Le jour et l'heure de la fiche, en toutes lettres : « Samedi 9 janvier » et « 17:45 » (heure de Bruxelles).
+export const meetDayLong = (startsAt) => formatDayLong(startsAt);
+export const meetTime = (startsAt) => formatTime(startsAt);
+// Ma demande, telle que la fiche la montre : « pending », « accepted », ou null (aucune, ou retirée).
+export const meetActiveRequest = (proposal) => (proposal.myRequest === "pending" || proposal.myRequest === "accepted" ? proposal.myRequest : null);
