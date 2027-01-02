@@ -54,6 +54,7 @@ import { FortuneWheelScreen } from "./components/FortuneWheelScreen.jsx";
 import { CheckersScreen } from "./components/CheckersScreen.jsx";
 import { BibaNoxScreen } from "./components/BibaNoxScreen.jsx";
 import { BarLifeScreen } from "./components/BarLifeScreen.jsx";
+import { usePlayGameName } from "./data/playGames.js";
 import { DartFeverScreen } from "./components/DartFever.jsx";
 import { QuestScreen } from "./components/QuestScreen.jsx";
 import { WalletScreen } from "./components/WalletScreen.jsx";
@@ -82,7 +83,7 @@ import { SettingsScreen, EventSettingsScreen, WaterAlertSettingsScreen } from ".
 import { MyProductsHubScreen, MyProductsListScreen } from "./components/MyProductsScreens.jsx";
 import { MyDrinkChecksScreen } from "./components/MyDrinkChecksScreen.jsx";
 import { AccountScreen, FieldEditScreen, GenderEditScreen, EmailViewScreen, UsernameEditScreen, PhoneEditScreen, LocationEditScreen, PhotoEditScreen, DeactivateAccountScreen, SettingsComingSoonScreen, PublicProfileScreen, SocialLinkEditScreen } from "./components/AccountScreen.jsx";
-import { consumePushDestination, parsePrivateEventPush, findPrivateEventIdForPush, findMeetPushTarget } from "./data/pushDestination.js";
+import { consumePushDestination, parsePrivateEventPush, findPrivateEventIdForPush, findMeetPushTarget, findTurnForPush } from "./data/pushDestination.js";
 import { MEET_NOTIFICATION_DAY } from "./data/bibaMeet.js";
 import { FeaturesScreen, FeaturesClubsScreen, FeaturesBibaCalScreen, FeaturesBibaFlashScreen, FeaturesBibaCareScreen, FeaturesBibaMeetScreen } from "./components/FeaturesScreens.jsx";
 import { SecurityScreen, PasswordChangeScreen, EmailVerifyScreen, ResetSessionsScreen, DataExportScreen, BlockedUsersScreen, PermissionsScreen, MyStatsPrivacyScreen, StoryTagsPrivacyScreen } from "./components/SecurityScreen.jsx";
@@ -234,6 +235,8 @@ const OPEN_BIBAFLASH_AT_START = new URLSearchParams(window.location.search).get(
 const OPEN_BIBACARE_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "care";
 // Et pour des Fizz gagnés (Push « BibaPlay ») : /?ouvrir=fizz, le portefeuille.
 const OPEN_WALLET_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "fizz";
+// Et pour une partie en ligne qui attend (Push « À toi de jouer ») : /?ouvrir=jeux, BibaPlay.
+const OPEN_GAMES_AT_START = new URLSearchParams(window.location.search).get("ouvrir") === "jeux";
 // Les pages de BibaCare : un seul composant, gardé monté de l'une à l'autre. "reminder" : l'arrivée depuis le Push du soir, qui mène à la pause à remplir.
 const CARE_VIEWS = { bibaCare: "hub", bibaCarePause: "pause", bibaCareDays: "days", bibaCareTobacco: "tobacco", bibaCareCaffeine: "caffeine", bibaCareDayAfter: "dayafter", bibaCareReminder: "reminder" };
 const CARE_SCREENS = { hub: "bibaCare", pause: "bibaCarePause", days: "bibaCareDays", tobacco: "bibaCareTobacco", caffeine: "bibaCareCaffeine", dayafter: "bibaCareDayAfter" };
@@ -253,11 +256,12 @@ export default function App() {
     if (OPEN_BIBAFLASH_AT_START) return "bibaFlash";
     if (OPEN_BIBACARE_AT_START) return "bibaCareReminder";
     if (OPEN_WALLET_AT_START) return "wallet";
+    if (OPEN_GAMES_AT_START) return "games";
     return "home";
   });
   // Après avoir lu l'adresse (une seule fois, plus haut), on la nettoie : un rechargement ne ramènera pas sur les notifications.
   useEffect(() => {
-    if (OPEN_NOTIFICATIONS_AT_START || OPEN_BIBAFLASH_AT_START || OPEN_BIBACARE_AT_START || OPEN_WALLET_AT_START) window.history.replaceState(null, "", "/");
+    if (OPEN_NOTIFICATIONS_AT_START || OPEN_BIBAFLASH_AT_START || OPEN_BIBACARE_AT_START || OPEN_WALLET_AT_START || OPEN_GAMES_AT_START) window.history.replaceState(null, "", "/");
   }, []);
 
   // Changer d'écran ne recharge jamais vraiment la page (tout reste dans le même conteneur
@@ -498,6 +502,9 @@ export default function App() {
   // La partie de dames en ligne à ouvrir dès l'arrivée sur l'écran des dames (invitation acceptée depuis le centre de notifications), puis vidée.
   const [checkersOpenGame, setCheckersOpenGame] = useState(null);
   const [dartsOpenGame, setDartsOpenGame] = useState(null); // même chose pour Dart Fever
+  const [gameOpening, setGameOpening] = useState(0);
+  const gameNamesRef = React.useRef(null);
+  gameNamesRef.current = { darts: usePlayGameName("darts"), checkers: usePlayGameName("checkers") };
   const [bibroStatuses] = useState({});
 
   useEffect(() => {
@@ -1300,6 +1307,7 @@ export default function App() {
           if (fallbackType === "open-bibaflash") setScreen("bibaFlash");
           if (fallbackType === "open-bibacare") setScreen("bibaCareReminder");
           if (fallbackType === "open-wallet") openWallet("games");
+          if (fallbackType === "open-games") setScreen("games");
           return;
         }
         if (dest.kind === "bibaflash") {
@@ -1312,6 +1320,14 @@ export default function App() {
         }
         if (dest.kind === "bibaplay") {
           openWallet("games");
+          return;
+        }
+        if (dest.kind === "turn") {
+          const turn = await findTurnForPush(dest.body, gameNamesRef.current);
+          if (turn && turn.screen === "darts") setDartsOpenGame(turn.game || null);
+          if (turn && turn.screen === "checkers") setCheckersOpenGame(turn.game || null);
+          setGameOpening((n) => n + 1); // si l'écran du jeu est déjà ouvert, il repart sur cette partie
+          setScreen(turn ? turn.screen : "games");
           return;
         }
         if (dest.kind === "bibameet") {
@@ -4036,7 +4052,7 @@ export default function App() {
             {screen === "diceRoll" && <DiceRollScreen onBack={() => setScreen("games")} />}
             {screen === "numberDraw" && <NumberDrawScreen onBack={() => setScreen("games")} />}
             {screen === "fortuneWheel" && <FortuneWheelScreen onBack={() => setScreen("games")} />}
-            {screen === "checkers" && <CheckersScreen onBack={() => setScreen("games")} myName={profile.name} openGame={checkersOpenGame} onOpenGameUsed={() => setCheckersOpenGame(null)} />}
+            {screen === "checkers" && <CheckersScreen key={gameOpening} onBack={() => setScreen("games")} myName={profile.name} openGame={checkersOpenGame} onOpenGameUsed={() => setCheckersOpenGame(null)} />}
             {screen === "bibaNox" && <BibaNoxScreen onBack={() => setScreen("games")} />}
             {screen === "wallet" && <WalletScreen onBack={() => setScreen(walletBack)} />}
             {screen === "barLife" && (
@@ -4063,7 +4079,7 @@ export default function App() {
               />
             )}
             {screen === "predict" && <PredictScreen onBack={() => setScreen("games")} />}
-            {screen === "darts" && <DartFeverScreen onBack={() => setScreen("games")} myName={profile.name} openGame={dartsOpenGame} onOpenGameUsed={() => setDartsOpenGame(null)} />}
+            {screen === "darts" && <DartFeverScreen key={gameOpening} onBack={() => setScreen("games")} myName={profile.name} openGame={dartsOpenGame} onOpenGameUsed={() => setDartsOpenGame(null)} />}
             {screen === "quest" && (
               <QuestScreen
                 mainScrollRef={mainScrollRef}
