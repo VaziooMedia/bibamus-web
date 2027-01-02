@@ -70,7 +70,7 @@ BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, é
 - Pages d'essai privées : « The Pool Game, Néon » (`/home/claude/pool-neon/`) et « The Pool Game » (trois designs, `/home/claude/pool/`, le tout premier dans `ui-design1.js`).
 
 ## The Pinball Game (clé `pinball`) : le flipper (Mehdi, 2027-01-02)
-Écrit le 2027-01-02 au soir (branche `claude/the-pinball-game`), script SQL 24 testé en local. **Ni poussé, ni lancé** : en attente de son accord.
+Écrit le 2027-01-02 au soir, mis en ligne après « pousse et fusionne » (21:26). Script SQL 24 **lancé par Claude le 2027-01-02 vers 21:28 dans Supabase avec l'accord de Mehdi** : contrôle true / 1 / 11 / 0 / active / Classiques, fonctions identiques à la version testée.
 - **Nom** : « The Pinball Game » (20:28). **Pas de BibAI** (21:07) : au flipper, elle ne pourrait rien changer à ma partie.
 - **Deux entrées.** Depuis BibaPlay (`ThePinballGameScreen`) : Seul (battre son record), En ligne, À deux (une bille chacun, à tour de rôle). Depuis BarLife (`PinballBar`) : chaque client a un score à battre (`TARGET_SCORES` : 8.000, 15.000, 30.000), mêmes gains que les autres jeux du bar, une fois par jour et par jeu. On y entre par le flipper de la Salle de jeux ou son icône. Quitter après avoir battu le score compte comme gagné.
 - **Gestes** : toucher à gauche ou à droite lève un batteur ; quand une bille attend, tirer vers le bas à droite puis lâcher la lance (trop faible, elle revient). L'app passée derrière met la partie en pause.
@@ -84,7 +84,7 @@ BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, é
 - Page d'essai privée : « The Pinball Game » (`/home/claude/pinball/`).
 
 ## « À toi de jouer » : l'alerte des parties en ligne (choix de Mehdi, 2027-01-02, 17:26)
-- **Pour Dart Fever et les dames, pour The Pool Game depuis le script 23, et pour The Pinball Game avec le script 24.** Titre « À toi de jouer », texte : le nom du jeu, puis « <adversaire> t'attend ».
+- **Pour Dart Fever et les dames, pour The Pool Game depuis le script 23, et pour The Pinball Game depuis le script 24.** Titre « À toi de jouer », texte : le nom du jeu, puis « <adversaire> t'attend ».
 - **Quand** : celui qui doit jouer ne l'a pas fait depuis une minute (choix de Mehdi, 17:34 ; vérifié chaque minute, donc une à deux minutes en vrai), pour que deux joueurs en direct n'en reçoivent pas ; rien ne s'affiche quand l'app est ouverte à l'écran, une seule fois par tour, jamais pour un tour de plus d'un jour. Rien si les notifications sont coupées, si l'un a bloqué l'autre ou si le jeu n'est pas actif dans la Gestion. Pas de ligne dans le centre de notifications : elle resterait après le tour joué, et le cadre vert du jeu dans BibaPlay le dit déjà.
 - **Comment** : le serveur, chaque minute (`run_turn_notices`, tâche `turn-notices`, table fermée `game_turn_notices`) ; script `bibamus-sql-jeux-22-alerte-tour.sql`, tenu de côté, **lancé le 2027-01-02 vers 17:40, contrôle conforme** (app : PR 809).
 - **La toucher** ouvre la partie (`findTurnForPush`, retrouvée par le nom de l'adversaire) ; si plusieurs parties lui ressemblent, l'écran du jeu ; sinon BibaPlay.
