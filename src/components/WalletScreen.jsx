@@ -73,6 +73,8 @@ const REASONS = {
   collection: "Collection terminée",
   dividend: "Dividendes de ma société",
   game: "Jeu",
+  predict: "Bon pronostic",
+  predict_duel: "Défi gagné",
 };
 function dayText(at) {
   const key = (d) => d.toLocaleDateString("fr-BE");
@@ -90,6 +92,7 @@ const GAINS = [
   ["Checks suivants", [["Un lieu déjà checké", "venue_recheck"], ["Un produit déjà checké", "drink_recheck"]]],
   ["Contributions à BibAtlas, une fois validées", [["Nouveau produit", "new_drink"], ["Nouveau lieu", "new_venue"], ["Nouveau shop", "new_shop"], ["Suggestion acceptée", "report"]]],
   ["Dividendes de BarLife", [["Par bar ouvert, chaque semaine", "dividend"]]],
+  ["Predict",  [["Bon résultat", "predict_result"], ["Score exact", "predict_exact"], ["Défi gagné", "predict_duel"]]],
   ["Collections de BarLife", [["Collection terminée", "collection"]]],
 ];
 function GainsSheet({ cap, onClose }) {

@@ -4,6 +4,7 @@
 // distincte des préférences de notifications (dans Paramètres).
 // Marque tout comme lu à l'ouverture.
 // ============================================================
+import predictIconUrl from "../assets/brand/predict.svg";
 import React, { useState, useEffect } from "react";
 import { thousands } from "../thousands.js";
 import { FizzToken } from "./WalletScreen.jsx";
@@ -140,6 +141,28 @@ function LakeRow({ n, onOpenLake }) {
     </div>
   );
 }
+// Un défi de Predict (type `predict_duel`, script bibamus-sql-jeux-12-predict.sql) : `previewText` = le match, `postPreview` = JSON { k: ce qui s'est passé, n: les Fizz gagnés }. Y toucher ouvre le jeu.
+function PredictRow({ n, onOpenPredict }) {
+  let info = {};
+  try {
+    info = JSON.parse(n.postPreview || "{}") || {};
+  } catch (e) {
+    info = {};
+  }
+  const who = <strong>{n.actorName || "Un de tes Bibax"}</strong>;
+  const match = <strong>{n.previewText}</strong>;
+  return (
+    <div data-predict-news={info.k} onClick={() => onOpenPredict && onOpenPredict()} style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "14px", textAlign: "left", cursor: "pointer", color: COLORS.ink, opacity: n.read ? 0.7 : 1, boxSizing: "border-box" }}>
+      <span style={{ width: "40px", height: "40px", borderRadius: "50%", background: COLORS.surface, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><img src={predictIconUrl} alt="" style={{ width: "25px", height: "25px" }} /></span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: "14px", overflowWrap: "anywhere" }}>{info.k === "yes" ? <>{who} accepte ton défi sur {match}.</> : info.k === "win" ? <>Tu gagnes ton défi contre {who} sur {match} !</> : info.k === "lose" ? <>{who} gagne votre défi sur {match}.</> : info.k === "draw" ? <>Égalité avec {who} sur {match}.</> : <>{who} te défie sur {match}.</>}</span>
+        {Number(info.n) > 0 && <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, color: COLORS.amber, marginTop: "2px" }}>+ {thousands(Number(info.n))} <BrandWords>Fizz</BrandWords></span>}
+        <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{timeAgo(n.createdAt)}</div>
+      </span>
+      {!n.read && <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: COLORS.amber, flexShrink: 0 }} />}
+    </div>
+  );
+}
 function FizzCreditRow({ n, onOpenWallet }) {
   let info = {};
   try {
@@ -188,7 +211,7 @@ function timeAgo(iso) {
 // Les lignes qui portent « Jouer à <nom du jeu> » (le refus n'en a pas : il n'y a rien à jouer).
 const CHECKERS_PLAY_TYPES = ["checkers_invitation", "checkers_invitation_accepted"];
 
-export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenLake, onOpenCheckersGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
+export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenPredict, onOpenLake, onOpenCheckersGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent }) {
   const [notifications, setNotifications] = useState(null);
   const [pendingBibax, setPendingBibax] = useState([]);
   const [respondedIds, setRespondedIds] = useState({});
@@ -406,6 +429,7 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
             {notifications.map((n, i) => {
               // Rappel BibaCal : une ligne à part (titre de l'événement, jour et heure, trois gestes), sans personne derrière la notification.
               if (n.type === "event_reminder") return <EventReminderRow key={n.id} n={n} timeAgo={timeAgo} onOpenEvent={onOpenEvent} />;
+              if (n.type === "predict_duel") return <PredictRow key={n.id} n={n} onOpenPredict={onOpenPredict} />;
               if (n.type === "fizz_credit") return <FizzCreditRow key={n.id} n={n} onOpenWallet={onOpenWallet} />;
               if (["lake_invitation", "lake_vote", "lake_news", "bar_tip", "beer_ready", "match_soon"].includes(n.type)) return <LakeRow key={n.id} n={n} onOpenLake={onOpenLake} />;
               if (n.type === "private_event_hidden") return <PrivateEventHiddenRow key={n.id} n={n} onOpenEvent={onOpenEvent} />;
