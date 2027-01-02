@@ -29,7 +29,10 @@ import bibaPingIconUrl from "../assets/brand/bibaping.svg";
 import { notify } from "./MessageToast.jsx";
 import { BibaRoundOrderCard } from "./BibaRoundOrderCard.jsx";
 import { parseOrderPayload, openOrderInBibaRound } from "../bibaRoundOrder.js";
-import { loadMeetChatOpen, MEET_CHAT_CLOSED, MEET_CHAT_CLOSED_TOAST } from "../data/bibaMeet.js";
+import { loadMeetChatInfo, MEET_CHAT_CLOSED, MEET_CHAT_CLOSED_TOAST } from "../data/bibaMeet.js";
+import { ReportModal, ReportIcon } from "./ReportModal.jsx";
+import { RoundIcon } from "./BibaMeetParts.jsx";
+import { BibaMeetReportPick } from "./BibaMeetReportPick.jsx";
 
 const PAGE_SIZE = 40;
 
@@ -83,17 +86,24 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
   // Et si le serveur refuse un envoi (code 42501), c'est qu'elle vient de se fermer.
   const isMeet = conversation.kind === "meet";
   const [closed, setClosed] = useState(isMeet && conversation.chatOpen === false);
+  // « Signaler » (2027-01-02) vise une personne de la rencontre : il faut la proposition de cette conversation (donnée par celui qui ouvre, ou lue avec « ouverte ou fermée »).
+  const [meetProposalId, setMeetProposalId] = useState(conversation.proposalId || null);
+  const [reportPick, setReportPick] = useState(false); // la feuille « Qui signaler ? »
+  const [reporting, setReporting] = useState(null); // la personne signalée : { userId } ou null
   useEffect(() => {
     setClosed(isMeet && conversation.chatOpen === false);
-    if (!isMeet || conversation.chatOpen !== undefined) return undefined;
+    setMeetProposalId(conversation.proposalId || null);
+    if (!isMeet || (conversation.chatOpen !== undefined && conversation.proposalId)) return undefined;
     let alive = true;
-    loadMeetChatOpen(conversation.id).then((open) => {
-      if (alive && open === false) setClosed(true);
+    loadMeetChatInfo(conversation.id).then((info) => {
+      if (!alive || !info) return;
+      if (conversation.chatOpen === undefined && info.open === false) setClosed(true);
+      if (!conversation.proposalId && info.proposalId) setMeetProposalId(info.proposalId);
     });
     return () => {
       alive = false;
     };
-  }, [conversation.id, isMeet, conversation.chatOpen]);
+  }, [conversation.id, isMeet, conversation.chatOpen, conversation.proposalId]);
 
   // L'aperçu d'une photo en attente est un lien local : on le libère dès que la photo change,
   // part, est retirée, ou que l'écran se ferme.
@@ -271,6 +281,8 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
     setPendingPhoto({ file, previewUrl: URL.createObjectURL(file), path: null });
   };
 
+  // Les autres personnes de la rencontre (on signale une personne, c18) : photo et prénom lus avec les noms de la conversation.
+  const meetOthers = isMeet ? (conversation.memberIds || []).filter((id) => id !== myUserId).map((id) => ({ userId: id, firstName: profilesById[id]?.displayName || "", avatarUrl: profilesById[id]?.avatarUrl || null })) : [];
   const visible = (messages || []).filter((m) => !m.deletedAt);
   // On peut envoyer s'il y a du texte ou une photo en attente.
   const canSend = !!draft.trim() || !!pendingPhoto;
@@ -300,6 +312,11 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
         {(conversation.kind === "salon" || isMeet) && (
           <span style={{ fontSize: "9px", fontWeight: 700, color: COLORS.paper, background: COLORS.amber, borderRadius: "999px", padding: "1px 6px", flexShrink: 0 }}>
             {isMeet ? "BibaMeet" : "BibaRoom"}
+          </span>
+        )}
+        {isMeet && meetProposalId && meetOthers.length > 0 && (
+          <span style={{ marginLeft: "auto", display: "flex", flexShrink: 0 }}>
+            <RoundIcon dataAttr="data-conversation-act" dataKey="report" label="Signaler" icon={<ReportIcon size={16} />} onClick={() => (meetOthers.length === 1 ? setReporting({ userId: meetOthers[0].userId }) : setReportPick(true))} />
           </span>
         )}
       </div>
@@ -647,6 +664,8 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
       </div>
         </>
       )}
+      {reportPick && <BibaMeetReportPick people={meetOthers} onPick={(o) => { setReportPick(false); setReporting({ userId: o.userId }); }} onClose={() => setReportPick(false)} />}
+      {reporting && meetProposalId && <ReportModal entityType="meet_proposal" entityId={meetProposalId} reportedUserId={reporting.userId} onClose={() => setReporting(null)} />}
     </div>
   );
 }

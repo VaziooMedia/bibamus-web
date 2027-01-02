@@ -231,12 +231,17 @@ export const MEET_CHAT_CLOSED_TOAST = "Cette conversation\nest fermée.";
 // La conversation est-elle encore ouverte ? Lue dans mes propositions et mes demandes (le serveur donne `chat_open` à chacune) : true ou false ; false aussi quand la proposition n'y est plus
 // (ses 3 jours de présence sont passés, donc le rendez-vous date de plus de 24 h) ; null quand la lecture échoue (le serveur reste juge : un envoi refusé ferme la conversation).
 export async function loadMeetChatOpen(conversationId) {
+  const info = await loadMeetChatInfo(conversationId);
+  return info ? info.open : null;
+}
+// Idem, avec la proposition de cette conversation (pour « Signaler », qui la vise) : { open, proposalId } ; `proposalId` est null quand la proposition n'est plus dans mes propositions ni mes demandes ; null quand la lecture échoue.
+export async function loadMeetChatInfo(conversationId) {
   const [a, b] = await Promise.all([loadMyProposals(), loadMyRequests()]);
   if (a.error || b.error) return null;
   const mine = a.proposals.find((p) => p.conversationId === conversationId);
-  if (mine) return mine.chatOpen;
+  if (mine) return { open: mine.chatOpen, proposalId: mine.id };
   const theirs = b.requests.find((q) => q.conversationId === conversationId);
-  return theirs ? theirs.chatOpen : false;
+  return theirs ? { open: theirs.chatOpen, proposalId: theirs.proposalId } : { open: false, proposalId: null };
 }
 
 /* ---------------- Alertes BibaMeet du centre de notifications (2027-01-02, voir docs/BIBAMEET.md) ----------------
