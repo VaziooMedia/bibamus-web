@@ -129,10 +129,10 @@ function LakeRow({ n, onOpenLake }) {
   const who = n.actorName || "Un de tes Bibax";
   const bar = <strong>« {n.previewText} »</strong>;
   return (
-    <div data-lake-news={n.type} onClick={() => onOpenLake && onOpenLake(n.type !== "bar_tip" && n.type !== "beer_ready")} style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "14px", textAlign: "left", cursor: "pointer", color: COLORS.ink, opacity: n.read ? 0.7 : 1, boxSizing: "border-box" }}>
+    <div data-lake-news={n.type} onClick={() => onOpenLake && onOpenLake(n.type !== "bar_tip" && n.type !== "beer_ready" && n.type !== "match_soon")} style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", borderBottom: `1px solid ${COLORS.paperAlt}`, padding: "14px", textAlign: "left", cursor: "pointer", color: COLORS.ink, opacity: n.read ? 0.7 : 1, boxSizing: "border-box" }}>
       <BarLifeDisc size={40} />
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: "14px", overflowWrap: "anywhere" }}>{n.type === "beer_ready" ? <>Ton brassin de {bar} est prêt. Il est en vente dans tes bars.</> : n.type === "bar_tip" ? <><strong>{who}</strong> a visité ta ville et t'a laissé un pourboire.</> : n.type === "lake_invitation" ? <><strong>{who}</strong> t'invite à t'associer au bar {bar}.</> : n.type === "lake_vote" ? <><strong>{who}</strong> propose un vote au bar {bar}.</> : <>Le bar {bar} {LAKE_NEWS[info.k] || "a changé"}.</>}</span>
+        <span style={{ display: "block", fontSize: "14px", overflowWrap: "anywhere" }}>{n.type === "match_soon" ? <>Match au Stade aujourd'hui à {info.h} h. Prépare {n.previewText ? bar : "ton bar"}.</> : n.type === "beer_ready" ? <>Ton brassin de {bar} est prêt. Il est en vente dans tes bars.</> : n.type === "bar_tip" ? <><strong>{who}</strong> a visité ta ville et t'a laissé un pourboire.</> : n.type === "lake_invitation" ? <><strong>{who}</strong> t'invite à t'associer au bar {bar}.</> : n.type === "lake_vote" ? <><strong>{who}</strong> propose un vote au bar {bar}.</> : <>Le bar {bar} {LAKE_NEWS[info.k] || "a changé"}.</>}</span>
         {Number(info.n) > 0 && <span style={{ display: "block", fontSize: "13.5px", fontWeight: 700, color: COLORS.amber, marginTop: "2px" }}>+ {thousands(Number(info.n))} <BrandWords>Fizz</BrandWords></span>}
         <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{timeAgo(n.createdAt)}</div>
       </span>
@@ -407,7 +407,7 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
               // Rappel BibaCal : une ligne à part (titre de l'événement, jour et heure, trois gestes), sans personne derrière la notification.
               if (n.type === "event_reminder") return <EventReminderRow key={n.id} n={n} timeAgo={timeAgo} onOpenEvent={onOpenEvent} />;
               if (n.type === "fizz_credit") return <FizzCreditRow key={n.id} n={n} onOpenWallet={onOpenWallet} />;
-              if (["lake_invitation", "lake_vote", "lake_news", "bar_tip", "beer_ready"].includes(n.type)) return <LakeRow key={n.id} n={n} onOpenLake={onOpenLake} />;
+              if (["lake_invitation", "lake_vote", "lake_news", "bar_tip", "beer_ready", "match_soon"].includes(n.type)) return <LakeRow key={n.id} n={n} onOpenLake={onOpenLake} />;
               if (n.type === "private_event_hidden") return <PrivateEventHiddenRow key={n.id} n={n} onOpenEvent={onOpenEvent} />;
               if (n.type === "private_event_restored") return <PrivateEventRestoredRow key={n.id} n={n} onOpenEvent={onOpenEvent} />;
               const pendingRequest = n.type === "bibax_request" ? pendingBibax.find((r) => r.userId === n.actorId) : null;

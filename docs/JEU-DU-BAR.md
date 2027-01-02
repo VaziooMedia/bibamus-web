@@ -36,8 +36,8 @@
 ### Ta propre bière (Mehdi, 2027-01-02, 01:07 et 01:17 ; construite le même jour)
 
 - Débloquée au stade « Group » : onglet « Bière » de la Ville, et un rond au milieu du plan. Calcul : `barBeer.js` ; écrans : `BarLifeBeer.jsx` ; rangée dans `city.beer`.
-- **8 styles**, chacun plaît à deux clientèles (+ 50 %) : Blonde (étudiants, habitués), Ambrée (habitués, aînés), Triple (touristes, after-work), Brune (touristes, aînés), IPA (after-work, sportifs), Black (voyageurs, sportifs), Fruitée (étudiants, voyageurs), Sans alcool (familles, voyageurs). Chaque style couvre deux quartiers. Pas de « plaît aux femmes » (Claude l'a déconseillé, Mehdi est d'accord avec les étudiants).
-- **Une deuxième clientèle par quartier** (idée de Mehdi) : habitués (Vieille Ville), after-work (Gare), aînés (Marché), sportifs (Campus). Seule la bière en tient compte ; aucun objet ne leur plaît encore.
+- **8 styles**, chacun plaît à deux clientèles (+ 50 %) : Blonde (étudiants, habitués, supporters), Ambrée (habitués, aînés), Triple (touristes, after-work), Brune (touristes, aînés, profs), IPA (after-work, sportifs), Black (voyageurs, sportifs), Fruitée (étudiants, voyageurs), Sans alcool (familles, voyageurs). Chaque style couvre deux quartiers. Pas de « plaît aux femmes » (Claude l'a déconseillé, Mehdi est d'accord avec les étudiants).
+- **Une deuxième clientèle par quartier** (idée de Mehdi) : habitués (Vieille Ville), after-work (Gare), aînés (Marché), profs (Campus), sportifs (Stade). Seule la bière en tient compte ; aucun objet ne leur plaît encore.
 - **Canette ou bouteille**, une fois par style : + 10 % (canette : étudiants, sportifs, voyageurs, after-work ; bouteille : touristes, habitués, familles, aînés). Les deux bonus s'additionnent.
 - **Brassin** : 24 heures de cuve, puis vente pendant 1, 3 ou 7 jours. Prix : 60, 55 ou 50 % des ventes attendues sans bonus. Ventes : 10 % de celles de chaque bar (sans la carte), fixées au lancement. Pas au bar à trois. Le suivant se prépare pendant la vente. La vente ne s'arrête pas quand l'app est fermée.
 - **Gamme** : le 1er style coûte 5.000, le 2e 10.000, le 3e 15.000… Chaque style ajouté donne + 10 % aux prochains brassins de tous. 3 styles au plus en même temps (cuve ou vente).
@@ -45,14 +45,17 @@
 - Nom, style et emballage définitifs ; l'étiquette se redessine gratuitement (forme et dessin communs à la marque, couleurs par style).
 - **Notification** « Ton brassin est prêt » (centre et push) et bière visible en visite, sans montant : script `bibamus-sql-barlife-9-biere.sql` (tenu de côté, testé sur un Postgres local, **LANCÉ par Claude le 2027-01-02 vers 01:45 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 3 / false / true / 1 / false / 0, conforme).
 
-### Le Stade, cinquième quartier (idée des supporters : Mehdi, 2027-01-02, 01:38 ; principe accepté à 01:42 ; maquette, rien de codé)
+### Le Stade, cinquième quartier (idée des supporters : Mehdi, 2027-01-02, 01:38 ; principe accepté à 01:42, écrans à 01:53 ; construit le même jour)
 
 - Publics : Supporters et Sportifs. Le Campus garde les Étudiants et gagne les Profs. La Blonde plaît aussi aux Supporters.
 - Deux matchs par semaine (mercredi 20 h, samedi 18 h), 4 heures. Loyer le plus cher (20 par heure). Le gain s'encaisse à la fin, même caisse pleine.
 - Calcul : × 3 seul ne suffit pas (le bar ne ferait pas mieux qu'ailleurs). Proposition : × 3 sans rien faire, × 6 si le match est préparé (3 heures de ventes payées d'avance), + 25 % en cas de victoire. À objets égaux, le Stade rapporte alors environ 20 % de plus que la Gare si les matchs sont préparés, moins de 10 % sinon.
 - Écrans et règles acceptés par Mehdi (2027-01-02, 01:53). Ouvert au stade « Group ». Notification quelques heures avant le match, seulement pour ceux qui ont un bar au Stade.
 - **Idée de Mehdi, à développer** : de vrais matchs de football, reliés à un jeu de pronostics Bibamus, sans argent. Proposition de Claude : lus par le serveur (une source de données, jamais l'app directement), pronostic gratuit sans aucune mise, même en Fizz (la loi belge vise « un enjeu de nature quelconque » : à faire vérifier), pas de logos de clubs, clubs inventés quand il n'y a pas de match.
-- Ensuite (accord de Mehdi) : des objets pour les nouveaux publics.
+- **Construit** : `barMatch.js` (calendrier, score, gains ; le même match pour tout le monde), quartier `stadium` dans `barCity.js`, `Stadium` et `MatchCard` dans `BarLifeCity.jsx`. Un match dure 4 heures. Huit adversaires inventés, victoire une fois sur deux. Les 4 derniers matchs non encaissés sont gardés. Fermé avant le « Group ». Deux objets pour les supporters, utiles dès maintenant : Mur d'écharpes et Écran géant (pas au bar à trois : le serveur tient sa propre liste).
+- Pour brancher de vrais matchs : remplacer `matchOf` dans `barMatch.js`.
+- **Notification** 5 heures avant, sauf si le match est déjà préparé : script `bibamus-sql-barlife-10-matchs.sql` (tenu de côté, testé sur un Postgres local, **PAS ENCORE LANCÉ**).
+- Ensuite (accord de Mehdi) : des objets pour les autres nouveaux publics (habitués, after-work, aînés, sportifs, profs).
 
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
 

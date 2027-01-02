@@ -17,10 +17,10 @@ export const BEER_PRICE = 5000; // le 1er style ; le 2e coûte 2 fois plus, le 3
 // Un brassin : sa durée de vente, et son prix en part des ventes attendues sans aucun bonus.
 export const BATCHES = { 1: 0.6, 3: 0.55, 7: 0.5 };
 export const STYLES = [
-  { id: "blonde", name: "Blonde", people: ["students", "regulars"], color: "#F0B93A" },
+  { id: "blonde", name: "Blonde", people: ["students", "regulars", "supporters"], color: "#F0B93A" },
   { id: "amber", name: "Ambrée", people: ["regulars", "seniors"], color: "#C8642B" },
   { id: "triple", name: "Triple", people: ["tourists", "colleagues"], color: "#E8A33A" },
-  { id: "brown", name: "Brune", people: ["tourists", "seniors"], color: "#7A4526" },
+  { id: "brown", name: "Brune", people: ["tourists", "seniors", "teachers"], color: "#7A4526" },
   { id: "ipa", name: "IPA", people: ["colleagues", "athletes"], color: "#E39A2D" },
   { id: "black", name: "Black", people: ["travellers", "athletes"], color: "#4A3836" },
   { id: "fruit", name: "Fruitée", people: ["students", "travellers"], color: "#D8356B" },
@@ -28,8 +28,8 @@ export const STYLES = [
 ];
 export const STYLE = Object.fromEntries(STYLES.map((s) => [s.id, s]));
 export const PACKS = {
-  can: { name: "Canette", people: ["students", "athletes", "travellers", "colleagues"] },
-  bottle: { name: "Bouteille", people: ["tourists", "regulars", "families", "seniors"] },
+  can: { name: "Canette", people: ["students", "athletes", "travellers", "colleagues", "supporters"] },
+  bottle: { name: "Bouteille", people: ["tourists", "regulars", "families", "seniors", "teachers"] },
 };
 export const SHAPES = ["shield", "round", "oval", "square"];
 export const DRAWINGS = ["moon", "star", "hop", "crown", "mountain", "bolt", "anchor", "cat"];

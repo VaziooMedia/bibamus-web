@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { COLORS } from "../constants.js";
 import { SectionTitle } from "./ui.jsx";
 import { BREW_HOURS, PACK_BOOST, RANGE_BOOST, STYLE_BOOST, TAPS } from "../barBeer.js";
+import { HOME, MATCH_HOURS, PLAIN, READY, WIN_PCT } from "../barMatch.js";
 import { NavIcon } from "./icons.jsx";
 import { Switch } from "./CheckersParts.jsx";
 import { BrandWords } from "./BrandWords.jsx";
@@ -155,6 +156,14 @@ const book = (a, lake) => [
       "Tu peux louer d'abord et acheter plus tard, aussi pour ton premier bar.",
       `Les murs prennent ${pct(WALLS_DAY_PCT)} par jour, jusqu'à ${pct(WALLS_MAX_PCT)} de plus, et se revendent avec le bar.`,
       "C'est un placement sûr, mais un bon objet rapporte plus vite.",
+    ]],
+    ["Les matchs du Stade", [
+      "Le Stade ouvre quand ta société devient un groupe.",
+      `Deux matchs par semaine, de ${MATCH_HOURS} heures chacun : le mercredi à 20 h et le samedi à 18 h.`,
+      `Pendant un match, les ventes de ton bar du Stade sont multipliées par ${PLAIN}.`,
+      `Si tu l'as préparé avant le coup d'envoi, elles sont multipliées par ${READY}.`,
+      `Une victoire de ${HOME.name} ajoute ${pct(WIN_PCT)} au gain du match.`,
+      "Le gain s'encaisse à la fin, même si la caisse du bar est pleine.",
     ]],
     ["Ta propre bière", [
       "Quand ta société devient un groupe, crée ta bière : un nom, un style, une étiquette.",

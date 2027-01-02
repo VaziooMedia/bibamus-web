@@ -20,6 +20,7 @@
 import { GROUP_BARS, CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barSales, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, WALLS_HOURS, readWalls, wallsPrice, wallsWorth, newCity, readCity, settleBar, barFull } from "./barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
 import { BATCHES, PACKS, STYLE, batchPrice, beerSales, canBrew, newBatch, styleOf, stylePrice, takeBeer } from "./barBeer.js";
+import { isReady, matchGain, matchToCollect, nextMatch, prepPrice } from "./barMatch.js";
 import { ANSWER_HOURS, GUARD, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE, draw, firstTrouble, guardPrice, nextTrouble, pickTrouble } from "./barTrouble.js";
 
 export const MAX_LEVEL = 5;
@@ -218,10 +219,11 @@ export const renameGroup = (bar, name) => ({ ...bar, city: { ...bar.city, group:
 export const renameCityBar = (bar, id, name) => setCityBar(bar, id, { ...cityBar(bar, id), name: cleanName(name) });
 export const groupProgress = (bar) => upgradesDone(bar) + 100 * bar.city.sold.length + bar.city.bars.reduce((n, b) => n + 10 + Object.values(b.levels).reduce((m, l) => m + l, 0), 0);
 
+export const districtOpen = (bar, district) => !DISTRICT[district].group || bar.city.big; // le Stade attend le « Group »
 // `buy` : acheter les murs en même temps.
 export const openCost = (bar, theme, district, buy) => openPrice(theme, bar.city.bars.length) + (buy ? wallsPrice(district) : 0);
 export function openCityBar(bar, theme, district, now, buy = false) {
-  if (!THEME[theme] || !DISTRICT[district] || tenantOf(bar, district) || bar.cash < openCost(bar, theme, district, buy)) return bar;
+  if (!THEME[theme] || !DISTRICT[district] || tenantOf(bar, district) || !districtOpen(bar, district) || bar.cash < openCost(bar, theme, district, buy)) return bar;
   const s = settle(bar, now);
   const paid = openPrice(theme, bar.city.bars.length);
   return { ...s, cash: s.cash - openCost(bar, theme, district, buy), city: { ...s.city, opened: s.city.opened + 1, big: s.city.big || barCount(s) + 1 >= GROUP_BARS, bars: [...s.city.bars, { ...openedBar(`${district}-${now}`, theme, district, now, paid), walls: buy ? { paid: wallsPrice(district), at: now } : null }] } };
@@ -330,6 +332,21 @@ export const tipWorth = (bar) => Math.max(5, barIds(bar).reduce((n, id) => n + h
 export function applyTips(bar, total) {
   const more = Number.isInteger(total) ? total - bar.city.tips : 0;
   return more < 1 ? bar : { ...bar, cash: bar.cash + more * tipWorth(bar), city: { ...bar.city, tips: total } };
+}
+
+// ---- Les matchs du Stade (barMatch.js) ----
+export const stadiumBar = (bar) => bar.city.bars.find((b) => b.district === "stadium") || null;
+// Prépare un match à venir : payé d'avance, une fois.
+export function prepareMatch(bar, now) {
+  const b = stadiumBar(bar);
+  const m = nextMatch(now);
+  if (!b || !m || isReady(b, m) || bar.cash < prepPrice(barSales(b))) return bar;
+  return setCityBar({ ...bar, cash: bar.cash - prepPrice(barSales(b)) }, b.id, { ...b, prep: [...b.prep, m.key].slice(-6) });
+}
+export function collectMatch(bar, now) {
+  const b = stadiumBar(bar);
+  const m = b && matchToCollect(b, now);
+  return m ? setCityBar({ ...bar, cash: bar.cash + matchGain(b, m, barSales(b)) }, b.id, { ...b, match: m.key }) : bar;
 }
 
 // ---- Ta propre bière (barBeer.js) ----
