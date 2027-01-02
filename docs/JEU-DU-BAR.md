@@ -142,6 +142,12 @@ Noms proposés par Mehdi le 2026-12-31 (15:48) : **BarLife** (« Bar » en blanc
   - App : `src/data/fizzAmounts.js` (`useFizzAmounts`, montants d'origine en secours) sert à l'affichage seulement ; relu juste avant les confirmations de dépense. Un gain à 0 n'est pas montré dans « Gagner des Fizz ».
 - App : `src/data/wallet.js`, `src/components/WalletScreen.jsx`. Sans le script, la ligne du portefeuille n'apparaît pas.
 
+**Le nombre de Fizz sur l'accueil** (idée de Mehdi, 2027-01-02, 10:37 et 10:43 : « le nombre de Fizz dans un coin de l'écran, que l'utilisateur le voie en un coup d'œil » ; construit le même jour) :
+
+- Petite pastille (`WalletChip`, dans `WalletScreen.jsx`) avec le jeton F et le solde, à gauche du rond de profil, alignée sur son bas. Pas de texte, pas de bloc (un premier essai en bloc « FizzWallet - Extrait » avec les derniers mouvements a été abandonné : Mehdi voulait seulement le nombre).
+- Un appui ouvre le FizzWallet (`openWallet("home")`, le retour ramène à l'accueil). Rien n'est montré tant que le portefeuille ne se lit pas (script pas lancé, visiteur, réseau).
+- Attention à la place : la pastille doit rester à au moins 6 px sous le logo et ne pas toucher le « + » des stories ni « Test » (essayé de 340 à 390 px).
+
 ## 3. Gagner des Fizz
 
 ### Crédité automatiquement (10 par jour au maximum)
