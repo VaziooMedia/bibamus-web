@@ -6,7 +6,7 @@ import { supabase } from "../supabaseClient.js";
 export const FIZZ_DEFAULTS = {
   drink_check: 10, drink_rating: 10, venue_check: 20, venue_rating: 10, drink_recheck: 2, venue_recheck: 4, recheck_cap: 10, daily_cap: 50,
   new_drink: 100, new_venue: 100, new_shop: 75, report: 25, collection: 100,
-  predict_result: 10, predict_exact: 30, predict_gap: 20, predict_duel: 20, predict_week: 150, // Predict, gagnés sans rien miser ; `predict_week` : le maximum par semaine
+  predict_result: 10, predict_exact: 30, predict_gap: 20, predict_duel: 20, predict_week: 150, quest_light: 20, quest_master: 50, quest_first: 50, quest_week: 150, // Predict, gagnés sans rien miser ; `predict_week` : le maximum par semaine
   open_1: 200, open_2: 500, open_3: 1000, open_4: 2000, loan_rate: 30, dividend: 50, // BarLife, portefeuille privé
   price_terrace: 2500, price_kitchen: 8000, lake_caps: 10000, lake_fizz: 200, // BarLife, payé par la société (sauf lake_fizz)
 };
