@@ -5,10 +5,11 @@
 //     les intentions (Rencard n'est pas choisi d'avance), la distance (de 10 à 50 km), la photo de profil si elle manque, et la case d'accord (jamais cochée d'avance) ;
 //   - ensuite, la page : le bandeau, les onglets des intentions choisies, la photo à ajouter si elle manque (sans photo, on ne peut ni proposer ni répondre),
 //     puis une carte par proposition de l'intention choisie (photo, prénom et âge, ville, Bibax en commun, lieu, moment, mot, « Sans alcool », places ; jamais de distance).
-// Le « + » pour proposer, « Je suis partant », « Mes propositions » et les réglages viennent dans les étapes suivantes. Tout passe par des fonctions du serveur (src/data/bibaMeet.js).
+// Toucher une carte ouvre sa fiche : « Je suis partant » (ou « Retirer ma demande »). Le « + » pour proposer, « Mes propositions » et les réglages viennent dans les étapes suivantes. Tout passe par des fonctions du serveur (src/data/bibaMeet.js).
 // Le bouton de l'accueil reste « Soon » (Gestion → Système → Affichage) tant que l'équipe ne l'ouvre pas : personne n'arrive ici avant.
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { COLORS } from "../constants.js";
 import { NavIcon } from "./icons.jsx";
 import { FeatureTitle } from "./FeatureTitle.jsx";
@@ -16,8 +17,9 @@ import { PageHeader, PageFooterNav, PrimaryButton, BlockTitle } from "./ui.jsx";
 import { PillTabs, venuePillStyle } from "./PillTabs.jsx";
 import { RadiusRange } from "./RadiusRange.jsx";
 import { notify } from "./MessageToast.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
 import { computeAgeFromBirthDate } from "../utils.js";
-import { loadMeetState, openMeet, loadMeetProposals, meetWhen, meetSeatsText, meetErrorText, MEET_FAILED, MEET_INTENTS, MEET_RADIUS, MEET_ADULT_AGE } from "../data/bibaMeet.js";
+import { loadMeetState, openMeet, loadMeetProposals, requestMeet, withdrawMeet, meetWhen, meetSeatsText, meetDayLong, meetTime, meetActiveRequest, meetErrorText, MEET_FAILED, MEET_INTENTS, MEET_RADIUS, MEET_ADULT_AGE } from "../data/bibaMeet.js";
 
 // Les règles, en trois lignes (décidé le 2027-01-02 : lieu public, respect, signalement).
 const RULES = ["Tu proposes un verre\ndans un lieu public.", "Le respect avant tout.", "Tu peux signaler ou bloquer\nà tout moment."];
@@ -181,11 +183,24 @@ function MeetOpening({ state, onOpened, goToPhoto }) {
 
 // La page d'arrivée : les onglets des intentions choisies (les propositions viendront dessous).
 // Une proposition : la personne (photo, prénom et âge, ville, Bibax en commun), puis le lieu, le moment, le mot, et en bas « Sans alcool » et les places.
-function ProposalCard({ proposal: p }) {
+function ProposalCard({ proposal: p, onOpen }) {
   const who = [p.city, p.commonBibax > 0 ? `${p.commonBibax} Bibax en commun` : null].filter(Boolean).join(" · ");
   const seats = meetSeatsText(p);
+  const asked = meetActiveRequest(p);
   return (
-    <div data-meet-card={p.id} style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: "10px" }}>
+    <div
+      data-meet-card={p.id}
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: "10px", cursor: "pointer" }}
+    >
       <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
         <div style={{ width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
           {p.avatarUrl ? <img src={p.avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <NavIcon name="default-avatar" size={26} color={COLORS.amber} />}
@@ -196,6 +211,11 @@ function ProposalCard({ proposal: p }) {
           </div>
           {who && <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{who}</div>}
         </div>
+        {asked && (
+          <span data-meet-asked={asked} title={asked === "accepted" ? "Tu es accepté" : "Demande envoyée"} style={{ marginLeft: "auto", display: "flex", flexShrink: 0 }}>
+            <NavIcon name="check" size={20} color={COLORS.amber} />
+          </span>
+        )}
       </div>
       <div style={{ height: "1px", background: COLORS.paperAlt }} />
       <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -233,9 +253,119 @@ function ProposalCard({ proposal: p }) {
   );
 }
 
+// La fiche d'une proposition (décidé par Mehdi le 2027-01-02 : « fiche en touchant la carte »). Elle ne montre rien de plus que la carte (pas de nom de famille, pas de contact,
+// jamais de distance) : le jour en toutes lettres, l'intention, et l'action : « Je suis partant », ou sa demande envoyée avec une petite croix pour la retirer.
+function ProposalSheet({ proposal: p, hasPhoto, goToPhoto, onClose, onChanged, onGone }) {
+  const [busy, setBusy] = useState(false);
+  const asked = meetActiveRequest(p);
+  const who = [p.city, p.commonBibax > 0 ? `${p.commonBibax} Bibax en commun` : null].filter(Boolean).join(" · ");
+  const seats = meetSeatsText(p);
+  const intent = (MEET_INTENTS.find((i) => i.key === p.intent) || {}).label;
+  const fail = (code) => {
+    notify(meetErrorText(code), "error");
+    if (code === "meet_not_found") onGone(p.id);
+  };
+  const answer = async () => {
+    if (busy) return;
+    setBusy(true);
+    const result = await requestMeet(p.id);
+    setBusy(false);
+    if (result.error) return fail(result.error);
+    onChanged(p.id, result.status);
+  };
+  const withdraw = async () => {
+    if (busy) return;
+    const ok = await askConfirm({
+      title: "Retirer ta demande ?",
+      message: asked === "accepted" ? "Tu quittes cette rencontre.\nL'auteur est prévenu." : "L'auteur ne verra plus ta demande.",
+      confirmLabel: "Retirer",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    const result = await withdrawMeet(p.id);
+    setBusy(false);
+    if (result.error) return fail(result.error);
+    onChanged(p.id, result.status);
+  };
+  const row = (icon, children, last = false) => (
+    <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: last ? 0 : "8px", fontSize: "14px", color: COLORS.ink }}>
+      <span style={{ width: "22px", display: "flex", justifyContent: "center", paddingTop: "1px", flexShrink: 0 }}>
+        <NavIcon name={icon} size={18} color={COLORS.amber} />
+      </span>
+      <span style={{ minWidth: 0 }}>{children}</span>
+    </div>
+  );
+  const pill = { borderRadius: "999px", padding: "0.3em 0.8em", fontSize: "11px", fontWeight: 700 };
+  return createPortal(
+    <div
+      role="dialog"
+      aria-label={`Proposition de ${p.firstName}`}
+      data-meet-sheet={p.id}
+      onClick={(e) => e.stopPropagation()}
+      style={{ position: "fixed", inset: 0, zIndex: 3000, background: COLORS.paper, color: COLORS.ink, overflowY: "auto", overscrollBehavior: "contain", display: "flex", justifyContent: "center", fontFamily: "'Work Sans', sans-serif" }}
+    >
+      <div style={{ width: "100%", maxWidth: "480px", minHeight: "100%", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)" }}>
+        <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+          <PageHeader onBack={onClose} />
+          <div style={{ display: "flex", alignItems: "center", gap: "14px", margin: "4px 0 14px" }}>
+            <div style={{ width: "72px", height: "72px", borderRadius: "50%", background: COLORS.paperAlt, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
+              {p.avatarUrl ? <img src={p.avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <NavIcon name="default-avatar" size={40} color={COLORS.amber} />}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <h1 data-meet-sheet-who style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", lineHeight: 1.15, margin: 0, overflowWrap: "anywhere" }}>
+                {p.age != null ? `${p.firstName}, ${p.age}` : p.firstName}
+              </h1>
+              {who && <div style={{ fontSize: "12.5px", color: COLORS.inkSoft, marginTop: "4px" }}>{who}</div>}
+            </div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
+            {intent && <span style={{ ...pill, background: COLORS.paperAlt, color: COLORS.ink }}>{intent}</span>}
+            {p.noAlcohol && <span data-meet-noalcohol style={{ ...pill, border: `1.5px solid ${COLORS.amber}`, color: COLORS.amber }}>Sans alcool</span>}
+            {seats && <span data-meet-seats style={{ fontSize: "12.5px", color: COLORS.inkSoft }}>{seats}</span>}
+          </div>
+          <div style={{ ...cardStyle, padding: "12px 14px", marginBottom: "14px" }}>
+            {row("map-pin", (
+              <>
+                <span data-meet-venue style={{ fontWeight: 700 }}>{p.venueName}</span>
+                {p.venueCity && <span style={{ display: "block", fontSize: "12.5px", color: COLORS.inkSoft }}>{p.venueCity}</span>}
+              </>
+            ))}
+            {row("calendar", <span data-meet-day>{meetDayLong(p.startsAt)}</span>)}
+            {row("clock", <span data-meet-time>{meetTime(p.startsAt)}</span>, true)}
+          </div>
+          {p.note && (
+            <p data-meet-note style={{ fontSize: "14px", lineHeight: 1.5, fontStyle: "italic", margin: "0 0 18px", overflowWrap: "anywhere" }}>{`« ${p.note} »`}</p>
+          )}
+          <div style={{ marginTop: "auto", paddingTop: "8px" }}>
+            {asked ? (
+              <div data-meet-answered={asked} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", padding: "6px 0" }}>
+                <NavIcon name="check" size={22} color={COLORS.amber} />
+                <span style={{ fontSize: "15px", fontWeight: 700, color: COLORS.amber }}>{asked === "accepted" ? "Tu es accepté" : "Demande envoyée"}</span>
+                <button type="button" data-meet-withdraw aria-label="Retirer ma demande" title="Retirer ma demande" disabled={busy} onClick={withdraw} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
+                  <NavIcon name="x" size={18} color={COLORS.inkSoft} />
+                </button>
+              </div>
+            ) : hasPhoto ? (
+              <div style={{ display: "flex", justifyContent: "center" }}>
+                <PrimaryButton withCheck disabled={busy} onClick={answer}>Je suis partant</PrimaryButton>
+              </div>
+            ) : (
+              <PhotoRow onClick={goToPhoto} />
+            )}
+          </div>
+          <PageFooterNav onBack={onClose} />
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 // Les cartes de l'intention choisie. `null` : lecture en cours (rien à montrer) ; "failed" : lecture impossible.
-function ProposalList({ intent }) {
+function ProposalList({ intent, hasPhoto, goToPhoto }) {
   const [list, setList] = useState(null);
+  const [openId, setOpenId] = useState(null);
   const load = useCallback(async () => {
     setList(null);
     const result = await loadMeetProposals(intent);
@@ -244,6 +374,14 @@ function ProposalList({ intent }) {
   useEffect(() => {
     load();
   }, [load]);
+  // La demande vient d'être envoyée ou retirée : la carte et la fiche la montrent tout de suite, sans relire la liste.
+  const changed = (id, status) => setList((cur) => (Array.isArray(cur) ? cur.map((x) => (x.id === id ? { ...x, myRequest: status } : x)) : cur));
+  // La proposition n'existe plus pour moi (complète, annulée, masquée, passée) : on la retire de la liste et on ferme la fiche.
+  const gone = (id) => {
+    setOpenId(null);
+    setList((cur) => (Array.isArray(cur) ? cur.filter((x) => x.id !== id) : cur));
+  };
+  const opened = Array.isArray(list) ? list.find((x) => x.id === openId) : null;
   if (list === null) return null;
   if (list === "failed") {
     return (
@@ -265,8 +403,9 @@ function ProposalList({ intent }) {
   return (
     <div data-meet-list style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
       {list.map((p) => (
-        <ProposalCard key={p.id} proposal={p} />
+        <ProposalCard key={p.id} proposal={p} onOpen={() => setOpenId(p.id)} />
       ))}
+      {opened && <ProposalSheet proposal={opened} hasPhoto={hasPhoto} goToPhoto={goToPhoto} onClose={() => setOpenId(null)} onChanged={changed} onGone={gone} />}
     </div>
   );
 }
@@ -282,7 +421,7 @@ function MeetHome({ state, goToPhoto }) {
           <PhotoRow onClick={goToPhoto} />
         </div>
       )}
-      {tab && <ProposalList key={tab} intent={tab} />}
+      {tab && <ProposalList key={tab} intent={tab} hasPhoto={state.hasPhoto} goToPhoto={goToPhoto} />}
     </>
   );
 }
