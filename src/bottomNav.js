@@ -8,7 +8,7 @@
 // Les jeux de BibaPlay la cachent aussi en permanence (demande de Mehdi, 2026-12-29, 18:33 : « Sur tous les jeux de BibaPlay, tu peux supprimer la barre d'accès rapide. Ça agrandira la surface exploitable de l'écran. ») :
 // The Coin Flip, The Lucky Spin, The Dice Roll, The Number Draw, The Fortune Wheel et Predict (sa liste et sa partie). La liste des jeux (écran « games ») la garde.
 // ============================================================
-export const SCREENS_WITHOUT_BOTTOM_NAV = ["bibaMap", "roundTicket", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "fortuneWheel", "checkers", "bibaNox", "barLife", "predict"];
+export const SCREENS_WITHOUT_BOTTOM_NAV = ["bibaMap", "roundTicket", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "fortuneWheel", "checkers", "bibaNox", "barLife", "predict", "quest"];
 
 export const screenHidesBottomNav = (screen) => SCREENS_WITHOUT_BOTTOM_NAV.includes(screen);
 

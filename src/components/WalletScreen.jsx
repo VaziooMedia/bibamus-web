@@ -93,6 +93,9 @@ const REASONS = {
   game: "Jeu",
   predict: "Bon pronostic",
   predict_duel: "Défi gagné",
+  quest_light: "Commune allumée",
+  quest_master: "Commune maîtrisée",
+  quest_first: "Premier lieu de la commune",
 };
 function dayText(at) {
   const key = (d) => d.toLocaleDateString("fr-BE");
@@ -111,6 +114,7 @@ const GAINS = [
   ["Contributions à BibAtlas, une fois validées", [["Nouveau produit", "new_drink"], ["Nouveau lieu", "new_venue"], ["Nouveau shop", "new_shop"], ["Suggestion acceptée", "report"]]],
   ["Dividendes de BarLife", [["Par bar ouvert, chaque semaine", "dividend"]]],
   ["Predict",  [["Bon résultat", "predict_result"], ["Score exact, au foot", "predict_exact"], ["Bon écart ou nul, au handball", "predict_gap"], ["Défi gagné", "predict_duel"]]],
+  ["GlowMap", [["Allumer une commune", "quest_light"], ["Maîtriser une commune", "quest_master"], ["Premier lieu d'une commune", "quest_first"]]],
   ["Collections de BarLife", [["Collection terminée", "collection"]]],
 ];
 function GainsSheet({ cap, onClose }) {
@@ -162,6 +166,8 @@ function GainsSheet({ cap, onClose }) {
                   "À sortir toi-même de ta société, dans BarLife."
                 ) : i === 4 ? (
                   `${amounts.predict_week} Fizz par semaine au maximum.`
+                ) : i === 5 ? (
+                  `${amounts.quest_week} Fizz par semaine au maximum, sans compter les premiers lieux.`
                 ) : (
                   "Une collection payée par jour."
                 )}
