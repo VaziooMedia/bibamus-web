@@ -6,6 +6,7 @@ import { EntityAvatar, PageFooterNav, PageHeader, PrimaryButton } from "./ui.jsx
 import { NavIcon } from "./icons.jsx";
 import { PillTabs } from "./PillTabs.jsx";
 import { Crest } from "./ClubCrest.jsx";
+import { FOOTBALL_CREDIT } from "../data/football.js";
 import { Fizz } from "./FizzAmount.jsx";
 import { notify } from "./MessageToast.jsx";
 import { predictApi } from "../data/predict.js";
@@ -286,7 +287,7 @@ export function PredictScreen({ onBack }) {
       </div>
       {!page && <PillTabs tabs={[{ key: "matches", label: "Matchs" }, { key: "duels", label: "Défis", badge: waiting > 0 && tab !== "duels" ? <span data-predict-dot style={{ position: "absolute", top: "-4px", right: "4px", width: "11px", height: "11px", borderRadius: "50%", background: COLORS.pinkFluo, border: `2px solid ${COLORS.paper}` }} /> : null }, { key: "board", label: "Classement" }]} active={tab} onChange={setTab} marginBottom="0" />}
       {body()}
-      {view && !page && <div data-predict-credit style={{ fontSize: "11px", color: COLORS.inkSoft, textAlign: "center", margin: "22px 0 4px" }}>Football data provided by the Football-Data.org API</div>}
+      {view && !page && <div data-predict-credit style={{ fontSize: "11px", color: COLORS.inkSoft, textAlign: "center", margin: "22px 0 4px" }}>{FOOTBALL_CREDIT}</div>}
       <PageFooterNav onBack={onBack} />
     </div>
   );

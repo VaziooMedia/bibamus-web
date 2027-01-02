@@ -1,6 +1,9 @@
 // Les vrais clubs et leurs matchs, pour le Stade de BarLife (mêmes données que Predict, script bibamus-sql-jeux-14-vrais-matchs.sql). Une liste vide : pas encore de données, ou pas de réseau.
 import { supabase } from "../supabaseClient.js";
 
+// La mention exigée par le service, mot pour mot, partout où ses matchs s'affichent.
+export const FOOTBALL_CREDIT = "Football data provided by the Football-Data.org API";
+
 async function read(name, args) {
   try {
     const { data, error } = await supabase.rpc(name, args);
