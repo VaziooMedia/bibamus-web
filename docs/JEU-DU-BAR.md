@@ -144,9 +144,9 @@ Noms proposés par Mehdi le 2026-12-31 (15:48) : **BarLife** (« Bar » en blanc
 
 **Le nombre de Fizz sur l'accueil** (idée de Mehdi, 2027-01-02, 10:37 et 10:43 : « le nombre de Fizz dans un coin de l'écran, que l'utilisateur le voie en un coup d'œil » ; construit le même jour) :
 
-- Petite pastille (`WalletChip`, dans `WalletScreen.jsx`) avec le jeton F et le solde, à gauche du rond de profil, alignée sur son bas. Pas de texte, pas de bloc (un premier essai en bloc « FizzWallet - Extrait » avec les derniers mouvements a été abandonné : Mehdi voulait seulement le nombre).
+- Petite pastille (`WalletChip`, dans `WalletScreen.jsx`) avec le jeton F et le solde, **sous le logo, à la place de la ligne « Version 26.32 »** (Mehdi, 10:49 : « enlève Version 26.32 et mets-le à sa place »). Le numéro de version n'est plus sur l'accueil : il reste dans Aide et support (`HelpSupportScreen.jsx`). Pas de texte, pas de bloc (un premier essai en bloc « FizzWallet - Extrait » avec les derniers mouvements a été abandonné : Mehdi voulait seulement le nombre).
 - Un appui ouvre le FizzWallet (`openWallet("home")`, le retour ramène à l'accueil). Rien n'est montré tant que le portefeuille ne se lit pas (script pas lancé, visiteur, réseau).
-- Attention à la place : la pastille doit rester à au moins 6 px sous le logo et ne pas toucher le « + » des stories ni « Test » (essayé de 340 à 390 px).
+- Attention à la place : la pastille reste à au moins 6 px sous le logo, ne touche ni le « + » des stories ni « Test », et le rond de profil et les quatre ronds du dessous ne bougent pas (essayé de 340 à 430 px). Un premier essai à gauche du rond de profil a été écarté (trop serré contre le logo et le « + »).
 
 ## 3. Gagner des Fizz
 
