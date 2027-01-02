@@ -3,7 +3,7 @@
 // Claude, avec juste le nom renommé en HomeScreen pour plus de clarté.
 // ============================================================
 import React, { useState, useEffect } from "react";
-import { COLORS, APP_VERSION } from "../constants.js";
+import { COLORS } from "../constants.js";
 import placeCheckIconUrl from "../assets/brand/place-check.svg";
 import drinkCheckIconUrl from "../assets/brand/drink-check.svg";
 import loupeIconUrl from "../assets/brand/loupe.svg";
@@ -220,15 +220,14 @@ export function HomeScreen({
               Test
             </span>
           </div>
-          <span style={{ fontSize: "10px", color: COLORS.inkSoft, marginTop: "-8px" }}>Version {APP_VERSION}</span>
-        </div>
-        <div style={{ position: "relative", width: "76px", height: "76px", flexShrink: 0 }}>
-          {/* Le nombre de Fizz, à gauche du rond de profil (idée de Mehdi, 2027-01-02, 10:43). */}
+          {/* Le nombre de Fizz, à la place de « Version … » (Mehdi, 2027-01-02, 10:49). Le numéro de version reste dans Aide et support. */}
           {onOpenWallet && (
-            <span style={{ position: "absolute", right: "calc(100% + 10px)", bottom: "-4px" }}>
+            <span style={{ display: "flex", alignItems: "center", height: "10px", marginTop: "-6px" }}>
               <WalletChip onOpen={onOpenWallet} />
             </span>
           )}
+        </div>
+        <div style={{ position: "relative", width: "76px", height: "76px", flexShrink: 0 }}>
           <button
             onClick={goToProfile}
             style={{ background: "none", border: "none", cursor: "pointer", padding: 0, margin: 0, display: "flex", alignItems: "center", height: "76px" }}
