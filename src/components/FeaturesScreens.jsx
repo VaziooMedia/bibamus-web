@@ -1,6 +1,6 @@
 // ============================================================
 // Paramètres > Fonctionnalités (Mehdi, 2026-11-19) : une ligne par fonctionnalité de l'app qui a ses propres réglages, chacune ouvrant sa page.
-// Quatre : « BibaClubs » (ce que mes Bibax voient de mes clubs), « BibaCal » (les rappels des événements où j'ai répondu « Rappel ») « BibaFlash » (le Push et les catégories des anecdotes) et « BibaCare » (le rappel du soir). Mêmes lignes que « Sécurité & confidentialité » (`SecurityRow`).
+// Cinq : « BibaClubs » (ce que mes Bibax voient de mes clubs), « BibaCal » (les rappels des événements où j'ai répondu « Rappel ») « BibaFlash » (le Push et les catégories des anecdotes), « BibaCare » et « BibaMeet » (intentions, distance et présence ; la ligne n'existe que quand le bouton BibaMeet de l'accueil est Actif) (le rappel du soir). Mêmes lignes que « Sécurité & confidentialité » (`SecurityRow`).
 // ============================================================
 import React, { useState, useEffect, useRef } from "react";
 import { COLORS } from "../constants.js";
@@ -15,8 +15,22 @@ import { FLASH_CATEGORIES, FLASH_CATEGORY_KEYS, orderFlashCategories, setFlashSe
 import { loadMyCare, setCareReminder, deleteMyCare } from "../data/bibaCare.js";
 import { CARE_DAY_RULE } from "./BibaCareScreen.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { venuePillStyle } from "./PillTabs.jsx";
+import { loadMeetState, saveMeetSettings, MEET_INTENTS, MEET_RADIUS, MEET_FAILED } from "../data/bibaMeet.js";
+import { getCachedHomeTiles, loadHomeTiles, HOME_TILE_DEFAULTS } from "../data/homeTiles.js";
 
 export function FeaturesScreen({ onBack, goToSubScreen }) {
+  // La ligne BibaMeet n'apparaît que quand le bouton BibaMeet de l'accueil est « Actif » (réglé dans la plateforme de gestion) : avant, la fonctionnalité n'existe pas pour la personne.
+  const [tiles, setTiles] = useState(() => getCachedHomeTiles() || HOME_TILE_DEFAULTS);
+  useEffect(() => {
+    let alive = true;
+    loadHomeTiles().then((t) => {
+      if (alive && t) setTiles(t);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
@@ -27,6 +41,9 @@ export function FeaturesScreen({ onBack, goToSubScreen }) {
           <SecurityRow icon={<NavIcon name="calendar" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Cal</span></>} subtitle="L'affichage et les rappels" onClick={() => goToSubScreen("bibacal")} />
           <SecurityRow icon={<NavIcon name="flash" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Flash</span></>} subtitle="Le Push et les catégories des anecdotes" onClick={() => goToSubScreen("bibaflash")} />
           <SecurityRow icon={<NavIcon name="sprout" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Care</span></>} subtitle="Le rappel du soir" onClick={() => goToSubScreen("bibacare")} />
+          {tiles.status.meet === "active" && (
+            <SecurityRow icon={<NavIcon name="meet" size={17} color={COLORS.amber} />} title={<><span style={{ color: COLORS.ink }}>Biba</span><span style={{ color: COLORS.amber }}>Meet</span></>} subtitle="Tes intentions, ta distance et ta présence" onClick={() => goToSubScreen("bibameet")} />
+          )}
         </div>
       </div>
       <PageFooterNav onBack={onBack} />
@@ -456,6 +473,107 @@ export function FeaturesBibaCareScreen({ profile, onBack }) {
       )}
       {error && (
         <p data-care-error style={{ fontSize: "12px", color: "#FF3B3B", margin: "12px 0 0", whiteSpace: "pre-line" }}>{"Impossible pour le moment.\nRéessaie dans un instant."}</p>
+      )}
+      <PageFooterNav onBack={onBack} />
+    </div>
+  );
+}
+
+// « BibaMeet » (demandé par Mehdi le 2027-01-02, voir docs/BIBAMEET.md) : les trois réglages de la personne, enregistrés tout de suite par `meet_save_settings` (un échec remet le choix d'avant) :
+// les intentions (au moins une), la distance (de 10 à 50 km) et « Apparaître dans BibaMeet » (coupé : ses propositions n'apparaissent plus aux autres et elle ne peut plus proposer ni répondre).
+// Avant la première ouverture de BibaMeet, il n'y a rien à régler : une ligne le dit.
+export function FeaturesBibaMeetScreen({ onBack }) {
+  const [state, setState] = useState(null); // null : lecture en cours ; "failed" ; { opened, intents, radiusKm, visible, ... }
+  const [error, setError] = useState(false);
+  const load = async () => {
+    setState(null);
+    const result = await loadMeetState();
+    setState(result.error ? "failed" : result.state);
+  };
+  useEffect(() => {
+    load();
+  }, []);
+  const save = async (patch) => {
+    const before = state;
+    const next = { ...state, ...patch };
+    setError(false);
+    setState(next);
+    const result = await saveMeetSettings(next.intents, next.radiusKm, next.visible);
+    if (result.error) {
+      setState((cur) => ({ ...cur, ...Object.fromEntries(Object.keys(patch).map((k) => [k, before[k]])) }));
+      setError(true);
+    }
+  };
+  const toggleIntent = (key) => {
+    const has = state.intents.includes(key);
+    if (has && state.intents.length === 1) return; // au moins une intention
+    const next = has ? state.intents.filter((k) => k !== key) : [...state.intents, key];
+    save({ intents: MEET_INTENTS.map((i) => i.key).filter((k) => next.includes(k)) });
+  };
+  const ready = state && state !== "failed" && state.opened;
+  const heading = (text) => (
+    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
+      <span style={{ width: "4px", height: "14px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
+      <span style={{ fontWeight: 700, fontSize: "14px" }}>{text}</span>
+    </div>
+  );
+  return (
+    <div data-features-meet style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
+      <PageHeader onBack={onBack} />
+      <PageTitleWithBar icon={<NavIcon name="meet" size={22} color={COLORS.amber} />}>
+        <span style={{ color: COLORS.ink }}>Biba</span>
+        <span style={{ color: COLORS.amber }}>Meet</span>
+      </PageTitleWithBar>
+      {state === "failed" && (
+        <div data-meet-settings-failed style={{ textAlign: "center", margin: "24px 0" }}>
+          <p style={{ fontSize: "14px", color: COLORS.inkSoft, margin: "0 0 12px", whiteSpace: "pre-line" }}>{MEET_FAILED}</p>
+          <button type="button" aria-label="Réessayer" onClick={load} style={{ background: "none", border: "none", padding: "8px", cursor: "pointer", display: "inline-flex" }}>
+            <NavIcon name="refresh" size={22} color={COLORS.amber} />
+          </button>
+        </div>
+      )}
+      {state && state !== "failed" && !state.opened && (
+        <p data-meet-settings-closed style={{ fontSize: "13.5px", color: COLORS.inkSoft, margin: "12px 0", whiteSpace: "pre-line", lineHeight: 1.45 }}>{"Tes réglages apparaissent\nune fois BibaMeet ouvert."}</p>
+      )}
+      {ready && (
+        <div style={{ margin: "0 -20px", borderTop: `1px solid ${COLORS.paperAlt}` }}>
+          <div data-meet-settings="intents" style={{ padding: "14px", borderBottom: `1px solid ${COLORS.paperAlt}` }}>
+            {heading("Intentions")}
+            <div role="group" aria-label="Intentions" style={{ marginLeft: "12px", display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              {MEET_INTENTS.map((i) => (
+                <button key={i.key} type="button" data-meet-setting-intent={i.key} aria-pressed={state.intents.includes(i.key)} onClick={() => toggleIntent(i.key)} style={venuePillStyle(state.intents.includes(i.key))}>
+                  {i.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div data-meet-settings="radius" style={{ padding: "14px", borderBottom: `1px solid ${COLORS.paperAlt}` }}>
+            <RadiusRange
+              value={state.radiusKm}
+              onCommit={(km) => save({ radiusKm: km })}
+              range={MEET_RADIUS}
+              title={
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span style={{ width: "4px", height: "14px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
+                  <span style={{ fontWeight: 700, fontSize: "14px" }}>Distance</span>
+                </div>
+              }
+            />
+          </div>
+          <div data-meet-settings="visible" style={{ padding: "14px", borderBottom: `1px solid ${COLORS.paperAlt}` }}>
+            {heading("Présence")}
+            <div style={{ marginLeft: "12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "4px 0" }}>
+              <span style={{ fontSize: "14px", color: COLORS.ink }}>Apparaître dans BibaMeet</span>
+              <AmberSwitch on={state.visible} onClick={() => save({ visible: !state.visible })} label="Apparaître dans BibaMeet" />
+            </div>
+            {!state.visible && (
+              <p data-meet-settings-hidden style={{ fontSize: "12px", color: COLORS.inkSoft, margin: "6px 0 0 12px", whiteSpace: "pre-line", lineHeight: 1.45 }}>{"Tes propositions ne sont plus visibles.\nTu ne peux plus proposer ni répondre."}</p>
+            )}
+          </div>
+        </div>
+      )}
+      {error && (
+        <p data-meet-settings-error style={{ fontSize: "12px", color: "#FF3B3B", margin: "12px 0 0", whiteSpace: "pre-line" }}>{MEET_FAILED}</p>
       )}
       <PageFooterNav onBack={onBack} />
     </div>
