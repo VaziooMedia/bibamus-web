@@ -33,6 +33,16 @@
 1. **Acheter ou louer** : fait, voir « Louer ou acheter » juste en dessous.
 2. **Sa propre bière « à façon »**, débloquée au stade « Group » : nom, style, couleurs, étiquette dessinée, investissement par brassin, plus rentable que celle du fournisseur. Visible par les Bibax en visite, jamais dans BibAtlas.
 
+### Ta propre bière (Mehdi, 2027-01-02, 01:07 ; maquette, rien de codé)
+
+- Débloquée au stade « Group », depuis une brasserie dans la Ville. Maquette en six écrans validée dans son principe (« vraiment chouette »).
+- **8 styles** demandés : Blonde, Ambrée, Triple, Brune, IPA, Black, Fruitée, Sans alcool. Chaque style plaît à un public du jeu (+ 50 %).
+- **Canette ou bouteille**, un seul choix par style ; une même marque peut avoir les deux. Proposition de Claude : + 10 % auprès de deux publics (canette : étudiants et voyageurs ; bouteille : touristes et familles).
+- **Un brassin met 24 heures** : « l'utilisateur va se réjouir toute la journée ».
+- **Nom définitif**, étiquette modifiable.
+- **Une seule bière pour commencer**, puis la même marque se décline en d'autres styles. Plus elle a de styles, plus elle est rentable (proposition de Claude : + 10 % sur toute la gamme par style ajouté).
+- Montants de la maquette (5.000 la création, 1.200 / 3.000 / 6.000 le brassin, 12.500 un style de plus) : propositions, à calculer avant de coder.
+
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
 
 - « Si ça n'est pas très clair pour moi, ça le sera encore moins pour l'utilisateur » : un petit « ? » à côté de chaque chose à expliquer (`Help` dans `BarLifeRules.jsx`, `about` = le titre du chapitre). Il ouvre ce chapitre seul. Un seul texte pour les règles et les aides.
