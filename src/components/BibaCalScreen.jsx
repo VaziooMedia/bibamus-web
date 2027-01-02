@@ -825,10 +825,11 @@ export function EventDetailOverlay({ event, categoryList, now, onClose, onOpenVe
   // `reached` : le compte à rebours de la fiche vient d'arriver à zéro (l'horloge de la liste, elle, ne bouge pas tant qu'on ne la recharge pas).
   const [reached, setReached] = useState(false);
   // Ma réponse à l'événement (null tant qu'elle n'est pas lue) : le compte à rebours n'est montré que si je suis « On Fire ! » (demandé par Mehdi le 2027-01-01, 22:22).
+  // Exception : l'organisateur d'un événement privé n'a pas de réponse à donner (sa fiche montre le bloc « Invités » à la place), le compte à rebours lui est montré sans condition (Mehdi, 2027-01-02, 03:47 : « 1 - oui »).
   const [myLevel, setMyLevel] = useState(null);
   const started = (event.startsAt <= now || reached) && !cancelled && !hidden;
   const eventEnded = (event.endsAt || new Date(event.startsAt.getTime() + 6 * 60 * 60 * 1000)) <= now;
-  const countingDown = !started && !cancelled && !hidden && !eventEnded && myLevel === GOING_LEVEL;
+  const countingDown = !started && !cancelled && !hidden && !eventEnded && ((event.isPrivate && event.isMine) || myLevel === GOING_LEVEL);
   const canManage = event.isPrivate && event.isMine && !cancelled && !hidden && !eventEnded;
   const infoWanted = hidden && event.isMine;
   useEffect(() => {
