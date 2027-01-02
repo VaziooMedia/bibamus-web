@@ -189,6 +189,30 @@ export async function createMeetProposal({ venueId, startsAt, intent, noAlcohol,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Réglages (Paramètres → Fonctionnalités → BibaMeet) et date de naissance verrouillée.
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Enregistre les intentions, la distance et la présence dans BibaMeet (`meet_save_settings`). Rend { state } ou { error }.
+export async function saveMeetSettings(intents, radiusKm, visible) {
+  const { data, error } = await supabase.rpc("meet_save_settings", { p_intents: intents, p_radius: radiusKm, p_visible: visible });
+  if (error || !data) {
+    console.error("meet_save_settings:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { state: normalizeState(data) };
+}
+
+// La date de naissance est verrouillée depuis l'entrée dans BibaMeet (le serveur refuse de la changer : trigger sur profiles). Rend true / false ; en cas d'échec de lecture : false (le serveur refuserait de toute façon).
+export async function loadMeetBirthLocked() {
+  const { data, error } = await supabase.rpc("_meet_my_birth_locked");
+  if (error) {
+    console.error("_meet_my_birth_locked:", error);
+    return false;
+  }
+  return data === true;
+}
+export const MEET_BIRTH_LOCKED = "Date de naissance verrouillée\ndepuis BibaMeet.\nÉcris au support pour la corriger.";
+
 // Mes propositions : ce que la personne a proposé (avec les demandes reçues) et ce à quoi elle a répondu « Je suis partant ».
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 function normalizeRequest(r) {
