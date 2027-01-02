@@ -9,6 +9,7 @@
 
 import { BOOST_PCT, NO_EFFECTS, boostedMs, readEffects } from "./barDaily.js";
 import { SLOW_PCT, newTrouble, readTrouble } from "./barTrouble.js";
+import { readBeer } from "./barBeer.js";
 
 export const PLACES = 6;
 export const BOOST = 0.5; // un objet du thème, ou qui plaît au public du quartier : + 50 % chacun
@@ -19,12 +20,14 @@ export const OBJECT_SELL = 0.5; // un objet se revend la moitié de ce qu'il a c
 const HOUR = 3600 * 1000;
 export const DAY = 24 * HOUR;
 
-export const PUBLICS = { tourists: "touristes", families: "familles", students: "étudiants", travellers: "voyageurs" };
+export const PUBLICS = { tourists: "touristes", families: "familles", students: "étudiants", travellers: "voyageurs", regulars: "habitués", colleagues: "after-work", seniors: "aînés", athletes: "sportifs" };
+export const publicName = (p) => PUBLICS[p].charAt(0).toUpperCase() + PUBLICS[p].slice(1); // seul dans une liste : majuscule (Mehdi, 2027-01-02, 01:38)
+// `also` : la deuxième clientèle du quartier (idée de Mehdi, 2027-01-02, 01:17 : les plus vieux, les habitués, les sportifs d'après match…). Pour l'instant, seule la bière en tient compte.
 export const DISTRICTS = [
-  { id: "old", name: "Vieille Ville", people: "tourists", rent: 12 }, // le bar classique y est d'office
-  { id: "station", name: "Quartier de la Gare", people: "travellers", rent: 10 },
-  { id: "market", name: "Place du Marché", people: "families", rent: 6 },
-  { id: "campus", name: "Campus", people: "students", rent: 9 },
+  { id: "old", name: "Vieille Ville", people: "tourists", rent: 12, also: "regulars" }, // le bar classique y est d'office
+  { id: "station", name: "Quartier de la Gare", people: "travellers", rent: 10, also: "colleagues" },
+  { id: "market", name: "Place du Marché", people: "families", rent: 6, also: "seniors" },
+  { id: "campus", name: "Campus", people: "students", rent: 9, also: "athletes" },
 ];
 // Le Lac : le bar commun à trois associés (data/lake.js). Calculé par le serveur ; ici, les mêmes nombres servent à l'affichage (script bibamus-sql-barlife-5-associes.sql : changer les deux ensemble).
 export const LAKE = { id: "lake", name: "Le Lac", people: ["tourists", "families"], rent: 12, hours: 12, fits: { coffee: 2, beer: 3, wine: 3, spirits: 2 }, prices: { coffee: 7500, beer: 11000, wine: 16000, spirits: 21000 } };
@@ -80,7 +83,7 @@ export const roleName = (theme, id) => (id === "specialist" ? SPECIALIST[theme] 
 export const hiredIn = (b) => CREW_IDS.filter((id) => b.crew[id] !== undefined);
 export const GROUP_BARS = 3; // à partir de ce nombre de bars, la société devient « … Group »
 // `opened`, `dividends` : voir barLife.js (ce qui est déjà passé du serveur à la partie) ; `cheer` : l'écran « Group » a été vu.
-export const newCity = () => ({ group: "", big: false, cheer: false, opened: 0, dividends: 0, bars: [], sold: [], day: "", net: 0, tips: 0, trouble: newTrouble() });
+export const newCity = () => ({ group: "", big: false, cheer: false, opened: 0, dividends: 0, bars: [], sold: [], day: "", net: 0, tips: 0, beer: null, trouble: newTrouble() });
 export const openedBar = (id, theme, district, now, paid = THEME[theme].price) => ({ id, theme, district, name: "", paid, opened: now, slots: Array(PLACES).fill(null), levels: {}, crew: {}, walls: null, pending: 0, from: now, last: now, ...NO_EFFECTS });
 
 export const fitOf = (theme, district) => (district === "lake" ? LAKE.fits[theme] : THEME[theme].fits[district]);
@@ -158,5 +161,5 @@ export function readCity(raw, now, clean) {
     return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, crew: Object.fromEntries(CREW_IDS.filter((r) => b.crew && typeof b.crew[r] === "string").slice(0, POSTS).map((r) => [r, clean(b.crew[r])])), walls: readWalls(b.walls, now), pending: b.pending, from: Math.min(b.from, now), last: Math.min(b.last, now), ...readEffects(b) };
   });
   const sold = (Array.isArray(raw.sold) ? raw.sold : []).filter((s) => s && Number.isFinite(s.at) && Number.isFinite(s.opened) && Number.isFinite(s.price)).slice(-20).map((s) => ({ name: clean(s.name), theme: THEME[s.theme] ? s.theme : null, opened: s.opened, at: s.at, price: s.price }));
-  return { group: clean(raw.group), big: raw.big === true, cheer: raw.cheer === true, opened: Number.isInteger(raw.opened) && raw.opened > 0 ? raw.opened : 0, dividends: Number.isInteger(raw.dividends) && raw.dividends > 0 ? raw.dividends : 0, bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "", net: Number.isFinite(raw.net) ? raw.net : 0, tips: Number.isInteger(raw.tips) && raw.tips > 0 ? raw.tips : 0, trouble: readTrouble(raw.trouble, now, clean) };
+  return { group: clean(raw.group), big: raw.big === true, cheer: raw.cheer === true, opened: Number.isInteger(raw.opened) && raw.opened > 0 ? raw.opened : 0, dividends: Number.isInteger(raw.dividends) && raw.dividends > 0 ? raw.dividends : 0, bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "", net: Number.isFinite(raw.net) ? raw.net : 0, tips: Number.isInteger(raw.tips) && raw.tips > 0 ? raw.tips : 0, beer: readBeer(raw.beer, now, clean), trouble: readTrouble(raw.trouble, now, clean) };
 }

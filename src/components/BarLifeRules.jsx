@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { COLORS } from "../constants.js";
 import { SectionTitle } from "./ui.jsx";
+import { BREW_HOURS, PACK_BOOST, RANGE_BOOST, STYLE_BOOST, TAPS } from "../barBeer.js";
 import { NavIcon } from "./icons.jsx";
 import { Switch } from "./CheckersParts.jsx";
 import { BrandWords } from "./BrandWords.jsx";
@@ -154,6 +155,16 @@ const book = (a, lake) => [
       "Tu peux louer d'abord et acheter plus tard, aussi pour ton premier bar.",
       `Les murs prennent ${pct(WALLS_DAY_PCT)} par jour, jusqu'à ${pct(WALLS_MAX_PCT)} de plus, et se revendent avec le bar.`,
       "C'est un placement sûr, mais un bon objet rapporte plus vite.",
+    ]],
+    ["Ta propre bière", [
+      "Quand ta société devient un groupe, crée ta bière : un nom, un style, une étiquette.",
+      "Chaque style plaît à certains clients : un bar où ils viennent en vend " + pct(100 * STYLE_BOOST) + " de plus.",
+      `La canette ou la bouteille ajoute ${pct(100 * PACK_BOOST)} auprès de ses amateurs.`,
+      `Un brassin se paie d'avance et met ${BREW_HOURS} heures à être prêt.`,
+      "Il se vend ensuite tout seul dans tous tes bars, sauf au bar à trois.",
+      `Chaque style en plus ajoute ${pct(100 * RANGE_BOOST)} aux prochains brassins de toute la gamme.`,
+      `${TAPS} styles au maximum en même temps, en cuve ou en vente.`,
+      "L'étiquette se redessine quand tu veux, le nom ne change plus.",
     ]],
     ["Vendre un bar", [
       `Un bar se vend après ${SELL_DAYS} jours d'ouverture.`,

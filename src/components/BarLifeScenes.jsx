@@ -4,6 +4,7 @@
 // ============================================================
 import React from "react";
 import { thousands } from "../thousands.js";
+import { BeerShelf } from "./BarLifeBeer.jsx";
 import { COLORS } from "../constants.js";
 import { fitText } from "../textFit.js";
 import { FIZZ_ROOMS, GAMES_ROOM, OBJECTS, STAFF, hasRoom, levelOf, priceOf, upgradesDone } from "../barLife.js";
@@ -103,7 +104,8 @@ export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect, price, 
   );
 }
 
-export function BarRoomScene({ bar, selected, onSelect, names, available, hiring, party }) {
+// `now` : pour savoir quels styles de ma bière sont en vente (son étagère, sous l'enseigne).
+export function BarRoomScene({ bar, selected, onSelect, names, available, hiring, party, now }) {
   const sign = fitText(bar.name || "", { size: 16, max: 124, family: "'Urbanist', sans-serif", weight: 900, small: 13 }); // l'enseigne : 18 caractères au plus
   const L = (id) => levelOf(bar, id);
   const total = OBJECTS.reduce((n, o) => n + (o.room ? 0 : L(o.id)), 0); // la pièce Bar seulement
@@ -232,6 +234,7 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
         </g>
       )}
 
+      <BeerShelf beer={bar.city.beer} now={now} x={240} y={160} on={selected === "beer"} onSelect={() => onSelect("beer")} />
       {bar.staff.length > 2 && <Crew {...CREW[2]} />}
 
       {/* tabourets et clients */}
