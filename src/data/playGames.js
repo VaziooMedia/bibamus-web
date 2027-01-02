@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../supabaseClient.js";
 
-/* ---------------- LISTE DES JEUX DE BIBAPLAY (Predict, The Coin Flip, The Lucky Spin, The Dice Roll, The Number Draw, The Fortune Wheel, The Checkers Game, BibaNox, BarLife, BibaQuest) ----------------
+/* ---------------- LISTE DES JEUX DE BIBAPLAY (Predict, The Coin Flip, The Lucky Spin, The Dice Roll, The Number Draw, The Fortune Wheel, The Checkers Game, BibaNox, BarLife, GlowMap) ----------------
    Table `play_games` (voir docs/DATABASE.md, « Liste des jeux de BibaPlay ») : une ligne par jeu, réglée depuis la plateforme de gestion
    (Fonctionnalités → BibaPlay) pour tous les pays à la fois :
      - `status`     : "active" (cliquable), "soon" (grisé : assombri, badge « Soon », non cliquable) ou "hidden" (n'apparaît pas) ;
@@ -33,7 +33,7 @@ const fallbackGroupOf = () =>
   Object.fromEntries(PLAY_GAME_KEYS.map((k) => [k, (PLAY_GAME_GROUPS.find((g) => g.games.includes(k)) || PLAY_GAME_GROUPS[0]).key]));
 
 // Le nom d'origine de chaque jeu (celui qui s'affiche tant que la table ne dit rien d'autre) : sur la carte de la liste et en titre de l'écran du jeu.
-export const PLAY_GAME_NAMES = { predict: "Predict", coin: "The Coin Flip", spin: "The Lucky Spin", dice: "The Dice Roll", numbers: "The Number Draw", fortune: "The Fortune Wheel", checkers: "The Checkers Game", nox: "BibaNox", barLife: "BarLife", quest: "BibaQuest" };
+export const PLAY_GAME_NAMES = { predict: "Predict", coin: "The Coin Flip", spin: "The Lucky Spin", dice: "The Dice Roll", numbers: "The Number Draw", fortune: "The Fortune Wheel", checkers: "The Checkers Game", nox: "BibaNox", barLife: "BarLife", quest: "GlowMap" };
 
 // Réglage d'origine (celui de la liste avant la table `play_games`) : les cinq premiers jeux actifs, dans cet ordre, aucun texte personnalisé. « The Fortune Wheel » est MASQUÉ tant que la table
 // ne le dit pas actif (il a besoin de roulettes créées dans la Gestion : sans elles, il n'a rien à montrer). « The Checkers Game » est MASQUÉ lui aussi tant que la table ne le dit pas actif

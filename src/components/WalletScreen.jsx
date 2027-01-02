@@ -114,7 +114,7 @@ const GAINS = [
   ["Contributions à BibAtlas, une fois validées", [["Nouveau produit", "new_drink"], ["Nouveau lieu", "new_venue"], ["Nouveau shop", "new_shop"], ["Suggestion acceptée", "report"]]],
   ["Dividendes de BarLife", [["Par bar ouvert, chaque semaine", "dividend"]]],
   ["Predict",  [["Bon résultat", "predict_result"], ["Score exact, au foot", "predict_exact"], ["Bon écart ou nul, au handball", "predict_gap"], ["Défi gagné", "predict_duel"]]],
-  ["BibaQuest", [["Allumer une commune", "quest_light"], ["Maîtriser une commune", "quest_master"], ["Premier lieu d'une commune", "quest_first"]]],
+  ["GlowMap", [["Allumer une commune", "quest_light"], ["Maîtriser une commune", "quest_master"], ["Premier lieu d'une commune", "quest_first"]]],
   ["Collections de BarLife", [["Collection terminée", "collection"]]],
 ];
 function GainsSheet({ cap, onClose }) {

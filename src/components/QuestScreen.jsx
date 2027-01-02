@@ -1,4 +1,4 @@
-// Le jeu de la carte (BibaPlay, clé `quest`). Écran : la carte des communes de Belgique, qui s'allument avec mes contributions ; une commune de près ; le moment où un palier est atteint.
+// GlowMap, le jeu de la carte (BibaPlay, clé `quest`). Écran : la carte des communes de Belgique, qui s'allument avec mes contributions ; une commune de près ; le moment où un palier est atteint.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -27,8 +27,8 @@ export function QuestIcon({ size = 24, color = GREEN }) {
     </svg>
   );
 }
-// Le nom du jeu : « Biba » en clair, la suite en vert fluo. Un nom réglé dans la Gestion s'affiche tel quel.
-export const QuestName = () => <>Biba<span style={{ color: GREEN }}>Quest</span></>;
+// Le nom du jeu : « Glow » en clair, « Map » en vert fluo (choix de Mehdi, 2027-01-02, 11:57). Un nom réglé dans la Gestion s'affiche tel quel.
+export const QuestName = () => <>Glow<span style={{ color: GREEN }}>Map</span></>;
 const Fizz = ({ n, size = 17 }) => <span style={{ ...number, display: "inline-flex", alignItems: "center", gap: "5px", fontSize: `${size}px`, color: GREEN, flexShrink: 0 }}><FizzToken size={size} />{n}</span>;
 const Title = ({ children, side }) => (
   <div style={{ display: "flex", alignItems: "center", gap: "9px", margin: "20px 0 6px" }}>
