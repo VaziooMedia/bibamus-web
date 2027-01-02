@@ -445,12 +445,23 @@ function MineRow({ pending, onClick }) {
   );
 }
 
+// « Apparaître dans BibaMeet » coupé dans les réglages (2027-01-02) : une ligne sobre, avec l'œil barré, qui dit pourquoi on ne peut plus proposer ni répondre (mêmes mots que la page des réglages).
+function HiddenRow() {
+  return (
+    <div data-meet-hidden style={{ display: "flex", alignItems: "center", gap: "10px", margin: "0 2px 16px" }}>
+      <span style={{ display: "flex", flexShrink: 0 }}><NavIcon name="eye-off" size={16} color={COLORS.amber} /></span>
+      <span style={{ fontSize: "13px", lineHeight: 1.45, color: COLORS.inkSoft, whiteSpace: "pre-line" }}>{"Tes propositions ne sont plus visibles.\nTu ne peux plus proposer ni répondre."}</span>
+    </div>
+  );
+}
+
 function MeetHome({ state, tab, setTab, goToPhoto, pending, onMine }) {
   const tabs = MEET_INTENTS.filter((i) => state.intents.includes(i.key)).map((i) => ({ key: i.key, label: i.label }));
   return (
     <>
       {tabs.length > 0 && <PillTabs tabs={tabs} active={tab} onChange={setTab} />}
       <MineRow pending={pending} onClick={onMine} />
+      {state.visible === false && <HiddenRow />}
       {!state.hasPhoto && (
         <div style={{ marginBottom: "18px" }}>
           <PhotoRow onClick={goToPhoto} />
