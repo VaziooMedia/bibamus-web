@@ -11,6 +11,7 @@ import bibaSoloIconUrl from "../assets/brand/bibasolo.svg";
 import { NavIcon, BibamusLogoFull } from "./icons.jsx";
 import { SalonAvatar, CategoryTile } from "./ui.jsx";
 import { HomeExtraits } from "./HomeExtraits.jsx";
+import { WalletChip } from "./WalletScreen.jsx";
 import { BibaxSuggestionsCarousel } from "./BibaxSuggestionsCarousel.jsx";
 import { AdCarousel } from "./AdCarousel.jsx";
 import { loadActiveAds, AD_DEFAULT_CAROUSEL_SECONDS } from "../data/ads.js";
@@ -53,6 +54,7 @@ export function HomeScreen({
   openEvent,
   updateEvent,
   goToBibaxSuggestions,
+  onOpenWallet = null,
   onOpenBibaxProfile,
   onOpenVenue,
   onOpenDrink,
@@ -221,6 +223,12 @@ export function HomeScreen({
           <span style={{ fontSize: "10px", color: COLORS.inkSoft, marginTop: "-8px" }}>Version {APP_VERSION}</span>
         </div>
         <div style={{ position: "relative", width: "76px", height: "76px", flexShrink: 0 }}>
+          {/* Le nombre de Fizz, à gauche du rond de profil (idée de Mehdi, 2027-01-02, 10:43). */}
+          {onOpenWallet && (
+            <span style={{ position: "absolute", right: "calc(100% + 10px)", bottom: "-4px" }}>
+              <WalletChip onOpen={onOpenWallet} />
+            </span>
+          )}
           <button
             onClick={goToProfile}
             style={{ background: "none", border: "none", cursor: "pointer", padding: 0, margin: 0, display: "flex", alignItems: "center", height: "76px" }}

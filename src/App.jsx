@@ -2286,6 +2286,7 @@ export default function App() {
             <div ref={attachMainScroll} style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column" }}>
             {screen === "home" && (
               <HomeScreen
+                onOpenWallet={() => openWallet("home")}
                 profile={profile}
                 events={events}
                 updateEvent={updateEvent}
