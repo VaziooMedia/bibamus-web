@@ -14,7 +14,7 @@ BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, é
 - **Solo** : personne ne voit la carte d'un autre. La conquête entre Bibax (influence qui baisse, BibaClub) viendra plus tard, avec assez de lieux et de joueurs.
 - **La commune d'un lieu** vient de sa position, pas du champ `city` (« Westvleteren » est un village de Vleteren). Le serveur la range dans `quest_venues` par un déclencheur.
 - **Contours** : `public/data/communes-be.json`, 565 communes, © IGN/NGI 2025, CC BY 4.0 (mention obligatoire sous la carte, `MAP_CREDIT`). Le serveur lit le même fichier sur bibamus.app : après une fusion de communes, remplacer le fichier, mettre l'app en ligne, puis relancer la fin du script 16 et le script 17. Belgique seulement.
-- **Code** : `QuestScreen.jsx`, `src/data/quest.js`. Serveur : `bibamus-sql-jeux-16-quest.sql` puis `-17-quest-communes.sql` (tenus de côté, testés sur un Postgres local avec PostGIS, **PAS ENCORE LANCÉS**), à lancer APRÈS la mise en ligne de l'app. Le jeu reste masqué tant que le script 16 n'est pas passé.
+- **Code** : `QuestScreen.jsx`, `src/data/quest.js`. Serveur : `bibamus-sql-jeux-16-quest.sql` puis `-17-quest-communes.sql` (tenus de côté, testés sur un Postgres local avec PostGIS, **LANCÉS sur la vraie base le 2027-01-02 vers 12:05, avec l'accord de Mehdi** ; 565 communes, 112 lieux, empreintes conformes). App : PR 777 ; Gestion : PR 163.
 - **Le nom** : GlowMap, choisi par Mehdi le 2027-01-02 à 11:57 (« Glow » en blanc, « Map » en vert fluo). Il est dans `PLAY_GAME_NAMES.quest`, `QuestName`, `WalletScreen` et la Gestion.
 
 ## Predict (pronostics gratuits et défis entre Bibax)
