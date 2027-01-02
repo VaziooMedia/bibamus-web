@@ -13,7 +13,8 @@ import { ConversationScreen } from "./ConversationScreen.jsx";
 import { loadConversationMembers } from "../data/messaging.js";
 import { MEET_FAILED } from "../data/bibaMeet.js";
 
-export function BibaMeetChat({ conversationId, title, chatOpen, onClose }) {
+// `proposalId` : la proposition de cette conversation (« Signaler » vise une personne de la rencontre).
+export function BibaMeetChat({ conversationId, title, chatOpen, proposalId = null, onClose }) {
   const [info, setInfo] = useState(null); // null : lecture en cours ; "failed" ; { myUserId, memberIds, clearedAt }
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -38,7 +39,7 @@ export function BibaMeetChat({ conversationId, title, chatOpen, onClose }) {
       <div style={{ width: "100%", maxWidth: "480px", height: "100%", display: "flex", flexDirection: "column", paddingTop: "env(safe-area-inset-top, 0px)" }}>
         {info && info !== "failed" ? (
           <ConversationScreen
-            conversation={{ id: conversationId, kind: "meet", memberIds: info.memberIds, clearedAt: info.clearedAt, chatOpen }}
+            conversation={{ id: conversationId, kind: "meet", memberIds: info.memberIds, clearedAt: info.clearedAt, chatOpen, proposalId }}
             myUserId={info.myUserId}
             title={title}
             photoUrl={null}

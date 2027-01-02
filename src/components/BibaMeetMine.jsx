@@ -140,7 +140,7 @@ export function BibaMeetMine({ onClose, onCount, focusId = null, dayFirst = null
           </div>
           <span style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
             {dayAvailableProposal(p) && <RoundIcon name="map-pin-check" accent label="Le jour J" dataKey={"day:" + p.id} onClick={() => setDay({ id: p.id, venueName: p.venueName, startsAt: p.startsAt, canCancel: canCancelProposal(p) })} />}
-            {p.conversationId && <RoundIcon name="send" iconColor={COLORS.amber} label="Ouvrir la conversation" dataKey={"chat:" + p.id} onClick={() => setChat({ id: p.conversationId, title: meetChatTitle(p.venueName), open: p.chatOpen })} />}
+            {p.conversationId && <RoundIcon name="send" iconColor={COLORS.amber} label="Ouvrir la conversation" dataKey={"chat:" + p.id} onClick={() => setChat({ id: p.conversationId, title: meetChatTitle(p.venueName), open: p.chatOpen, proposalId: p.id })} />}
             {canCancel && <RoundIcon name="x" label="Annuler ma proposition" dataKey={"cancel:" + p.id} disabled={!!busy} onClick={() => cancel(p)} />}
           </span>
         </div>
@@ -209,7 +209,7 @@ export function BibaMeetMine({ onClose, onCount, focusId = null, dayFirst = null
           </div>
           <span style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
             {dayAvailableRequest(q) && <RoundIcon name="map-pin-check" accent label="Le jour J" dataKey={"day:" + q.proposalId} onClick={() => setDay({ id: q.proposalId, venueName: q.venueName, startsAt: q.startsAt, canCancel: canCancelRequest(q) })} />}
-            {q.conversationId && <RoundIcon name="send" iconColor={COLORS.amber} label="Ouvrir la conversation" dataKey={"chat:" + q.proposalId} onClick={() => setChat({ id: q.conversationId, title: meetChatTitle(q.venueName), open: q.chatOpen })} />}
+            {q.conversationId && <RoundIcon name="send" iconColor={COLORS.amber} label="Ouvrir la conversation" dataKey={"chat:" + q.proposalId} onClick={() => setChat({ id: q.conversationId, title: meetChatTitle(q.venueName), open: q.chatOpen, proposalId: q.proposalId })} />}
             {!cancelled && !past && <RoundIcon name="x" label="Retirer ma demande" dataKey={"withdraw:" + q.proposalId} disabled={!!busy} onClick={() => withdraw(q)} />}
           </span>
         </div>
@@ -259,7 +259,7 @@ export function BibaMeetMine({ onClose, onCount, focusId = null, dayFirst = null
           <PageFooterNav onBack={onClose} />
         </div>
       </div>
-      {chat && <BibaMeetChat conversationId={chat.id} title={chat.title} chatOpen={chat.open} onClose={() => setChat(null)} />}
+      {chat && <BibaMeetChat conversationId={chat.id} title={chat.title} chatOpen={chat.open} proposalId={chat.proposalId} onClose={() => setChat(null)} />}
       {day && (
         <BibaMeetDay
           proposalId={day.id}
