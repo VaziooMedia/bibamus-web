@@ -41,13 +41,18 @@ BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, é
 - **Écussons** (`ClubCrest.jsx`) : dessinés par nous, jamais les vrais logos. Ronds pour les clubs dont l'emblème est rond dans la vraie vie (liste `ROUND`), en blason pour les autres.
 - **Reste à faire** : l'accord écrit de football-data.org (mail préparé), la clé, puis rendre Predict actif dans la Gestion.
 
-## Les jeux du bar (idée de Mehdi, 2027-01-02, 14:12 ; essai des fléchettes, rien de codé dans l'app)
-- **L'idée** : les jeux de la Salle de jeux de BarLife se jouent pour de vrai dans BibaPlay. Ouverts à tous, même sans BarLife ; posséder l'objet donne un plus dans BarLife (accord de Mehdi, 14:14).
-- **Ordre proposé** : fléchettes, billard, flipper, borne d'arcade, kicker. Un seul à la fois, avec un essai jouable d'abord.
-- **Dart Fever** (nom donné par Mehdi, 2027-01-02, 14:53 ; « Dart » en blanc, « Fever » en vert), **les fléchettes, l'essai** : page privée, à part de l'app. 301 sans double pour finir ; on pose le doigt, un viseur tremble au-dessus, on lâche pour lancer. Seul, contre un client du bar (trois, de plus en plus forts) ou à deux sur le même téléphone. Le duel en ligne entre Bibax viendrait dans l'app.
-- **Réglage** (retour de Mehdi, 14:24 : geste agréable, mais sans faute, trop facile) : tremblement plus grand, plus rapide et irrégulier ; la fléchette s'écarte si le viseur bouge vite au moment de lâcher, et le viseur devient petit et vert quand la main est calme. Joueur simulé : triple visé touché 2 fois sur 10 (98 % avant), partie finie en 15 à 17 fléchettes (6 avant).
-- **Dessin** (demande de Mehdi, 14:33 : « plus Bibamus ») : plus de mur en bois. Fond bleu nuit, cible néon (cases bleu nuit et bleu acier, anneaux vert fluo et rose), titres en bande verte, cartes et pastilles de l'app. Fléchettes jaunes pour soi, cyan pour l'adversaire.
-- **Trois clients à la place du barman** (idée de Mehdi, 14:42) : le touriste débute, le supporter se débrouille, l'habitué est le plus fort. Mêmes dessins que dans le service de BarLife. Un client battu garde un ✓.
+## Dart Fever (clé `darts`) et les jeux du bar
+- **L'idée** (Mehdi, 2027-01-02, 14:12) : les jeux de la Salle de jeux de BarLife se jouent pour de vrai. Ordre proposé : fléchettes, billard, flipper, borne d'arcade, kicker. Un seul à la fois, avec un essai jouable d'abord.
+- **Le nom** : donné par Mehdi (14:53). « Dart » en blanc, « Fever » en vert fluo.
+- **Un seul jeu, deux entrées** (Mehdi, 14:55 : « contre un client » n'a pas de sens hors de BarLife ; accord à 15:09) :
+  - **BibaPlay** (`DartFeverScreen`) : BibAI (Facile, Moyen, Difficile), seul, ou à deux sur le même téléphone. Plus tard : en ligne contre un Bibax.
+  - **BarLife** (`DartFeverBar`) : toucher les fléchettes de son bar, ou l'icône ronde à côté de « Servir les clients » (point rose tant qu'un client reste à battre). Trois clients : touriste, supporter, habitué, aux mêmes forces que BibAI.
+- **Quatre jeux** (Mehdi, 15:09) : 301, 501, Cricket, Around the World. Choix de Claude : pas de double obligatoire pour finir ; Around the World avance de 2 sur un double, de 3 sur un triple, et finit au centre ; Cricket seul = sans points. Au Cricket et à Around the World, les numéros inutiles s'éteignent sur la cible.
+- **Le geste** : on pose le doigt, un viseur tremble 92 points au-dessus, on lâche pour lancer. La fléchette s'écarte si le viseur bouge vite ; il devient petit et jaune quand la main est calme. Réglé après l'essai de Mehdi (14:24 : « trop facile, sans faute ») ; **il teste encore la difficulté**. Réglages : `sway` et `scatter` dans `darts.js`.
+- **Mesuré par simulation** (fléchettes pour finir, médiane : Facile, Moyen, Difficile) : 301 : 28, 20, 12. 501 : 43, 32, 20. Cricket : 74, 40, 21. Around the World : 65, 35, 18. Un joueur moyen bat Difficile environ une fois sur trois.
+- **Gain dans BarLife** (choix de Claude, à valider) : battre un client rapporte une fois par jour, 9, 18 ou 36 minutes de ventes du groupe (au moins 5, 10 ou 20 Fizz). Gardé dans la partie (`bar.darts`).
+- **Records** : le moins de fléchettes par jeu, sur l'appareil (`bibamus.darts.v1`), communs aux deux entrées ; au Cricket, seulement seul.
+- **Fichiers** : `darts.js` (règles, sans dessin), `dartsArt.js` (cible), `components/DartFever.jsx` (écrans). Script `bibamus-sql-jeux-20-dart-fever.sql` (tenu de côté, testé sur un Postgres 16 local, pas encore lancé) : une ligne dans `play_games`, catégorie du jeu de dames. Tant qu'il n'est pas lancé, la carte reste masquée dans BibaPlay ; l'entrée par BarLife marche sans lui.
 
 ## The Coin Flip (d'abord « Pile ou face »)
 

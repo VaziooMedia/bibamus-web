@@ -27,6 +27,8 @@ import { useLake } from "../data/lake.js";
 import { Help, RulesSheet } from "./BarLifeRules.jsx";
 import { BubbleHead, SceneBubble } from "./SceneBubble.jsx";
 import { Fizz } from "./FizzAmount.jsx";
+import { DartDisc, DartFeverBar } from "./DartFever.jsx";
+import { CLIENTS } from "../darts.js";
 import { BarService, ServiceButton } from "./BarService.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
 import { BeerTab, beerLines } from "./BarLifeBeer.jsx";
@@ -36,7 +38,7 @@ import { loadClubMatches, loadClubs } from "../data/football.js";
 import { ClubSheet, MatchCard, BarEffects, BeerGain, Dots, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { THEME, barFull, barPending, barRate, barSales } from "../barCity.js";
 import { TROUBLE } from "../barTrouble.js";
-import { chooseClub, collectMatch, prepareMatch, stadiumBar, addBeerStyle, brewBeer, collectBeer, redrawBeer, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, endService } from "../barLife.js";
+import { chooseClub, collectMatch, prepareMatch, stadiumBar, addBeerStyle, brewBeer, collectBeer, redrawBeer, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, endService, dartPrize, dartsWon, winDarts } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
@@ -363,6 +365,17 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
     return next.cash - before.cash;
   };
 
+  // Dart Fever : dès que les fléchettes sont installées, on y joue contre les clients.
+  const [darting, setDarting] = useState(false);
+  const hasDarts = !bar.gone && levelOf(bar, "darts") > 0;
+  const dartWins = dartsWon(bar, now);
+  const doDarts = (client) => {
+    const before = latestBar.current;
+    const next = winDarts(before, client, clock());
+    setBar(next);
+    return next.cash - before.cash;
+  };
+
   const pending = pendingAt(bar, now);
   const full = isFull(bar, now);
   const doCollect = () => {
@@ -630,7 +643,16 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
                 <span style={{ marginLeft: "8px" }}><Help about="Les événements BibaCal" size={15} /></span>
               </div>
             );
-  const servicePanel = !bar.gone && <ServiceButton bar={bar} onClick={() => setServing(true)} />;
+  const servicePanel = !bar.gone && (
+    <ServiceButton bar={bar} onClick={() => setServing(true)}>
+      {hasDarts && (
+        <button type="button" data-bar-darts aria-label="Jouer aux fléchettes" title="Dart Fever" onClick={() => setDarting(true)} style={{ position: "relative", background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", flexShrink: 0 }}>
+          <DartDisc size={44} />
+          {dartWins.length < Object.keys(CLIENTS).length && <span data-darts-dot style={{ position: "absolute", top: 0, right: 0, width: "11px", height: "11px", borderRadius: "50%", background: COLORS.pinkFluo, border: `2px solid ${COLORS.paper}` }} />}
+        </button>
+      )}
+    </ServiceButton>
+  );
 
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
@@ -705,7 +727,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         ) : view === "games" ? (
           <GamesRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
         ) : (
-          <BarRoomScene bar={bar} now={now} party={party && eventFull(party) ? "event" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
+          <BarRoomScene onDarts={() => { setSelected(null); setDarting(true); }} bar={bar} now={now} party={party && eventFull(party) ? "event" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}
       </SceneBubble>
 
@@ -744,6 +766,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
       </div>
       </>
       )}
+      {darting && <DartFeverBar prizes={Object.fromEntries(Object.keys(CLIENTS).map((k) => [k, dartPrize(bar, k)]))} won={dartWins} onWin={doDarts} onClose={() => setDarting(false)} />}
       {serving && <BarService bar={bar} barName={barName} clock={clock} onFinish={doService} onClose={() => setServing(false)} />}
       {rules && <RulesSheet onClose={() => setRules(false)} lake={!!lake.view} />}
       {choosing && <ClubSheet club={clubName} clubs={clubs} now={now} onPick={pickClub} onClose={() => setChoosing(false)} />}

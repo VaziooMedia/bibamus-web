@@ -16,6 +16,7 @@ import { FortuneWheelDisc } from "./FortuneWheelScreen.jsx";
 import { CheckersDisc } from "./CheckersScreen.jsx";
 import { NoxDisc, NoxName } from "./BibaNoxScreen.jsx";
 import { BarLifeDisc, BarLifeName } from "./BarLifeScreen.jsx";
+import { DartDisc, DartName } from "./DartFever.jsx";
 import { QuestIcon, QuestName } from "./QuestScreen.jsx";
 import { WalletCard } from "./WalletScreen.jsx";
 import { usePlayGames, PLAY_GAME_NAMES } from "../data/playGames.js";
@@ -54,7 +55,7 @@ function RotatingFrame() {
 // L'onglet ouvert la dernière fois (gardé tant que l'app reste ouverte : en revenant d'un jeu, on retrouve l'onglet où on était ; au lancement de l'app, c'est le premier).
 let lastGroup = null;
 
-export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife, onSelectQuest, onSelectWallet }) {
+export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife, onSelectQuest, onSelectDarts, onSelectWallet }) {
   // État de chaque jeu (Actif / Grisé / Masqué), leur ordre, leur nom et leur texte explicatif, réglés depuis la plateforme de gestion (Fonctionnalités → BibaPlay) pour tous les pays :
   // le dernier état connu de cet appareil s'affiche tout de suite, puis la lecture le met à jour ; si elle échoue, rien ne change (et sans rien d'enregistré, c'est l'état d'origine).
   const playGames = usePlayGames(0); // 0 : la liste relit la table à chacune de ses ouvertures
@@ -92,6 +93,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
     nox: { name: <NoxName />, subtitle: "Tiens ton bar, soirée après soirée", icon: <NoxDisc size={24} />, onClick: onSelectNox },
     barLife: { name: <BarLifeName />, subtitle: "Fais grandir ton bar, jour après jour", icon: <BarLifeDisc size={24} />, onClick: onSelectBarLife },
     quest: { name: <QuestName />, subtitle: "Découvre des lieux, allume tes communes", icon: <QuestIcon size={24} />, onClick: onSelectQuest },
+    darts: { name: <DartName />, subtitle: "301, 501, Cricket, Around the World", icon: <DartDisc size={24} />, onClick: onSelectDarts },
   };
   const games = playGames.order.filter((k) => playGames.status[k] !== "hidden").map((k) => ({ key: k, ...gameCards[k] }));
   // Les onglets : les catégories réglées dans la Gestion (au départ « Bibamus », « Hasard », « Classiques »), puis « Autres » (les jeux sans catégorie). Seuls ceux qui ont au moins un jeu visible existent ;
