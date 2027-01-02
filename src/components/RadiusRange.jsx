@@ -1,12 +1,12 @@
 // Le curseur du rayon de BibaCal (écran BibaCal et Paramètres > Fonctionnalités > BibaCal > Rayon par défaut), dans le style de la barre de notation (RatingSlider) :
 // trait vert fluo jusqu'à la valeur, rond vert fluo, valeur en vert fluo à droite du titre. La valeur s'affiche tout de suite pendant qu'on glisse ;
 // `onCommit` n'est appelé qu'une fraction de seconde après le dernier mouvement (pas une lecture ou un enregistrement à chaque cran).
-// `title` : le titre à gauche (chaque écran a le sien). Le cadre autour (traits, marges) est celui de l'écran qui l'utilise.
+// `range` : { min, max, step } (BibaCal : CAL_RADIUS, de 5 à 100 km ; BibaMeet : de 10 à 50 km). `title` : le titre à gauche (chaque écran a le sien). Le cadre autour (traits, marges) est celui de l'écran qui l'utilise.
 import React, { useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
 import { CAL_RADIUS } from "../data/bibaCal.js";
 
-export function RadiusRange({ value, onCommit, title }) {
+export function RadiusRange({ value, onCommit, title, range = CAL_RADIUS }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => {
     setDraft(value);
@@ -17,7 +17,7 @@ export function RadiusRange({ value, onCommit, title }) {
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
-  const percent = ((draft - CAL_RADIUS.min) / (CAL_RADIUS.max - CAL_RADIUS.min)) * 100;
+  const percent = ((draft - range.min) / (range.max - range.min)) * 100;
   return (
     <>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "10px" }}>
@@ -29,9 +29,9 @@ export function RadiusRange({ value, onCommit, title }) {
         className="bibacal-radius"
         aria-label="Rayon de recherche en kilomètres"
         aria-valuetext={`${draft} km`}
-        min={CAL_RADIUS.min}
-        max={CAL_RADIUS.max}
-        step={CAL_RADIUS.step}
+        min={range.min}
+        max={range.max}
+        step={range.step}
         value={draft}
         onChange={(e) => {
           const v = parseInt(e.target.value, 10);
@@ -71,8 +71,8 @@ export function RadiusRange({ value, onCommit, title }) {
         }
       `}</style>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10.5px", color: COLORS.inkSoft, marginTop: "2px" }}>
-        <span>{`${CAL_RADIUS.min} km`}</span>
-        <span>{`${CAL_RADIUS.max} km`}</span>
+        <span>{`${range.min} km`}</span>
+        <span>{`${range.max} km`}</span>
       </div>
     </>
   );
