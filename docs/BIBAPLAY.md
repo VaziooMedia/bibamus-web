@@ -1157,7 +1157,8 @@ Textes de Mehdi (2026-12-30) : 19:14 « Tu es capable de mettre en place un jeu 
 - Règles : table ouverte après la casse, la première bille rentrée ensuite donne les pleines ou les rayées. Faute : blanche tombée, mauvaise bille touchée en premier, aucune bille touchée. Noire trop tôt ou avec une faute : perdu. À la casse, elle revient sur la table. Pas de poche à annoncer, ni de bande obligatoire.
 - Seul : vider la table avec le moins de coups, dans n'importe quel ordre, la noire en dernier.
 - La physique n'emploie que + - * / et la racine carrée, avec un pas fixe d'une milliseconde : le même coup donne le même résultat sur deux téléphones. En ligne, il suffira d'envoyer le coup.
-- En simulation, un joueur simulé moyen bat Facile 8 fois sur 10, Moyen 6 sur 10, Difficile 3 sur 10 (30 parties chacun). À confirmer par le ressenti de Mehdi.
+- En simulation, un joueur simulé moyen bat Facile 8 fois sur 10, Moyen 6 sur 10, Difficile 3 sur 10 (30 parties chacun). Mehdi à 18:07 : geste agréable, difficulté « ça a l'air bien ».
+- Deux designs, au choix dans le menu de l'essai (18:07 : « Essaye un design proche de Bibamus. Mais garde l'actuelle au cas où ça n'irait pas »). « Bibamus » : tapis bleu nuit, contour vert fluo, logo en filigrane, poches et queue roses, pleines en vert fluo, rayées en rose, noire cerclée de jaune, billes à plat. « Le premier » : tapis vert, billes aux couleurs classiques, avec du relief. En attente de son choix ; dans l'app, un seul restera.
 
 ## Connu comme incomplet / non construit
 
