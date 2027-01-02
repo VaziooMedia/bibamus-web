@@ -17,7 +17,7 @@ import { CheckersDisc } from "./CheckersScreen.jsx";
 import { NoxDisc, NoxName } from "./BibaNoxScreen.jsx";
 import { BarLifeDisc, BarLifeName } from "./BarLifeScreen.jsx";
 import { WalletCard } from "./WalletScreen.jsx";
-import { usePlayGames, PLAY_GAME_NAMES, PLAY_GAME_GROUPS, playGameGroup } from "../data/playGames.js";
+import { usePlayGames, PLAY_GAME_NAMES } from "../data/playGames.js";
 import { PillTabs } from "./PillTabs.jsx";
 import { myCheckersGames } from "../data/checkersGames.js";
 
@@ -92,17 +92,18 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
     barLife: { name: <BarLifeName />, subtitle: "Fais grandir ton bar, jour après jour", icon: <BarLifeDisc size={24} />, onClick: onSelectBarLife },
   };
   const games = playGames.order.filter((k) => playGames.status[k] !== "hidden").map((k) => ({ key: k, ...gameCards[k] }));
-  // Les onglets : « Bibamus », « Hasard », « Classiques » (voir PLAY_GAME_GROUPS). Seuls ceux qui ont au moins un jeu visible existent ; avec un seul onglet, la rangée n'est pas montrée.
+  // Les onglets : les catégories réglées dans la Gestion (au départ « Bibamus », « Hasard », « Classiques »), puis « Autres » (les jeux sans catégorie). Seuls ceux qui ont au moins un jeu visible existent ;
+  // avec un seul onglet, la rangée n'est pas montrée. Les jeux d'un onglet gardent l'ordre de la Gestion.
   const [group, setGroup] = useState(lastGroup);
-  const groups = PLAY_GAME_GROUPS.filter((g) => games.some((x) => playGameGroup(x.key) === g.key));
+  const groups = playGames.groups.filter((g) => games.some((x) => playGames.groupOf[x.key] === g.key));
   const activeGroup = groups.some((g) => g.key === group) ? group : groups.length ? groups[0].key : null;
   const chooseGroup = (key) => {
     lastGroup = key;
     setGroup(key);
   };
-  const shownGames = groups.length > 1 ? games.filter((x) => playGameGroup(x.key) === activeGroup) : games;
+  const shownGames = groups.length > 1 ? games.filter((x) => playGames.groupOf[x.key] === activeGroup) : games;
   // Une partie de dames en cours dans un autre onglet : un petit rond vert fluo sur la pastille de son onglet (le cadre qui tourne ne se voit que dans son propre onglet).
-  const checkersGroup = playGameGroup("checkers");
+  const checkersGroup = playGames.groupOf.checkers;
   const tabs = groups.map((g) => ({
     key: g.key,
     label: g.label,
