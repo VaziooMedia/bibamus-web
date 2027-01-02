@@ -56,7 +56,7 @@ import { BibaNoxScreen } from "./components/BibaNoxScreen.jsx";
 import { BarLifeScreen } from "./components/BarLifeScreen.jsx";
 import { WalletScreen } from "./components/WalletScreen.jsx";
 import { BibaRoundScreen } from "./components/BibaRoundScreen.jsx";
-import { PredictHubScreen, PredictGameScreen, ANSWER_DURATION_SECONDS } from "./components/PredictScreens.jsx";
+import { PredictScreen } from "./components/PredictScreen.jsx";
 import { MenuSetupScreen } from "./components/MenuSetupScreen.jsx";
 import { DrinksDirectoryScreen } from "./components/DrinksDirectoryScreen.jsx";
 import { SubmitDrinkWizardScreen } from "./components/SubmitDrinkWizardScreen.jsx";
@@ -182,7 +182,6 @@ import {
   loadMyNotifications,
 } from "./data/sharedDirectories.js";
 import { loadSalon, createSalon, saveSalon, subscribeToSalon, loadMyActiveSalons, declineSalonInvite } from "./data/salons.js";
-import { loadPredictGame, createPredictGame, savePredictGame, subscribeToPredictGame, generatePredictGameCode } from "./data/predictGames.js";
 import { completeSpotifyAuth } from "./data/spotify.js";
 import { useUsernameDeepLink } from "./hooks/useUsernameDeepLink.js";
 import { randomCode, capitalizeFirst, todayISO, normalizeEvent, myShareOfEvent, nextId, resolveMenuItem, resolveVenueMenuForEvent, genderAgree, directoryDrinkIdsConsumedBy, buildHomeServe, withHomeServe, withoutHomeDrink, buildDrinkCheck, withDrinkCheck, withVenueChange, roundOrderRows, personalDrinkRecord, personalRoundId, safeServingMode } from "./utils.js";
@@ -790,9 +789,6 @@ export default function App() {
   const [activeShopCountry, setActiveShopCountry] = useState(null);
 
   const [activeEventId, setActiveEventId] = useState(null);
-  const [activePredictGame, setActivePredictGame] = useState(null);
-  const [screenBeforePredict, setScreenBeforePredict] = useState("home");
-  const [bibaPlayLinkedSalonCode, setBibaPlayLinkedSalonCode] = useState(null);
   const [draftFriends, setDraftFriends] = useState([]);
   const [draftOrders, setDraftOrders] = useState([]);
   const [activeFriendId, setActiveFriendId] = useState(null);
@@ -822,43 +818,6 @@ export default function App() {
     return unsubscribe;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentEvent?.salonCode]);
-
-  // Même principe pour une partie BibaPlay en cours — les autres joueurs (et les autres
-  // participants du salon, si la partie y est liée) voient les changements en direct.
-  React.useEffect(() => {
-    if (!activePredictGame?.code) return;
-    const unsubscribe = subscribeToPredictGame(activePredictGame.code, (updatedData) => {
-      setActivePredictGame((prev) => (prev && prev.code === updatedData.code ? updatedData : prev));
-    });
-    return unsubscribe;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePredictGame?.code]);
-
-  // Réconciliation réactive : si la partie Predict est liée à ce salon et encore en attente,
-  // quiconque rejoint le salon APRÈS que la partie ait été créée doit quand même s'y retrouver
-  // automatiquement — pas seulement celui qui retouche le bouton BibaPlay. Sans ça, quelqu'un
-  // qui rejoint le salon une fois la partie déjà créée resterait invisible pour toujours.
-  // Seuls les vrais participants (event.participants, une vraie session par personne) comptent
-  // ici — un invité sans compte (event.knownFriends) n'a justement pas de téléphone à lui pour
-  // jouer, ça n'aurait aucun sens de l'y ajouter.
-  const salonParticipantCodes = (currentEvent?.participants || []).map((p) => p.code).join(",");
-  React.useEffect(() => {
-    if (!activePredictGame || activePredictGame.status !== "waiting" || !activePredictGame.linkedSalonCode) return;
-    if (!currentEvent || currentEvent.salonCode !== activePredictGame.linkedSalonCode) return;
-    const existingCodes = new Set((activePredictGame.participants || []).map((p) => p.code));
-    const missing = (currentEvent.participants || []).filter((p) => !existingCodes.has(p.code));
-    if (missing.length === 0) return;
-    (async () => {
-      const fresh = (await loadPredictGame(activePredictGame.code)) || activePredictGame;
-      const freshExisting = new Set((fresh.participants || []).map((p) => p.code));
-      const stillMissing = missing.filter((p) => !freshExisting.has(p.code)).map((p) => ({ code: p.code, name: p.name, joinedAt: Date.now() }));
-      if (stillMissing.length === 0) return;
-      const updated = { ...fresh, participants: [...(fresh.participants || []), ...stillMissing] };
-      await savePredictGame(activePredictGame.code, updated);
-      setActivePredictGame((prev) => (prev && prev.code === updated.code ? updated : prev));
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [salonParticipantCodes, activePredictGame?.code, activePredictGame?.status]);
 
   const startNewRound = () => {
     const selfEntry = { id: "self", name: profile.name, isSelf: true, code: profile.myBibroCode };
@@ -1181,158 +1140,6 @@ export default function App() {
       return;
     }
     await declineSalonInvite(salonCode);
-  };
-
-  // Jalon 1 BibaPlay — pas encore de vraie logique de jeu, juste créer/rejoindre/démarrer.
-  // linkedSalonCode est fourni quand la partie est lancée depuis un salon déjà ouvert ; sinon
-  // elle est indépendante (créée depuis la tuile Home) et se rejoint avec son propre code.
-  const createPredictGameFn = async (linkedSalonCode, testMode, initialParticipants) => {
-    const code = await generatePredictGameCode();
-    const gameData = {
-      code,
-      linkedSalonCode: linkedSalonCode || null,
-      hostBibroCode: profile.myBibroCode,
-      status: "waiting",
-      testMode: !!testMode,
-      participants: initialParticipants || [
-        { code: profile.myBibroCode, name: profile.name, joinedAt: Date.now() },
-        ...(testMode ? [{ code: "__test_bot__", name: "Bibax test 🤖", joinedAt: Date.now(), isTestBot: true }] : []),
-      ],
-      createdAt: Date.now(),
-    };
-    await createPredictGame(code, gameData, linkedSalonCode);
-    setActivePredictGame(gameData);
-    setScreenBeforePredict(screen);
-    setScreen("predictGame");
-    return code;
-  };
-
-  const joinPredictGameFn = async (code) => {
-    const gameData = await loadPredictGame(code);
-    if (!gameData) throw new Error("Partie introuvable.\nVérifie le code.");
-    const participants = gameData.participants || [];
-    const alreadyIn = participants.some((p) => p.code === profile.myBibroCode);
-    const withMe = alreadyIn
-      ? gameData
-      : { ...gameData, participants: [...participants, { code: profile.myBibroCode, name: profile.name, joinedAt: Date.now() }] };
-    if (!alreadyIn) await savePredictGame(code, withMe);
-    setActivePredictGame(withMe);
-    setScreenBeforePredict(screen);
-    setScreen("predictGame");
-  };
-
-  const startPredictGameFn = async (teamA, teamB) => {
-    if (!activePredictGame) return;
-    const updated = { ...activePredictGame, status: "active", startedAt: Date.now(), teamA: (teamA || "").trim() || null, teamB: (teamB || "").trim() || null };
-    await savePredictGame(activePredictGame.code, updated);
-    setActivePredictGame(updated);
-  };
-
-  // L'hôte lance un nouveau pronostic — 15 secondes pour répondre, un chrono partagé (lockAt)
-  // que tous les téléphones lisent de la même donnée, plutôt que de compter chacun de leur côté.
-  const launchPredictionFn = async (template) => {
-    if (!activePredictGame) return;
-    const fresh = (await loadPredictGame(activePredictGame.code)) || activePredictGame;
-    const updated = {
-      ...fresh,
-      activePrediction: {
-        id: `pred_${Date.now()}`,
-        title: template.title,
-        choices: template.choices,
-        basePoints: template.basePoints,
-        lockAt: Date.now() + ANSWER_DURATION_SECONDS * 1000,
-        answers: [],
-        correctChoiceId: null,
-      },
-    };
-    await savePredictGame(activePredictGame.code, updated);
-    setActivePredictGame(updated);
-  };
-
-  // Répond au pronostic en cours — repart de l'état partagé le plus frais possible avant
-  // d'écrire, pour ne pas écraser la réponse d'un ami soumise au même instant (le blob est
-  // partagé, pas une ligne par réponse) ; même précaution que la fusion des participants
-  // d'un salon.
-  const submitPredictAnswerFn = async (choiceId, userCode) => {
-    if (!activePredictGame?.activePrediction) return;
-    const actorCode = userCode || profile.myBibroCode;
-    const fresh = (await loadPredictGame(activePredictGame.code)) || activePredictGame;
-    if (!fresh.activePrediction || fresh.activePrediction.correctChoiceId) return;
-    const otherAnswers = (fresh.activePrediction.answers || []).filter((a) => a.userCode !== actorCode);
-    const updated = {
-      ...fresh,
-      activePrediction: {
-        ...fresh.activePrediction,
-        answers: [...otherAnswers, { userCode: actorCode, choiceId, submittedAt: Date.now() }],
-      },
-    };
-    await savePredictGame(activePredictGame.code, updated);
-    setActivePredictGame(updated);
-  };
-
-  // L'hôte valide la bonne réponse — distribue les points à qui avait trouvé, puis range le
-  // pronostic dans l'historique (le classement et le feedback s'appuient dessus).
-  const resolvePredictionFn = async (correctChoiceId) => {
-    if (!activePredictGame?.activePrediction) return;
-    const fresh = (await loadPredictGame(activePredictGame.code)) || activePredictGame;
-    const prediction = fresh.activePrediction;
-    if (!prediction || prediction.correctChoiceId) return;
-    const answers = prediction.answers || [];
-    const participants = (fresh.participants || []).map((p) => {
-      const answer = answers.find((a) => a.userCode === p.code);
-      const correct = answer && answer.choiceId === correctChoiceId;
-      return correct ? { ...p, score: (p.score || 0) + prediction.basePoints } : p;
-    });
-    const resolved = { ...prediction, correctChoiceId, resolvedAt: Date.now() };
-    const updated = { ...fresh, participants, activePrediction: null, history: [...(fresh.history || []), resolved] };
-    await savePredictGame(activePredictGame.code, updated);
-    setActivePredictGame(updated);
-  };
-
-  // L'hôte retire un participant qui ne souhaite pas jouer (uniquement pendant l'attente,
-  // avant le début de la partie).
-  const removePredictParticipantFn = async (participantCode) => {
-    if (!activePredictGame) return;
-    const fresh = (await loadPredictGame(activePredictGame.code)) || activePredictGame;
-    const updated = { ...fresh, participants: (fresh.participants || []).filter((p) => p.code !== participantCode) };
-    await savePredictGame(activePredictGame.code, updated);
-    setActivePredictGame(updated);
-  };
-
-  // Un participant se retire lui-même s'il ne veut pas jouer (utile car, venant d'un salon,
-  // tout le monde y est ajouté automatiquement sans l'avoir demandé).
-  const leavePredictGameFn = async () => {
-    if (!activePredictGame) return;
-    const fresh = (await loadPredictGame(activePredictGame.code)) || activePredictGame;
-    const updated = { ...fresh, participants: (fresh.participants || []).filter((p) => p.code !== profile.myBibroCode) };
-    await savePredictGame(activePredictGame.code, updated);
-    setActivePredictGame(null);
-    setScreen(screenBeforePredict);
-  };
-
-  // Depuis un salon déjà ouvert : tous les participants déjà enregistrés du salon (de vrais
-  // comptes Bibax, pas les invités sans compte) se retrouvent directement dans la partie —
-  // sans code ni QR à scanner, vu qu'ils sont déjà réunis dans le même salon. Rejoint la
-  // partie déjà en cours si quelqu'un d'autre l'a lancée (en y ajoutant qui manquerait encore
-  // à l'appel), sinon en crée une nouvelle liée à ce salon.
-  const goToBibaPlayFromSalonFn = async () => {
-    if (!currentEvent) return;
-    const salonParticipants = (currentEvent.participants || []).map((p) => ({ code: p.code, name: p.name, joinedAt: Date.now() }));
-    if (currentEvent.activeBibaPlayCode) {
-      const fresh = await loadPredictGame(currentEvent.activeBibaPlayCode);
-      if (fresh) {
-        const existingCodes = new Set((fresh.participants || []).map((p) => p.code));
-        const missing = salonParticipants.filter((p) => !existingCodes.has(p.code));
-        const updated = missing.length > 0 ? { ...fresh, participants: [...fresh.participants, ...missing] } : fresh;
-        if (missing.length > 0) await savePredictGame(currentEvent.activeBibaPlayCode, updated);
-        setActivePredictGame(updated);
-        setScreenBeforePredict(screen);
-        setScreen("predictGame");
-        return;
-      }
-    }
-    const code = await createPredictGameFn(currentEvent.salonCode, false, salonParticipants);
-    updateEvent(currentEvent.id, (e) => ({ ...e, activeBibaPlayCode: code }));
   };
 
   // Met à jour un événement localement, et — si c'est un salon partagé — répercute aussi le
@@ -2517,7 +2324,6 @@ export default function App() {
                 }}
                 goToProfile={() => setScreen("profile")}
                 goToGames={() => {
-                  setBibaPlayLinkedSalonCode(null);
                   setScreen("games");
                 }}
                 goToBibaMeet={() => setScreen("bibaMeet")}
@@ -2727,10 +2533,7 @@ export default function App() {
                 onActivateBibaBob={(code, name, tolerance, pin, strict) => activateBibaBob(activeEventId, code, name, tolerance, pin, strict)}
                 onDeactivateBibaBob={(code) => deactivateBibaBob(activeEventId, code)}
                 onGoToBibaMusic={() => setScreen("bibaMusic")}
-                onGoToBibaPlay={() => {
-                  setBibaPlayLinkedSalonCode(currentEvent?.salonCode || null);
-                  setScreen("games");
-                }}
+                onGoToBibaPlay={() => setScreen("games")}
                 onGoToDrinkCheck={() => setScreen("drinkCheck")}
                 onLeaveSalon={(noticeType) => leaveSalonFn(activeEventId, currentEvent?.salonCode, noticeType)}
                 onAddStory={
@@ -4169,7 +3972,7 @@ export default function App() {
             {screen === "games" && (
               <BibaPlayHubScreen
                 onBack={() => setScreen("home")}
-                onSelectPredict={() => (bibaPlayLinkedSalonCode ? goToBibaPlayFromSalonFn() : setScreen("predictHub"))}
+                onSelectPredict={() => setScreen("predict")}
                 onSelectCoin={() => setScreen("coinFlip")}
                 onSelectWheel={() => setScreen("spinWheel")}
                 onSelectDice={() => setScreen("diceRoll")}
@@ -4215,30 +4018,7 @@ export default function App() {
                 }}
               />
             )}
-            {screen === "predictHub" && (
-              <PredictHubScreen
-                onBack={() => setScreen("games")}
-                onCreate={(testMode) => createPredictGameFn(null, testMode)}
-                onJoin={joinPredictGameFn}
-              />
-            )}
-            {screen === "predictGame" && activePredictGame && (
-              <PredictGameScreen
-                game={activePredictGame}
-                myBibroCode={profile.myBibroCode}
-                onBack={() => {
-                  setActivePredictGame(null);
-                  setScreen(screenBeforePredict);
-                }}
-                onStart={startPredictGameFn}
-                onLaunchPrediction={launchPredictionFn}
-                onSubmitAnswer={submitPredictAnswerFn}
-                onBotAnswer={(choiceId) => submitPredictAnswerFn(choiceId, "__test_bot__")}
-                onRemoveParticipant={removePredictParticipantFn}
-                onLeave={leavePredictGameFn}
-                onResolvePrediction={resolvePredictionFn}
-              />
-            )}
+            {screen === "predict" && <PredictScreen onBack={() => setScreen("games")} />}
                         {screen === "bibaPing" && (
               <BibaPingScreen
                 myUserId={session.user.id}
@@ -4354,6 +4134,7 @@ export default function App() {
                 myGender={profile.gender}
                 myName={profile.name}
                 onOpenWallet={() => openWallet("notificationsFeed")}
+                onOpenPredict={() => setScreen("predict")}
                 onOpenLake={(onLake = true) => {
                   setBarLifeOnLake(onLake);
                   setScreen("barLife");
@@ -4465,7 +4246,7 @@ export default function App() {
                 }}
               />
             )}
-            {!["home", "sessionHub", "repertoireHub", "venueDirectory", "bibaMap", "breweryDirectory", "brandDirectory", "shopDirectory", "shopDetail", "bibaPulse", "bibaPing", "bibaxProfilePreview", "storyCreate", "games", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "fortuneWheel", "checkers", "bibaNox", "barLife", "wallet", "predictHub", "predictGame", "bibaMeet", "newSalonEvent", "joinSalon", "eventDashboard", "drinkCheck", "bibaMusic", "roundCompose", "roundTicket", "menuSetup", "drinksDirectory", "submitVenue", "submitDrink", "venueDetail", "venueMenuCategories", "venueCategoryDrinks", "drinkDetail", "drinkBibaxChecks", "profile", "myPhotos", "bibaxPhotos", "myStatsWrapped", "settings", "settingsCategory", "features", "featuresClubs", "featuresBibaCal", "featuresBibaFlash", "featuresBibaCare", "bibaFlash", "bibaCare", "bibaCarePause", "bibaCareDays", "bibaCareTobacco", "bibaCareCaffeine", "bibaCareDayAfter", "bibaCareReminder", "bibaRound", "notifications", "notificationsEmailSummary", "appearance", "appIcon", "connect", "connectSpotify", "help", "helpContact", "helpReport", "helpAbout", "search", "atlasSearch", "bibaxDirectory", "notificationsFeed", "bibaSolo", "bibaClubsList", "bibaCal", "createClub", "clubDetail", "preferences", "preferencesStorySettings", "preferencesVolumeWeight", "preferencesChoice", "account", "accountField", "accountLocation", "accountEmail", "accountUsername", "accountPhone", "accountSocial", "accountPhoto", "accountDeactivate", "security", "securityPassword", "securityEmailVerify", "securityResetSessions", "securityDataExport", "securityMyStats", "securityPublicProfile", "securityStoryTagsPrivacy", "securityBlockedUsers", "securityPermissions", "securityComingSoon", "eventHistory", "eventHistoryDetail", "myProducts", "myFavorites", "myFavoritesVenues", "myFavoritesDrinks", "myFavoritesBrands", "myFavoritesProducers", "myFavoritesShops", "myFavoritesBibax", "myProductsToTry", "myProductsTasted", "myProductsRated", "myPlaceChecks", "myDrinkChecks", "eventSettings", "waterAlertSettings", "bibrosList", "bibroDetail", "bibroClub", "mutualBibax", "bibroBibaxList", "bibroDrinkChecks", "bibroPlaceChecks", "addBibro", "deleteAccount", "breweryDetail", "brandDetail"].includes(screen) && (
+            {!["home", "sessionHub", "repertoireHub", "venueDirectory", "bibaMap", "breweryDirectory", "brandDirectory", "shopDirectory", "shopDetail", "bibaPulse", "bibaPing", "bibaxProfilePreview", "storyCreate", "games", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "fortuneWheel", "checkers", "bibaNox", "barLife", "wallet", "predict", "bibaMeet", "newSalonEvent", "joinSalon", "eventDashboard", "drinkCheck", "bibaMusic", "roundCompose", "roundTicket", "menuSetup", "drinksDirectory", "submitVenue", "submitDrink", "venueDetail", "venueMenuCategories", "venueCategoryDrinks", "drinkDetail", "drinkBibaxChecks", "profile", "myPhotos", "bibaxPhotos", "myStatsWrapped", "settings", "settingsCategory", "features", "featuresClubs", "featuresBibaCal", "featuresBibaFlash", "featuresBibaCare", "bibaFlash", "bibaCare", "bibaCarePause", "bibaCareDays", "bibaCareTobacco", "bibaCareCaffeine", "bibaCareDayAfter", "bibaCareReminder", "bibaRound", "notifications", "notificationsEmailSummary", "appearance", "appIcon", "connect", "connectSpotify", "help", "helpContact", "helpReport", "helpAbout", "search", "atlasSearch", "bibaxDirectory", "notificationsFeed", "bibaSolo", "bibaClubsList", "bibaCal", "createClub", "clubDetail", "preferences", "preferencesStorySettings", "preferencesVolumeWeight", "preferencesChoice", "account", "accountField", "accountLocation", "accountEmail", "accountUsername", "accountPhone", "accountSocial", "accountPhoto", "accountDeactivate", "security", "securityPassword", "securityEmailVerify", "securityResetSessions", "securityDataExport", "securityMyStats", "securityPublicProfile", "securityStoryTagsPrivacy", "securityBlockedUsers", "securityPermissions", "securityComingSoon", "eventHistory", "eventHistoryDetail", "myProducts", "myFavorites", "myFavoritesVenues", "myFavoritesDrinks", "myFavoritesBrands", "myFavoritesProducers", "myFavoritesShops", "myFavoritesBibax", "myProductsToTry", "myProductsTasted", "myProductsRated", "myPlaceChecks", "myDrinkChecks", "eventSettings", "waterAlertSettings", "bibrosList", "bibroDetail", "bibroClub", "mutualBibax", "bibroBibaxList", "bibroDrinkChecks", "bibroPlaceChecks", "addBibro", "deleteAccount", "breweryDetail", "brandDetail"].includes(screen) && (
               <div style={{ padding: "40px 20px", textAlign: "center", color: "#8792A6" }}>
                 Écran "{screen}" à venir dans un prochain bloc.
                 <br />

@@ -62,10 +62,14 @@
 - Pour une place vide, la liste montre d'abord les 7 objets à bonus ; les autres sont derrière « Les autres objets ».
 - Mehdi : « le port d'écharpe est totalement rare ». Le mur d'écharpes est devenu un mur de maillots, et les supporters ont un fanion.
 
-### Pronos et défis (idée de Mehdi, 2027-01-02 ; à dessiner)
+### Predict : vrais matchs et défis (idée de Mehdi, 2027-01-02 ; maquette, rien de codé)
 
-- Vrais matchs lus par le serveur (Ligue des champions et grands championnats d'abord, le championnat belge peut attendre).
-- Défi entre Bibax sur un match, **sans mise** : le gagnant reçoit des Fizz offerts par l'app (maximum par semaine). Pas de gage (Mehdi a refusé l'écharpe).
+- **L'ancien Predict est à supprimer** (Mehdi, 02:41 : « très mal fait », un jeu de test fait précipitamment, « le jeu en lui-même ne vaut rien »). On garde seulement le titre ; le nouveau jeu est écrit de zéro et rien de l'ancien n'est repris. Il est déjà masqué dans la Gestion. À retirer en même temps : `PredictScreens.jsx`, `predictGames.js`, l'entrée depuis un salon ; la table `predict_games` seulement avec son accord.
+- Onglets de la maquette : Matchs (victoire, nul, défaite, score exact facultatif, modifiable jusqu'au coup d'envoi), Défis, Classement de la semaine.
+- Vrais matchs lus par le serveur (Ligue des champions et grands championnats d'abord, le championnat belge peut attendre). Noms des clubs et initiales, jamais leurs logos.
+- Défi entre Bibax sur un match, **sans mise ni gage** : le gagnant reçoit des Fizz offerts par l'app. Pronostics cachés jusqu'au coup d'envoi.
+- Montants : bon résultat 10, score exact 30, défi gagné 20, 150 au maximum par semaine (FizzWallet).
+- Lien avec BarLife : on choisit son club, ses vrais matchs remplissent le bar du Stade ; FC BibaCity quand il ne joue pas.
 
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
 
