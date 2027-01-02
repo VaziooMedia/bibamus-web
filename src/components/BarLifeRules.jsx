@@ -1,13 +1,12 @@
 // BarLife : les règles, derrière le « ? » (remaniées le 2027-01-01, 20:39). Cinq parties dans l'ordre où le jeu se découvre, des chapitres fermés qu'on ouvre d'un toucher (un seul à la fois), un interrupteur par partie et un pour tout ouvrir.
 // Un texte = une phrase par ligne ; **mot** = en gras. Mots choisis : « caisse » = seulement celle d'un bar, à encaisser ; l'argent = « ta société » ou « ton FizzWallet ». Tous les nombres viennent du code ou de la Gestion.
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { COLORS } from "../constants.js";
-import { SectionTitle } from "./ui.jsx";
 import { BREW_HOURS, PACK_BOOST, RANGE_BOOST, STYLE_BOOST, TAPS } from "../barBeer.js";
 import { HOME, MATCH_HOURS, PLAIN, READY, WIN_PCT } from "../barMatch.js";
 import { NavIcon } from "./icons.jsx";
-import { Switch } from "./CheckersParts.jsx";
+import { RulesBook, Text, Title } from "./RulesBook.jsx";
 import { BrandWords } from "./BrandWords.jsx";
 import { thousands } from "../thousands.js";
 import { useFizzAmounts } from "../data/fizzAmounts.js";
@@ -202,14 +201,6 @@ const book = (a, lake) => [
   ]],
 ];
 
-const Text = ({ lines, before }) => (
-  <div data-rule-text style={{ fontSize: "13.5px", lineHeight: 1.5 }}>
-    {before}
-    {lines.map((l, k) => <Fragment key={l}>{k > 0 && <br />}<BrandWords>{l.split("**").map((x, n) => (n % 2 ? <strong key={n} style={{ fontWeight: 700 }}>{x}</strong> : <Fragment key={n}>{x}</Fragment>))}</BrandWords></Fragment>)}
-  </div>
-);
-const Title = ({ children }) => <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0, display: "flex", alignItems: "center", gap: "10px", flex: 1 }}><span aria-hidden="true" style={{ width: "4px", height: "18px", borderRadius: "2px", background: COLORS.amber }} /><span><BrandWords title>{children}</BrandWords></span></h2>;
-
 // Le petit « ? » posé là où la question se pose (idée de Mehdi, 2027-01-01, 22:17) : il montre ce chapitre-là des règles, et rien d'autre. Un seul texte pour les deux endroits.
 export function Help({ about, size = 17 }) {
   const [open, setOpen] = useState(false);
@@ -236,55 +227,4 @@ export function Help({ about, size = 17 }) {
   );
 }
 
-export function RulesSheet({ onClose, lake }) {
-  const parts = book(useFizzAmounts(), lake);
-  const titles = parts.flatMap(([, chapters]) => chapters.map(([title]) => title));
-  const [opened, setOpened] = useState(["Le but"]); // un chapitre à la fois, sauf avec les interrupteurs
-  const last = opened.length > 1 ? null : opened[0];
-  const isOn = (list) => list.every((t) => opened.includes(t));
-  const flip = (list) => setOpened(isOn(list) ? opened.filter((t) => !list.includes(t)) : [...new Set([...opened, ...list])]);
-  const tap = (title) => setOpened((list) => (list.includes(title) ? list.filter((t) => t !== title) : list.length > 1 ? [...list, title] : [title]));
-  const row = useRef(null);
-  useEffect(() => {
-    if (row.current) row.current.scrollIntoView({ block: "nearest" }); // le chapitre du dessus vient de se fermer : garder celui-ci sous les yeux
-  }, [last]);
-  return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div role="dialog" aria-label="Comment jouer" data-bar-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", height: "90dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px 8px", flexShrink: 0 }}>
-          <Title>Comment jouer</Title>
-          <span data-rules-all style={{ display: "flex", marginRight: "12px" }}><Switch on={isOn(titles)} onClick={() => flip(titles)} label="Ouvrir toutes les sections" /></span>
-          <button type="button" aria-label="Fermer les règles" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}>
-            <NavIcon name="x" size={20} color={COLORS.inkSoft} />
-          </button>
-        </div>
-        <div style={{ overflowY: "auto", overscrollBehavior: "contain", padding: "4px 20px calc(14px + env(safe-area-inset-bottom, 0px))" }}>
-          {parts.map(([part, chapters]) => {
-            const own = chapters.map(([title]) => title);
-            return (
-            <div key={part} style={{ marginBottom: "18px" }}>
-              <div data-rules-part={part} onClick={() => flip(own)} style={{ cursor: "pointer" }}>
-                <SectionTitle>
-                  <span style={{ flex: 1 }}>{part}</span>
-                  <span style={{ display: "flex", transform: "scale(0.8)", margin: "-2px -6px -2px 0" }}><Switch on={isOn(own)} label={`Ouvrir la section ${part}`} /></span>
-                </SectionTitle>
-              </div>
-              {chapters.map(([title, lines, before], i) => (
-                <div key={title} ref={last === title ? row : null} style={{ borderTop: i ? `1px solid ${COLORS.paperAlt}` : "none" }}>
-                  <button type="button" data-rule={title} aria-expanded={opened.includes(title)} onClick={() => tap(title)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", background: "none", border: "none", padding: "11px 2px", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 600, fontSize: "15px", textAlign: "left", cursor: "pointer" }}>
-                    <span><BrandWords title>{title}</BrandWords></span>
-                    <span style={{ display: "flex", flexShrink: 0, transform: opened.includes(title) ? "rotate(-90deg)" : "rotate(90deg)" }}><NavIcon name="chevron-right" size={16} color={opened.includes(title) ? COLORS.amber : COLORS.inkSoft} /></span>
-                  </button>
-                  {opened.includes(title) && (
-                    <div style={{ padding: "0 2px 14px" }}><Text lines={lines} before={before} /></div>
-                  )}
-                </div>
-              ))}
-            </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
+export const RulesSheet = ({ onClose, lake }) => <RulesBook parts={book(useFizzAmounts(), lake)} onClose={onClose} />;

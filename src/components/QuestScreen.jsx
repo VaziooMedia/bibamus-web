@@ -8,6 +8,7 @@ import { useListReturn } from "../hooks/useListReturn.js";
 import { MAP_CREDIT, MASTERED, homeOf, ideasFor, KNOWN, levelOf, loadMyQuest, loadQuestZone, loadShapes, shapesNow } from "../data/quest.js";
 import { NavIcon } from "./icons.jsx";
 import { FizzToken } from "./WalletScreen.jsx";
+import { QuestRules } from "./QuestRules.jsx";
 import { PageFooterNav, PageHeader, PrimaryButton } from "./ui.jsx";
 
 const GREEN = COLORS.amber;
@@ -176,35 +177,6 @@ function Won({ zone, gain, onNext }) {
   );
 }
 
-function Rules({ amounts, onClose }) {
-  const row = (label, value) => <div style={{ ...line, fontSize: "14.5px" }}><span>{label}</span><span style={{ ...number, fontSize: "16px", color: GREEN, flexShrink: 0 }}>{value}</span></div>;
-  return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div role="dialog" aria-label="Règles" data-quest-rules onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", padding: "14px 20px calc(20px + env(safe-area-inset-bottom, 0px))" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0 }}>Règles</h2>
-          <button type="button" aria-label="Fermer" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", cursor: "pointer", display: "flex" }}><NavIcon name="x" size={20} color={COLORS.inkSoft} /></button>
-        </div>
-        <p style={{ fontSize: "14px", lineHeight: 1.5, margin: "8px 0 0" }}>Chaque commune s'allume quand tu y découvres des lieux.<br />Un lieu checké dix fois compte une seule fois.</p>
-        <Title>Tes points</Title>
-        {row("Checker un lieu", "1")}
-        {row("Le noter", "1")}
-        {row("Ajouter un lieu manquant, une fois validé", "3")}
-        {row("Suggestion acceptée sur un lieu", "3")}
-        <Title>Les paliers</Title>
-        {row("Allumée", "1 point")}
-        {row("Connue", `${KNOWN} points`)}
-        {row("Maîtrisée", `${MASTERED} points`)}
-        <Title>Les Fizz</Title>
-        {row("Allumer une commune", <Fizz n={amounts.light} />)}
-        {row("La maîtriser", <Fizz n={amounts.master} />)}
-        {row("Y ajouter le tout premier lieu", <Fizz n={amounts.first} />)}
-        <p style={{ ...small, margin: "12px 0 0" }}>{amounts.week} Fizz par semaine au maximum, sans compter les premiers lieux.<br />Ce que tu avais fait avant le jeu compte sur ta carte, sans Fizz.<br />Toi seul vois ta carte.</p>
-      </div>
-    </div>
-  );
-}
-
 // Les paliers payés par le serveur et pas encore montrés, gardés hors de l'écran : le quitter avant la réponse ne fait pas perdre la fête.
 let toShow = [];
 
@@ -249,8 +221,14 @@ export function QuestScreen({ onBack, city, onOpenVenue, onOpenCity, onAddVenue,
       <PageHeader onBack={onBack} />
       <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "14px" }}>
         <span style={{ width: "46px", height: "46px", borderRadius: "50%", background: COLORS.surface, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><QuestIcon size={25} /></span>
-        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.1, margin: 0 }}>{gameName || <QuestName />}</h1>
-        {ready && <button type="button" aria-label="Règles" onClick={() => setRules(true)} style={{ background: "none", border: "none", padding: "6px", margin: "0 0 0 -8px", cursor: "pointer", display: "flex" }}><NavIcon name="help-circle" size={18} color={COLORS.inkSoft} /></button>}
+        <h1 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.1, margin: 0, display: "flex", alignItems: "center", gap: "2px" }}>
+          <span>{gameName || <QuestName />}</span>
+          {ready && (
+            <button type="button" aria-label="Règles" title="Règles" onClick={() => setRules(true)} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "flex" }}>
+              <NavIcon name="help-circle" size={20} color={COLORS.inkSoft} />
+            </button>
+          )}
+        </h1>
         {ready && <div data-quest-lit={lit} style={{ marginLeft: "auto", textAlign: "right" }}><div style={{ ...number, fontSize: "21px", lineHeight: 1.1, color: GREEN }}>{lit}</div><div style={small}>{lit > 1 ? "communes" : "commune"}</div></div>}
       </div>
       {!ready ? (
@@ -283,7 +261,7 @@ export function QuestScreen({ onBack, city, onOpenVenue, onOpenCity, onAddVenue,
           <div data-quest-credit style={{ fontSize: "11px", color: COLORS.inkSoft, textAlign: "center", marginTop: "20px" }}>{MAP_CREDIT}</div>
         </>
       )}
-      {rules && <Rules amounts={quest.amounts} onClose={() => setRules(false)} />}
+      {rules && <QuestRules amounts={quest.amounts} onClose={() => setRules(false)} />}
       <PageFooterNav onBack={onBack} />
     </div>
   );

@@ -1,4 +1,4 @@
-// Dans un texte : les noms « Biba… », « BibAtlas », « BarLife » et « FizzWallet » en gras, début en blanc et fin en vert fluo (règle bicolore de Bibamus, « Bibax » compris).
+// Dans un texte : les noms « Biba… », « BibAtlas », « BarLife », « GlowMap » et « FizzWallet » en gras, début en blanc et fin en vert fluo (règle bicolore de Bibamus, « Bibax » compris).
 // Le mot « Fizz » a son style à lui : « Fiz » en blanc, le dernier « z » en vert fluo (idée de Mehdi, 2027-01-01, 19:50), sauf dans « FizzWallet ».
 // « Bibamus » : B blanc, i vert, ba blanc, mus vert (Mehdi, 2027-01-01, 20:57).
 // Parcourt tout ce qu'il contient : les textes restent écrits normalement dans le code. `FizzWords` ne touche qu'à « Fizz » et « FizzWallet » (confirmations et messages de toute l'app).
@@ -6,9 +6,9 @@
 import React from "react";
 import { COLORS } from "../constants.js";
 
-const WORDS = /(Bibamus|BarLife|BibAtlas|Biba(?:x|[A-Z][A-Za-z]*)|FizzWallet|Fizz)(?![A-Za-z])/;
+const WORDS = /(Bibamus|BarLife|GlowMap|BibAtlas|Biba(?:x|[A-Z][A-Za-z]*)|FizzWallet|Fizz)(?![A-Za-z])/;
 const FIZZ = /(FizzWallet|Fizz)(?![A-Za-z])/;
-const SPLIT = /^(Bar|Biba(?=x|[A-Z])|Bib|Fizz(?=W)|Fiz)(.+)$/;
+const SPLIT = /^(Bar|Glow|Biba(?=x|[A-Z])|Bib|Fizz(?=W)|Fiz)(.+)$/;
 const word = (w, key, weight) => {
   if (w === "Bibamus") return <strong key={key} data-brand style={{ fontWeight: weight, color: COLORS.ink }}>B<span style={{ color: COLORS.amber }}>i</span>ba<span style={{ color: COLORS.amber }}>mus</span></strong>;
   const m = w.match(SPLIT);
