@@ -17,7 +17,7 @@
 - **Nom** : juste « Vazioo » jusqu'à 2 bars ; au 3e, « Vazioo Group » tout seul, avec un écran de fête montré une fois. Acquis même après une vente. Le bar à trois ne compte pas.
 - **Gains privés** : premier check d'un produit 10, d'un lieu 20, première note 10 ; checks suivants 2 et 4, une fois par jour et par fiche, 10 par jour au maximum ; 50 par jour en tout. Changer une note ne rapporte rien. Produit ou lieu validé 100, shop 75, suggestion 25, collection 100.
 - **Carte des boissons** : 2 points = 1 Fizz par heure, et jamais plus que les ventes du bar (proposition de Claude : sans ce plafond, une grande carte payait tout dès le premier jour).
-- **Coup de feu** : payé par la société, au prix de 2 heures de ventes (proposition de Claude), une fois par jour.
+- **Coup de feu** : retiré le 2027-01-02, remplacé par « Le service » (plus bas).
 - **Terrasse** 2 500 et **Cuisine** 8 000, payées par la société (proposition de Claude).
 - **Bar à trois** : 200 privés et 10 000 de la société, chacun.
 - **Départ à zéro** pour la partie existante (accord de Mehdi, 18:38).
@@ -93,6 +93,17 @@
 - Un objet sans flèche ne réagit pas ; la ligne sous le dessin dit combien de Fizz manquent pour la prochaine amélioration. Exception, les bars à thème : un objet sans flèche reste touchable, sinon on ne pourrait pas le revendre.
 - Toucher ailleurs ferme la bulle. « Encaisser » reste toujours en place dessous.
 - Restent sous le dessin, car trop longs pour une bulle : le catalogue d'une place vide, l'équipe d'un bar à thème, l'ouverture d'une pièce depuis le Plan.
+
+### Le service (demande de Mehdi, 2027-01-02, 13:02 ; essai jouable aimé à 13:27, construit dans le jeu le même jour)
+- **Le problème** : on ne reste pas sur le jeu. On encaisse, on améliore en 2 ou 3 clics, puis il n'y a plus rien à faire.
+- **L'idée** : ouvrir son premier bar 90 secondes et servir soi-même. La bière se tire en gardant le doigt, puis en lâchant entre les deux traits ; le reste se touche ; toucher le client le sert, et toucher une boisson du plateau la donne au client le plus pressé qui l'attend (réflexe de Mehdi, 14:02). Elle ne se jette, en deux touchers, que si personne n'en veut. On peut utiliser deux doigts à la fois.
+- **Il remplace le coup de feu** (oui de Mehdi) : bouton « Servir les clients » sous « Encaisser », dans le Bar et dans la Ville. Les fonctions `start_bar_rush` et `bar_rush` restent dans la base, plus rien ne les appelle.
+- **Mes objets comptent** (`gearOf`) : Pompe (vitesse, largeur du trait), Étagère (vin), Machine à café (café), Tabourets (3 à 5 places), Friteuse (frites), barmaid puis serveur (servent tout seuls les boissons sans bière). Sans ces objets, on sert déjà bière et limonade.
+- **Six ambiances**, ouvertes avec des étoiles (0, 2, 4, 7, 10, 13). Trois étoiles chacune, gagnées en plusieurs fois : bières parfaites, aucun client perdu, clients d'affilée.
+- **Gain** : une heure de ventes du groupe (20 Fizz au minimum) pour un service bien joué, jusqu'à 1,5 fois pour un très bon. Les trois premiers du jour (de minuit à minuit) à plein tarif, puis la moitié, un quart, un dixième. Versé directement à la société. Quitter avant la fin : rien, et le service ne compte pas.
+- **Mesuré par simulation** (2 visites par jour) : la pièce Bar est au maximum au 7e jour avec 4 services par jour, comme avec l'ancien coup de feu ; le 8e jour sans rien. Jouer 12 services par jour ne va pas plus vite.
+- **Fichiers** : `barService.js` (règles, sans dessin), `barServiceArt.js` (dessins), `components/BarService.jsx` (écran). Gardé dans la partie (`bar.service`), aucun SQL. Comme le reste de la partie, ces gains ne sont pas recalculés par le serveur.
+- **Plus tard** (accord de Mehdi, 13:27) : un service propre à chaque bar à thème. Tant que ce n'est pas fait, qui a vendu son premier bar n'a pas de service.
 
 ## 1. L'idée
 
@@ -217,7 +228,7 @@ Une collection terminée : 25 Fizz, une seule fois.
 - **Limite connue** : la caisse et les niveaux envoyés par le téléphone ne sont pas recalculés par le serveur. Sans classement ni duel, sans importance ; à revoir avant les associés.
 - **Durée mesurée** (Terrasse au 3e jour, Cuisine au 14e) : environ 15 jours à 2 visites par jour, 18 à 1 visite.
 
-### Coup de feu (demande de Mehdi du 2026-12-31, 23:40)
+### Coup de feu (demande de Mehdi du 2026-12-31, 23:40 ; RETIRÉ le 2027-01-02, remplacé par le service, partie 0)
 
 - **5 Fizz : ventes doublées pendant 4 heures, une fois par jour** (de 6 h à 6 h, et jamais deux à la fois). Bouton sous « Encaisser », avec une confirmation.
 - Le gain en plus s'ajoute à la caisse **même si elle est pleine**. Les salaires ne sont pas doublés, la carte des boissons l'est.

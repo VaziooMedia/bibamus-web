@@ -10,7 +10,8 @@ import { useFizzAmounts } from "../data/fizzAmounts.js";
 import { BOOST, CREW, PLACES, POSTS, SELL_DAYS, WALLS_DAY_PCT, WALLS_MAX_PCT } from "../barCity.js";
 import { MIN_SHARE } from "../companyLoan.js";
 import { ANSWER_HOURS, GUARD_DAYS, SAFE_DAYS, SLOW_PCT } from "../barTrouble.js";
-import { CAP_HOURS, CLASSIC_RENT, CROWD_BONUS, EVENT_FACTOR, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, OBJECTS, ROOM_STAFF, RUSH, STAFF, STAFF_BONUS } from "../barLife.js";
+import { LENGTH, PAID } from "../barService.js";
+import { CAP_HOURS, CLASSIC_RENT, CROWD_BONUS, EVENT_FACTOR, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, MENU_POINT, OBJECTS, ROOM_STAFF, STAFF, STAFF_BONUS } from "../barLife.js";
 
 const FIRE = "«\u00a0**On\u00a0Fire\u00a0!**\u00a0»";
 const pct = (n) => `${n}\u00a0%`;
@@ -118,9 +119,21 @@ const book = (a, lake) => [
       `Une protection évite certains imprévus dans tous tes bars pendant ${GUARD_DAYS} jours.`,
       `Jamais plus d'un à la fois, et aucun les ${SAFE_DAYS} premiers jours.`,
     ]],
-    ["Le coup de feu", [
-      `Tes ventes doublent pendant ${RUSH.hours} heures, pour le prix de ${RUSH.price} heures de ventes.`,
-      "Une fois par jour, même si ta caisse est pleine.",
+    ["Le service", [
+      `Ouvre ton premier bar ${LENGTH} secondes et sers toi-même les clients.`,
+      "**La bière :** garde le doigt sur « Bière » et lâche entre les deux traits verts.",
+      "**Le reste :** un toucher suffit, mais reprends les frites avant qu'elles brûlent.",
+      "**Servir :** touche une boisson du plateau, elle part au client le plus pressé qui l'attend.",
+      "Ou touche un client, il prend tout ce qu'il attend.",
+      "Une boisson que personne n'attend se jette en la touchant deux fois.",
+      "Une longue série sans perdre de client fait monter les pourboires.",
+      "Ta Pompe, ton Étagère, ta Machine à café, tes Tabourets, ta Friteuse et ton équipe t'aident pendant le service.",
+    ]],
+    ["Ce que rapporte un service", [
+      "Un service bien joué vaut environ une heure de ventes de toute ta société.",
+      `Les ${PAID.filter((p) => p === 1).length} premiers de la journée paient plein, le suivant la moitié, puis un quart, puis presque rien.`,
+      "Chaque ambiance a trois étoiles, que tu peux gagner en plusieurs fois.",
+      "Tes étoiles ouvrent les ambiances suivantes.",
     ]],
     ["Les événements BibaCal", [
       "Quand tu participes physiquement à un événement réel présent sur BibaCal, ton bar BarLife se remplit également dans le jeu, durant l'événement réel.",

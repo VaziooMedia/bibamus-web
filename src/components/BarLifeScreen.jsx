@@ -12,7 +12,6 @@ import { PillTabs } from "./PillTabs.jsx";
 import { BarPlanScene, BarRoomScene } from "./BarLifeScenes.jsx";
 import { KitchenScene, TerraceScene } from "./BarLifeFizzRooms.jsx";
 import { loadFizzAmounts, useFizzAmounts } from "../data/fizzAmounts.js";
-import { askConfirm } from "./ConfirmDialog.jsx";
 import { currentUserId, loadServerBar, openServerCompany, repayServerLoan, saveServerBar, takeServerDividend } from "../data/barLifeSave.js";
 import { BarMenu } from "./BarLifeMenu.jsx";
 import { loadMyBarMenu, menuPoints } from "../data/barLifeMenu.js";
@@ -28,6 +27,7 @@ import { useLake } from "../data/lake.js";
 import { Help, RulesSheet } from "./BarLifeRules.jsx";
 import { BubbleHead, SceneBubble } from "./SceneBubble.jsx";
 import { Fizz } from "./FizzAmount.jsx";
+import { BarService, ServiceButton } from "./BarService.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
 import { BeerTab, beerLines } from "./BarLifeBeer.jsx";
 import { beerPending, beerRate } from "../barBeer.js";
@@ -36,7 +36,7 @@ import { loadClubMatches, loadClubs } from "../data/football.js";
 import { ClubSheet, MatchCard, BarEffects, BeerGain, Dots, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { THEME, barFull, barPending, barRate, barSales } from "../barCity.js";
 import { TROUBLE } from "../barTrouble.js";
-import { chooseClub, collectMatch, prepareMatch, stadiumBar, addBeerStyle, brewBeer, collectBeer, redrawBeer, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
+import { chooseClub, collectMatch, prepareMatch, stadiumBar, addBeerStyle, brewBeer, collectBeer, redrawBeer, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, endService } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
@@ -351,18 +351,16 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
     setBar(next);
   };
 
-  // Le coup de feu.
-  const rushing = rushOn(bar, now);
   const amounts = useFizzAmounts();
   const priceOfRoom = (room) => amounts[`price_${room}`];
-  const doRush = async () => {
-    if (!(await askConfirm({ title: "Lancer un coup de feu ?", message: `Tes ventes doublent pendant ${RUSH.hours} heures.\nTa société paie ${fmt(rushPrice(bar))} Fizz.`, confirmLabel: "Lancer" }))) return;
-    setBar((b) => startRush(b, clock()));
+  // Le service : ouvrir le bar et servir soi-même (BarService.jsx).
+  const [serving, setServing] = useState(false);
+  const doService = (g) => {
+    const before = latestBar.current;
+    const next = endService(before, g, clock());
+    setBar(next);
     setNow(clock());
-  };
-  const rushLeft = () => {
-    const min = Math.max(1, Math.ceil((bar.rush.to - now) / 60000));
-    return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+    return next.cash - before.cash;
   };
 
   const pending = pendingAt(bar, now);
@@ -613,7 +611,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
     </>
   );
 
-  // Communs à la ville et au bar classique : l'événement à encaisser, l'événement en cours, le coup de feu (ils comptent pour tout le groupe).
+  // Communs à la ville et au bar classique : l'événement à encaisser, l'événement en cours, le service (ils comptent pour tout le groupe).
   const pastPanel = past && (
           <>
             <div style={{ ...small, textAlign: "center", marginBottom: "10px" }}>
@@ -632,27 +630,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
                 <span style={{ marginLeft: "8px" }}><Help about="Les événements BibaCal" size={15} /></span>
               </div>
             );
-  const rushPanel = rushing ? (
-              <div data-bar-rush="on" style={{ marginTop: "14px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13.5px", fontWeight: 700 }}>
-                  <span>Coup de feu, ventes × 2</span>
-                  <span style={{ color: COLORS.pinkFluo }}>{rushLeft()}</span>
-                </div>
-                <div style={{ height: "6px", borderRadius: "3px", background: COLORS.paperAlt, marginTop: "7px", overflow: "hidden" }}>
-                  <div style={{ width: `${Math.min(100, (100 * (bar.rush.to - now)) / (RUSH.hours * 3600000))}%`, height: "100%", background: COLORS.pinkFluo, borderRadius: "3px" }} />
-                </div>
-              </div>
-            ) : !rushReady(bar, now) ? (
-              <div data-bar-rush="used" style={{ ...small, textAlign: "center", marginTop: "12px" }}>Prochain coup de feu demain</div>
-            ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <button type="button" data-bar-rush="ready" disabled={bar.cash < rushPrice(bar)} onClick={doRush} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", boxSizing: "border-box", marginTop: "10px", padding: "11px 16px", borderRadius: "10px", border: `2px solid ${bar.cash < rushPrice(bar) ? COLORS.paperAlt : COLORS.pinkFluo}`, background: "transparent", color: bar.cash < rushPrice(bar) ? COLORS.inkSoft : COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14.5px", cursor: bar.cash < rushPrice(bar) ? "default" : "pointer" }}>
-                <span style={{ textAlign: "left" }}>Coup de feu, <span style={{ whiteSpace: "nowrap" }}>× 2 pendant {RUSH.hours} h</span></span>
-                <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "17px", color: bar.cash < rushPrice(bar) ? COLORS.inkSoft : GREEN }}><Fizz n={rushPrice(bar)} size={17} /></span>
-              </button>
-              <span style={{ display: "flex", marginTop: "10px" }}><Help about="Le coup de feu" /></span>
-              </div>
-            );
+  const servicePanel = !bar.gone && <ServiceButton bar={bar} onClick={() => setServing(true)} />;
 
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
@@ -675,7 +653,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         </div>
         <div style={{ position: "relative", textAlign: "right", flexShrink: 0 }}>
           <button type="button" data-bar-cash={Math.floor(onLake ? onLake.cash : bar.cash)} aria-label={onLake ? "La caisse commune" : "Mes Fizz"} disabled={!!onLake} onClick={() => setMoney(true)} style={{ display: "block", marginLeft: "auto", background: "none", border: "none", padding: "6px 0 2px", cursor: onLake ? "default" : "pointer", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", lineHeight: 1.1, color: GREEN }}><Fizz n={onLake ? onLake.cash : bar.cash} size={20} /></button>
-          <div data-bar-rate style={(rushing && !themed && !onLake) || (playing && stadium && stadium === themed) ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{signed(onLake ? (onLake.b ? barRate(onLake.b) : 0) : themed ? barRate(themed) + (playing && stadium === themed ? barSales(themed) * (factorOf(themed, playing) - 1) : 0) : (inCity ? allRate : ratePerHour(bar)) + (rushing ? rushExtra(bar) : 0))} Fizz / h</div>
+          <div data-bar-rate style={(playing && stadium && stadium === themed) ? { ...small, color: COLORS.pinkFluo, fontWeight: 700 } : small}>{signed(onLake ? (onLake.b ? barRate(onLake.b) : 0) : themed ? barRate(themed) + (playing && stadium === themed ? barSales(themed) * (factorOf(themed, playing) - 1) : 0) : (inCity ? allRate : ratePerHour(bar)))} Fizz / h</div>
           {gain && <div key={gain.key} aria-hidden="true" style={{ position: "absolute", right: 0, top: "-4px", fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "20px", color: gain.n < 0 ? "#FF7FB6" : COLORS.amber, animation: "barGain 1.1s ease-out both", pointerEvents: "none" }}><Fizz n={Math.abs(gain.n)} size={17} sign={gain.n < 0 ? "−" : "+"} /></div>}
         </div>
       </div>
@@ -707,7 +685,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
                 {stadium && <div style={{ marginTop: "14px" }}>{matchCard(true)}</div>}
                 {troubleCard}
                 {daily && <DailyCard bar={bar} daily={daily} name={daily.barId === "classic" ? barName : nameOf(cityBar(bar, daily.barId))} onDecide={doDecide} />}
-                {rushPanel}
+                {servicePanel}
                 <Guards bar={bar} now={now} onBuy={(id) => act(buyGuard(bar, id, clock()))} />
                 <TroubleLog log={bar.city.trouble.log} barName={barName} />
                 <SoldBars sold={bar.city.sold} />
@@ -727,7 +705,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         ) : view === "games" ? (
           <GamesRoomScene bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
         ) : (
-          <BarRoomScene bar={bar} now={now} party={party && eventFull(party) ? "event" : rushing ? "rush" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
+          <BarRoomScene bar={bar} now={now} party={party && eventFull(party) ? "event" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}
       </SceneBubble>
 
@@ -760,12 +738,13 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
             <BarEffects b={bar} now={now} />
             <PrimaryButton onClick={doCollect} disabled={pending < 1} style={{ width: "100%" }}><span data-bar-pending={pending}>{pending < 1 ? "La caisse se remplit" : <>Encaisser <Fizz n={pending} /></>}</span></PrimaryButton>
             {issue && issue.barId === "classic" && troubleCard}
-            {rushPanel}
+            {servicePanel}
           </>
         )}
       </div>
       </>
       )}
+      {serving && <BarService bar={bar} barName={barName} clock={clock} onFinish={doService} onClose={() => setServing(false)} />}
       {rules && <RulesSheet onClose={() => setRules(false)} lake={!!lake.view} />}
       {choosing && <ClubSheet club={clubName} clubs={clubs} now={now} onPick={pickClub} onClose={() => setChoosing(false)} />}
       {money && <MoneySheet bar={bar} firstName={firstName} balance={balance} company={company} amounts={amounts} rate={allRate} onDividend={doDividend} onRepay={doRepay} onClose={() => setMoney(false)} />}
