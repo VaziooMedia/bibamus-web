@@ -14,6 +14,10 @@ export const MEET_INTENTS = [
 // La distance choisie par la personne (le serveur refuse tout ce qui sort de 10 à 50 km).
 export const MEET_RADIUS = { min: 10, max: 50, step: 5, default: 30 };
 export const MEET_ADULT_AGE = 18;
+// Proposer un verre : un moment dans les 10 jours à venir (décidé par Mehdi le 2027-01-02, c23), un mot de 140 signes au plus, de 1 à 3 places (un Rencard : 1).
+export const MEET_HORIZON_DAYS = 10;
+export const MEET_NOTE_MAX = 140;
+export const MEET_SEATS_MAX = 3;
 
 const TEXTS = {
   meet_under_age: "BibaMeet est réservé\naux personnes de 18 ans et plus.",
@@ -27,6 +31,12 @@ const TEXTS = {
   meet_limit_requests: "Tu as déjà envoyé 5 demandes\nces dernières 24 heures.\nRéessaie plus tard.",
   meet_photo_required: "Ajoute une photo de profil\npour répondre.",
   meet_hidden: "Tu as choisi de ne pas\napparaître dans BibaMeet.",
+  // Proposer un verre.
+  meet_time_invalid: "Le moment doit être dans\nles 10 jours à venir.",
+  meet_venue_invalid: "Ce lieu n'est pas disponible.\nChoisis-en un autre.",
+  meet_note_too_long: "Ton mot est trop long.\n140 signes au plus.",
+  meet_limit_proposals: "Tu as déjà 3 propositions\nà venir.",
+  meet_intent_off: "Cette intention n'est pas\nactivée pour toi.",
 };
 export const MEET_FAILED = "Impossible pour le moment.\nRéessaie dans un instant.";
 
@@ -37,7 +47,8 @@ const codeOf = (error) => {
 };
 
 // Le texte à montrer pour un code du serveur (ou le message général).
-export const meetErrorText = (code) => TEXTS[code] || MEET_FAILED;
+// `proposing` : quand c'est en proposant un verre (et non en répondant à une proposition), la photo manquante se dit « pour proposer ».
+export const meetErrorText = (code, proposing = false) => (proposing && code === "meet_photo_required" ? "Ajoute une photo de profil\npour proposer." : TEXTS[code] || MEET_FAILED);
 
 // L'état de la personne : { opened, birthDate ("AAAA-MM-JJ" ou null), intents, radiusKm, visible, hasPhoto, canAct }, ou { error }.
 function normalizeState(data) {
@@ -152,3 +163,20 @@ export const meetDayLong = (startsAt) => formatDayLong(startsAt);
 export const meetTime = (startsAt) => formatTime(startsAt);
 // Ma demande, telle que la fiche la montre : « pending », « accepted », ou null (aucune, ou retirée).
 export const meetActiveRequest = (proposal) => (proposal.myRequest === "pending" || proposal.myRequest === "accepted" ? proposal.myRequest : null);
+
+// Proposer un verre : `meet_create_proposal`. `startsAt` : un instant (Date). Rend { id } ou { error }. Un Rencard n'a qu'une place quoi qu'on envoie.
+export async function createMeetProposal({ venueId, startsAt, intent, noAlcohol, note, seats }) {
+  const { data, error } = await supabase.rpc("meet_create_proposal", {
+    p_venue_id: venueId,
+    p_starts_at: startsAt.toISOString(),
+    p_intent: intent,
+    p_no_alcohol: noAlcohol === true,
+    p_note: note && note.trim() ? note.trim() : null,
+    p_seats: intent === "rencard" ? 1 : seats,
+  });
+  if (error || !data || !data.id) {
+    console.error("meet_create_proposal:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { id: data.id };
+}
