@@ -56,6 +56,7 @@ import { BibaNoxScreen } from "./components/BibaNoxScreen.jsx";
 import { BarLifeScreen } from "./components/BarLifeScreen.jsx";
 import { usePlayGameName } from "./data/playGames.js";
 import { DartFeverScreen } from "./components/DartFever.jsx";
+import { ThePoolGameScreen } from "./components/ThePoolGame.jsx";
 import { QuestScreen } from "./components/QuestScreen.jsx";
 import { WalletScreen } from "./components/WalletScreen.jsx";
 import { BibaRoundScreen } from "./components/BibaRoundScreen.jsx";
@@ -506,9 +507,10 @@ export default function App() {
   // La partie de dames en ligne à ouvrir dès l'arrivée sur l'écran des dames (invitation acceptée depuis le centre de notifications), puis vidée.
   const [checkersOpenGame, setCheckersOpenGame] = useState(null);
   const [dartsOpenGame, setDartsOpenGame] = useState(null); // même chose pour Dart Fever
+  const [poolOpenGame, setPoolOpenGame] = useState(null); // et pour The Pool Game
   const [gameOpening, setGameOpening] = useState(0);
   const gameNamesRef = React.useRef(null);
-  gameNamesRef.current = { darts: usePlayGameName("darts"), checkers: usePlayGameName("checkers") };
+  gameNamesRef.current = { darts: usePlayGameName("darts"), pool: usePlayGameName("pool"), checkers: usePlayGameName("checkers") };
   const [bibroStatuses] = useState({});
 
   useEffect(() => {
@@ -1330,6 +1332,7 @@ export default function App() {
         if (dest.kind === "turn") {
           const turn = await findTurnForPush(dest.body, gameNamesRef.current);
           if (turn && turn.screen === "darts") setDartsOpenGame(turn.game || null);
+          if (turn && turn.screen === "pool") setPoolOpenGame(turn.game || null);
           if (turn && turn.screen === "checkers") setCheckersOpenGame(turn.game || null);
           setGameOpening((n) => n + 1); // si l'écran du jeu est déjà ouvert, il repart sur cette partie
           setScreen(turn ? turn.screen : "games");
@@ -4057,6 +4060,7 @@ export default function App() {
                 }}
                 onSelectQuest={() => setScreen("quest")}
                 onSelectDarts={() => setScreen("darts")}
+                onSelectPool={() => setScreen("pool")}
                 onSelectWallet={() => openWallet("games")}
               />
             )}
@@ -4093,6 +4097,7 @@ export default function App() {
             )}
             {screen === "predict" && <PredictScreen onBack={() => setScreen("games")} />}
             {screen === "darts" && <DartFeverScreen key={gameOpening} onBack={() => setScreen("games")} myName={profile.name} openGame={dartsOpenGame} onOpenGameUsed={() => setDartsOpenGame(null)} />}
+            {screen === "pool" && <ThePoolGameScreen key={gameOpening} onBack={() => setScreen("games")} myName={profile.name} openGame={poolOpenGame} onOpenGameUsed={() => setPoolOpenGame(null)} />}
             {screen === "quest" && (
               <QuestScreen
                 mainScrollRef={mainScrollRef}
@@ -4246,6 +4251,10 @@ export default function App() {
                   setDartsOpenGame(game);
                   setScreen("darts");
                 }}
+                onOpenPoolGame={(game) => {
+                  setPoolOpenGame(game);
+                  setScreen("pool");
+                }}
                 onOpenClub={(clubId) => {
                   setViewedClubId(clubId);
                   setClubDetailBack("notificationsFeed");
@@ -4354,7 +4363,7 @@ export default function App() {
                 }}
               />
             )}
-            {!["home", "sessionHub", "repertoireHub", "venueDirectory", "bibaMap", "breweryDirectory", "brandDirectory", "shopDirectory", "shopDetail", "bibaPulse", "bibaPing", "bibaxProfilePreview", "storyCreate", "games", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "fortuneWheel", "checkers", "bibaNox", "barLife", "wallet", "predict", "quest", "darts", "bibaMeet", "newSalonEvent", "joinSalon", "eventDashboard", "drinkCheck", "bibaMusic", "roundCompose", "roundTicket", "menuSetup", "drinksDirectory", "submitVenue", "submitDrink", "venueDetail", "venueMenuCategories", "venueCategoryDrinks", "drinkDetail", "drinkBibaxChecks", "profile", "myPhotos", "bibaxPhotos", "myStatsWrapped", "settings", "settingsCategory", "features", "featuresClubs", "featuresBibaCal", "featuresBibaFlash", "featuresBibaCare", "featuresBibaMeet", "bibaFlash", "bibaCare", "bibaCarePause", "bibaCareDays", "bibaCareTobacco", "bibaCareCaffeine", "bibaCareDayAfter", "bibaCareReminder", "bibaRound", "notifications", "notificationsEmailSummary", "appearance", "appIcon", "connect", "connectSpotify", "help", "helpContact", "helpReport", "helpAbout", "search", "atlasSearch", "bibaxDirectory", "notificationsFeed", "bibaSolo", "bibaClubsList", "bibaCal", "createClub", "clubDetail", "preferences", "preferencesStorySettings", "preferencesVolumeWeight", "preferencesChoice", "account", "accountField", "accountLocation", "accountEmail", "accountUsername", "accountPhone", "accountSocial", "accountPhoto", "accountDeactivate", "security", "securityPassword", "securityEmailVerify", "securityResetSessions", "securityDataExport", "securityMyStats", "securityPublicProfile", "securityStoryTagsPrivacy", "securityBlockedUsers", "securityPermissions", "securityComingSoon", "eventHistory", "eventHistoryDetail", "myProducts", "myFavorites", "myFavoritesVenues", "myFavoritesDrinks", "myFavoritesBrands", "myFavoritesProducers", "myFavoritesShops", "myFavoritesBibax", "myProductsToTry", "myProductsTasted", "myProductsRated", "myPlaceChecks", "myDrinkChecks", "eventSettings", "waterAlertSettings", "bibrosList", "bibroDetail", "bibroClub", "mutualBibax", "bibroBibaxList", "bibroDrinkChecks", "bibroPlaceChecks", "addBibro", "deleteAccount", "breweryDetail", "brandDetail"].includes(screen) && (
+            {!["home", "sessionHub", "repertoireHub", "venueDirectory", "bibaMap", "breweryDirectory", "brandDirectory", "shopDirectory", "shopDetail", "bibaPulse", "bibaPing", "bibaxProfilePreview", "storyCreate", "games", "coinFlip", "spinWheel", "diceRoll", "numberDraw", "fortuneWheel", "checkers", "bibaNox", "barLife", "wallet", "predict", "quest", "darts", "pool", "bibaMeet", "newSalonEvent", "joinSalon", "eventDashboard", "drinkCheck", "bibaMusic", "roundCompose", "roundTicket", "menuSetup", "drinksDirectory", "submitVenue", "submitDrink", "venueDetail", "venueMenuCategories", "venueCategoryDrinks", "drinkDetail", "drinkBibaxChecks", "profile", "myPhotos", "bibaxPhotos", "myStatsWrapped", "settings", "settingsCategory", "features", "featuresClubs", "featuresBibaCal", "featuresBibaFlash", "featuresBibaCare", "featuresBibaMeet", "bibaFlash", "bibaCare", "bibaCarePause", "bibaCareDays", "bibaCareTobacco", "bibaCareCaffeine", "bibaCareDayAfter", "bibaCareReminder", "bibaRound", "notifications", "notificationsEmailSummary", "appearance", "appIcon", "connect", "connectSpotify", "help", "helpContact", "helpReport", "helpAbout", "search", "atlasSearch", "bibaxDirectory", "notificationsFeed", "bibaSolo", "bibaClubsList", "bibaCal", "createClub", "clubDetail", "preferences", "preferencesStorySettings", "preferencesVolumeWeight", "preferencesChoice", "account", "accountField", "accountLocation", "accountEmail", "accountUsername", "accountPhone", "accountSocial", "accountPhoto", "accountDeactivate", "security", "securityPassword", "securityEmailVerify", "securityResetSessions", "securityDataExport", "securityMyStats", "securityPublicProfile", "securityStoryTagsPrivacy", "securityBlockedUsers", "securityPermissions", "securityComingSoon", "eventHistory", "eventHistoryDetail", "myProducts", "myFavorites", "myFavoritesVenues", "myFavoritesDrinks", "myFavoritesBrands", "myFavoritesProducers", "myFavoritesShops", "myFavoritesBibax", "myProductsToTry", "myProductsTasted", "myProductsRated", "myPlaceChecks", "myDrinkChecks", "eventSettings", "waterAlertSettings", "bibrosList", "bibroDetail", "bibroClub", "mutualBibax", "bibroBibaxList", "bibroDrinkChecks", "bibroPlaceChecks", "addBibro", "deleteAccount", "breweryDetail", "brandDetail"].includes(screen) && (
               <div style={{ padding: "40px 20px", textAlign: "center", color: "#8792A6" }}>
                 Écran "{screen}" à venir dans un prochain bloc.
                 <br />

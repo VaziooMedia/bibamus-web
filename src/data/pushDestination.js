@@ -10,6 +10,7 @@
 // ============================================================
 import { getCheckersGame, myCheckersGames } from "./checkersGames.js";
 import { getDartsGame, myDartsGames } from "./dartsGames.js";
+import { getPoolGame, myPoolGames } from "./poolGames.js";
 import { MEET_NOTIFICATION_TYPES, MEET_NOTIFICATION_OPENABLE } from "./bibaMeet.js";
 
 const DB_NAME = "bibamus-push";
@@ -118,13 +119,14 @@ export function findMeetChatForPush(title, body, conversations) {
 }
 
 // « À toi de jouer » (2027-01-02) : le Push d'une partie en ligne qui attend. Son texte : le nom du jeu, puis « <nom> t'attend ». Rend { screen, game } : la partie retrouvée parmi les miennes par le nom de l'adversaire,
-// ou `game` absent si plusieurs lui ressemblent (l'écran du jeu montre alors mes parties en cours) ; null si rien ne correspond. `names` : { darts, checkers }, les noms réglés dans la Gestion.
+// ou `game` absent si plusieurs lui ressemblent (l'écran du jeu montre alors mes parties en cours) ; null si rien ne correspond. `names` : { darts, pool, checkers }, les noms réglés dans la Gestion.
+const TURN_GAMES = { darts: [myDartsGames, getDartsGame], pool: [myPoolGames, getPoolGame], checkers: [myCheckersGames, getCheckersGame] };
 export async function findTurnForPush(body, names) {
   const [title, line] = String(body || "").split("\n").map((l) => l.trim());
-  const screen = ["darts", "checkers"].find((k) => names[k] === title);
+  const screen = Object.keys(TURN_GAMES).find((k) => names[k] === title);
   const foe = (line || "").replace(/ t'attend$/, "");
   if (!screen || !foe) return null;
-  const [mine, get] = screen === "darts" ? [myDartsGames, getDartsGame] : [myCheckersGames, getCheckersGame];
+  const [mine, get] = TURN_GAMES[screen];
   const same = ((await mine()).games || []).filter((g) => g.status === "playing" && g.my_turn !== false && ((g.me === "host" ? g.guest_name : g.host_name) || "Un Bibax") === foe);
   if (same.length !== 1) return { screen };
   const res = await get(same[0].code);

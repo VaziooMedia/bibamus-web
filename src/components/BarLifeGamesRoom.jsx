@@ -104,7 +104,8 @@ function Arcade({ lvl }) {
   );
 }
 
-export function GamesRoomScene({ bar, selected, onSelect, names, available }) {
+// `onPool` : toucher le billard installé ouvre The Pool Game.
+export function GamesRoomScene({ onPool, bar, selected, onSelect, names, available }) {
   const L = (id) => levelOf(bar, id);
   const total = ["kicker", "pinball", "pool", "arcade"].reduce((n, id) => n + L(id), 0);
   const wall = total >= 14 ? "#2B2560" : total >= 7 ? "#262A55" : "#22304A";
@@ -138,7 +139,11 @@ export function GamesRoomScene({ bar, selected, onSelect, names, available }) {
       {range(Math.min(3, Math.ceil(L("kicker") / 2))).map((i) => <Person key={i} x={[78, 140, 109][i]} y={332} who={[1, 0, 3][i]} s={1.2} />)}
       {range(Math.min(2, Math.floor(L("pool") / 2))).map((i) => <Person key={i} x={[318, 266][i]} y={344} who={[6, 5][i]} s={1.2} />)}
       {L("kicker") > 0 && <Kicker lvl={L("kicker")} />}
-      {L("pool") > 0 && <Pool lvl={L("pool")} />}
+      {L("pool") > 0 && (
+        <g data-bar-play="pool" role="button" tabIndex={0} aria-label="Jouer au billard" onClick={onPool} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPool(); } }} style={{ cursor: "pointer", outline: "none" }}>
+          <Pool lvl={L("pool")} />
+        </g>
+      )}
       {Object.entries(ZONES).map(([id, box]) => {
         const empty = L(id) === 0;
         if (empty && !available(id)) return null;
