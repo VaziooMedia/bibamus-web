@@ -13,6 +13,7 @@ import { NavIcon } from "./icons.jsx";
 import { BeerPack, BeerShelf, beerLines } from "./BarLifeBeer.jsx";
 import { beerRate, selling } from "../barBeer.js";
 import { Crest } from "./ClubCrest.jsx";
+import { FOOTBALL_CREDIT } from "../data/football.js";
 import { Fizz } from "./FizzAmount.jsx";
 import { CREW, CREW_IDS, POSTS, crewSales, hiredIn, roleName } from "../barCity.js";
 import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, publicName, THEME, THEMES, barRate, barSales, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
@@ -228,6 +229,7 @@ export function ClubSheet({ club, clubs, now, onPick, onClose }) {
           {list.map((c) => row(c.name, c.next ? `Joue ${matchDay({ from: c.next }, now).replace(/^./, (x) => x.toLowerCase())}` : "Pas de match prévu", <Crest name={c.name} size={36} />))}
           {list.length === 0 && <p style={{ ...small, textAlign: "center" }}>Aucun club trouvé</p>}
         </div>
+        <div data-club-credit style={{ fontSize: "11px", color: COLORS.inkSoft, textAlign: "center", padding: "10px 0 calc(12px + env(safe-area-inset-bottom))", flexShrink: 0 }}>{FOOTBALL_CREDIT}</div>
       </div>
     </div>
   );
