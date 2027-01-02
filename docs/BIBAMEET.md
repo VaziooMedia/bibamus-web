@@ -1,6 +1,6 @@
 # BibaMeet : rencontrer de nouvelles personnes autour d'un verre (CADRAGE)
 
-> **Statut : cadrage écrit le 2027-01-02 (Mehdi, 11:03 à 11:20). Rien n'est codé, aucun SQL n'existe.** Les choix de Claude c1 à c9 sont validés par Mehdi (11:26, avec un changement sur c3). Reste à valider c10 (l'âge et la barrière des 18 ans).
+> **Statut : cadrage écrit le 2027-01-02 (Mehdi, 11:03 à 11:20). Le script SQL 1 est écrit et testé en local (180 contrôles), pas encore lancé sur Supabase ; rien d'autre n'est codé.** Tous les choix de Claude (c1 à c10) sont validés par Mehdi (11:26 et 11:32, avec un changement sur c3).
 > Dernière mise à jour : 2027-01-02 (cadrage écrit).
 
 ## Ce que Mehdi a décidé (2027-01-02)
@@ -10,6 +10,7 @@
 - **Trois intentions, choisies par chacun** (11:20, « 2 - oui ») : Amical, Pro, Rencard. **Rencard est désactivé par défaut.**
 - **Nouvelles rencontres seulement** (11:20, réponse à la question 3) : « le principe est de faire des nouvelles rencontres. Si c'est pour boire un verre avec un Bibax (qui est potentiellement déjà une connaissance dans la vraie vie), je lui écris directement ». BibaMeet ne sert donc pas à retrouver ses Bibax.
 - **Cadrage écrit d'abord, sans code** (11:20, « 4 - oui »).
+- **Choix c10 validé et feu vert pour construire** (11:32 : « 1 - oui / 2 - oui / 3 - ok » ; on commence par le script SQL).
 - **Choix c1 à c9 validés** (11:26 : « 1 - oui / 2 - oui / 4 à 9 - oui »), **sauf c3** : « l'utilisateur peut choisir la distance. Entre 10 et 50 km ».
 
 ## Ce qui existe déjà (avant le cadrage)
@@ -19,7 +20,7 @@
 - Des briques réutilisables : `get_bibax_suggestions` (proximité à 30 km, profil géocodé, réglages de partage `share_*`, voir `BIBAX.md`), le blocage dans les deux sens, **BibaPing** (règle du « salon commun » : on ne peut plus écrire à quelqu'un qui n'est pas devenu Bibax une fois le salon clos), les signalements avec masquage automatique à 3 personnes (Pulse, voir `BIBAPULSE.md`), les interactions des PlaceChecks (`WHO_WANTS_A_DRINK`, `BIBAX_AROUND`, `MEET_HERE`), les lieux de BibAtlas avec leurs horaires Google, la date de naissance demandée à l'inscription.
 - **Aucune table, aucune fonction, aucun écran BibaMeet.**
 
-## Choix de Claude (c1 à c9 validés par Mehdi le 2027-01-02 à 11:26, c3 modifié ; c10 à valider)
+## Choix de Claude (tous validés par Mehdi le 2027-01-02, à 11:26 et 11:32 ; c3 modifié)
 
 - **c1. La proposition** : un **lieu public de BibAtlas** (obligatoire), un **moment** (ce soir, demain ou une date dans les 14 jours), **une seule intention** (Amical, Pro ou Rencard), une pastille facultative **« Sans alcool »** (décochée par défaut : tout est possible, un café ou un thé compte), un **mot** de 140 caractères au plus. Un avertissement (pas un blocage) si le lieu est fermé au moment choisi, d'après les horaires Google.
 - **c2. Les places** : **1 invité** pour un Rencard, **1 à 3** pour Amical et Pro. Une proposition complète n'est plus montrée.
@@ -30,7 +31,7 @@
 - **c7. Le jour J** : un bouton **« Je suis arrivé »** (un check du lieu), **« Annuler »** qui prévient l'autre, et en option **« Prévenir un Bibax de confiance »** (lieu, heure et prénom de l'autre envoyés à un de ses Bibax). Après : **« Tout s'est bien passé »** ou **« Signaler »**.
 - **c8. Après la rencontre** : un petit « + » propose de s'ajouter en Bibax. **Aucune note, aucun avis sur les personnes** (risque de harcèlement et de représailles).
 - **c9. Limites et règles** : **3 propositions actives** au plus par personne, **5 « Je suis partant » par jour**. À la **première ouverture**, un écran court rappelle les règles (lieu public, respect, signalement) ; il faut l'accepter une fois. Les propositions terminées sont supprimées 30 jours après (comme les événements privés).
-- **c10. L'âge et la barrière des 18 ans** (proposition de Claude, à valider) : **(a)** à la première ouverture de BibaMeet, la personne **confirme sa date de naissance**, qui est alors **verrouillée** (plus modifiable depuis le Compte ; une correction passe par la Gestion) ; **(b)** le serveur calcule l'âge sur cette date, et BibaMeet reste fermé sous 18 ans ; **(c)** **l'âge est toujours montré dans BibaMeet**, même si la personne le masque ailleurs (réglages « Date de naissance » et « Âge » du profil), faute de quoi on ne peut pas juger un rencard ou un rendez-vous pro ; **(d)** limite assumée : c'est une déclaration, pas un contrôle d'identité, qui serait un chantier à part.
+- **c10. L'âge et la barrière des 18 ans** (proposition de Claude, validée à 11:32) : **(a)** à la première ouverture de BibaMeet, la personne **confirme sa date de naissance**, qui est alors **verrouillée** (plus modifiable depuis le Compte ; une correction passe par la Gestion) ; **(b)** le serveur calcule l'âge sur cette date, et BibaMeet reste fermé sous 18 ans ; **(c)** **l'âge est toujours montré dans BibaMeet**, même si la personne le masque ailleurs (réglages « Date de naissance » et « Âge » du profil), faute de quoi on ne peut pas juger un rencard ou un rendez-vous pro ; **(d)** limite assumée : c'est une déclaration, pas un contrôle d'identité, qui serait un chantier à part.
 
 ## Garde-fous (proposés par Claude, à ne pas assouplir sans décision)
 
@@ -63,6 +64,20 @@ Même méthode que BarLife et les événements privés : tables **fermées**, to
 - Les propositions et les personnes signalées dans « Signalements », avec le masquage et la décision.
 - L'état du bouton de l'accueil reste réglé dans Fonctionnalités → Affichage.
 
+## Script SQL 1 (écrit et testé en local le 2027-01-02, PAS ENCORE LANCÉ sur Supabase)
+
+- **Fichiers** (tenus de côté, hors du dépôt public) : `bibamus-sql-meet-1-base.sql` et `bibamus-sql-meet-1-retour-arriere.sql`. Contrôle attendu après le script : `3|12|1|1|0` (tables, fonctions de l'app, verrou de la date de naissance, tâche de purge, droits anonymes) ; après le retour arrière : `0|0|0`.
+- **Tables fermées** (aucun droit direct ; les administrateurs lisent seulement les propositions et les demandes, pour la Gestion) : `meet_settings`, `meet_proposals`, `meet_requests`. Règles dans la base : intention parmi amical, pro, rencard ; 1 à 3 places (1 pour un Rencard) ; mot de 140 caractères au plus, sans espace autour ; distance de 10 à 50 km ; une seule demande par personne et par proposition.
+- **Douze fonctions pour les comptes connectés** : `meet_get_state`, `meet_open` (première ouverture : date de naissance confirmée puis verrouillée, règles acceptées, intentions, distance), `meet_save_settings`, `meet_create_proposal`, `meet_list_proposals`, `meet_request`, `meet_withdraw_request`, `meet_accept`, `meet_decline`, `meet_cancel_proposal`, `meet_my_proposals`, `meet_my_requests`. Les fonctions internes (`_meet_…`) ne sont appelables par personne.
+- **Le verrou** : un déclencheur sur `profiles.birth_date` refuse qu'un compte ordinaire la change une fois BibaMeet ouvert ; les administrateurs et le serveur gardent la main. Un compte qui n'a jamais ouvert BibaMeet modifie sa date librement (limite connue : c'est une déclaration).
+- **Ce que la liste renvoie** : photo, prénom, âge (toujours), ville seulement si la personne la partage, Bibax en commun, lieu, moment, intention, « sans alcool », mot, places. Jamais de nom de famille, de date de naissance, de contact ni de distance.
+- **Visibilité** : compte ordinaire de 18 ans ou plus qui a ouvert BibaMeet (les comptes de gestion et Business n'entrent pas) ; ni ses Bibax confirmés, ni un compte bloqué dans un sens ou dans l'autre, ni une proposition qui l'a refusé ; intention activée ; lieu (statut « complete ») dans la distance choisie, mesurée depuis les coordonnées de son profil (formule de haversine, sans PostGIS).
+- **Limites** : 3 propositions actives par personne, 5 demandes par 24 heures glissantes, moment dans les 14 jours.
+- **Codes d'erreur lus par l'app** : `meet_not_authenticated`, `meet_not_open`, `meet_not_allowed`, `meet_under_age`, `meet_birth_invalid`, `meet_birth_locked`, `meet_hidden`, `meet_photo_required`, `meet_intent_off`, `meet_intents_invalid`, `meet_radius_invalid`, `meet_venue_invalid`, `meet_time_invalid`, `meet_note_too_long`, `meet_seats_invalid`, `meet_limit_proposals`, `meet_limit_requests`, `meet_not_found`, `meet_full`.
+- **Purge** : `purge_meet_proposals()` supprime les propositions commencées depuis plus de 30 jours ; tâche pg_cron `purge-meet-proposals` chaque nuit à 3 h 40 (UTC).
+- **Testé** sur un Postgres 16 local avec des comptes simulés (mineur à un jour près, sans photo, trop loin, bloqué, Bibax, Bibax en commun, compte de gestion, compte Business, sans position, sans date de naissance) : 180 contrôles sur les droits, la barrière des 18 ans, le verrou, les propositions, la visibilité, les demandes, l'acceptation, la purge, les règles de la base, le double passage et le retour arrière.
+- **Pas dans ce script** (scripts suivants) : les notifications (demande reçue, acceptée, rappel, annulation), la conversation BibaPing « rencontre », le jour J (« Je suis arrivé », « Annuler », « Prévenir un Bibax de confiance », « Tout s'est bien passé »), les signalements et le masquage à 3.
+
 ## À vérifier avant de coder
 
 - **La date de naissance se modifie librement** (vérifié dans l'app le 2027-01-02 : Compte → Informations personnelles → Date de naissance, `FieldEditScreen`, aucune limite ; côté serveur, non vérifié). La barrière des 18 ans se contournerait donc : d'où c10.
@@ -73,8 +88,8 @@ Même méthode que BarLife et les événements privés : tables **fermées**, to
 
 ## Étapes proposées
 
-1. Mehdi valide c1 à c9.
-2. Script SQL (tables, fonctions, tests sur un Postgres local), **lancé seulement après son accord**.
+1. Mehdi valide c1 à c10 : **fait** (11:26 et 11:32).
+2. Script SQL 1 (tables, fonctions, tests sur un Postgres local) : **écrit et testé** ; **lancé seulement après son accord** (voir plus bas).
 3. Écrans de l'app, simulés et montrés en capture avant toute mise en ligne.
 4. Écrans de la Gestion.
 5. Le bouton reste « Soon » jusqu'à une relecture juridique et assez d'utilisateurs.
