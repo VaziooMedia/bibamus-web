@@ -57,6 +57,16 @@ async function photoUploadFailure(error) {
 // (avec le code Bibax) est désormais stocké côté serveur, lié au compte, récupérable en cas de
 // changement d'appareil.
 
+// Le pays sous une forme comparable : minuscules, sans accents, tout ce qui n'est pas une lettre ou un chiffre devient « _ » (« Pays-Bas » et « pays_bas » donnent la même clé ; « Côte d'Ivoire » : cote_d_ivoire).
+export function countryKey(country) {
+  return String(country || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
 // Feature flags — pilotés depuis la plateforme de gestion, sans déploiement de code. Renvoie
 // un objet { flag_key: true/false } pour une lecture simple côté app. Si un pays est fourni,
 // une éventuelle surcharge par pays l'emporte sur la valeur globale (héritage) — jamais
@@ -70,10 +80,16 @@ export async function loadFeatureFlags(countryCode) {
   const result = Object.fromEntries(globalFlags.map((f) => [f.flag_key, f.enabled]));
 
   if (countryCode) {
-    const { data: overrides } = await supabase.from("feature_flag_overrides").select("flag_key, enabled").eq("country_code", countryCode);
+    // Le profil écrit le pays en toutes lettres (« Belgique », « Pays-Bas »), la Gestion enregistre ses exceptions avec le code (« belgique », « pays_bas ») : on compare les deux
+    // sous la même forme (comme le serveur de BibaMeet). Si deux exceptions visent le même pays pour un drapeau, la plus stricte l'emporte (coupé).
+    const wanted = countryKey(countryCode);
+    const { data: overrides } = await supabase.from("feature_flag_overrides").select("flag_key, enabled, country_code");
+    const matched = {};
     (overrides || []).forEach((o) => {
-      result[o.flag_key] = o.enabled;
+      if (!wanted || countryKey(o.country_code) !== wanted) return;
+      matched[o.flag_key] = matched[o.flag_key] === undefined ? o.enabled : matched[o.flag_key] && o.enabled;
     });
+    Object.assign(result, matched);
   }
 
   return result;
