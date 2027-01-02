@@ -280,7 +280,7 @@ export function BarService({ bar, barName, clock, onFinish, onClose }) {
 }
 
 // Le bouton sous « Encaisser », à la place de l'ancien coup de feu.
-// `children` : les autres jeux du bar, en icônes à côté (Dart Fever).
+// `children` : les autres jeux du bar, en icônes à côté (Dart Fever, The Pool Game).
 export function ServiceButton({ bar, onClick, children }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "12px", marginTop: "10px" }}>

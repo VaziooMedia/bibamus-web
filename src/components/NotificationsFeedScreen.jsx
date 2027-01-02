@@ -18,6 +18,7 @@ import { loadMyNotifications, markAllNotificationsRead, loadPendingBibaxRequests
 import { loadBibroCodes } from "../data/profiles.js";
 import { answerCheckersInvitation, getCheckersGame } from "../data/checkersGames.js";
 import { answerDartsInvitation, getDartsGame } from "../data/dartsGames.js";
+import { answerPoolInvitation, getPoolGame } from "../data/poolGames.js";
 import { sendPushNotification } from "../data/sharedDirectories.js";
 import { usePlayGameName } from "../data/playGames.js";
 import { BibaxProfilePreviewScreen } from "./BibaxProfilePreviewScreen.jsx";
@@ -45,6 +46,9 @@ const TYPE_LABELS = (myGender) => ({
   darts_invitation: "t'invite à une partie de fléchettes",
   darts_invitation_accepted: "a accepté ton invitation à une partie de fléchettes",
   darts_invitation_declined: "a refusé ton invitation à une partie de fléchettes",
+  pool_invitation: "t'invite à une partie de billard",
+  pool_invitation_accepted: "a accepté ton invitation à une partie de billard",
+  pool_invitation_declined: "a refusé ton invitation à une partie de billard",
   // Invitation à un événement privé de BibaCal (SQL 24, décidé par Mehdi le 2026-12-25) : le titre est dans `previewText`, le début dans `postPreview` (JSON { s }).
   private_event_invitation: "t'invite à un événement privé",
   // L'organisateur a changé le début, la fin ou le lieu (SQL 26) : la nouvelle date est dans `postPreview`. Ou il a annulé l'événement : la date prévue y est.
@@ -215,23 +219,24 @@ function timeAgo(iso) {
 }
 
 // Les lignes qui portent « Jouer à <nom du jeu> » (le refus n'en a pas : il n'y a rien à jouer).
-const CHECKERS_PLAY_TYPES = ["checkers_invitation", "checkers_invitation_accepted", "darts_invitation", "darts_invitation_accepted"];
-// Les deux jeux en ligne partagent les mêmes lignes et les mêmes gestes ; seuls changent leur nom, leurs fonctions et leur mot.
+const CHECKERS_PLAY_TYPES = ["checkers_invitation", "checkers_invitation_accepted", "darts_invitation", "darts_invitation_accepted", "pool_invitation", "pool_invitation_accepted"];
+// Les jeux en ligne partagent les mêmes lignes et les mêmes gestes ; seuls changent leur nom, leurs fonctions et leur mot.
 const GAME_INVITES = {
   checkers: { word: "une partie de Dames", get: getCheckersGame, answer: answerCheckersInvitation },
   darts: { word: "une partie de fléchettes", get: getDartsGame, answer: answerDartsInvitation },
+  pool: { word: "une partie de billard", get: getPoolGame, answer: answerPoolInvitation },
 };
-const gameOfType = (type) => (type.startsWith("darts_") ? "darts" : "checkers");
-const isGameInvite = (type) => type === "checkers_invitation" || type === "darts_invitation";
+const gameOfType = (type) => Object.keys(GAME_INVITES).find((k) => type.startsWith(`${k}_`)) || "checkers";
+const isGameInvite = (type) => Object.keys(GAME_INVITES).some((k) => type === `${k}_invitation`);
 
-export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenPredict, onOpenLake, onOpenCheckersGame, onOpenDartsGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent, onOpenMeet }) {
+export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxProfile, onRespondSalonInvite, myGender, myName, onOpenWallet, onOpenPredict, onOpenLake, onOpenCheckersGame, onOpenDartsGame, onOpenPoolGame, onOpenTaggedStory, onOpenClub, myBibroCode, onOpenVenue, onOpenDrink, onOpenBrand, onOpenProducer, onOpenEvent, onOpenMeet }) {
   const [notifications, setNotifications] = useState(null);
   const [pendingBibax, setPendingBibax] = useState([]);
   const [respondedIds, setRespondedIds] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [checkersErrors, setCheckersErrors] = useState({});
-  const gameNames = { checkers: usePlayGameName("checkers"), darts: usePlayGameName("darts") };
-  const openOnline = { checkers: onOpenCheckersGame, darts: onOpenDartsGame };
+  const gameNames = { checkers: usePlayGameName("checkers"), darts: usePlayGameName("darts"), pool: usePlayGameName("pool") };
+  const openOnline = { checkers: onOpenCheckersGame, darts: onOpenDartsGame, pool: onOpenPoolGame };
   // Code Bibax par identifiant de compte — le fil ne connaît que les identifiants, alors que
   // les fiches s'ouvrent à partir d'un code.
   const [bibroCodes, setBibroCodes] = useState({});
@@ -298,7 +303,7 @@ export function NotificationsFeedScreen({ onBack, onOpenPulseEntry, onOpenBibaxP
     // Une invitation à un événement privé ouvre sa fiche (où l'on répond : On Fire !, Rappel ou Nope !) ; une modification ou une annulation aussi.
     else if (PRIVATE_EVENT_TYPES.includes(n.type) && n.entityId && onOpenEvent) onOpenEvent(n.entityId);
     // « Bob a accepté ton invitation » : toucher la ligne ouvre la partie (la salle d'attente, puis le réglage des règles).
-    else if ((n.type === "checkers_invitation_accepted" || n.type === "darts_invitation_accepted") && n.entityId && openOnline[gameOfType(n.type)]) openCheckersFromFeed(n);
+    else if (Object.keys(GAME_INVITES).some((k) => n.type === `${k}_invitation_accepted`) && n.entityId && openOnline[gameOfType(n.type)]) openCheckersFromFeed(n);
   };
 
   const openCheckersFromFeed = async (n) => {

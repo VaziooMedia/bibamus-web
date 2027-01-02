@@ -1,5 +1,5 @@
 // Dart Fever : les deux entrées (Mehdi, 2027-01-02). Un seul jeu, des adversaires différents selon l'endroit d'où on vient.
-// Depuis BibaPlay (`DartFeverScreen`) : BibAI, un Bibax en ligne (DartOnline.jsx), seul ou à deux. Depuis les fléchettes de mon bar (`DartFeverBar`) : trois clients, et les battre rapporte une fois par jour.
+// Depuis BibaPlay (`DartFeverScreen`) : BibAI, un Bibax en ligne (OnlineDuel.jsx), seul ou à deux. Depuis les fléchettes de mon bar (`DartFeverBar`) : trois clients, et les battre rapporte une fois par jour.
 // La partie elle-même : DartPlay.jsx.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -10,14 +10,15 @@ import { NavIcon } from "./icons.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { HelpButton, RulesBook } from "./RulesBook.jsx";
 import { BibAI, DartDisc, DartName, End, Face, Full, Play } from "./DartPlay.jsx";
-import { OnlineLobby, OnlineMatch } from "./DartOnline.jsx";
+import { OnlineLobby, OnlineMatch } from "./OnlineDuel.jsx";
+import { DARTS_ONLINE } from "./DartOnline.jsx";
 import { usePlayGames } from "../data/playGames.js";
 import { CLIENTS, GAMES } from "../darts.js";
 
 const GREEN = COLORS.amber;
 const big = { fontFamily: "'Urbanist', sans-serif", fontWeight: 900 };
 const small = { fontSize: "13px", color: COLORS.inkSoft };
-const BIBAI = { easy: "Facile", medium: "Moyen", hard: "Difficile" };
+export const BIBAI = { easy: "Facile", medium: "Moyen", hard: "Difficile" };
 
 // ---- Ce qui est gardé sur l'appareil : les derniers choix et mes records (le moins de fléchettes, par jeu). ----
 const KEY = "bibamus.darts.v1";
@@ -81,7 +82,27 @@ function GamePick({ save, onPick }) {
     </>
   );
 }
-const tile = (on) => ({ position: "relative", flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", boxSizing: "border-box", padding: "12px 4px 10px", background: COLORS.surface, border: `2px solid ${on ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14px", lineHeight: 1.3, cursor: "pointer" });
+export const tile = (on) => ({ position: "relative", flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", boxSizing: "border-box", padding: "12px 4px 10px", background: COLORS.surface, border: `2px solid ${on ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14px", lineHeight: 1.3, cursor: "pointer" });
+
+// Les trois clients de mon bar et ce qu'ils rapportent (Dart Fever et The Pool Game). `won` : ceux déjà battus aujourd'hui.
+export function ClientPick({ tag, client, onPick, prizes, won }) {
+  return (
+    <>
+      <SectionTitle>Un client te défie</SectionTitle>
+      <div style={{ display: "flex", gap: "9px" }}>
+        {Object.entries(CLIENTS).map(([k, c]) => (
+          <button key={k} type="button" {...{ [`data-${tag}-client`]: k }} aria-pressed={client === k} onClick={() => onPick(k)} style={tile(client === k)}>
+            <Face who={k} size={58} />
+            <span style={{ marginTop: "8px" }}>{c.name}</span>
+            <span style={{ ...small, fontWeight: 400, fontSize: "12px", lineHeight: 1.3, margin: "2px 0 8px", flex: 1 }}>{c.text}</span>
+            {won.includes(k) ? <NavIcon name="check" size={20} color={GREEN} /> : <span style={{ ...big, fontSize: "15px", color: GREEN, display: "flex" }}><Fizz n={prizes[k]} size={14} sign="+" /></span>}
+          </button>
+        ))}
+      </div>
+      <div style={{ ...small, margin: "10px 0 20px" }}>Battre un client rapporte une fois par jour</div>
+    </>
+  );
+}
 
 // Ce que les deux entrées partagent : les choix gardés, la partie en cours, sa fin.
 // `foeOf(save)` : l'adversaire choisi ; `onWin(save, g)` : rend les Fizz gagnés (BarLife).
@@ -112,12 +133,12 @@ function useDarts(foeOf, onWin) {
   const board = step === "play" && <Full><Play key={round} game={save.game} names={names} faces={faces} level={level} onEnd={finish} onQuit={() => setStep("menu")} /></Full>;
   return { save, change, step, setStep, play, board, result, isRecord };
 }
-const RulesMark = ({ onClick }) => (
+export const RulesMark = ({ onClick }) => (
   <button type="button" aria-label="Règles" title="Règles" onClick={onClick} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "flex" }}>
     <NavIcon name="help-circle" size={20} color={COLORS.inkSoft} />
   </button>
 );
-const titleStyle = { fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.1, margin: 0, display: "flex", alignItems: "center", gap: "2px" };
+export const titleStyle = { fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "26px", lineHeight: 1.1, margin: 0, display: "flex", alignItems: "center", gap: "2px" };
 
 // Depuis BibaPlay. `openGame` : une partie en ligne à ouvrir tout de suite (invitation acceptée depuis le centre de notifications).
 export function DartFeverScreen({ onBack, myName, openGame, onOpenGameUsed }) {
@@ -130,7 +151,7 @@ export function DartFeverScreen({ onBack, myName, openGame, onOpenGameUsed }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const { save, change } = d;
-  if (online) return <OnlineMatch key={online.code} initial={online} myName={myName} gameName={gameName} onSwitch={setOnline} onLeave={() => { change({ mode: "online" }); setOnline(null); }} isRecord={d.isRecord} />;
+  if (online) return <OnlineMatch kit={DARTS_ONLINE} key={online.code} initial={online} myName={myName} gameName={gameName} onSwitch={setOnline} onLeave={() => { change({ mode: "online" }); setOnline(null); }} isRecord={d.isRecord} />;
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={d.step === "end" ? () => d.setStep("menu") : onBack} />
@@ -145,7 +166,7 @@ export function DartFeverScreen({ onBack, myName, openGame, onOpenGameUsed }) {
           <div style={{ display: "flex", gap: "8px", marginBottom: "14px" }}>
             {[["cpu", <BibAI key="a" />], ["online", "En ligne"], ["solo", "Seul"], ["duo", "À deux"]].map(([k, label]) => <button key={k} type="button" data-dart-mode={k} aria-pressed={save.mode === k} onClick={() => change({ mode: k })} style={tile(save.mode === k)}><Face who={k === "solo" ? "me" : k} size={40} /><span style={{ marginTop: "8px" }}>{label}</span></button>)}
           </div>
-          {save.mode === "cpu" ? <div data-dart-level={save.level}><PillTabs tabs={Object.entries(BIBAI).map(([key, label]) => ({ key, label }))} active={save.level} onChange={(level) => change({ level })} /></div> : save.mode === "online" ? <OnlineLobby game={save.game} myName={myName} onOpen={setOnline} /> : <div style={{ ...small, minHeight: "20px", marginBottom: "14px" }}>{save.mode === "duo" ? "Chacun son tour, sur ce téléphone" : "Finis avec le moins de fléchettes"}</div>}
+          {save.mode === "cpu" ? <div data-dart-level={save.level}><PillTabs tabs={Object.entries(BIBAI).map(([key, label]) => ({ key, label }))} active={save.level} onChange={(level) => change({ level })} /></div> : save.mode === "online" ? <OnlineLobby kit={DARTS_ONLINE} choice={save.game} myName={myName} onOpen={setOnline} /> : <div style={{ ...small, minHeight: "20px", marginBottom: "14px" }}>{save.mode === "duo" ? "Chacun son tour, sur ce téléphone" : "Finis avec le moins de fléchettes"}</div>}
           {save.mode !== "online" && <PrimaryButton onClick={d.play} style={{ width: "100%", marginTop: "6px" }}>Jouer</PrimaryButton>}
         </>
       )}
@@ -173,18 +194,7 @@ export function DartFeverBar({ prizes, won, onWin, onClose }) {
           {d.step === "end" ? <End {...d.result} onAgain={d.play} onBack={() => d.setStep("menu")} backLabel="Défier un autre client" /> : (
             <>
               <GamePick save={save} onPick={(game) => change({ game })} />
-              <SectionTitle>Un client te défie</SectionTitle>
-              <div style={{ display: "flex", gap: "9px" }}>
-                {Object.entries(CLIENTS).map(([k, c]) => (
-                  <button key={k} type="button" data-dart-client={k} aria-pressed={save.client === k} onClick={() => change({ client: k })} style={tile(save.client === k)}>
-                    <Face who={k} size={58} />
-                    <span style={{ marginTop: "8px" }}>{c.name}</span>
-                    <span style={{ ...small, fontWeight: 400, fontSize: "12px", lineHeight: 1.3, margin: "2px 0 8px", flex: 1 }}>{c.text}</span>
-                    {won.includes(k) ? <NavIcon name="check" size={20} color={GREEN} /> : <span style={{ ...big, fontSize: "15px", color: GREEN, display: "flex" }}><Fizz n={prizes[k]} size={14} sign="+" /></span>}
-                  </button>
-                ))}
-              </div>
-              <div style={{ ...small, margin: "10px 0 20px" }}>Battre un client rapporte une fois par jour</div>
+              <ClientPick tag="dart" client={save.client} onPick={(client) => change({ client })} prizes={prizes} won={won} />
               <PrimaryButton onClick={d.play} style={{ width: "100%", marginTop: "auto" }}>Jouer</PrimaryButton>
             </>
           )}
