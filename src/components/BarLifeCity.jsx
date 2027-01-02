@@ -12,13 +12,14 @@ import { BubbleHead, SceneBubble } from "./SceneBubble.jsx";
 import { NavIcon } from "./icons.jsx";
 import { BeerPack, BeerShelf, beerLines } from "./BarLifeBeer.jsx";
 import { beerRate, selling } from "../barBeer.js";
+import { Crest } from "./ClubCrest.jsx";
 import { Fizz } from "./FizzAmount.jsx";
 import { CREW, CREW_IDS, POSTS, crewSales, hiredIn, roleName } from "../barCity.js";
 import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, publicName, THEME, THEMES, barRate, barSales, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
 import { startRate, wallsPrice, wallsWorth } from "../barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
 import { ANSWER_HOURS, GUARDS, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE } from "../barTrouble.js";
-import { PLAIN, READY, WIN_PCT, factorOf, isReady, liveMatch, matchGain, matchToCollect, nextMatch, prepPrice, scoreAt } from "../barMatch.js";
+import { HOME, PLAIN, READY, WIN_PCT, factorOf, isReady, liveMatch, matchGain, matchToCollect, nextMatch, prepPrice, scoreAt } from "../barMatch.js";
 import { districtOpen, CLASSIC_RENT, canBuyWalls, wallsPriceOf, companyName, nextOpening, barCount, betOf, priceOfGuard, canHireCity, canSellBar, dailyCash, classicWorth, ratePerHour, tenantOf } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
@@ -129,14 +130,14 @@ function Stadium({ bar, on, onSelect, visit, now }) {
   );
 }
 // Un match : à encaisser, en cours, ou à préparer. Le même bloc dans le bar du Stade et dans la Ville (`short` : seulement ce qui se passe maintenant).
-const Crest = ({ club }) => (
+const Badge = ({ club }) => club.real ? <Crest name={club.name} size={46} /> : (
   <svg width="46" height="52" viewBox="0 0 46 52" aria-hidden="true">
     <path d="M3 4h40v22c0 13-10 20-20 24C13 46 3 39 3 26z" fill={club.colors[0]} stroke={CREAM} strokeWidth="2.5" />
     <path d="M17 5h12v42l-6 2.500-6-2.500z" fill={club.colors[1]} />
   </svg>
 );
 function Versus({ m, children }) {
-  const side = (club) => <div style={{ width: "108px", textAlign: "center", fontWeight: 700, fontSize: "13.5px", lineHeight: 1.25 }}><Crest club={club} /><div style={{ marginTop: "4px" }}>{club.name}</div></div>;
+  const side = (club) => <div style={{ width: "108px", textAlign: "center", fontWeight: 700, fontSize: "13.5px", lineHeight: 1.25 }}><div style={{ display: "flex", justifyContent: "center" }}><Badge club={club} /></div><div style={{ marginTop: "4px" }}>{club.name}</div></div>;
   return <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "2px 0 12px" }}>{side(m.home)}<div style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "24px", whiteSpace: "nowrap", textAlign: "center" }}>{children}</div>{side(m.away)}</div>;
 }
 const inTime = (ms) => {
@@ -144,13 +145,14 @@ const inTime = (ms) => {
   const h = Math.floor(min / 60);
   return h >= 24 ? `${Math.floor(h / 24)} jour${h >= 48 ? "s" : ""}` : h ? `${h} h ${String(min % 60).padStart(2, "0")}` : `${min} min`;
 };
-export function MatchCard({ b, now, cash, short = false, onPrepare, onCollect }) {
+export function MatchCard({ b, now, cash, club = null, short = false, onPrepare, onCollect, onClub }) {
   const ended = matchToCollect(b, now);
   const live = liveMatch(now);
   const playing = live && live.from >= b.opened ? live : null;
   const next = nextMatch(now);
   const sales = barSales(b);
   const [plan, setPlan] = useState(true);
+  const mine = (m) => (m.home.real ? club : m.home.name);
   if (short && !ended && !playing) return null;
   const top = (left, right) => <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", fontSize: "13px", marginBottom: "10px" }}><b style={{ color: LOSS, display: "flex", alignItems: "center", gap: "8px" }}>{left}<Help about="Les matchs du Stade" size={16} /></b><span style={{ color: COLORS.inkSoft }}>{right}</span></div>;
   const option = (on, title, factor, side, pick) => (
@@ -163,18 +165,20 @@ export function MatchCard({ b, now, cash, short = false, onPrepare, onCollect })
       {ended ? (
         <>
           {top("Match fini", matchDay(ended, 0))}
-          <Versus m={ended}>{ended.score[0]} - {ended.score[1]}</Versus>
-          <div style={{ textAlign: "center", fontWeight: 700, fontSize: "15.5px" }}>{ended.won ? `Victoire de ${ended.home.name} !` : ended.score[0] === ended.score[1] ? "Match nul" : `Défaite de ${ended.home.name}`}</div>
+          <Versus m={ended}>{ended.score ? ended.score.join(" - ") : "-"}</Versus>
+          <div style={{ textAlign: "center", fontWeight: 700, fontSize: "15.5px" }}>{ended.won ? `Victoire de ${mine(ended)} !` : !ended.score ? "Résultat inconnu" : ended.score[0] === ended.score[1] ? "Match nul" : `Défaite de ${mine(ended)}`}</div>
           <div style={{ ...small, textAlign: "center", margin: "3px 0 12px" }}>{ended.won ? `Les supporters fêtent ça chez toi, + ${WIN_PCT} %` : "Les supporters sont quand même venus"}</div>
           <PrimaryButton onClick={onCollect} style={{ width: "100%" }}><span data-match-gain={matchGain(b, ended, sales)}>Encaisser <Fizz n={matchGain(b, ended, sales)} /></span></PrimaryButton>
         </>
       ) : playing ? (
         <>
           {top(`Match en cours, ventes × ${factorOf(b, playing)}`, `encore ${inTime(playing.to - now)}`)}
-          <Versus m={playing}><span data-match-score>{scoreAt(playing, now).join(" - ")}</span></Versus>
+          <Versus m={playing}><span data-match-score>{scoreAt(playing, now) ? scoreAt(playing, now).join(" - ") : "-"}</span></Versus>
           <div style={{ height: "8px", borderRadius: "4px", background: COLORS.paperAlt, overflow: "hidden" }}><div style={{ width: `${(100 * (now - playing.from)) / (playing.to - playing.from)}%`, height: "100%", background: COLORS.pinkFluo, borderRadius: "4px" }} /></div>
           <div style={{ ...small, textAlign: "center", marginTop: "10px" }}>Le gain s'encaisse à la fin du match</div>
         </>
+      ) : !next ? (
+        <div style={{ ...small, textAlign: "center" }}>Les matchs de ton club arrivent...</div>
       ) : (
         <>
           {top("Prochain match", `dans ${inTime(next.from - now)}`)}
@@ -188,8 +192,43 @@ export function MatchCard({ b, now, cash, short = false, onPrepare, onCollect })
               {plan && <MoneyButton data-match-prepare={prepPrice(sales)} price={prepPrice(sales)} cash={cash} label="Préparer" onClick={onPrepare} />}
             </>
           )}
+          {onClub && (
+            <button type="button" data-match-club={club || ""} onClick={onClub} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%", background: "none", border: "none", padding: "12px 0 0", color: COLORS.inkSoft, fontFamily: "'Work Sans', sans-serif", fontSize: "13.5px", cursor: "pointer" }}>
+              Ton club : <b style={{ color: COLORS.ink }}>{club || HOME.name}</b><NavIcon name="pencil" size={15} color={COLORS.inkSoft} />
+            </button>
+          )}
         </>
       )}
+    </div>
+  );
+}
+// Choisir son club : FC BibaCity, ou un vrai club qui joue bientôt.
+export function ClubSheet({ club, clubs, now, onPick, onClose }) {
+  const [find, setFind] = useState("");
+  const plain = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const list = clubs.filter((c) => plain(c.name).includes(plain(find.trim())));
+  const row = (name, text, crest) => (
+    <button key={name || "home"} type="button" data-club={name || ""} aria-pressed={club === name} onClick={() => onPick(name)} style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%", boxSizing: "border-box", border: `2px solid ${club === name ? GREEN : COLORS.paperAlt}`, background: club === name ? NAVY : "none", borderRadius: "12px", padding: "8px 12px", marginBottom: "8px", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", textAlign: "left", cursor: "pointer" }}>
+      {crest}<span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 700, fontSize: "15px" }}>{name || HOME.name}</span><span style={small}>{text}</span></span>
+    </button>
+  );
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div role="dialog" aria-label="Ton club" data-club-sheet onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", height: "80dvh", display: "flex", flexDirection: "column", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", padding: "16px 20px 0" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" }}>
+          <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>Ton club<Help about="Les matchs du Stade" /></h2>
+          <button type="button" aria-label="Fermer" onClick={onClose} style={{ background: "none", border: "none", padding: "6px", marginRight: "-6px", cursor: "pointer", display: "flex" }}><NavIcon name="x" size={20} color={COLORS.inkSoft} /></button>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", background: NAVY, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "10px", padding: "0 12px", marginBottom: "12px", flexShrink: 0 }}>
+          <NavIcon name="search" size={17} color={COLORS.inkSoft} />
+          <input data-club-find aria-label="Chercher un club" value={find} onChange={(e) => setFind(e.target.value)} autoComplete="off" style={{ flex: 1, minWidth: 0, background: "none", border: "none", outline: "none", padding: "11px 0", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontSize: "16px" }} />
+        </div>
+        <div style={{ overflowY: "auto", flex: 1, paddingBottom: "20px" }}>
+          {!find.trim() && row(null, "Deux matchs inventés par semaine", <span style={{ display: "flex", transform: "scale(0.78)", margin: "-5px" }}><Badge club={HOME} /></span>)}
+          {list.map((c) => row(c.name, c.next ? `Joue ${matchDay({ from: c.next }, now).replace(/^./, (x) => x.toLowerCase())}` : "Pas de match prévu", <Crest name={c.name} size={36} />))}
+          {list.length === 0 && <p style={{ ...small, textAlign: "center" }}>Aucun club trouvé</p>}
+        </div>
+      </div>
     </div>
   );
 }
@@ -670,7 +709,7 @@ export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false, cash 
       {match && (
         <g data-bar-board pointerEvents="none">
           <rect x="196" y="127" width="136" height="27" rx="6" fill="#05080D" stroke={COLORS.pinkFluo} strokeWidth="2" />
-          <text x="264" y="146" textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontSize="16" fontWeight="900" fill={CREAM}>{match.home.short} {scoreAt(match, now).join(" - ")} {match.away.short}</text>
+          <text x="264" y="146" textAnchor="middle" fontFamily="'Urbanist', sans-serif" fontSize="16" fontWeight="900" fill={CREAM}>{match.home.short} {scoreAt(match, now) ? scoreAt(match, now).join(" - ") : "-"} {match.away.short}</text>
         </g>
       )}
     </svg>
