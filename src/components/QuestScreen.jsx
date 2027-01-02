@@ -8,7 +8,7 @@ import { useListReturn } from "../hooks/useListReturn.js";
 import { MAP_CREDIT, MASTERED, homeOf, ideasFor, KNOWN, levelOf, loadMyQuest, loadQuestZone, loadShapes, shapesNow } from "../data/quest.js";
 import { NavIcon } from "./icons.jsx";
 import { FizzToken } from "./WalletScreen.jsx";
-import { QuestRules } from "./QuestRules.jsx";
+import { QuestHelp, QuestRules } from "./QuestRules.jsx";
 import { PageFooterNav, PageHeader, PrimaryButton } from "./ui.jsx";
 
 const GREEN = COLORS.amber;
@@ -32,10 +32,12 @@ export function QuestIcon({ size = 24, color = GREEN }) {
 // Le nom du jeu : « Glow » en clair, « Map » en vert fluo (choix de Mehdi, 2027-01-02, 11:57). Un nom réglé dans la Gestion s'affiche tel quel.
 export const QuestName = () => <>Glow<span style={{ color: GREEN }}>Map</span></>;
 const Fizz = ({ n, size = 17 }) => <span style={{ ...number, display: "inline-flex", alignItems: "center", gap: "5px", fontSize: `${size}px`, color: GREEN, flexShrink: 0 }}><FizzToken size={size} />{n}</span>;
-const Title = ({ children, side }) => (
+const Title = ({ children, side, help }) => (
   <div style={{ display: "flex", alignItems: "center", gap: "9px", margin: "20px 0 6px" }}>
     <svg width="9" height="12" aria-hidden="true"><path d="M0 0l9 6-9 6z" fill={GREEN} /></svg>
-    <span style={{ fontWeight: 700, fontSize: "16px", flex: 1 }}>{children}</span>
+    <span style={{ fontWeight: 700, fontSize: "16px" }}>{children}</span>
+    {help}
+    <span style={{ flex: 1 }} />
     {side && <span style={{ ...small, color: COLORS.ink, fontWeight: 700, fontSize: "15px" }}>{side}</span>}
   </div>
 );
@@ -131,12 +133,12 @@ function ZonePage({ zone, mine, amounts, known, onNear, onClose, onOpenVenue, on
         <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "22px", margin: 0 }}>{zone.name}</h2>
         <button type="button" aria-label="Fermer" onClick={onClose} style={{ background: "none", border: "none", padding: "8px", margin: "-8px", cursor: "pointer", display: "flex" }}><NavIcon name="x" size={20} color={COLORS.inkSoft} /></button>
       </div>
-      <div style={{ ...small, display: "flex", justifyContent: "space-between", marginTop: "3px" }}>
-        <b data-quest-level={level} style={{ color: level ? GREEN : COLORS.inkSoft }}>{LEVELS[level]}</b>
+      <div style={{ ...small, display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "3px" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: "7px" }}><b data-quest-level={level} style={{ color: level ? GREEN : COLORS.inkSoft }}>{LEVELS[level]}</b><QuestHelp about="Gagner des points" amounts={amounts} /></span>
         {level > 0 && level < 3 && <span>encore {plural(next - points, "point")} avant « {LEVELS[level + 1]} »</span>}
       </div>
       <div style={{ height: "8px", borderRadius: "4px", background: COLORS.paperAlt, marginTop: "7px", overflow: "hidden" }}><div style={{ width: `${Math.min(100, (points / MASTERED) * 100)}%`, height: "100%", background: GREEN }} /></div>
-      {total === 0 && <p style={{ ...small, fontSize: "14.5px", color: COLORS.ink, margin: "18px 0 4px", display: "flex", justifyContent: "space-between", alignItems: "center" }}><span>Aucun lieu ici pour le moment.<br />Ajoute le premier !</span><Fizz n={amounts.first} /></p>}
+      {total === 0 && <p style={{ ...small, fontSize: "14.5px", color: COLORS.ink, margin: "18px 0 4px", display: "flex", justifyContent: "space-between", alignItems: "center" }}><span>Aucun lieu ici pour le moment.<br />Ajoute le premier ! <QuestHelp about="Les communes en pointillé" amounts={amounts} /></span><Fizz n={amounts.first} /></p>}
       {near === null && <p style={{ ...small, textAlign: "center", marginTop: "24px" }}>Connexion impossible.<br />Réessaie dans un instant.</p>}
       {total > 0 && <Title side={`${done} sur ${total}`}>Les lieux</Title>}
       {near && total > 0 && venues.length === 0 && <p style={{ ...small, margin: "4px 0 6px" }}>Tu as checké tous les lieux connus ici.</p>}
@@ -159,7 +161,7 @@ function ZonePage({ zone, mine, amounts, known, onNear, onClose, onOpenVenue, on
 
 const CONFETTI = Array.from({ length: 32 }, (_, i) => ({ left: (i * 37) % 100, delay: (i % 8) * 0.12, size: 5 + (i % 3), turn: (i * 53) % 180, color: [GREEN, COLORS.pinkFluo, "#F2C94C", "#35C8F0"][i % 4] }));
 // Un palier atteint, une commune à la fois.
-function Won({ zone, gain, onNext }) {
+function Won({ zone, gain, amounts, onNext }) {
   const row = (label, n) => <div style={line}><span>{label}</span><Fizz n={n} /></div>;
   const title = gain.master !== undefined ? `${zone.name} est maîtrisée !` : `${zone.name} s'allume !`;
   return (
@@ -170,7 +172,7 @@ function Won({ zone, gain, onNext }) {
         {gain.first > 0 && row("Premier lieu de la commune", gain.first)}
         {gain.light > 0 && row("Commune allumée", gain.light)}
         {gain.master > 0 && row("Commune maîtrisée", gain.master)}
-        {(gain.light === 0 || gain.master === 0) && <div style={{ ...small, marginTop: "10px" }}>Tu as déjà gagné le maximum de Fizz de la semaine</div>}
+        {(gain.light === 0 || gain.master === 0) && <div style={{ ...small, marginTop: "10px" }}>Tu as déjà gagné le maximum de Fizz de la semaine <QuestHelp about="Le maximum" amounts={amounts} /></div>}
       </div>
       <PrimaryButton onClick={onNext} style={{ width: "100%", marginTop: "20px" }}><span data-quest-next>Continuer</span></PrimaryButton>
     </div>
@@ -240,7 +242,7 @@ export function QuestScreen({ onBack, city, onOpenVenue, onOpenCity, onAddVenue,
             {party && <div data-quest-confetti key={party[0]} aria-hidden="true" style={{ position: "absolute", inset: "0 -20px", overflow: "hidden", pointerEvents: "none" }}>{CONFETTI.map((c, i) => <span key={i} style={{ position: "absolute", top: 0, left: `${c.left}%`, width: `${c.size}px`, height: `${c.size * 1.7}px`, borderRadius: "2px", background: c.color, rotate: `${c.turn}deg`, animation: `questFall 2.4s ${c.delay}s ease-in both` }} />)}</div>}
           </div>
           {party ? (
-            <Won zone={byId[party[0]]} gain={party[1]} onNext={() => { toShow = toShow.slice(1); setWon(toShow); }} />
+            <Won zone={byId[party[0]]} gain={party[1]} amounts={quest.amounts} onNext={() => { toShow = toShow.slice(1); setWon(toShow); }} />
           ) : zone ? (
             <ZonePage key={zone.id} zone={zone} known={restored && restored.near && restored.near.zone === zone.id ? restored.near.near : undefined} onNear={(near) => save({ near })} mine={zones[zone.id] || [0, 0, 0]} amounts={quest.amounts} onClose={() => setFocus(null)} onOpenVenue={open(onOpenVenue)} onOpenCity={open(onOpenCity)} onAddVenue={open(onAddVenue)} />
           ) : (
@@ -248,8 +250,9 @@ export function QuestScreen({ onBack, city, onOpenVenue, onOpenCity, onAddVenue,
               <div style={{ ...small, fontSize: "12px", display: "flex", justifyContent: "center", flexWrap: "wrap", gap: "4px 9px", paddingTop: "12px" }}>
                 {[1, 2, 3].map((l) => <span key={l} style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}><span style={{ width: "12px", height: "12px", borderRadius: "3px", background: FILL[l] }} />{LEVELS[l]}</span>)}
                 <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}><span style={{ width: "12px", height: "12px", borderRadius: "3px", border: "1.5px dashed #5A708A", boxSizing: "border-box" }} />Aucun lieu</span>
+                <QuestHelp about="Les trois paliers" amounts={quest.amounts} />
               </div>
-              {ideas.length > 0 && <Title>À ta portée</Title>}
+              {ideas.length > 0 && <Title help={<QuestHelp about="Ce que tu gagnes" amounts={quest.amounts} />}>À ta portée</Title>}
               {ideas.map((i) => (
                 <button key={i.kind} type="button" data-quest-idea={i.kind} onClick={() => setFocus(i.zone.id)} style={{ ...line, cursor: "pointer" }}>
                   <span><b style={{ fontSize: "14.5px" }}>{i.zone.name}</b><span style={{ ...small, display: "block" }}>{ideaText[i.kind](i)}</span></span>

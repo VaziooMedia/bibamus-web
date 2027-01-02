@@ -1,12 +1,9 @@
 // BarLife : les règles, derrière le « ? » (remaniées le 2027-01-01, 20:39). Cinq parties dans l'ordre où le jeu se découvre, des chapitres fermés qu'on ouvre d'un toucher (un seul à la fois), un interrupteur par partie et un pour tout ouvrir.
 // Un texte = une phrase par ligne ; **mot** = en gras. Mots choisis : « caisse » = seulement celle d'un bar, à encaisser ; l'argent = « ta société » ou « ton FizzWallet ». Tous les nombres viennent du code ou de la Gestion.
-import { useState } from "react";
-import { createPortal } from "react-dom";
 import { COLORS } from "../constants.js";
 import { BREW_HOURS, PACK_BOOST, RANGE_BOOST, STYLE_BOOST, TAPS } from "../barBeer.js";
 import { HOME, MATCH_HOURS, PLAIN, READY, WIN_PCT } from "../barMatch.js";
-import { NavIcon } from "./icons.jsx";
-import { RulesBook, Text, Title } from "./RulesBook.jsx";
+import { HelpButton, RulesBook } from "./RulesBook.jsx";
 import { BrandWords } from "./BrandWords.jsx";
 import { thousands } from "../thousands.js";
 import { useFizzAmounts } from "../data/fizzAmounts.js";
@@ -203,28 +200,8 @@ const book = (a, lake) => [
 
 // Le petit « ? » posé là où la question se pose (idée de Mehdi, 2027-01-01, 22:17) : il montre ce chapitre-là des règles, et rien d'autre. Un seul texte pour les deux endroits.
 export function Help({ about, size = 17 }) {
-  const [open, setOpen] = useState(false);
   const amounts = useFizzAmounts();
-  const chapter = open && book(amounts, true).flatMap(([, chapters]) => chapters).find(([title]) => title === about);
-  return (
-    <>
-      <button type="button" data-help={about} aria-label={`Aide : ${about}`} onClick={(e) => { e.stopPropagation(); setOpen(true); }} style={{ background: "none", border: "none", padding: "8px", margin: "-8px", cursor: "pointer", display: "inline-flex", flexShrink: 0, verticalAlign: "middle" }}>
-        <NavIcon name="help-circle" size={size} color={COLORS.inkSoft} />
-      </button>
-      {chapter && createPortal(
-        <div onClick={(e) => { e.stopPropagation(); setOpen(false); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 70, display: "flex", alignItems: "flex-end", justifyContent: "center", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif" }}>
-          <div role="dialog" aria-label={about} data-help-sheet onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", padding: "14px 20px calc(24px + env(safe-area-inset-bottom, 0px))" }}>
-            <div style={{ display: "flex", alignItems: "center", marginBottom: "12px" }}>
-              <Title>{about}</Title>
-              <button type="button" aria-label="Fermer l'aide" onClick={() => setOpen(false)} style={{ background: "none", border: "none", padding: "6px", marginRight: "-6px", cursor: "pointer", display: "flex" }}><NavIcon name="x" size={20} color={COLORS.inkSoft} /></button>
-            </div>
-            <Text lines={chapter[1]} before={chapter[2]} />
-          </div>
-        </div>,
-        document.body
-      )}
-    </>
-  );
+  return <HelpButton about={about} size={size} parts={() => book(amounts, true)} />;
 }
 
 export const RulesSheet = ({ onClose, lake }) => <RulesBook parts={book(useFizzAmounts(), lake)} onClose={onClose} />;

@@ -1,6 +1,7 @@
 // La feuille « Comment jouer » des jeux de Bibamus, née avec BarLife et reprise telle quelle par GlowMap (Mehdi, 2027-01-02, 12:37 : « Copie le design de BarLife »).
 // Un nouveau jeu qui a des règles écrit ses chapitres et utilise `RulesBook`. Un texte = une phrase par ligne ; **mot** = en gras.
 import { Fragment, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { COLORS } from "../constants.js";
 import { SectionTitle } from "./ui.jsx";
 import { NavIcon } from "./icons.jsx";
@@ -14,6 +15,31 @@ export const Text = ({ lines, before }) => (
   </div>
 );
 export const Title = ({ children }) => <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "19px", margin: 0, display: "flex", alignItems: "center", gap: "10px", flex: 1 }}><span aria-hidden="true" style={{ width: "4px", height: "18px", borderRadius: "2px", background: COLORS.amber }} /><span><BrandWords title>{children}</BrandWords></span></h2>;
+
+// Le petit « ? » posé là où la question se pose : il montre ce chapitre-là des règles, et rien d'autre. `parts` : une fonction qui rend les parties du livre.
+export function HelpButton({ about, parts, size = 17 }) {
+  const [open, setOpen] = useState(false);
+  const chapter = open && parts().flatMap(([, chapters]) => chapters).find(([title]) => title === about);
+  return (
+    <>
+      <button type="button" data-help={about} aria-label={`Aide : ${about}`} onClick={(e) => { e.stopPropagation(); setOpen(true); }} style={{ background: "none", border: "none", padding: "8px", margin: "-8px", cursor: "pointer", display: "inline-flex", flexShrink: 0, verticalAlign: "middle" }}>
+        <NavIcon name="help-circle" size={size} color={COLORS.inkSoft} />
+      </button>
+      {chapter && createPortal(
+        <div onClick={(e) => { e.stopPropagation(); setOpen(false); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 70, display: "flex", alignItems: "flex-end", justifyContent: "center", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif" }}>
+          <div role="dialog" aria-label={about} data-help-sheet onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "480px", maxHeight: "90dvh", overflowY: "auto", boxSizing: "border-box", background: COLORS.surface, borderRadius: "16px 16px 0 0", padding: "14px 20px calc(24px + env(safe-area-inset-bottom, 0px))" }}>
+            <div style={{ display: "flex", alignItems: "center", marginBottom: "12px" }}>
+              <Title>{about}</Title>
+              <button type="button" aria-label="Fermer l'aide" onClick={() => setOpen(false)} style={{ background: "none", border: "none", padding: "6px", marginRight: "-6px", cursor: "pointer", display: "flex" }}><NavIcon name="x" size={20} color={COLORS.inkSoft} /></button>
+            </div>
+            <Text lines={chapter[1]} before={chapter[2]} />
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
 
 // `parts` : [[partie, [[chapitre, [une phrase par ligne], dessin facultatif], ...]], ...]. Un toucher ouvre un chapitre à la fois, un interrupteur ouvre une partie, un autre ouvre tout.
 export function RulesBook({ parts, onClose }) {
