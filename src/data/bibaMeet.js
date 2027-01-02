@@ -213,6 +213,23 @@ export async function loadMeetBirthLocked() {
 }
 export const MEET_BIRTH_LOCKED = "Date de naissance verrouillée\ndepuis BibaMeet.\nÉcris à support@bibamus.app\npour la corriger.";
 
+/* ---------------- La conversation de la rencontre (BibaPing, type « meet », 2027-01-02, voir docs/BIBAMEET.md) ----------------
+   Créée par le serveur au premier partant accepté, titre « Verre à <lieu> ». Ouverte tant que la proposition est ouverte ou complète, non masquée, et jusqu'à 24 h après le rendez-vous ; ensuite en lecture seule. */
+export const meetChatTitle = (venueName) => `Verre à ${venueName}`;
+export const MEET_CHAT_CLOSED = "Conversation fermée.";
+export const MEET_CHAT_CLOSED_TOAST = "Cette conversation\nest fermée.";
+
+// La conversation est-elle encore ouverte ? Lue dans mes propositions et mes demandes (le serveur donne `chat_open` à chacune) : true ou false ; false aussi quand la proposition n'y est plus
+// (ses 3 jours de présence sont passés, donc le rendez-vous date de plus de 24 h) ; null quand la lecture échoue (le serveur reste juge : un envoi refusé ferme la conversation).
+export async function loadMeetChatOpen(conversationId) {
+  const [a, b] = await Promise.all([loadMyProposals(), loadMyRequests()]);
+  if (a.error || b.error) return null;
+  const mine = a.proposals.find((p) => p.conversationId === conversationId);
+  if (mine) return mine.chatOpen;
+  const theirs = b.requests.find((q) => q.conversationId === conversationId);
+  return theirs ? theirs.chatOpen : false;
+}
+
 /* ---------------- Alertes BibaMeet du centre de notifications (2027-01-02, voir docs/BIBAMEET.md) ----------------
    Le serveur écrit une ligne par alerte (`notifications_feed`, entity_type « meet_proposal ») : `entityId` = la proposition, `previewText` = le lieu,
    `postPreview` = JSON { s : début du verre, i : intention, w : les autres personnes (seulement pour `meet_trust`) }. */

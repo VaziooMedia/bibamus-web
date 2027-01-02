@@ -328,9 +328,9 @@ export async function sendMessage(conversationId, body, mediaUrl = null, payload
     // devenus Bibax, ou l'un des deux a bloqué l'autre. Message explicite
     // plutôt qu'un jargon Postgres.
     if (error.code === "42501") {
-      return { error: "Tu ne peux plus écrire dans cette conversation.\nAjoute cette personne en Bibax pour continuer à discuter." };
+      return { error: "Tu ne peux plus écrire dans cette conversation.\nAjoute cette personne en Bibax pour continuer à discuter.", code: error.code };
     }
-    return { error: error.message };
+    return { error: error.message, code: error.code };
   }
 
   // Volontairement sans await : le message est enregistré, l'expéditeur n'a pas à attendre que
@@ -455,6 +455,23 @@ export function subscribeToMyMessages(onAnyNewMessage) {
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => onAnyNewMessage())
     .subscribe();
   return () => supabase.removeChannel(channel);
+}
+
+// Les membres d'une conversation dont je fais partie (les règles de lecture ne montrent que celles-là) : { myUserId, memberIds (ceux qui n'en sont pas sortis), clearedAt (ma suppression) } ou { error }.
+// Sert à ouvrir la conversation d'une rencontre depuis « Mes propositions », qui ne connaît que son identifiant.
+export async function loadConversationMembers(conversationId) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Non authentifié." };
+  const { data, error } = await supabase.from("conversation_members").select("user_id, left_at, cleared_at").eq("conversation_id", conversationId);
+  if (error || !Array.isArray(data)) {
+    console.error("loadConversationMembers:", error);
+    return { error: (error && error.message) || "failed" };
+  }
+  const mine = data.find((m) => m.user_id === user.id);
+  if (!mine || mine.left_at) return { error: "not_member" };
+  return { myUserId: user.id, memberIds: data.filter((m) => !m.left_at).map((m) => m.user_id), clearedAt: mine.cleared_at || null };
 }
 
 export function subscribeToConversation(conversationId, onNewMessage) {

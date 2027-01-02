@@ -29,6 +29,7 @@ import bibaPingIconUrl from "../assets/brand/bibaping.svg";
 import { notify } from "./MessageToast.jsx";
 import { BibaRoundOrderCard } from "./BibaRoundOrderCard.jsx";
 import { parseOrderPayload, openOrderInBibaRound } from "../bibaRoundOrder.js";
+import { loadMeetChatOpen, MEET_CHAT_CLOSED, MEET_CHAT_CLOSED_TOAST } from "../data/bibaMeet.js";
 
 const PAGE_SIZE = 40;
 
@@ -76,6 +77,23 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
   const bottomRef = useRef(null);
 
   const isGroup = conversation.kind !== "direct";
+
+  // La conversation d'une rencontre (2027-01-02) se ferme : 24 h après le rendez-vous, ou dès que la proposition est annulée ou masquée. On la relit alors sans pouvoir écrire.
+  // Celui qui ouvre sait parfois déjà si elle est ouverte (`conversation.chatOpen`) ; sinon (depuis la liste de BibaPing) on le lit dans mes propositions et mes demandes.
+  // Et si le serveur refuse un envoi (code 42501), c'est qu'elle vient de se fermer.
+  const isMeet = conversation.kind === "meet";
+  const [closed, setClosed] = useState(isMeet && conversation.chatOpen === false);
+  useEffect(() => {
+    setClosed(isMeet && conversation.chatOpen === false);
+    if (!isMeet || conversation.chatOpen !== undefined) return undefined;
+    let alive = true;
+    loadMeetChatOpen(conversation.id).then((open) => {
+      if (alive && open === false) setClosed(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [conversation.id, isMeet, conversation.chatOpen]);
 
   // L'aperçu d'une photo en attente est un lien local : on le libère dès que la photo change,
   // part, est retirée, ou que l'écran se ferme.
@@ -227,6 +245,11 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
     const result = await sendMessage(conversation.id, text, photoPath);
     setSending(false);
     if (result?.error) {
+      if (isMeet && result.code === "42501") {
+        setClosed(true);
+        notify(MEET_CHAT_CLOSED_TOAST, "error");
+        return;
+      }
       notify(result.error);
       return;
     }
@@ -274,9 +297,9 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
         <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "17px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {title}
         </span>
-        {conversation.kind === "salon" && (
+        {(conversation.kind === "salon" || isMeet) && (
           <span style={{ fontSize: "9px", fontWeight: 700, color: COLORS.paper, background: COLORS.amber, borderRadius: "999px", padding: "1px 6px", flexShrink: 0 }}>
-            BibaRoom
+            {isMeet ? "BibaMeet" : "BibaRoom"}
           </span>
         )}
       </div>
@@ -490,6 +513,18 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
         </div>
       )}
 
+      {closed ? (
+        <div
+          data-conversation-closed
+          style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "14px 0 calc(16px + env(safe-area-inset-bottom, 0px))", borderTop: `1px solid ${COLORS.paperAlt}`, background: COLORS.paper, fontSize: "13px", color: COLORS.inkSoft }}
+        >
+          <span style={{ display: "flex", flexShrink: 0 }}>
+            <NavIcon name="lock" size={15} color={COLORS.inkSoft} />
+          </span>
+          {MEET_CHAT_CLOSED}
+        </div>
+      ) : (
+        <>
       {pendingPhoto && (
         <div
           style={{
@@ -610,6 +645,8 @@ export function ConversationScreen({ conversation, myUserId, title, photoUrl, on
           />
         </button>
       </div>
+        </>
+      )}
     </div>
   );
 }
