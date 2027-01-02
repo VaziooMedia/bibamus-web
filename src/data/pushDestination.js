@@ -5,7 +5,10 @@
 // Le même nom de base, de magasin et de clé sont écrits à la main dans le service worker : à garder identiques.
 // Pour une alerte d'événement privé (invitation, modification, annulation, masqué, rétabli, « reste masqué »), l'app retrouve la fiche grâce au titre écrit dans le texte du Push
 // (2e ligne : « <nom> t'invite à un événement privé\n<titre>\n<quand> ») et à la ligne correspondante du centre de notifications. Les rappels (« …\nTu en es ?! ») et le reste ouvrent le centre de notifications.
+// Pour un Push « BibaMeet » (2027-01-02), l'app ouvre « Mes propositions » sur la proposition concernée (retrouvée dans le centre de notifications, voir findMeetProposalIdForPush).
 // ============================================================
+import { MEET_NOTIFICATION_TYPES, MEET_NOTIFICATION_OPENABLE } from "./bibaMeet.js";
+
 const DB_NAME = "bibamus-push";
 const STORE = "pending";
 const KEY = "destination";
@@ -67,4 +70,27 @@ export function findPrivateEventIdForPush(title, notifications) {
   if (!wanted) return null;
   const row = (notifications || []).find((n) => PRIVATE_EVENT_NOTIFICATION_TYPES.includes(n.type) && n.entityId && String(n.previewText || "").trim() === wanted);
   return row ? row.entityId : null;
+}
+
+// BibaMeet (2027-01-02) : l'identifiant de la proposition d'un Push « BibaMeet » touché. Le texte du Push ne le porte pas : on prend, dans le centre de notifications, la ligne BibaMeet la plus récente qui a le même lieu et dont le type
+// correspond aux mots du Push (ceux écrits par le serveur, `_meet_notify`), sinon la plus récente du même lieu, sinon la plus récente. Rend null quand il n'y a rien à ouvrir (aucune ligne, ou une alerte de Bibax de confiance) :
+// l'app ouvre alors le centre de notifications.
+const MEET_PUSH_WORDS = {
+  meet_request: /est partant/,
+  meet_left: /ne peut plus venir/,
+  meet_accepted: /t'a accepté/,
+  meet_cancelled: /a annulé/,
+  meet_reminder: /commence/,
+  meet_arrived: /est arrivé/,
+  meet_trust: /a rendez-vous/,
+  meet_done: /s'est bien passé/,
+  meet_hidden: /masquée/,
+  meet_restored: /de nouveau visible/,
+};
+export function findMeetProposalIdForPush(body, notifications) {
+  const text = String(body || "");
+  const rows = (notifications || []).filter((n) => MEET_NOTIFICATION_TYPES.includes(n.type) && n.entityId);
+  const sameVenue = rows.filter((n) => n.previewText && text.includes(n.previewText));
+  const row = sameVenue.find((n) => MEET_PUSH_WORDS[n.type] && MEET_PUSH_WORDS[n.type].test(text)) || sameVenue[0] || rows[0];
+  return row && MEET_NOTIFICATION_OPENABLE.includes(row.type) ? row.entityId : null;
 }

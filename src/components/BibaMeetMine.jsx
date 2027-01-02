@@ -66,8 +66,11 @@ function WhereWhen({ venue, startsAt }) {
   );
 }
 
-export function BibaMeetMine({ onClose, onCount }) {
+export function BibaMeetMine({ onClose, onCount, focusId = null }) {
   const [data, setData] = useState(null); // null : lecture en cours ; "failed" ; { proposals, requests }
+  // Ouverte depuis une alerte (2027-01-02) : la carte de cette proposition est mise en avant (bordure verte) et amenée à l'écran ; si elle n'existe plus, un message le dit.
+  const rootRef = useRef(null);
+  const focusDone = useRef(false);
   const [busy, setBusy] = useState(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -95,6 +98,13 @@ export function BibaMeetMine({ onClose, onCount }) {
   useEffect(() => {
     load(false);
   }, [load]);
+  useEffect(() => {
+    if (!focusId || focusDone.current || !data || data === "failed") return;
+    focusDone.current = true;
+    const card = rootRef.current && [...rootRef.current.querySelectorAll("[data-mine-proposal], [data-mine-myrequest]")].find((el) => el.getAttribute("data-mine-proposal") === focusId || el.getAttribute("data-mine-myrequest") === focusId);
+    if (card) card.scrollIntoView({ block: "center" });
+    else notify("Cette proposition\nn'est plus disponible.", "error");
+  }, [data, focusId]);
 
   // Un geste : une seule action à la fois ; le serveur répond, puis on relit tout (même après un refus : ce qui a changé s'affiche).
   const act = async (key, run, context) => {
@@ -143,7 +153,7 @@ export function BibaMeetMine({ onClose, onCount }) {
     const canAnswer = p.status === "open" && !p.hidden && !past;
     const seatsText = p.intent === "rencard" ? null : p.status === "full" || p.seatsLeft === 0 ? "Complet" : `${p.seatsLeft} ${p.seatsLeft > 1 ? "places" : "place"}`;
     return (
-      <div key={p.id} data-mine-proposal={p.id} style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: "10px" }}>
+      <div key={p.id} data-mine-proposal={p.id} data-mine-focus={focusId === p.id ? "1" : undefined} style={{ ...cardStyle, ...(focusId === p.id ? { borderColor: COLORS.amber } : null), display: "flex", flexDirection: "column", gap: "10px" }}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <WhereWhen venue={p.venueName} startsAt={p.startsAt} />
@@ -202,7 +212,7 @@ export function BibaMeetMine({ onClose, onCount }) {
     const past = q.startsAt <= now;
     const cancelled = q.proposalStatus === "cancelled";
     return (
-      <div key={q.proposalId} data-mine-myrequest={q.proposalId} data-mine-myrequest-status={cancelled ? "cancelled" : q.requestStatus} style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: "10px" }}>
+      <div key={q.proposalId} data-mine-myrequest={q.proposalId} data-mine-myrequest-status={cancelled ? "cancelled" : q.requestStatus} data-mine-focus={focusId === q.proposalId ? "1" : undefined} style={{ ...cardStyle, ...(focusId === q.proposalId ? { borderColor: COLORS.amber } : null), display: "flex", flexDirection: "column", gap: "10px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
           <Avatar url={q.avatarUrl} size={46} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -226,6 +236,7 @@ export function BibaMeetMine({ onClose, onCount }) {
       role="dialog"
       aria-label="Mes propositions"
       data-meet-mine
+      ref={rootRef}
       onClick={(e) => e.stopPropagation()}
       style={{ position: "fixed", inset: 0, zIndex: 3000, background: COLORS.paper, color: COLORS.ink, overflowY: "auto", overscrollBehavior: "contain", display: "flex", justifyContent: "center", fontFamily: "'Work Sans', sans-serif" }}
     >

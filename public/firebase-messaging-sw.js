@@ -2,12 +2,13 @@
 // il gère les notifications reçues quand l'app est fermée ou en arrière-plan. Il doit rester
 // à la racine du site (public/) pour pouvoir intercepter les requêtes de toute l'app.
 
-// Quatre Push ont leur propre destination, reconnus à leur titre (décidé par Mehdi le 2026-12-23) :
+// Cinq Push ont leur propre destination, reconnus à leur titre (décidé par Mehdi le 2026-12-23) :
 //  - « BibaCal » (un rappel d'événement, ou une alerte d'événement privé) : l'app ouvre la fiche de l'événement quand c'est une alerte d'événement privé (invitation, modification, annulation, masqué, rétabli),
 //    sinon le centre de notifications, où se trouve la ligne du rappel avec ses gestes (décidé par Mehdi le 2026-12-27 : le toucher doit mener à l'événement) ;
 //  - « BibaFlash » (une nouvelle anecdote) ouvre l'écran BibaFlash ;
 //  - « BibaPlay » (une contribution validée, des Fizz gagnés, 2026-12-31) ouvre le portefeuille ;
-//  - « BibaCare » (le rappel du soir, 2026-12-30) ouvre la page de la pause à remplir (alcool ou cigarette ; l'app choisit).
+//  - « BibaCare » (le rappel du soir, 2026-12-30) ouvre la page de la pause à remplir (alcool ou cigarette ; l'app choisit) ;
+//  - « BibaMeet » (2027-01-02) : l'app ouvre « Mes propositions » sur la proposition de l'alerte (retrouvée dans le centre de notifications), sinon le centre de notifications.
 // Sur un iPhone, ramener l'app au premier plan ne la fait pas toujours naviguer (le toucher la rouvrait sur son dernier écran) : au toucher, ce gestionnaire NOTE donc la destination dans le téléphone
 // (IndexedDB « bibamus-push », magasin « pending », clé « destination » : { kind, body, at } ; mêmes noms que src/data/pushDestination.js) ; l'app la lit dès qu'elle revient au premier plan et décide de l'écran
 // (c'est elle qui retrouve l'événement à partir du texte du Push). Le message et l'adresse ci-dessous restent en secours, quand la note ne peut pas être écrite.
@@ -19,6 +20,7 @@ const PUSH_DESTINATIONS = {
   BibaFlash: { kind: "bibaflash", message: "open-bibaflash", start: "/?ouvrir=flash" },
   BibaCare: { kind: "bibacare", message: "open-bibacare", start: "/?ouvrir=care" },
   BibaPlay: { kind: "bibaplay", message: "open-wallet", start: "/?ouvrir=fizz" },
+  BibaMeet: { kind: "bibameet", message: "open-notifications-feed", start: "/?ouvrir=notifications" },
 };
 function rememberPushDestination(record) {
   return new Promise((resolve) => {
