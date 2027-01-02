@@ -15,6 +15,7 @@ import { loadMyStories, checkMyUsername, setMyUsername } from "../data/sharedDir
 import { shareEntity, canShareEntity } from "../shareEntity.js";
 import { usernameLinkUrl } from "../usernameLinks.js";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { loadMeetBirthLocked, MEET_BIRTH_LOCKED } from "../data/bibaMeet.js";
 
 const FLUO_BLUE = "#2E9EFF";
 const FLUO_RED = "#FF3B3B";
@@ -89,9 +90,11 @@ function stripPrefix(value, prefix) {
   return value.startsWith(prefix) ? value.slice(prefix.length) : value;
 }
 
-function AccountRow({ icon, title, value, onClick, titleColor, disabled }) {
+// `locked` : la valeur ne peut plus changer (le cadenas remplace la flèche ; toucher la ligne dit pourquoi, voir la date de naissance depuis l'ouverture de BibaMeet).
+function AccountRow({ icon, title, value, onClick, titleColor, disabled, locked = false }) {
   return (
     <button
+      data-locked={locked ? "1" : undefined}
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       style={{
@@ -113,7 +116,7 @@ function AccountRow({ icon, title, value, onClick, titleColor, disabled }) {
       <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "28px", flexShrink: 0 }}>{icon}</span>
       <span style={{ fontWeight: 600, fontSize: "14px", flexShrink: 0, color: titleColor || COLORS.ink }}>{title}</span>
       <span style={{ flex: 1, minWidth: 0, textAlign: "right", fontSize: "13px", color: COLORS.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</span>
-      <NavIcon name="chevron-right" size={14} color={COLORS.inkSoft} />
+      <NavIcon name={locked ? "lock" : "chevron-right"} size={14} color={COLORS.inkSoft} />
     </button>
   );
 }
@@ -137,6 +140,17 @@ export function AccountScreen({ myName, profile, myUserId, onOpenMyStory, onBack
     loadMyStories().then((list) => setActiveStories(list.filter((s) => new Date(s.expiresAt) > new Date())));
   }, []);
   const hasActiveStory = activeStories.length > 0;
+  // La date de naissance est verrouillée depuis l'entrée dans BibaMeet (le serveur refuse de la changer) : un cadenas à la place de la flèche.
+  const [birthLocked, setBirthLocked] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    loadMeetBirthLocked().then((locked) => {
+      if (alive) setBirthLocked(locked);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const openMyStory = () => {
     if (!hasActiveStory || !onOpenMyStory) return;
@@ -188,7 +202,7 @@ export function AccountScreen({ myName, profile, myUserId, onOpenMyStory, onBack
       </AccountGroup>
 
       <AccountGroup title="Informations personnelles">
-        <AccountRow icon={<NavIcon name="calendar" size={17} color={COLORS.amber} />} title="Date de naissance" value={profile.birthDate ? formatDDMMYYYY(profile.birthDate) : "—"} onClick={() => goToField("birthDate")} />
+        <AccountRow icon={<NavIcon name="calendar" size={17} color={COLORS.amber} />} title="Date de naissance" value={profile.birthDate ? formatDDMMYYYY(profile.birthDate) : "—"} locked={birthLocked} onClick={() => (birthLocked ? notify(MEET_BIRTH_LOCKED, "error") : goToField("birthDate"))} />
         <AccountRow icon={<NavIcon name="map-pin" size={17} color={COLORS.amber} />} title="Pays & Commune" value={[profile.country, profile.city].filter(Boolean).join(", ") || "—"} onClick={() => goToField("location")} />
         <AccountRow icon={<NavIcon name="mail" size={17} color={COLORS.amber} />} title="E-mail" value={profile.email || "—"} onClick={() => goToField("email")} />
         <div style={{ borderBottom: "none" }}>
