@@ -57,7 +57,7 @@ BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, é
 
 ## « À toi de jouer » : l'alerte des parties en ligne (choix de Mehdi, 2027-01-02, 17:26)
 - **Pour Dart Fever et les dames.** Titre « À toi de jouer », texte : le nom du jeu, puis « <adversaire> t'attend ».
-- **Quand** : le tour attend depuis trois minutes (deux joueurs en direct n'en reçoivent pas), une seule fois par tour, jamais pour un tour de plus d'un jour. Rien si les notifications sont coupées, si l'un a bloqué l'autre ou si le jeu n'est pas actif dans la Gestion. Pas de ligne dans le centre de notifications : elle resterait après le tour joué, et le cadre vert du jeu dans BibaPlay le dit déjà.
+- **Quand** : celui qui doit jouer ne l'a pas fait depuis une minute (choix de Mehdi, 17:34 ; vérifié chaque minute, donc une à deux minutes en vrai), pour que deux joueurs en direct n'en reçoivent pas ; rien ne s'affiche quand l'app est ouverte à l'écran, une seule fois par tour, jamais pour un tour de plus d'un jour. Rien si les notifications sont coupées, si l'un a bloqué l'autre ou si le jeu n'est pas actif dans la Gestion. Pas de ligne dans le centre de notifications : elle resterait après le tour joué, et le cadre vert du jeu dans BibaPlay le dit déjà.
 - **Comment** : le serveur, chaque minute (`run_turn_notices`, tâche `turn-notices`, table fermée `game_turn_notices`) ; script `bibamus-sql-jeux-22-alerte-tour.sql`, tenu de côté, **testé en local, pas encore lancé** (après la mise en ligne de l'app).
 - **La toucher** ouvre la partie (`findTurnForPush`, retrouvée par le nom de l'adversaire) ; si plusieurs parties lui ressemblent, l'écran du jeu ; sinon BibaPlay.
 
