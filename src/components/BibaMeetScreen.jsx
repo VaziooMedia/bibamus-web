@@ -449,12 +449,14 @@ function MeetHome({ state, tab, setTab, goToPhoto, pending, onMine }) {
 }
 
 // `hasLocalPhoto` : l'app connaît déjà la photo (elle vient d'être ajoutée), même si le serveur ne l'a pas encore reçue.
-export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false }) {
+// `openMine` : l'identifiant d'une proposition quand on arrive depuis une alerte (centre de notifications ou Push) : « Mes propositions » s'ouvre tout de suite sur sa carte.
+export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false, openMine = null }) {
   const [state, setState] = useState(null); // null : lecture en cours ; "failed" : lecture impossible
   // L'onglet (l'intention) choisi et la fenêtre « Proposer un verre », ici pour que la fenêtre s'ouvre sur l'onglet en cours et que l'onglet ne change pas en la fermant.
   const [tab, setTab] = useState(null);
   const [proposing, setProposing] = useState(false);
-  const [mine, setMine] = useState(false);
+  const [mine, setMine] = useState(!!openMine);
+  const [focusId, setFocusId] = useState(openMine || null);
   const [pending, setPending] = useState(0); // les demandes reçues qui attendent une réponse
   const load = useCallback(async () => {
     setState(null);
@@ -505,7 +507,16 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false }) {
       )}
       {state && state !== "failed" && !state.opened && <MeetOpening state={state} onOpened={setState} goToPhoto={goToPhoto} />}
       {opened && <MeetHome state={state} tab={activeTab} setTab={setTab} goToPhoto={goToPhoto} pending={pending} onMine={() => setMine(true)} />}
-      {opened && mine && <BibaMeetMine onClose={() => setMine(false)} onCount={setPending} />}
+      {opened && mine && (
+        <BibaMeetMine
+          focusId={focusId}
+          onClose={() => {
+            setMine(false);
+            setFocusId(null);
+          }}
+          onCount={setPending}
+        />
+      )}
       {opened && proposing && (
         <BibaMeetPropose
           intents={state.intents}

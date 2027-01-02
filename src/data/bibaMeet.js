@@ -213,6 +213,24 @@ export async function loadMeetBirthLocked() {
 }
 export const MEET_BIRTH_LOCKED = "Date de naissance verrouillée\ndepuis BibaMeet.\nÉcris à support@bibamus.app\npour la corriger.";
 
+/* ---------------- Alertes BibaMeet du centre de notifications (2027-01-02, voir docs/BIBAMEET.md) ----------------
+   Le serveur écrit une ligne par alerte (`notifications_feed`, entity_type « meet_proposal ») : `entityId` = la proposition, `previewText` = le lieu,
+   `postPreview` = JSON { s : début du verre, i : intention, w : les autres personnes (seulement pour `meet_trust`) }. */
+export const MEET_NOTIFICATION_TYPES = ["meet_request", "meet_left", "meet_accepted", "meet_cancelled", "meet_reminder", "meet_arrived", "meet_trust", "meet_done", "meet_hidden", "meet_restored"];
+// Celles dont le toucher ouvre « Mes propositions » sur la bonne carte : un Bibax de confiance (`meet_trust`, `meet_done`) n'est pas dans la rencontre, il n'a rien à y ouvrir.
+export const MEET_NOTIFICATION_OPENABLE = MEET_NOTIFICATION_TYPES.filter((t) => t !== "meet_trust" && t !== "meet_done");
+
+// Le contenu d'une alerte : { startsAt (Date ou null), others (texte ou "") } ; jamais d'erreur si le JSON est illisible.
+export function parseMeetNotificationInfo(postPreview) {
+  try {
+    const info = JSON.parse(postPreview);
+    const startsAt = new Date(info.s);
+    return { startsAt: Number.isNaN(startsAt.getTime()) ? null : startsAt, others: typeof info.w === "string" ? info.w.trim() : "" };
+  } catch {
+    return { startsAt: null, others: "" };
+  }
+}
+
 // Mes propositions : ce que la personne a proposé (avec les demandes reçues) et ce à quoi elle a répondu « Je suis partant ».
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 function normalizeRequest(r) {

@@ -81,7 +81,7 @@ import { SettingsScreen, EventSettingsScreen, WaterAlertSettingsScreen } from ".
 import { MyProductsHubScreen, MyProductsListScreen } from "./components/MyProductsScreens.jsx";
 import { MyDrinkChecksScreen } from "./components/MyDrinkChecksScreen.jsx";
 import { AccountScreen, FieldEditScreen, GenderEditScreen, EmailViewScreen, UsernameEditScreen, PhoneEditScreen, LocationEditScreen, PhotoEditScreen, DeactivateAccountScreen, SettingsComingSoonScreen, PublicProfileScreen, SocialLinkEditScreen } from "./components/AccountScreen.jsx";
-import { consumePushDestination, parsePrivateEventPush, findPrivateEventIdForPush } from "./data/pushDestination.js";
+import { consumePushDestination, parsePrivateEventPush, findPrivateEventIdForPush, findMeetProposalIdForPush } from "./data/pushDestination.js";
 import { FeaturesScreen, FeaturesClubsScreen, FeaturesBibaCalScreen, FeaturesBibaFlashScreen, FeaturesBibaCareScreen, FeaturesBibaMeetScreen } from "./components/FeaturesScreens.jsx";
 import { SecurityScreen, PasswordChangeScreen, EmailVerifyScreen, ResetSessionsScreen, DataExportScreen, BlockedUsersScreen, PermissionsScreen, MyStatsPrivacyScreen, StoryTagsPrivacyScreen } from "./components/SecurityScreen.jsx";
 import { NotificationsScreen } from "./components/NotificationsScreen.jsx";
@@ -1311,6 +1311,17 @@ export default function App() {
           openWallet("games");
           return;
         }
+        if (dest.kind === "bibameet") {
+          const proposalId = findMeetProposalIdForPush(dest.body, await loadMyNotifications(30));
+          if (proposalId) {
+            setMeetOpen({ id: proposalId, k: Date.now() });
+            setMeetBack("home");
+            setScreen("bibaMeet");
+            return;
+          }
+          setScreen("notificationsFeed");
+          return;
+        }
         const parsed = parsePrivateEventPush(dest.body);
         if (parsed) {
           const eventId = findPrivateEventIdForPush(parsed.title, await loadMyNotifications(30));
@@ -1641,6 +1652,9 @@ export default function App() {
   const [viewedAccountField, setViewedAccountField] = useState(null);
   // Où revient l'écran « Photo de profil » : le Compte, ou BibaMeet quand on y arrive depuis sa page (sans photo, on ne peut ni proposer ni répondre).
   const [photoBack, setPhotoBack] = useState("account");
+  // BibaMeet (2027-01-02) : arriver depuis une alerte ouvre « Mes propositions » sur la bonne proposition ({ id, k } ; k change à chaque ouverture pour que l'écran se recrée) ; meetBack = où mène « Retour ».
+  const [meetOpen, setMeetOpen] = useState(null);
+  const [meetBack, setMeetBack] = useState("home");
   const [viewedSecuritySub, setViewedSecuritySub] = useState(null);
   const [viewedChoiceKey, setViewedChoiceKey] = useState(null);
   const [viewedBreweryId, setViewedBreweryId] = useState(null);
@@ -2332,7 +2346,11 @@ export default function App() {
                 goToGames={() => {
                   setScreen("games");
                 }}
-                goToBibaMeet={() => setScreen("bibaMeet")}
+                goToBibaMeet={() => {
+                  setMeetOpen(null);
+                  setMeetBack("home");
+                  setScreen("bibaMeet");
+                }}
                 goToBibaClubs={() => setScreen("bibaClubsList")}
                 goToBibaCal={() => setScreen("bibaCal")}
                 goToBibaFlash={() => setScreen("bibaFlash")}
@@ -3975,9 +3993,15 @@ export default function App() {
             )}
             {screen === "bibaMeet" && (
               <BibaMeetScreen
-                onBack={() => setScreen("home")}
+                key={meetOpen ? meetOpen.k : "home"}
+                openMine={meetOpen ? meetOpen.id : null}
+                onBack={() => {
+                  setMeetOpen(null);
+                  setScreen(meetBack);
+                }}
                 hasLocalPhoto={!!profile.avatarUrl}
                 goToPhoto={() => {
+                  setMeetOpen(null);
                   setPhotoBack("bibaMeet");
                   setScreen("accountPhoto");
                 }}
@@ -4203,6 +4227,11 @@ export default function App() {
                 onOpenEvent={(eventId) => {
                   setCalOpenEventId(eventId);
                   setScreen("bibaCal");
+                }}
+                onOpenMeet={(proposalId) => {
+                  setMeetOpen({ id: proposalId, k: Date.now() });
+                  setMeetBack("notificationsFeed");
+                  setScreen("bibaMeet");
                 }}
                 myBibroCode={profile.myBibroCode}
                 onOpenVenue={(id) => {
