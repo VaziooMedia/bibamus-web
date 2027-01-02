@@ -5,7 +5,7 @@
 //     les intentions (Rencard n'est pas choisi d'avance), la distance (de 10 à 50 km), la photo de profil si elle manque, et la case d'accord (jamais cochée d'avance) ;
 //   - ensuite, la page : le bandeau, les onglets des intentions choisies, la photo à ajouter si elle manque (sans photo, on ne peut ni proposer ni répondre),
 //     puis une carte par proposition de l'intention choisie (photo, prénom et âge, ville, Bibax en commun, lieu, moment, mot, « Sans alcool », places ; jamais de distance).
-// Toucher une carte ouvre sa fiche : « Je suis partant » (ou « Retirer ma demande »). Le « + » pour proposer, « Mes propositions » et les réglages viennent dans les étapes suivantes. Tout passe par des fonctions du serveur (src/data/bibaMeet.js).
+// Toucher une carte ouvre sa fiche : « Je suis partant » (ou « Retirer ma demande »). Le rond « + » du bandeau ouvre « Proposer un verre » (src/components/BibaMeetPropose.jsx). « Mes propositions » et les réglages viennent dans les étapes suivantes. Tout passe par des fonctions du serveur (src/data/bibaMeet.js).
 // Le bouton de l'accueil reste « Soon » (Gestion → Système → Affichage) tant que l'équipe ne l'ouvre pas : personne n'arrive ici avant.
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
@@ -18,6 +18,7 @@ import { PillTabs, venuePillStyle } from "./PillTabs.jsx";
 import { RadiusRange } from "./RadiusRange.jsx";
 import { notify } from "./MessageToast.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { BibaMeetPropose } from "./BibaMeetPropose.jsx";
 import { computeAgeFromBirthDate } from "../utils.js";
 import { loadMeetState, openMeet, loadMeetProposals, requestMeet, withdrawMeet, meetWhen, meetSeatsText, meetDayLong, meetTime, meetActiveRequest, meetErrorText, MEET_FAILED, MEET_INTENTS, MEET_RADIUS, MEET_ADULT_AGE } from "../data/bibaMeet.js";
 
@@ -37,11 +38,11 @@ function Title() {
 }
 
 // Le bandeau et le cadre commun à toutes les pages de BibaMeet.
-function MeetPage({ onBack, children }) {
+function MeetPage({ onBack, action, children }) {
   return (
     <div data-bibameet style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
-      <FeatureTitle icon="meet" iconSize={36} motif="meet">
+      <FeatureTitle icon="meet" iconSize={36} motif="meet" action={action}>
         <Title />
       </FeatureTitle>
       {children}
@@ -410,9 +411,8 @@ function ProposalList({ intent, hasPhoto, goToPhoto }) {
   );
 }
 
-function MeetHome({ state, goToPhoto }) {
+function MeetHome({ state, tab, setTab, goToPhoto }) {
   const tabs = MEET_INTENTS.filter((i) => state.intents.includes(i.key)).map((i) => ({ key: i.key, label: i.label }));
-  const [tab, setTab] = useState(tabs.length ? tabs[0].key : null);
   return (
     <>
       {tabs.length > 0 && <PillTabs tabs={tabs} active={tab} onChange={setTab} />}
@@ -429,6 +429,9 @@ function MeetHome({ state, goToPhoto }) {
 // `hasLocalPhoto` : l'app connaît déjà la photo (elle vient d'être ajoutée), même si le serveur ne l'a pas encore reçue.
 export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false }) {
   const [state, setState] = useState(null); // null : lecture en cours ; "failed" : lecture impossible
+  // L'onglet (l'intention) choisi et la fenêtre « Proposer un verre », ici pour que la fenêtre s'ouvre sur l'onglet en cours et que l'onglet ne change pas en la fermant.
+  const [tab, setTab] = useState(null);
+  const [proposing, setProposing] = useState(false);
   const load = useCallback(async () => {
     setState(null);
     const result = await loadMeetState();
@@ -438,8 +441,25 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false }) {
     load();
   }, [load]);
 
+  const opened = !!state && state !== "failed" && state.opened;
+  // L'onglet en cours : celui choisi s'il fait partie des intentions de la personne (l'ouverture a pu les changer), sinon le premier.
+  const myTabs = opened ? MEET_INTENTS.filter((i) => state.intents.includes(i.key)).map((i) => i.key) : [];
+  const activeTab = myTabs.includes(tab) ? tab : myTabs[0] || null;
+  // Le rond « + » : seulement une fois entré, et avec une photo de profil (sans elle, la ligne photo dit quoi faire).
+  const plus = opened && state.hasPhoto ? (
+    <button
+      type="button"
+      data-meet-plus
+      title="Proposer un verre"
+      aria-label="Proposer un verre"
+      onClick={() => setProposing(true)}
+      style={{ width: "40px", height: "40px", padding: 0, borderRadius: "50%", border: "none", background: COLORS.amber, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
+    >
+      <NavIcon name="plus-bold" size={18} color={COLORS.paper} />
+    </button>
+  ) : null;
   return (
-    <MeetPage onBack={onBack}>
+    <MeetPage onBack={onBack} action={plus}>
       {state === "failed" && (
         <div data-meet-failed style={{ textAlign: "center", margin: "24px 0" }}>
           <p style={{ fontSize: "14px", color: COLORS.inkSoft, margin: "0 0 12px", whiteSpace: "pre-line" }}>{MEET_FAILED}</p>
@@ -449,7 +469,18 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false }) {
         </div>
       )}
       {state && state !== "failed" && !state.opened && <MeetOpening state={state} onOpened={setState} goToPhoto={goToPhoto} />}
-      {state && state !== "failed" && state.opened && <MeetHome state={state} goToPhoto={goToPhoto} />}
+      {opened && <MeetHome state={state} tab={activeTab} setTab={setTab} goToPhoto={goToPhoto} />}
+      {opened && proposing && (
+        <BibaMeetPropose
+          intents={state.intents}
+          defaultIntent={activeTab}
+          onClose={() => setProposing(false)}
+          onCreated={() => {
+            setProposing(false);
+            notify("Ta proposition\nest en ligne.", "info");
+          }}
+        />
+      )}
     </MeetPage>
   );
 }
