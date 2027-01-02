@@ -75,7 +75,9 @@ function PhotoRow({ onClick }) {
 // La première ouverture.
 function MeetOpening({ state, onOpened, goToPhoto }) {
   const [birth, setBirth] = useState(state.birthDate || "");
-  const [intents, setIntents] = useState(() => new Set(state.intents.length ? state.intents : ["amical", "pro"]));
+  // Seules les intentions que la Gestion laisse choisir chez la personne sont proposées.
+  const offered = MEET_INTENTS.filter((i) => state.available.includes(i.key));
+  const [intents, setIntents] = useState(() => new Set((state.intents.length ? state.intents : ["amical", "pro"]).filter((k) => state.available.includes(k))));
   const [radius, setRadius] = useState(state.radiusKm);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -145,13 +147,17 @@ function MeetOpening({ state, onOpened, goToPhoto }) {
 
       <div data-meet-intents style={{ marginBottom: "22px" }}>
         <BlockTitle>Intentions</BlockTitle>
-        <div role="group" aria-label="Intentions" style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-          {MEET_INTENTS.map((i) => (
-            <button key={i.key} type="button" data-meet-intent={i.key} aria-pressed={intents.has(i.key)} onClick={() => toggleIntent(i.key)} style={venuePillStyle(intents.has(i.key))}>
-              {i.label}
-            </button>
-          ))}
-        </div>
+        {offered.length > 0 ? (
+          <div role="group" aria-label="Intentions" style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+            {offered.map((i) => (
+              <button key={i.key} type="button" data-meet-intent={i.key} aria-pressed={intents.has(i.key)} onClick={() => toggleIntent(i.key)} style={venuePillStyle(intents.has(i.key))}>
+                {i.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p data-meet-intents-none style={{ fontSize: "13.5px", color: COLORS.inkSoft, margin: 0, whiteSpace: "pre-line", lineHeight: 1.45 }}>{"Aucune intention n'est disponible\npour le moment."}</p>
+        )}
       </div>
 
       <div data-meet-radius style={{ marginBottom: "22px" }}>
@@ -490,8 +496,10 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false, openM
   // L'onglet en cours : celui choisi s'il fait partie des intentions de la personne (l'ouverture a pu les changer), sinon le premier.
   const myTabs = opened ? MEET_INTENTS.filter((i) => state.intents.includes(i.key)).map((i) => i.key) : [];
   const activeTab = myTabs.includes(tab) ? tab : myTabs[0] || null;
+  // Proposer un verre : seulement avec une intention que la personne a choisie et que la Gestion laisse disponible chez elle.
+  const proposable = opened ? state.intents.filter((k) => state.available.includes(k)) : [];
   // Le rond « + » : seulement une fois entré, et avec une photo de profil (sans elle, la ligne photo dit quoi faire).
-  const plus = opened && state.hasPhoto ? (
+  const plus = opened && state.hasPhoto && proposable.length > 0 ? (
     <button
       type="button"
       data-meet-plus
@@ -528,7 +536,8 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false, openM
       )}
       {opened && proposing && (
         <BibaMeetPropose
-          intents={state.intents}
+          intents={proposable}
+          horizonDays={state.limits.horizonDays}
           defaultIntent={activeTab}
           onClose={() => setProposing(false)}
           onCreated={() => {

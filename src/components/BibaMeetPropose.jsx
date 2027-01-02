@@ -1,7 +1,7 @@
 // ============================================================
 // BibaMeet : proposer un verre (le rond « + » de la page, demandé par Mehdi le 2027-01-02, voir docs/BIBAMEET.md).
 // Une fenêtre plein écran posée sur la page (comme la fiche d'une proposition) : le lieu (recherché dans BibAtlas, comme pour un événement privé),
-// le jour et l'heure (dans les 10 jours à venir ; un avertissement, jamais un blocage, si le lieu est fermé à ce moment d'après les horaires de Google),
+// le jour et l'heure (dans les jours à venir permis par la Gestion, 10 au départ ; un avertissement, jamais un blocage, si le lieu est fermé à ce moment d'après les horaires de Google),
 // l'intention (seulement si la personne en a activé plusieurs), les places (1 à 3, pas pour un Rencard), « Sans alcool » (décoché d'avance : tout est possible),
 // et un mot de 140 signes au plus. Tout passe par `meet_create_proposal` ; le serveur refuse ce qui ne va pas (codes traduits dans src/data/bibaMeet.js).
 // ============================================================
@@ -16,7 +16,7 @@ import { notify } from "./MessageToast.jsx";
 import { searchVenues, loadEstablishmentOpeningHours } from "../data/sharedDirectories.js";
 import { brusselsDateTime, todayInputDate, dayKey } from "../data/bibaCal.js";
 import { isOpenNowFromDays } from "../openingHoursNow.js";
-import { createMeetProposal, meetErrorText, MEET_INTENTS, MEET_HORIZON_DAYS, MEET_NOTE_MAX, MEET_SEATS_MAX } from "../data/bibaMeet.js";
+import { createMeetProposal, meetErrorText, MEET_INTENTS, MEET_LIMITS_DEFAULT, MEET_NOTE_MAX, MEET_SEATS_MAX } from "../data/bibaMeet.js";
 
 const fieldStyle = {
   width: "100%",
@@ -42,7 +42,8 @@ function closedAt(hours, when) {
   return isOpenNowFromDays(hours.days, when, { timeZone: hours.timeZone, utcOffsetMinutes: hours.utcOffsetMinutes }) === false;
 }
 
-export function BibaMeetPropose({ intents, defaultIntent, onClose, onCreated }) {
+// `horizonDays` : le nombre de jours à l'avance permis, réglé dans la Gestion.
+export function BibaMeetPropose({ intents, defaultIntent, horizonDays = MEET_LIMITS_DEFAULT.horizonDays, onClose, onCreated }) {
   const myIntents = MEET_INTENTS.filter((i) => intents.includes(i.key));
   const [venue, setVenue] = useState(null);
   const [placeText, setPlaceText] = useState("");
@@ -90,11 +91,11 @@ export function BibaMeetPropose({ intents, defaultIntent, onClose, onCreated }) 
   }, [venue]);
 
   const today = todayInputDate();
-  const lastDay = dayKey(new Date(Date.now() + MEET_HORIZON_DAYS * 24 * 60 * 60 * 1000));
+  const lastDay = dayKey(new Date(Date.now() + horizonDays * 24 * 60 * 60 * 1000));
   const startsAt = brusselsDateTime(date, time);
   const now = Date.now();
   const inPast = !!startsAt && startsAt.getTime() <= now;
-  const tooFar = !!startsAt && startsAt.getTime() > now + MEET_HORIZON_DAYS * 24 * 60 * 60 * 1000;
+  const tooFar = !!startsAt && startsAt.getTime() > now + horizonDays * 24 * 60 * 60 * 1000;
   const timeOk = !!startsAt && !inPast && !tooFar;
   const warnClosed = !!venue && timeOk && closedAt(hours, startsAt);
   const ready = !!venue && timeOk && !!intent && !busy;
