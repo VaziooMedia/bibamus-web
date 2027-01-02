@@ -105,7 +105,8 @@ export function Zone({ id, box: [x, y, w, h], free, on, label, onSelect, price, 
 }
 
 // `now` : pour savoir quels styles de ma bière sont en vente (son étagère, sous l'enseigne).
-export function BarRoomScene({ bar, selected, onSelect, names, available, hiring, party, now }) {
+// `onDarts` : toucher les fléchettes installées ouvre Dart Fever.
+export function BarRoomScene({ onDarts, bar, selected, onSelect, names, available, hiring, party, now }) {
   const sign = fitText(bar.name || "", { size: 16, max: 124, family: "'Urbanist', sans-serif", weight: 900, small: 13 }); // l'enseigne : 18 caractères au plus
   const L = (id) => levelOf(bar, id);
   const total = OBJECTS.reduce((n, o) => n + (o.room ? 0 : L(o.id)), 0); // la pièce Bar seulement
@@ -156,7 +157,8 @@ export function BarRoomScene({ bar, selected, onSelect, names, available, hiring
 
       {/* fléchettes */}
       {L("darts") > 0 && (
-        <g>
+        <g {...(onDarts ? { "data-bar-play": "darts", role: "button", tabIndex: 0, "aria-label": "Jouer aux fléchettes", onClick: onDarts, onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onDarts(); } }, style: { cursor: "pointer", outline: "none" } } : {})}>
+          <rect x="258" y="44" width="64" height="68" fill="transparent" />
           {L("darts") >= 3 && <rect x="265" y="50" width="50" height="56" rx="4" fill={L("darts") >= 5 ? "#F2C94C" : "#8A5A3B"} />}
           <circle cx="290" cy="78" r="21" fill={DARK} />
           <circle cx="290" cy="78" r="16" fill={COLORS.pinkFluo} />

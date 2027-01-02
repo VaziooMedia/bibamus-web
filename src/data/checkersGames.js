@@ -11,26 +11,10 @@
 // seulement si je suis l'hôte (« host ») ou l'invité (« guest »).
 // ============================================================
 
-import { supabase } from "../supabaseClient.js";
+import { caller, watchGame } from "./onlineGames.js";
 import { randomCode } from "../utils.js";
 
-const toResult = ({ data, error }) => {
-  if (error) {
-    const known = String(error.message || "").match(/checkers_[a-z_]+/);
-    if (!known) console.error("checkersGames:", error);
-    return { error: known ? known[0] : "checkers_network" };
-  }
-  return { game: data ?? null };
-};
-
-const call = async (fn, args) => {
-  try {
-    return toResult(await supabase.rpc(fn, args));
-  } catch (e) {
-    console.error("checkersGames:", e);
-    return { error: "checkers_network" };
-  }
-};
+const call = caller("checkers");
 
 // Création : on tire un code, le serveur refuse s'il est déjà pris, on retente avec un autre (8 essais).
 export async function createCheckersGame(name) {
@@ -80,41 +64,5 @@ export async function deleteCheckersGame(code) {
   return res.error ? { error: res.error } : { ok: res.game === true };
 }
 
-// Écoute en direct. Realtime ne sert que de déclencheur : à chaque événement on relit la partie via
-// get_checkers_game (le contenu d'un événement peut être incomplet pour les gros champs). Filet de
-// sécurité : relecture toutes les 8 s et au retour sur l'app (téléphone verrouillé, réseau coupé).
-// `onGame` reçoit la vue à jour, ou null si la partie n'existe plus. Rend une fonction d'arrêt.
-export function watchCheckersGame(code, onGame) {
-  let stopped = false;
-  let inFlight = false;
-  let again = false;
-  const refresh = async () => {
-    if (stopped) return;
-    if (inFlight) { again = true; return; }
-    inFlight = true;
-    try {
-      const res = await getCheckersGame(code);
-      if (!stopped && !res.error) onGame(res.game); // null : la partie n'existe plus (supprimée par l'autre joueur)
-    } finally {
-      inFlight = false;
-      if (again && !stopped) { again = false; refresh(); }
-    }
-  };
-  const channel = supabase
-    .channel(`checkers-${code}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "checkers_games", filter: `code=eq.${code}` }, refresh)
-    .subscribe();
-  const timer = setInterval(refresh, 8000);
-  const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
-  document.addEventListener("visibilitychange", onVisible);
-  window.addEventListener("focus", refresh);
-  window.addEventListener("online", refresh);
-  return () => {
-    stopped = true;
-    clearInterval(timer);
-    document.removeEventListener("visibilitychange", onVisible);
-    window.removeEventListener("focus", refresh);
-    window.removeEventListener("online", refresh);
-    supabase.removeChannel(channel);
-  };
-}
+// En direct : voir onlineGames.js.
+export const watchCheckersGame = (code, onGame) => watchGame({ table: "checkers_games", code, get: getCheckersGame }, onGame);

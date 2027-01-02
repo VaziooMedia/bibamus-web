@@ -16,11 +16,13 @@ import { FortuneWheelDisc } from "./FortuneWheelScreen.jsx";
 import { CheckersDisc } from "./CheckersScreen.jsx";
 import { NoxDisc, NoxName } from "./BibaNoxScreen.jsx";
 import { BarLifeDisc, BarLifeName } from "./BarLifeScreen.jsx";
+import { DartDisc, DartName } from "./DartPlay.jsx";
 import { QuestIcon, QuestName } from "./QuestScreen.jsx";
 import { WalletCard } from "./WalletScreen.jsx";
 import { usePlayGames, PLAY_GAME_NAMES } from "../data/playGames.js";
 import { PillTabs } from "./PillTabs.jsx";
 import { myCheckersGames } from "../data/checkersGames.js";
+import { myDartsGames } from "../data/dartsGames.js";
 
 // Le cadre vert fluo qui tourne autour du bloc d'un jeu dont une partie n'est pas finie : une couche qui dépasse de 3 px derrière le bloc, découpée en rectangle arrondi, dans laquelle un grand carré à dégradé conique tourne (comète : queue pâle, tête vive).
 // Avec « réduire les animations » : un cadre fixe, uni.
@@ -54,23 +56,24 @@ function RotatingFrame() {
 // L'onglet ouvert la dernière fois (gardé tant que l'app reste ouverte : en revenant d'un jeu, on retrouve l'onglet où on était ; au lancement de l'app, c'est le premier).
 let lastGroup = null;
 
-export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife, onSelectQuest, onSelectWallet }) {
+// Les jeux qui se jouent en ligne, et la lecture de mes parties pas finies.
+const ONLINE_GAMES = { checkers: myCheckersGames, darts: myDartsGames };
+
+export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife, onSelectQuest, onSelectDarts, onSelectWallet }) {
   // État de chaque jeu (Actif / Grisé / Masqué), leur ordre, leur nom et leur texte explicatif, réglés depuis la plateforme de gestion (Fonctionnalités → BibaPlay) pour tous les pays :
   // le dernier état connu de cet appareil s'affiche tout de suite, puis la lecture le met à jour ; si elle échoue, rien ne change (et sans rien d'enregistré, c'est l'état d'origine).
   const playGames = usePlayGames(0); // 0 : la liste relit la table à chacune de ses ouvertures
-  // Une partie de dames pas finie (en attente d'un adversaire, en réglage ou en cours) : le bloc du jeu est entouré d'un cadre vert fluo qui tourne (Mehdi, 2026-12-31 19:40). Une erreur de lecture (pas connecté, réseau) = pas de cadre.
-  const [checkersInProgress, setCheckersInProgress] = useState(false);
-  const checkersLive = playGames.status.checkers === "active";
+  // Une partie en ligne pas finie (en attente d'un adversaire ou en cours), aux dames ou à Dart Fever : le bloc du jeu est entouré d'un cadre vert fluo qui tourne (Mehdi, 2026-12-31 19:40). Une erreur de lecture (pas connecté, réseau) = pas de cadre.
+  const [inProgress, setInProgress] = useState({});
+  const watched = Object.keys(ONLINE_GAMES).filter((k) => playGames.status[k] === "active").join(",");
   useEffect(() => {
-    if (!checkersLive) {
-      setCheckersInProgress(false);
-      return undefined;
-    }
+    setInProgress({});
+    if (!watched) return undefined;
     let alive = true;
-    const check = async () => {
-      const res = await myCheckersGames();
-      if (alive) setCheckersInProgress(!res.error && (res.games || []).length > 0);
-    };
+    const check = () => watched.split(",").forEach(async (k) => {
+      const res = await ONLINE_GAMES[k]();
+      if (alive) setInProgress((v) => ({ ...v, [k]: !res.error && (res.games || []).length > 0 }));
+    });
     check();
     const onVisible = () => {
       if (document.visibilityState === "visible") check();
@@ -80,7 +83,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
       alive = false;
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [checkersLive]);
+  }, [watched]);
   const gameCards = {
     predict: { name: PLAY_GAME_NAMES.predict, subtitle: "Pronostics sportifs entre amis, sans argent réel", icon: <img src={predictIconUrl} alt="" style={{ width: "24px", height: "24px", display: "block" }} />, onClick: onSelectPredict },
     coin: { name: PLAY_GAME_NAMES.coin, subtitle: "Lance une pièce, le hasard décide", icon: <CoinFaceDisc side="face" size={24} />, onClick: onSelectCoin },
@@ -92,6 +95,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
     nox: { name: <NoxName />, subtitle: "Tiens ton bar, soirée après soirée", icon: <NoxDisc size={24} />, onClick: onSelectNox },
     barLife: { name: <BarLifeName />, subtitle: "Fais grandir ton bar, jour après jour", icon: <BarLifeDisc size={24} />, onClick: onSelectBarLife },
     quest: { name: <QuestName />, subtitle: "Découvre des lieux, allume tes communes", icon: <QuestIcon size={24} />, onClick: onSelectQuest },
+    darts: { name: <DartName />, subtitle: "301, 501, Cricket, Around the World", icon: <DartDisc size={24} />, onClick: onSelectDarts },
   };
   const games = playGames.order.filter((k) => playGames.status[k] !== "hidden").map((k) => ({ key: k, ...gameCards[k] }));
   // Les onglets : les catégories réglées dans la Gestion (au départ « Bibamus », « Hasard », « Classiques »), puis « Autres » (les jeux sans catégorie). Seuls ceux qui ont au moins un jeu visible existent ;
@@ -104,12 +108,12 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
     setGroup(key);
   };
   const shownGames = groups.length > 1 ? games.filter((x) => playGames.groupOf[x.key] === activeGroup) : games;
-  // Une partie de dames en cours dans un autre onglet : un petit rond vert fluo sur la pastille de son onglet (le cadre qui tourne ne se voit que dans son propre onglet).
-  const checkersGroup = playGames.groupOf.checkers;
+  // Une partie en cours dans un autre onglet : un petit rond vert fluo sur la pastille de son onglet (le cadre qui tourne ne se voit que dans son propre onglet).
+  const busyGroups = Object.keys(inProgress).filter((k) => inProgress[k]).map((k) => playGames.groupOf[k]);
   const tabs = groups.map((g) => ({
     key: g.key,
     label: g.label,
-    badge: g.key === checkersGroup && checkersLive && checkersInProgress && activeGroup !== g.key ? (
+    badge: busyGroups.includes(g.key) && activeGroup !== g.key ? (
       <span data-in-progress-dot style={{ position: "absolute", top: "-4px", right: "4px", width: "11px", height: "11px", borderRadius: "50%", background: COLORS.amber, border: `2px solid ${COLORS.paper}` }} />
     ) : null,
   }));
@@ -132,7 +136,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
       )}
       {shownGames.map((g) => {
         const live = playGames.status[g.key] === "active";
-        const framed = g.key === "checkers" && live && checkersInProgress;
+        const framed = live && !!inProgress[g.key];
         return (
           <div key={g.key} data-game-card={g.key} data-live={live ? "1" : "0"} data-in-progress={framed ? "1" : undefined} style={{ position: "relative", marginBottom: "12px" }}>
             {framed && <RotatingFrame />}

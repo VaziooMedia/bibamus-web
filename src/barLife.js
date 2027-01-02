@@ -19,6 +19,7 @@
 
 import { GROUP_BARS, CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barSales, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, WALLS_HOURS, readWalls, wallsPrice, wallsWorth, newCity, readCity, settleBar, barFull } from "./barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
+import { newDarts, prizeOf, readDarts, wonToday } from "./darts.js";
 import { addService, newService, paidShare, payOf, readService, servicesToday } from "./barService.js";
 import { BATCHES, PACKS, STYLE, batchPrice, beerSales, canBrew, newBatch, styleOf, stylePrice, takeBeer } from "./barBeer.js";
 import { isReady, liveMatch, matchGain, matchToCollect, nextMatch, prepPrice } from "./barMatch.js";
@@ -75,7 +76,7 @@ export const cleanName = (text) => String(text || "").replace(/\s+/g, " ").trim(
 export const OBJECT = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
 
 export function newBar(now) {
-  return { v: 2, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, service: newService(), days: [], cash: 0, levels: { counter: 1 }, pending: 0, from: now, last: now, born: now, gone: false, walls: null, city: newCity(), ...NO_EFFECTS };
+  return { v: 2, name: "", staff: [""], crew: {}, menu: 0, rooms: [], games: false, service: newService(), darts: newDarts(), days: [], cash: 0, levels: { counter: 1 }, pending: 0, from: now, last: now, born: now, gone: false, walls: null, city: newCity(), ...NO_EFFECTS };
 }
 
 export const levelOf = (bar, id) => bar.levels[id] || 0;
@@ -120,6 +121,13 @@ export const serviceShare = (bar, now) => paidShare(servicesToday(bar.service, n
 export function endService(bar, g, now) {
   const got = payOf(g.points, g.night, groupSales(bar), serviceShare(bar, now));
   return { ...bar, cash: bar.cash + got, service: addService(bar.service, g, now) };
+}
+// Dart Fever depuis les fléchettes de mon bar : battre un client rapporte une fois par jour (darts.js).
+export const dartsWon = (bar, now) => wonToday(bar.darts, dayKey(now));
+export const dartPrize = (bar, client) => prizeOf(client, groupSales(bar));
+export function winDarts(bar, client, now) {
+  const won = dartsWon(bar, now);
+  return won.includes(client) ? bar : { ...bar, cash: bar.cash + dartPrize(bar, client), darts: { day: dayKey(now), won: [...won, client] } };
 }
 function settle(bar, now) {
   const end = Math.min(now, bar.from + capHours(bar) * HOUR);
@@ -472,5 +480,5 @@ export function readBar(raw, now) {
   Object.keys(ROOM_STAFF).forEach((r) => {
     if (raw.crew && typeof raw.crew[r] === "string") crew[r] = cleanName(raw.crew[r]);
   });
-  return { v: 2, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, service: readService(raw.service), days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now), born: Number.isFinite(raw.born) ? Math.min(raw.born, now) : Math.min(from, FIRST_DAY), gone, walls: gone ? null : readWalls(raw.walls, now), city: readCity(raw.city, now, cleanName), ...(gone ? NO_EFFECTS : readEffects(raw)) };
+  return { v: 2, name: cleanName(raw.name), staff, crew, menu: Number.isInteger(raw.menu) && raw.menu > 0 ? raw.menu : 0, rooms: Array.isArray(raw.rooms) ? raw.rooms.filter((r) => FIZZ_ROOMS[r]) : [], games: raw.games === true, service: readService(raw.service), darts: readDarts(raw.darts), days: Array.isArray(raw.days) ? raw.days.filter((d) => typeof d === "string").slice(-30) : [], cash: Math.max(0, raw.cash), levels, pending: Math.max(0, raw.pending), from, last: Math.min(raw.last, now), born: Number.isFinite(raw.born) ? Math.min(raw.born, now) : Math.min(from, FIRST_DAY), gone, walls: gone ? null : readWalls(raw.walls, now), city: readCity(raw.city, now, cleanName), ...(gone ? NO_EFFECTS : readEffects(raw)) };
 }

@@ -228,6 +228,9 @@ Une collection terminée : 25 Fizz, une seule fois.
 - **Limite connue** : la caisse et les niveaux envoyés par le téléphone ne sont pas recalculés par le serveur. Sans classement ni duel, sans importance ; à revoir avant les associés.
 - **Durée mesurée** (Terrasse au 3e jour, Cuisine au 14e) : environ 15 jours à 2 visites par jour, 18 à 1 visite.
 
+### Les fléchettes se jouent (Mehdi, 2027-01-02)
+- Toucher les fléchettes installées ouvre **Dart Fever** contre trois clients. Détail et gains : docs/BIBAPLAY.md, « Dart Fever ». C'est le seul objet qui se touche lui-même ; les autres gardent seulement leur flèche.
+
 ### Coup de feu (demande de Mehdi du 2026-12-31, 23:40 ; RETIRÉ le 2027-01-02, remplacé par le service, partie 0)
 
 - **5 Fizz : ventes doublées pendant 4 heures, une fois par jour** (de 6 h à 6 h, et jamais deux à la fois). Bouton sous « Encaisser », avec une confirmation.

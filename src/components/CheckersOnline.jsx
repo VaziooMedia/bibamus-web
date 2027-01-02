@@ -83,11 +83,13 @@ const STATUS_TEXT = { waiting: "En attente d'un adversaire", setup: "Réglage de
 
 // « Parties en cours » : mes parties pas finies (reprendre, ou supprimer celles qui n'ont pas commencé). Sur la première page du jeu et sur l'écran « En ligne » ; rien tant qu'il n'y en a pas.
 // `onOpen(vue)` ouvre la partie ; `onError(texte)` reçoit les messages d'erreur (la page les affiche où elle veut).
-export function OnlineGamesList({ onOpen, onError }) {
+// `source` : d'où viennent les parties (les dames, ou Dart Fever qui reprend cette liste).
+const CHECKERS = { mine: myCheckersGames, get: getCheckersGame, remove: deleteCheckersGame, error: (code) => errorText(code), note: (g) => STATUS_TEXT[g.status] };
+export function OnlineGamesList({ onOpen, onError, source = CHECKERS }) {
   const [list, setList] = useState(null);
   const [busy, setBusy] = useState(false);
   const load = async () => {
-    const res = await myCheckersGames();
+    const res = await source.mine();
     setList(res.games || []);
   };
   useEffect(() => {
@@ -97,9 +99,9 @@ export function OnlineGamesList({ onOpen, onError }) {
     if (busy) return;
     setBusy(true);
     onError?.("");
-    const res = await getCheckersGame(g.code);
+    const res = await source.get(g.code);
     setBusy(false);
-    if (res.error) onError?.(errorText(res.error));
+    if (res.error) onError?.(source.error(res.error));
     else if (!res.game) {
       onError?.("Cette partie n'existe plus");
       load();
@@ -108,8 +110,8 @@ export function OnlineGamesList({ onOpen, onError }) {
   const remove = async (g) => {
     const ok = await askConfirm({ title: "Supprimer cette partie ?", message: g.status === "waiting" ? "" : `${opponentName(g)} ne pourra plus la rejoindre.`, confirmLabel: "Supprimer", danger: true });
     if (!ok) return;
-    const res = await deleteCheckersGame(g.code);
-    if (res.error) onError?.(errorText(res.error));
+    const res = await source.remove(g.code);
+    if (res.error) onError?.(source.error(res.error));
     load();
   };
   if (!list || list.length === 0) return null;
@@ -131,7 +133,7 @@ export function OnlineGamesList({ onOpen, onError }) {
           {BAR}
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.status === "waiting" ? "Ta partie" : opponentName(g)}</div>
-            <div style={{ fontSize: "11.5px", fontWeight: 600, color: COLORS.inkSoft, marginTop: "2px" }}>{STATUS_TEXT[g.status]}</div>
+            <div style={{ fontSize: "11.5px", fontWeight: 600, color: COLORS.inkSoft, marginTop: "2px" }}>{source.note(g)}</div>
           </div>
           <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "14px", letterSpacing: "3px", color: COLORS.inkSoft, flexShrink: 0 }}>{g.code}</span>
           {g.status !== "playing" && (
@@ -155,9 +157,50 @@ export function OnlineGamesList({ onOpen, onError }) {
   );
 }
 
-function OnlineHome({ onBack, myName, onOpen }) {
-  const [joining, setJoining] = useState(false); // le champ du code est ouvert
+// « Rejoindre une partie » : un toucher ouvre le champ du code. `onJoin(code)`.
+export function JoinRow({ busy, onJoin }) {
+  const [joining, setJoining] = useState(false);
   const [code, setCode] = useState("");
+  const submit = (e) => {
+    e.preventDefault();
+    if (!busy && code.length === 6) onJoin(code);
+  };
+    return joining ? (
+      <form onSubmit={submit} data-checkers-online="join-form" style={{ ...ROW_STYLE, cursor: "default" }}>
+        {BAR}
+        <input
+          data-checkers-online="code"
+          aria-label="Code de la partie"
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
+          autoFocus
+          autoCapitalize="characters"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={6}
+          style={{ width: "9.4em", boxSizing: "border-box", background: NAVY, border: `1px solid ${COLORS.paperAlt}`, borderRadius: "8px", padding: "8px 10px", color: COLORS.amber, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "20px", letterSpacing: "5px", outline: "none" }}
+        />
+        <button
+          type="submit"
+          data-checkers-online="join-go"
+          aria-label="Rejoindre la partie"
+          title="Rejoindre"
+          disabled={code.length !== 6 || busy}
+          style={{ marginLeft: "auto", width: "40px", height: "40px", borderRadius: "50%", border: "none", padding: 0, background: NAVY, boxShadow: code.length === 6 ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`, display: "flex", alignItems: "center", justifyContent: "center", cursor: code.length === 6 ? "pointer" : "default", opacity: code.length === 6 ? 1 : 0.4, flexShrink: 0 }}
+        >
+          <NavIcon name="check" size={20} color={code.length === 6 ? COLORS.amber : COLORS.inkSoft} />
+        </button>
+      </form>
+    ) : (
+      <button type="button" data-checkers-online="join" onClick={() => setJoining(true)} style={{ ...ROW_STYLE, cursor: "pointer" }}>
+        {BAR}
+        <span>Rejoindre une partie</span>
+      </button>
+    );
+}
+
+function OnlineHome({ onBack, myName, onOpen }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const name = myName || "Joueur";
@@ -171,9 +214,8 @@ function OnlineHome({ onBack, myName, onOpen }) {
     if (res.error) setError(errorText(res.error));
     else onOpen(res.game);
   };
-  const join = async (e) => {
-    e.preventDefault();
-    if (busy || code.length !== 6) return;
+  const join = async (code) => {
+    if (busy) return;
     setBusy(true);
     setError("");
     const res = await joinCheckersGame(code, name);
@@ -193,39 +235,7 @@ function OnlineHome({ onBack, myName, onOpen }) {
           {bar}
           <span>Créer une partie</span>
         </button>
-        {joining ? (
-          <form onSubmit={join} data-checkers-online="join-form" style={{ ...row, cursor: "default" }}>
-            {bar}
-            <input
-              data-checkers-online="code"
-              aria-label="Code de la partie"
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
-              autoFocus
-              autoCapitalize="characters"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={6}
-              style={{ width: "9.4em", boxSizing: "border-box", background: NAVY, border: `1px solid ${COLORS.paperAlt}`, borderRadius: "8px", padding: "8px 10px", color: COLORS.amber, fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "20px", letterSpacing: "5px", outline: "none" }}
-            />
-            <button
-              type="submit"
-              data-checkers-online="join-go"
-              aria-label="Rejoindre la partie"
-              title="Rejoindre"
-              disabled={code.length !== 6 || busy}
-              style={{ marginLeft: "auto", width: "40px", height: "40px", borderRadius: "50%", border: "none", padding: 0, background: NAVY, boxShadow: code.length === 6 ? `0 0 0 2px ${COLORS.amber}` : `0 0 0 1px ${COLORS.paperAlt}`, display: "flex", alignItems: "center", justifyContent: "center", cursor: code.length === 6 ? "pointer" : "default", opacity: code.length === 6 ? 1 : 0.4, flexShrink: 0 }}
-            >
-              <NavIcon name="check" size={20} color={code.length === 6 ? COLORS.amber : COLORS.inkSoft} />
-            </button>
-          </form>
-        ) : (
-          <button type="button" data-checkers-online="join" onClick={() => setJoining(true)} style={{ ...row, cursor: "pointer" }}>
-            {bar}
-            <span>Rejoindre une partie</span>
-          </button>
-        )}
+        <JoinRow busy={busy} onJoin={join} />
         <div data-checkers-online="error" style={{ minHeight: "18px", fontSize: "12.5px", color: COLORS.pinkFluo, margin: "-4px 0 8px 2px" }}>{error}</div>
 
         <OnlineGamesList onOpen={onOpen} onError={setError} />
@@ -311,9 +321,24 @@ function OnlineGame({ initial, myName, onLeave, onSwitch, renderBoard }) {
 
 // La salle d'attente : le code à donner à l'adversaire (un toucher le copie), ou l'invitation directe d'un de ses Bibax (le petit rond « Inviter »).
 function WaitingRoom({ view, api, myName, onBack }) {
+  const gameName = usePlayGameName("checkers");
+  const invite = async (bibax) => {
+    const res = await api.invite(bibax);
+    return res.error ? { error: errorText(res.error) } : res;
+  };
+  return (
+    <div style={page}>
+      <PageHeader onBack={onBack} />
+      <GameTitle />
+      <WaitingBody view={view} onInvite={invite} myName={myName} gameName={gameName} invites="t'invite à une partie de Dames" />
+      <PageFooterNav onBack={onBack} />
+    </div>
+  );
+}
+// Son contenu, repris par Dart Fever. `onInvite(bibax)` : rend { error } (un texte) si l'invitation est refusée ; `gameName` et `invites` : le titre et la fin du texte de l'alerte.
+export function WaitingBody({ view, onInvite, myName, gameName, invites }) {
   const [copied, setCopied] = useState(false);
   const [picking, setPicking] = useState(false); // la liste de mes Bibax est ouverte
-  const gameName = usePlayGameName("checkers");
   const copy = () => {
     navigator.clipboard?.writeText(view.code);
     setCopied(true);
@@ -321,38 +346,33 @@ function WaitingRoom({ view, api, myName, onBack }) {
   };
   // La personne choisie reçoit la ligne du centre de notifications (créée par le serveur) ; ici l'alerte sur son téléphone, sans attendre. Un échec de l'alerte ne gêne jamais l'invitation.
   const pick = async (bibax) => {
-    const res = await api.invite(bibax);
-    if (res.error) return errorText(res.error);
+    const res = await onInvite(bibax);
+    if (res.error) return res.error;
     setPicking(false);
     if (bibax.bibroCode) {
-      Promise.resolve(sendPushNotification([bibax.bibroCode], gameName, `${myName || "Un de tes Bibax"} t'invite à une partie de Dames`)).catch(() => {});
+      Promise.resolve(sendPushNotification([bibax.bibroCode], gameName, `${myName || "Un de tes Bibax"} ${invites}`)).catch(() => {});
     }
     return null;
   };
   const invited = view.invite_status === "pending" ? `Invitation envoyée à ${view.invite_name}` : view.invite_status === "declined" ? `${view.invite_name} a refusé` : null;
   return (
-    <div style={page}>
-      <PageHeader onBack={onBack} />
-      <GameTitle />
-      <div data-checkers-online-waiting style={column}>
-        <button
-          type="button"
-          data-checkers-online="copy"
-          onClick={copy}
-          style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "18px 16px", cursor: "pointer" }}
-        >
-          <span style={{ fontSize: "11px", color: COLORS.inkSoft, fontWeight: 600 }}>Code de la partie</span>
-          <span data-checkers-online="game-code" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "34px", letterSpacing: "7px", paddingLeft: "7px", color: COLORS.amber }}>{view.code}</span>
-          <span style={{ fontSize: "11px", color: COLORS.inkSoft }}>{copied ? "Copié !" : "Touche pour copier"}</span>
-        </button>
-        <div style={{ textAlign: "center", fontSize: "13px", color: COLORS.inkSoft, marginTop: "16px" }}>En attente de ton adversaire</div>
-        <div data-checkers-invite-line style={{ textAlign: "center", fontSize: "13px", fontWeight: 600, color: view.invite_status === "pending" ? COLORS.amber : COLORS.inkSoft, marginTop: "6px", minHeight: "18px" }}>{invited}</div>
-        <div style={{ display: "flex", justifyContent: "center", marginTop: "14px" }}>
-          <RoundButton dataKey="invite" icon="user-plus" label="Inviter" title="Inviter un Bibax" onClick={() => setPicking((v) => !v)} active={picking} />
-        </div>
-        {picking && <InvitePicker onPick={pick} />}
+    <div data-checkers-online-waiting style={column}>
+      <button
+        type="button"
+        data-checkers-online="copy"
+        onClick={copy}
+        style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", width: "100%", boxSizing: "border-box", background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "12px", padding: "18px 16px", cursor: "pointer" }}
+      >
+        <span style={{ fontSize: "11px", color: COLORS.inkSoft, fontWeight: 600 }}>Code de la partie</span>
+        <span data-checkers-online="game-code" style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "34px", letterSpacing: "7px", paddingLeft: "7px", color: COLORS.amber }}>{view.code}</span>
+        <span style={{ fontSize: "11px", color: COLORS.inkSoft }}>{copied ? "Copié !" : "Touche pour copier"}</span>
+      </button>
+      <div style={{ textAlign: "center", fontSize: "13px", color: COLORS.inkSoft, marginTop: "16px" }}>En attente de ton adversaire</div>
+      <div data-checkers-invite-line style={{ textAlign: "center", fontSize: "13px", fontWeight: 600, color: view.invite_status === "pending" ? COLORS.amber : COLORS.inkSoft, marginTop: "6px", minHeight: "18px" }}>{invited}</div>
+      <div style={{ display: "flex", justifyContent: "center", marginTop: "14px" }}>
+        <RoundButton dataKey="invite" icon="user-plus" label="Inviter" title="Inviter un Bibax" onClick={() => setPicking((v) => !v)} active={picking} />
       </div>
-      <PageFooterNav onBack={onBack} />
+      {picking && <InvitePicker onPick={pick} />}
     </div>
   );
 }
