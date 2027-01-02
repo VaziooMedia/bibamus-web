@@ -9,6 +9,8 @@
 
 **Sobriété (décidé par Mehdi le 2026-12-22)** : épuré avant tout. Petites icônes muettes (✕ avec confirmation, crayon, ✓, « + ») et gestes naturels (maintenir une ligne pour la déplacer) à la place des boutons avec texte ; une ligne d'aide au plus. Détail dans `BIBAMUS_CONTEXT.md`, « Normes de l'app ». Retirer d'abord, ajouter ensuite.
 
+**Une icône plutôt que du texte (règle de Mehdi, 2027-01-02, 12:19)** : privilégier une icône à la place d'un texte chaque fois que c'est possible. Né des « Voir » répétés au bout de chaque lieu dans GlowMap (« pas beau »). Une ligne qui ouvre une fiche finit par la flèche de l'app (`NavIcon` `chevron-right`, 14 px, `inkSoft`), jamais par un mot. Garder un `aria-label` quand l'icône est seule dans un bouton. Une icône dont le sens n'est pas évident ne remplace rien : dans ce cas, retirer plutôt qu'inventer.
+
 Des composants et des conventions partagés, réutilisés par tous les modules : `src/components/ui.jsx` (composants de base), `src/components/icons.jsx` (icônes et logos), `src/constants.js` (palette `COLORS`) et `src/contexts.js` (deux contextes de navigation). L'app est un **thème sombre fixe** (voir « Thème »).
 
 Il n'existe pas de composant commun pour les réglages : chaque écran de paramètres réécrit ses propres lignes et interrupteurs (`AccountRow` / `AccountGroup`, `PrefGroup` / `NavRow` / `ToggleRow`, `SecurityRow` / `MiniToggle`, `AppearanceGroup` / `AppearanceRow`, `ShareToggle`). Tous ces écrans suivent pourtant la même présentation « à plat, pleine largeur » (voir « Listes … « à plat » » dans les conventions de mise en page) : un groupe de réglages = titre à 14 px + liste qui sort de la marge de 20 px, sans bloc, avec un trait `1px` de bord à bord sous chaque ligne (la dernière aussi).

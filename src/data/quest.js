@@ -9,6 +9,7 @@ export const MASTERED = 12; // points pour « Maîtrisée » (même nombre dans 
 export const levelOf = (points) => (points >= MASTERED ? 3 : points >= KNOWN ? 2 : points > 0 ? 1 : 0);
 
 let shapes = null;
+export const shapesNow = () => shapes || undefined; // déjà lus depuis l'ouverture de l'app
 // { list: [{ id, name, x, y }], geo } ou null. `x`, `y` : là où le nom tient le mieux.
 export async function loadShapes() {
   if (shapes) return shapes;
