@@ -18,6 +18,7 @@ import { NoxDisc, NoxName } from "./BibaNoxScreen.jsx";
 import { BarLifeDisc, BarLifeName } from "./BarLifeScreen.jsx";
 import { WalletCard } from "./WalletScreen.jsx";
 import { usePlayGames, PLAY_GAME_NAMES } from "../data/playGames.js";
+import { PillTabs } from "./PillTabs.jsx";
 import { myCheckersGames } from "../data/checkersGames.js";
 
 // Le cadre vert fluo qui tourne autour du bloc d'un jeu dont une partie n'est pas finie : une couche qui dépasse de 3 px derrière le bloc, découpée en rectangle arrondi, dans laquelle un grand carré à dégradé conique tourne (comète : queue pâle, tête vive).
@@ -48,6 +49,9 @@ function RotatingFrame() {
     </>
   );
 }
+
+// L'onglet ouvert la dernière fois (gardé tant que l'app reste ouverte : en revenant d'un jeu, on retrouve l'onglet où on était ; au lancement de l'app, c'est le premier).
+let lastGroup = null;
 
 export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife, onSelectWallet }) {
   // État de chaque jeu (Actif / Grisé / Masqué), leur ordre, leur nom et leur texte explicatif, réglés depuis la plateforme de gestion (Fonctionnalités → BibaPlay) pour tous les pays :
@@ -88,6 +92,25 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
     barLife: { name: <BarLifeName />, subtitle: "Fais grandir ton bar, jour après jour", icon: <BarLifeDisc size={24} />, onClick: onSelectBarLife },
   };
   const games = playGames.order.filter((k) => playGames.status[k] !== "hidden").map((k) => ({ key: k, ...gameCards[k] }));
+  // Les onglets : les catégories réglées dans la Gestion (au départ « Bibamus », « Hasard », « Classiques »), puis « Autres » (les jeux sans catégorie). Seuls ceux qui ont au moins un jeu visible existent ;
+  // avec un seul onglet, la rangée n'est pas montrée. Les jeux d'un onglet gardent l'ordre de la Gestion.
+  const [group, setGroup] = useState(lastGroup);
+  const groups = playGames.groups.filter((g) => games.some((x) => playGames.groupOf[x.key] === g.key));
+  const activeGroup = groups.some((g) => g.key === group) ? group : groups.length ? groups[0].key : null;
+  const chooseGroup = (key) => {
+    lastGroup = key;
+    setGroup(key);
+  };
+  const shownGames = groups.length > 1 ? games.filter((x) => playGames.groupOf[x.key] === activeGroup) : games;
+  // Une partie de dames en cours dans un autre onglet : un petit rond vert fluo sur la pastille de son onglet (le cadre qui tourne ne se voit que dans son propre onglet).
+  const checkersGroup = playGames.groupOf.checkers;
+  const tabs = groups.map((g) => ({
+    key: g.key,
+    label: g.label,
+    badge: g.key === checkersGroup && checkersLive && checkersInProgress && activeGroup !== g.key ? (
+      <span data-in-progress-dot style={{ position: "absolute", top: "-4px", right: "4px", width: "11px", height: "11px", borderRadius: "50%", background: COLORS.amber, border: `2px solid ${COLORS.paper}` }} />
+    ) : null,
+  }));
   return (
     <div style={{ padding: "8px 20px 28px", display: "flex", flexDirection: "column", flex: 1 }}>
       <PageHeader onBack={onBack} />
@@ -100,7 +123,12 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
       <WalletCard onOpen={onSelectWallet} />
 
       {/* Les jeux : leur état (Actif / Grisé « Soon » / Masqué), leur ordre, leur nom et leur texte explicatif viennent de la plateforme de gestion (Fonctionnalités → BibaPlay). */}
-      {games.map((g) => {
+      {groups.length > 1 && (
+        <div data-game-tabs>
+          <PillTabs tabs={tabs} active={activeGroup} onChange={chooseGroup} />
+        </div>
+      )}
+      {shownGames.map((g) => {
         const live = playGames.status[g.key] === "active";
         const framed = g.key === "checkers" && live && checkersInProgress;
         return (
