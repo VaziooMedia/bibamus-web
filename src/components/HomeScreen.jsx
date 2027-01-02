@@ -3,7 +3,7 @@
 // Claude, avec juste le nom renommé en HomeScreen pour plus de clarté.
 // ============================================================
 import React, { useState, useEffect } from "react";
-import { COLORS, APP_VERSION } from "../constants.js";
+import { COLORS } from "../constants.js";
 import placeCheckIconUrl from "../assets/brand/place-check.svg";
 import drinkCheckIconUrl from "../assets/brand/drink-check.svg";
 import loupeIconUrl from "../assets/brand/loupe.svg";
@@ -11,6 +11,7 @@ import bibaSoloIconUrl from "../assets/brand/bibasolo.svg";
 import { NavIcon, BibamusLogoFull } from "./icons.jsx";
 import { SalonAvatar, CategoryTile } from "./ui.jsx";
 import { HomeExtraits } from "./HomeExtraits.jsx";
+import { WalletChip } from "./WalletScreen.jsx";
 import { BibaxSuggestionsCarousel } from "./BibaxSuggestionsCarousel.jsx";
 import { AdCarousel } from "./AdCarousel.jsx";
 import { loadActiveAds, AD_DEFAULT_CAROUSEL_SECONDS } from "../data/ads.js";
@@ -53,6 +54,7 @@ export function HomeScreen({
   openEvent,
   updateEvent,
   goToBibaxSuggestions,
+  onOpenWallet = null,
   onOpenBibaxProfile,
   onOpenVenue,
   onOpenDrink,
@@ -218,7 +220,12 @@ export function HomeScreen({
               Test
             </span>
           </div>
-          <span style={{ fontSize: "10px", color: COLORS.inkSoft, marginTop: "-8px" }}>Version {APP_VERSION}</span>
+          {/* Le nombre de Fizz, à la place de « Version … » (Mehdi, 2027-01-02, 10:49). Le numéro de version reste dans Aide et support. */}
+          {onOpenWallet && (
+            <span style={{ display: "flex", alignItems: "center", height: "10px", marginTop: "-6px" }}>
+              <WalletChip onOpen={onOpenWallet} />
+            </span>
+          )}
         </div>
         <div style={{ position: "relative", width: "76px", height: "76px", flexShrink: 0 }}>
           <button
