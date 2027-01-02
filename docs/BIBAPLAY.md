@@ -76,6 +76,7 @@ BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, é
 - Points : rond rose 100, élastique 10, tour du tourniquet 50, porte du haut 500, lettre 750, trou jaune 1.000. Les trois portes : points multipliés (jusqu'à 5, jusqu'à la fin de la bille). Les sept lettres de BIBAMUS : 5.000 et « Tournée générale », une bille en plus. À deux billes, le trou jaune donne le jackpot : 10.000.
 - En simulation (40 parties chacun), score médian : débutant 8.000, moyen 13.000, bon 20.000 ; une minute environ. À confirmer par le ressenti de Mehdi.
 - Même design « Néon » que The Pool Game.
+- 20:55, Mehdi : batteurs « nickel », vitesse « ok », design « nickel ». Il demande de resserrer un peu : l'espace entre les batteurs passe de 28 à 23 (la bille fait 15). Et le nom Bibamus s'écrit toujours avec ses couleurs : **B blanc, I vert fluo, BA blanc, MUS vert fluo** (cibles, lettres du milieu, messages, textes).
 
 ## « À toi de jouer » : l'alerte des parties en ligne (choix de Mehdi, 2027-01-02, 17:26)
 - **Pour Dart Fever et les dames, et pour The Pool Game depuis le script 23.** Titre « À toi de jouer », texte : le nom du jeu, puis « <adversaire> t'attend ».
