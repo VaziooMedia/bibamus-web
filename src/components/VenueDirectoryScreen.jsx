@@ -19,7 +19,7 @@ const countryLabel = (code) => COUNTRY_CODE_TO_LABEL[code] || code;
 
 // Retour d'une fiche (norme de l'app, voir `useListReturn`) : la page se remet à la hauteur où on l'avait laissée, avec la recherche tapée, le pays et la ville ouverts
 // (gardés par App), les lieux proches et les pages de lieux déjà chargées. Une entrée depuis BibAtlas repart de zéro.
-export function VenueDirectoryScreen({ myBibroCode, addIntent, onBack, onOpenVenue: onOpenVenueProp, goToSubmit, goToMap, activeCountry, setActiveCountry, activeCity, setActiveCity, mainScrollRef }) {
+export function VenueDirectoryScreen({ myBibroCode, addIntent, onBack, onOpenVenue: onOpenVenueProp, goToSubmit, goToMap, activeCountry, setActiveCountry, activeCity, setActiveCity, directCity = false, mainScrollRef }) {
   const { restored, save, open } = useListReturn("venueDirectory", mainScrollRef, { valid: (m) => (m.activeCountry || null) === (activeCountry || null) && (m.activeCity || null) === (activeCity || null) });
   const onOpenVenue = open(onOpenVenueProp);
   const [query, setQuery] = useState(restored ? restored.query : "");
@@ -236,7 +236,7 @@ export function VenueDirectoryScreen({ myBibroCode, addIntent, onBack, onOpenVen
 
   // Back button: unwind one navigation level at a time (city → country → screen back).
   const handleBack = () => {
-    if (searching) return onBack();
+    if (searching || directCity) return onBack(); // `directCity` : ouvert sur une commune précise (GlowMap), le retour y ramène
     if (activeCity) return setActiveCity(null);
     if (activeCountry) return setActiveCountry(null);
     return onBack();

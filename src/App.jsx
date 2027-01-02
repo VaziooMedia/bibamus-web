@@ -2452,7 +2452,14 @@ export default function App() {
                 mainScrollRef={mainScrollRef}
                 myBibroCode={profile.myBibroCode}
                 addIntent={false}
-                onBack={() => setScreen(screenBeforeVenueDirectory)}
+                directCity={screenBeforeVenueDirectory === "quest"}
+                onBack={() => {
+                  if (screenBeforeVenueDirectory === "quest") {
+                    setActiveCountry(null);
+                    setActiveCity(null);
+                  }
+                  setScreen(screenBeforeVenueDirectory);
+                }}
                 onOpenVenue={(id) => {
                   setScreenBeforeVenueDetail("venueDirectory");
                   setViewedVenueId(id);
@@ -4032,6 +4039,12 @@ export default function App() {
                   setScreenBeforeVenueDetail("quest");
                   setViewedVenueId(id);
                   setScreen("venueDetail");
+                }}
+                onOpenCity={(name) => {
+                  setActiveCountry("belgique");
+                  setActiveCity(name);
+                  setScreenBeforeVenueDirectory("quest");
+                  setScreen("venueDirectory");
                 }}
                 onAddVenue={() => {
                   setSubmitInitialName("");

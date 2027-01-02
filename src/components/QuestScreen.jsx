@@ -105,13 +105,13 @@ function CommuneMap({ shapes, zones, home, focus, glow, height, onPick }) {
   return <div ref={box} data-quest-map style={{ height, background: COLORS.paper, margin: "0 -20px", position: "relative", zIndex: 0, touchAction: "none" }} />;
 }
 
-// Une commune de près : mon palier, ses villages, ses lieux.
-function ZonePage({ zone, mine, amounts, onClose, onOpenVenue, onAddVenue }) {
-  const [venues, setVenues] = useState(undefined);
+// Une commune de près : mon palier, quelques lieux à découvrir, puis BibAtlas pour la liste complète (Mehdi, 2027-01-02, 12:09 : dans une grande ville, tout lister serait interminable).
+function ZonePage({ zone, mine, amounts, onClose, onOpenVenue, onOpenCity, onAddVenue }) {
+  const [near, setNear] = useState(undefined);
   useEffect(() => {
     let alive = true;
-    setVenues(undefined);
-    loadQuestZone(zone.id).then((v) => alive && setVenues(v));
+    setNear(undefined);
+    loadQuestZone(zone.id).then((v) => alive && setNear(v));
     return () => {
       alive = false;
     };
@@ -119,9 +119,7 @@ function ZonePage({ zone, mine, amounts, onClose, onOpenVenue, onAddVenue }) {
   const [total, done, points] = mine;
   const level = levelOf(points);
   const next = level >= 2 ? MASTERED : KNOWN;
-  const list = venues || [];
-  const villages = [...new Set(list.map((v) => v.village || zone.name))].sort((a, b) => (b === zone.name) - (a === zone.name) || a.localeCompare(b, "fr"));
-  const lit = (name) => list.some((v) => (v.village || zone.name) === name && v.checked);
+  const venues = near ? near.venues : [];
   return (
     <div data-quest-zone={zone.id} style={{ paddingTop: "16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -134,22 +132,21 @@ function ZonePage({ zone, mine, amounts, onClose, onOpenVenue, onAddVenue }) {
       </div>
       <div style={{ height: "8px", borderRadius: "4px", background: COLORS.paperAlt, marginTop: "7px", overflow: "hidden" }}><div style={{ width: `${Math.min(100, (points / MASTERED) * 100)}%`, height: "100%", background: GREEN }} /></div>
       {total === 0 && <p style={{ ...small, fontSize: "14.5px", color: COLORS.ink, margin: "18px 0 4px", display: "flex", justifyContent: "space-between", alignItems: "center" }}><span>Aucun lieu ici pour le moment.<br />Ajoute le premier !</span><Fizz n={amounts.first} /></p>}
-      {venues === null && <p style={{ ...small, textAlign: "center", marginTop: "24px" }}>Connexion impossible.<br />Réessaie dans un instant.</p>}
-      {villages.length > 1 && (
-        <>
-          <Title side={`${villages.filter(lit).length} sur ${villages.length}`}>Les villages</Title>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "7px", paddingTop: "4px" }}>
-            {villages.map((v) => <span key={v} data-quest-village={lit(v) ? "1" : "0"} style={{ border: `1.5px solid ${lit(v) ? GREEN : COLORS.paperAlt}`, color: lit(v) ? GREEN : COLORS.inkSoft, background: lit(v) ? COLORS.surface : "none", borderRadius: "14px", padding: "5px 11px", fontWeight: 600, fontSize: "13px" }}>{v}</span>)}
-          </div>
-        </>
-      )}
+      {near === null && <p style={{ ...small, textAlign: "center", marginTop: "24px" }}>Connexion impossible.<br />Réessaie dans un instant.</p>}
       {total > 0 && <Title side={`${done} sur ${total}`}>Les lieux</Title>}
-      {list.map((v) => (
+      {near && total > 0 && venues.length === 0 && <p style={{ ...small, margin: "4px 0 6px" }}>Tu as checké tous les lieux connus ici.</p>}
+      {venues.map((v) => (
         <button key={v.id} type="button" data-quest-venue={v.id} onClick={() => onOpenVenue(v.id)} style={{ ...line, cursor: "pointer" }}>
           <span style={{ minWidth: 0 }}>{v.name}{v.village && <span style={{ ...small, display: "block" }}>{v.village}</span>}</span>
-          {v.checked ? <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="3" role="img" aria-label="Checké" style={{ flexShrink: 0 }}><path d="M4 12.5l5.500 5.500L20 7" /></svg> : <span style={{ color: GREEN, fontWeight: 700, fontSize: "14px", flexShrink: 0 }}>Voir</span>}
+          <span style={{ color: GREEN, fontWeight: 700, fontSize: "14px", flexShrink: 0 }}>Voir</span>
         </button>
       ))}
+      {near && near.city && total > venues.length && (
+        <button type="button" data-quest-all onClick={() => onOpenCity(near.city)} style={{ ...line, cursor: "pointer", color: GREEN, fontWeight: 700, fontSize: "14.5px", borderBottom: "none" }}>
+          <span>{total > 1 ? `Voir les ${total} lieux` : "Voir le lieu"} dans <span style={{ color: COLORS.ink }}>Bib</span>Atlas</span>
+          <svg width="9" height="12" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M0 0l9 6-9 6z" fill={GREEN} /></svg>
+        </button>
+      )}
       <button type="button" data-quest-add onClick={onAddVenue} style={{ width: "100%", marginTop: "18px", padding: "12px", borderRadius: "10px", border: `2px solid ${GREEN}`, background: "none", color: GREEN, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15px", cursor: "pointer" }}>Ajouter un lieu manquant</button>
     </div>
   );
@@ -209,7 +206,7 @@ let lastZone = null;
 // Les paliers payés par le serveur et pas encore montrés, gardés hors de l'écran : le quitter avant la réponse ne fait pas perdre la fête.
 let toShow = [];
 
-export function QuestScreen({ onBack, city, onOpenVenue, onAddVenue }) {
+export function QuestScreen({ onBack, city, onOpenVenue, onOpenCity, onAddVenue }) {
   const gameName = usePlayGames().names.quest; // le nom réglé dans la Gestion, s'il y en a un
   const [shapes, setShapes] = useState(undefined);
   const [quest, setQuest] = useState(undefined); // undefined : chargement ; null : impossible
@@ -266,7 +263,7 @@ export function QuestScreen({ onBack, city, onOpenVenue, onAddVenue }) {
           {party ? (
             <Won zone={byId[party[0]]} gain={party[1]} onNext={() => { toShow = toShow.slice(1); setWon(toShow); }} />
           ) : zone ? (
-            <ZonePage zone={zone} mine={zones[zone.id] || [0, 0, 0]} amounts={quest.amounts} onClose={() => setFocus(null)} onOpenVenue={onOpenVenue} onAddVenue={onAddVenue} />
+            <ZonePage zone={zone} mine={zones[zone.id] || [0, 0, 0]} amounts={quest.amounts} onClose={() => setFocus(null)} onOpenVenue={onOpenVenue} onOpenCity={onOpenCity} onAddVenue={onAddVenue} />
           ) : (
             <>
               <div style={{ ...small, fontSize: "12px", display: "flex", justifyContent: "center", flexWrap: "wrap", gap: "4px 9px", paddingTop: "12px" }}>

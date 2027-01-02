@@ -36,11 +36,11 @@ export async function loadMyQuest() {
     return null;
   }
 }
-// Les lieux d'une commune : [{ id, name, village, photo, checked, rated }] ou null.
+// Une commune de près : { city: le nom de la commune dans BibAtlas, venues: au plus 5 lieux que je n'ai pas checkés, renouvelés chaque jour [{ id, name, village }] } ou null.
 export async function loadQuestZone(id) {
   try {
     const { data, error } = await supabase.rpc("get_quest_zone", { p_zone: id });
-    return error || !Array.isArray(data) ? null : data;
+    return error || !data || !Array.isArray(data.venues) ? null : data;
   } catch {
     return null;
   }
