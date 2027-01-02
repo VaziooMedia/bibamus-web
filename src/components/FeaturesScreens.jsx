@@ -511,6 +511,8 @@ export function FeaturesBibaMeetScreen({ onBack }) {
     save({ intents: MEET_INTENTS.map((i) => i.key).filter((k) => next.includes(k)) });
   };
   const ready = state && state !== "failed" && state.opened;
+  // Les intentions proposées : celles que la Gestion laisse disponibles, et celles que la personne avait déjà choisies (elle peut les retirer, plus les remettre).
+  const offered = ready ? MEET_INTENTS.filter((i) => state.available.includes(i.key) || state.intents.includes(i.key)) : [];
   const heading = (text) => (
     <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
       <span style={{ width: "4px", height: "14px", borderRadius: "2px", background: COLORS.amber, flexShrink: 0 }} />
@@ -540,7 +542,7 @@ export function FeaturesBibaMeetScreen({ onBack }) {
           <div data-meet-settings="intents" style={{ padding: "14px", borderBottom: `1px solid ${COLORS.paperAlt}` }}>
             {heading("Intentions")}
             <div role="group" aria-label="Intentions" style={{ marginLeft: "12px", display: "flex", flexWrap: "wrap", gap: "8px" }}>
-              {MEET_INTENTS.map((i) => (
+              {offered.map((i) => (
                 <button key={i.key} type="button" data-meet-setting-intent={i.key} aria-pressed={state.intents.includes(i.key)} onClick={() => toggleIntent(i.key)} style={venuePillStyle(state.intents.includes(i.key))}>
                   {i.label}
                 </button>

@@ -14,8 +14,10 @@ export const MEET_INTENTS = [
 // La distance choisie par la personne (le serveur refuse tout ce qui sort de 10 à 50 km).
 export const MEET_RADIUS = { min: 10, max: 50, step: 5, default: 30 };
 export const MEET_ADULT_AGE = 18;
-// Proposer un verre : un moment dans les 10 jours à venir (décidé par Mehdi le 2027-01-02, c23), un mot de 140 signes au plus, de 1 à 3 places (un Rencard : 1).
-export const MEET_HORIZON_DAYS = 10;
+// Les trois seuils se règlent dans la Gestion (Fonctionnalités → BibaMeet) et arrivent avec l'état de la personne ; voici les valeurs de départ, aussi utilisées si le serveur ne les donne pas.
+// Propositions à venir par personne (c13 : 3), demandes par 24 heures (5), jours à l'avance pour proposer un verre (c23 : 10).
+export const MEET_LIMITS_DEFAULT = { activeProposals: 3, requestsPerDay: 5, horizonDays: 10 };
+// Proposer un verre : un mot de 140 signes au plus, de 1 à 3 places (un Rencard : 1).
 export const MEET_NOTE_MAX = 140;
 export const MEET_SEATS_MAX = 3;
 
@@ -28,15 +30,14 @@ const TEXTS = {
   // Répondre à une proposition : elle a pu disparaître entre-temps (complète, annulée, masquée, passée), on a pu atteindre les 5 demandes par 24 heures,
   // la photo de profil manque, ou on a choisi de ne pas apparaître dans BibaMeet (réglage à venir).
   meet_not_found: "Cette proposition\nn'est plus disponible.",
-  meet_limit_requests: "Tu as déjà envoyé 5 demandes\nces dernières 24 heures.\nRéessaie plus tard.",
   meet_photo_required: "Ajoute une photo de profil\npour répondre.",
   meet_hidden: "Tu as choisi de ne pas\napparaître dans BibaMeet.",
   // Proposer un verre.
-  meet_time_invalid: "Le moment doit être dans\nles 10 jours à venir.",
   meet_venue_invalid: "Ce lieu n'est pas disponible.\nChoisis-en un autre.",
   meet_note_too_long: "Ton mot est trop long.\n140 signes au plus.",
-  meet_limit_proposals: "Tu as déjà 3 propositions\nà venir.",
   meet_intent_off: "Cette intention n'est pas\nactivée pour toi.",
+  // Une intention coupée dans la Gestion : on ne peut plus la choisir ni proposer avec elle.
+  meet_intent_unavailable: "Cette intention n'est plus\ndisponible.",
   // Mes propositions : accepter une demande quand toutes les places sont prises.
   meet_full: "Toutes les places\nsont prises.",
   // Le jour J : « Je suis arrivé » de 1 h avant à 6 h après, « Prévenir un Bibax de confiance » de 24 h avant à 12 h après (2 au plus), « Tout s'est bien passé » dès l'heure du rendez-vous.
@@ -56,6 +57,16 @@ const CONTEXT_TEXTS = {
 };
 export const MEET_FAILED = "Impossible pour le moment.\nRéessaie dans un instant.";
 
+// Les seuils en vigueur, mis à jour à chaque lecture de l'état de la personne : les textes de refus disent le vrai nombre.
+let meetLimits = MEET_LIMITS_DEFAULT;
+export const getMeetLimits = () => meetLimits;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const LIMIT_TEXTS = {
+  meet_limit_requests: (l) => `Tu as déjà envoyé ${plural(l.requestsPerDay, "demande", "demandes")}\nces dernières 24 heures.\nRéessaie plus tard.`,
+  meet_time_invalid: (l) => (l.horizonDays === 1 ? "Le moment doit être dans\nles 24 prochaines heures." : `Le moment doit être dans\nles ${l.horizonDays} jours à venir.`),
+  meet_limit_proposals: (l) => `Tu as déjà ${plural(l.activeProposals, "proposition", "propositions")}\nà venir.`,
+};
+
 // Le code « meet_… » que le serveur a levé, ou null (panne de réseau, autre erreur).
 const codeOf = (error) => {
   const message = error && typeof error.message === "string" ? error.message.trim() : "";
@@ -64,15 +75,28 @@ const codeOf = (error) => {
 
 // Le texte à montrer pour un code du serveur (ou le message général).
 // `context` : "proposing" (en proposant un verre) ou "request" (en répondant à une demande reçue) ; sans lui, le texte général.
-export const meetErrorText = (code, context = null) => CONTEXT_TEXTS[context]?.[code] || TEXTS[code] || MEET_FAILED;
+export const meetErrorText = (code, context = null) => CONTEXT_TEXTS[context]?.[code] || TEXTS[code] || (LIMIT_TEXTS[code] ? LIMIT_TEXTS[code](meetLimits) : MEET_FAILED);
 
-// L'état de la personne : { opened, birthDate ("AAAA-MM-JJ" ou null), intents, radiusKm, visible, hasPhoto, canAct }, ou { error }.
+// Un seuil du serveur : un entier dans la plage permise, sinon la valeur de départ (un vieux serveur ne les donne pas).
+const limitValue = (value, max, fallback) => (Number.isInteger(value) && value >= 1 && value <= max ? value : fallback);
+
+// L'état de la personne : { opened, birthDate ("AAAA-MM-JJ" ou null), intents, available, limits, radiusKm, visible, hasPhoto, canAct }, ou { error }.
+// `intents` : celles que la personne a choisies ; `available` : celles que la Gestion laisse choisir ou proposer chez elle (sans réponse du serveur : les trois).
 function normalizeState(data) {
+  const raw = data.limits && typeof data.limits === "object" ? data.limits : {};
+  const limits = {
+    activeProposals: limitValue(raw.active_proposals, 10, MEET_LIMITS_DEFAULT.activeProposals),
+    requestsPerDay: limitValue(raw.requests_per_day, 30, MEET_LIMITS_DEFAULT.requestsPerDay),
+    horizonDays: limitValue(raw.horizon_days, 30, MEET_LIMITS_DEFAULT.horizonDays),
+  };
+  meetLimits = limits;
   return {
     opened: data.opened === true,
     birthDate: typeof data.birth_date === "string" ? data.birth_date : null,
     birthLocked: data.birth_locked === true,
     intents: Array.isArray(data.intents) ? data.intents.filter((k) => MEET_INTENTS.some((i) => i.key === k)) : ["amical", "pro"],
+    available: Array.isArray(data.intents_available) ? data.intents_available.filter((k) => MEET_INTENTS.some((i) => i.key === k)) : MEET_INTENTS.map((i) => i.key),
+    limits,
     radiusKm: Number.isInteger(data.radius_km) ? data.radius_km : MEET_RADIUS.default,
     visible: data.visible !== false,
     hasPhoto: data.has_photo === true,
