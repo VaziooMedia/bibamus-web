@@ -14,7 +14,7 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, BlockTitle } from "./ui.jsx";
 import { notify } from "./MessageToast.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
-import { loadMyProposals, loadMyRequests, acceptMeetRequest, declineMeetRequest, cancelMeetProposal, withdrawMeet, meetPendingCount, meetWhen, meetErrorText, meetChatTitle, meetDayOpen, MEET_FAILED, MEET_INTENTS } from "../data/bibaMeet.js";
+import { loadMyProposals, loadMyRequests, acceptMeetRequest, declineMeetRequest, cancelMeetProposal, withdrawMeet, meetPendingCount, meetWhen, meetErrorText, meetChatTitle, meetDayOpen, meetAcceptedText, MEET_FAILED, MEET_INTENTS } from "../data/bibaMeet.js";
 import { BibaMeetChat } from "./BibaMeetChat.jsx";
 import { BibaMeetDay } from "./BibaMeetDay.jsx";
 import { cardStyle, Avatar, RoundIcon, Pill, WhereWhen } from "./BibaMeetParts.jsx";
@@ -29,7 +29,7 @@ const canCancelProposal = (p) => p.startsAt > new Date() && (p.status === "open"
 const canCancelRequest = (q) => q.startsAt > new Date() && q.proposalStatus !== "cancelled";
 
 // `dayFirst` : l'identifiant d'une proposition quand on arrive depuis une alerte du jour J (« arrivé », « rappel ») : son jour J s'ouvre tout de suite par-dessus.
-export function BibaMeetMine({ onClose, onCount, focusId = null, dayFirst = null }) {
+export function BibaMeetMine({ onClose, onCount, focusId = null, dayFirst = null, myGender = null }) {
   const [data, setData] = useState(null); // null : lecture en cours ; "failed" ; { proposals, requests }
   // Ouverte depuis une alerte (2027-01-02) : la carte de cette proposition est mise en avant (bordure verte) et amenée à l'écran ; si elle n'existe plus, un message le dit.
   const rootRef = useRef(null);
@@ -204,7 +204,7 @@ export function BibaMeetMine({ onClose, onCount, focusId = null, dayFirst = null
               {q.age != null ? `${q.firstName}, ${q.age}` : q.firstName}
             </div>
             <div data-mine-state style={{ fontSize: "12.5px", marginTop: "2px", fontWeight: q.requestStatus === "accepted" && !cancelled ? 700 : 400, color: q.requestStatus === "accepted" && !cancelled ? COLORS.amber : COLORS.inkSoft }}>
-              {cancelled ? "Annulée" : q.requestStatus === "accepted" ? "Tu es accepté" : "Demande envoyée"}
+              {cancelled ? "Annulée" : q.requestStatus === "accepted" ? meetAcceptedText(myGender) : "Demande envoyée"}
             </div>
           </div>
           <span style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
@@ -262,6 +262,7 @@ export function BibaMeetMine({ onClose, onCount, focusId = null, dayFirst = null
       {chat && <BibaMeetChat conversationId={chat.id} title={chat.title} chatOpen={chat.open} proposalId={chat.proposalId} onClose={() => setChat(null)} />}
       {day && (
         <BibaMeetDay
+          myGender={myGender}
           proposalId={day.id}
           venueName={day.venueName}
           startsAt={day.startsAt}

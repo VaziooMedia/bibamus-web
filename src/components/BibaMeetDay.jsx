@@ -18,7 +18,7 @@ import { askConfirm } from "./ConfirmDialog.jsx";
 import { PrivateEventInvitePicker } from "./PrivateEventInvitePicker.jsx";
 import { ReportModal, ReportIcon } from "./ReportModal.jsx";
 import { cardStyle, Avatar, RoundIcon, WhereWhen } from "./BibaMeetParts.jsx";
-import { loadMeetDay, meetArrive, meetWarnTrusted, meetDone, cancelMeetProposal, withdrawMeet, meetErrorText, meetTime, MEET_FAILED } from "../data/bibaMeet.js";
+import { loadMeetDay, meetArrive, meetWarnTrusted, meetDone, cancelMeetProposal, withdrawMeet, meetErrorText, meetTime, meetArrivedText, MEET_FAILED } from "../data/bibaMeet.js";
 import { loadBibaxRelationStatus, loadBibroCodes } from "../data/profiles.js";
 import { sendBibaxRequest } from "../data/sharedDirectories.js";
 
@@ -60,7 +60,7 @@ function Done({ dataKey, name = "check", label, sub }) {
 
 // `canCancel` : la carte de la rencontre dit si on peut encore l'annuler (avant le rendez-vous, rencontre non annulée).
 // `onClose(changed)` : `changed` est vrai quand un geste a changé quelque chose que « Mes propositions » doit relire (l'annulation, une rencontre disparue).
-export function BibaMeetDay({ proposalId, venueName, startsAt, canCancel = false, onClose }) {
+export function BibaMeetDay({ proposalId, venueName, startsAt, canCancel = false, myGender = null, onClose }) {
   const [data, setData] = useState(null); // null : lecture en cours ; "failed" ; l'état du jour J
   const [busy, setBusy] = useState(null);
   const [picking, setPicking] = useState(false);
@@ -261,7 +261,7 @@ export function BibaMeetDay({ proposalId, venueName, startsAt, canCancel = false
               <BlockTitle>Le jour J</BlockTitle>
               <div style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: "14px" }}>
                 {day.arrivedAt ? (
-                  <Done dataKey="arrive" name="map-pin-check" label="Tu es arrivé" sub={`À ${meetTime(day.arrivedAt)}`} />
+                  <Done dataKey="arrive" name="map-pin-check" label={meetArrivedText(myGender)} sub={`À ${meetTime(day.arrivedAt)}`} />
                 ) : day.canArrive ? (
                   <Gesture dataKey="arrive" name="map-pin-check" label="Je suis arrivé" disabled={!!busy} onClick={arrive} />
                 ) : null}
