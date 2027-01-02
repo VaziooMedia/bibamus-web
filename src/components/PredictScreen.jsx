@@ -79,7 +79,7 @@ function MatchRow({ m, now, onPick, onOpen }) {
         {m.score ? <span style={{ ...number, fontSize: "18px", color: COLORS.ink }}>{m.score[0]} - {m.score[1]}</span> : <span style={{ color: m.at <= now ? "#FF7FB6" : COLORS.inkSoft }}>{m.at <= now ? "En cours" : when(m.at, now).replace(/^./, (c) => c.toUpperCase())}</span>}
         {m.guess && <span>Ton score : {m.guess[0]} - {m.guess[1]}</span>}
         {has(m.gap) && <span>Ton écart : {GAPS[m.gap]}</span>}
-        {m.points > 0 ? <span style={{ color: GREEN, fontWeight: 700 }}>{m.points === 3 ? "Score exact !" : m.points === 2 ? "Bon écart !" : "Bien vu !"}</span> : m.points === 0 ? <span>Raté</span> : !closed && <button type="button" data-predict-open={m.id} onClick={onOpen} style={{ background: "none", border: "none", padding: "8px", margin: "-8px", color: GREEN, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "13px", cursor: "pointer" }}>{m.guess || has(m.gap) ? "Ouvrir" : hand(m) ? "Écart et défi" : "Score et défi"}</button>}
+        {m.points > 0 ? <span style={{ color: GREEN, fontWeight: 700 }}>{m.points === 3 ? "Score exact !" : m.points === 2 ? (m.pick === 1 ? "Nul bien vu !" : "Bon écart !") : "Bien vu !"}</span> : m.points === 0 ? <span>Raté</span> : !closed && <button type="button" data-predict-open={m.id} onClick={onOpen} style={{ background: "none", border: "none", padding: "8px", margin: "-8px", color: GREEN, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "13px", cursor: "pointer" }}>{m.guess || has(m.gap) ? "Ouvrir" : hand(m) ? "Écart et défi" : "Score et défi"}</button>}
       </div>
       <Choices crests m={m} value={m.pick} closed={closed} onPick={onPick} />
     </div>
@@ -140,8 +140,8 @@ function MatchPage({ m, now, amounts, duels, people, busy, onSave, onChallenge, 
           ))}
         </div>
       )}
-      <Line label="Bon résultat"><Fizz n={amounts.result} /></Line>
-      {hand(m) ? pick !== 1 && <Line label="Bon écart"><Fizz n={amounts.gap} /></Line> : <Line label="Score exact"><Fizz n={amounts.exact} /></Line>}
+      {(!hand(m) || pick !== 1) && <Line label="Bon résultat"><Fizz n={amounts.result} /></Line>}
+      {hand(m) ? <Line label={pick === 1 ? "Nul bien vu" : "Bon écart"}><Fizz n={amounts.gap} /></Line> : <Line label="Score exact"><Fizz n={amounts.exact} /></Line>}
       <PrimaryButton disabled={busy || pick === null || same} onClick={() => onSave(pick, guess, gap)} style={{ width: "100%", marginTop: "16px" }}><span data-predict-save>{same && m.pick !== null ? "Enregistré" : "Valider"}</span></PrimaryButton>
       <Outline data-predict-duel disabled={m.pick === null || !same} onClick={onChallenge} style={{ marginTop: "10px" }}>Défier un Bibax</Outline>
       <div style={{ ...small, textAlign: "center", marginTop: "10px" }}>{m.pick === null || !same ? "Valide ton pronostic pour lancer un défi" : "Modifiable jusqu'au coup d'envoi"}</div>
@@ -287,7 +287,7 @@ export function PredictScreen({ onBack }) {
               </div>
             );
           })}
-          <div style={{ ...small, textAlign: "center", marginTop: "16px" }}>Bon résultat : 1 point{played.includes("handball") && <><br />Bon écart au handball : 2 points</>}<br />Score exact{played.includes("handball") && " au foot"} : 3 points</div>
+          <div style={{ ...small, textAlign: "center", marginTop: "16px" }}>Bon résultat : 1 point{played.includes("handball") && <><br />Bon écart ou nul au handball : 2 points</>}<br />Score exact{played.includes("handball") && " au foot"} : 3 points</div>
         </>
       );
     }
