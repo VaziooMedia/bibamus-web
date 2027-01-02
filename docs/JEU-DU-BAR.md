@@ -96,7 +96,7 @@
 
 ### Le service (demande de Mehdi, 2027-01-02, 13:02 ; essai jouable aimé à 13:27, construit dans le jeu le même jour)
 - **Le problème** : on ne reste pas sur le jeu. On encaisse, on améliore en 2 ou 3 clics, puis il n'y a plus rien à faire.
-- **L'idée** : ouvrir son premier bar 90 secondes et servir soi-même. La bière se tire en gardant le doigt, puis en lâchant entre les deux traits ; le reste se touche ; toucher le client le sert. On peut utiliser deux doigts à la fois.
+- **L'idée** : ouvrir son premier bar 90 secondes et servir soi-même. La bière se tire en gardant le doigt, puis en lâchant entre les deux traits ; le reste se touche ; toucher le client le sert, et toucher une boisson du plateau la donne au client le plus pressé qui l'attend (réflexe de Mehdi, 14:02). Elle ne se jette, en deux touchers, que si personne n'en veut. On peut utiliser deux doigts à la fois.
 - **Il remplace le coup de feu** (oui de Mehdi) : bouton « Servir les clients » sous « Encaisser », dans le Bar et dans la Ville. Les fonctions `start_bar_rush` et `bar_rush` restent dans la base, plus rien ne les appelle.
 - **Mes objets comptent** (`gearOf`) : Pompe (vitesse, largeur du trait), Étagère (vin), Machine à café (café), Tabourets (3 à 5 places), Friteuse (frites), barmaid puis serveur (servent tout seuls les boissons sans bière). Sans ces objets, on sert déjà bière et limonade.
 - **Six ambiances**, ouvertes avec des étoiles (0, 2, 4, 7, 10, 13). Trois étoiles chacune, gagnées en plusieurs fois : bières parfaites, aucun client perdu, clients d'affilée.

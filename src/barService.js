@@ -93,14 +93,15 @@ export function release(g) {
   if (perfect) g.perfect++;
   p.fill = 0;
 }
-export function give(g, seat, mate = null) {
+// Toucher un client : il prend tout ce qu'il attend sur le plateau. `mate` : la barmaid lui sert cette boisson ; `only` : il ne prend que cette place du plateau.
+export function give(g, seat, mate = null, only = -1) {
   const c = g.seats[seat];
   if (!c || c.phase === "out") return false;
   let n = 0;
   for (const w of c.wants) {
     if (w.done) continue;
     if (mate) { if (w.item === mate && !n) { w.done = true; n++; } continue; }
-    const i = g.tray.findIndex((t) => t.item === w.item);
+    const i = only < 0 ? g.tray.findIndex((t) => t.item === w.item) : !n && g.tray[only].item === w.item ? only : -1;
     if (i < 0) continue;
     if (g.tray[i].perfect) c.perfect++;
     g.tray.splice(i, 1);
@@ -120,6 +121,12 @@ export function give(g, seat, mate = null) {
     say(g, "paid", { seat, pay: c.pay });
   } else { c.left = Math.min(c.wait, c.left + c.wait * 0.2); say(g, "part", { seat }); }
   return true;
+}
+// Toucher une chose du plateau la sert au client le plus pressé qui l'attend (réflexe de Mehdi, 2027-01-02, 14:02). Faux si personne n'en veut.
+export function serve(g, i) {
+  const { item } = g.tray[i];
+  const seat = g.seats.map((c, k) => ({ c, k })).filter(({ c }) => c && c.phase !== "out" && c.wants.some((w) => !w.done && w.item === item)).sort((a, b) => a.c.left - b.c.left)[0];
+  return !!seat && give(g, seat.k, null, i);
 }
 export const bin = (g, i) => { g.tray.splice(i, 1); };
 export function step(g, dt) {

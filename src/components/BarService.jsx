@@ -9,7 +9,7 @@ import { NavIcon } from "./icons.jsx";
 import { Fizz, FizzIcon } from "./FizzAmount.jsx";
 import { Help } from "./BarLifeRules.jsx";
 import { groupSales, serviceShare } from "../barLife.js";
-import { LENGTH, NIGHTS, ORDER, TRAY, WHO, bin, gearOf, give, goals, hold, newGame, nightOpen, payOf, press, release, say, starsOf, step } from "../barService.js";
+import { LENGTH, NIGHTS, ORDER, TRAY, WHO, bin, gearOf, give, goals, hold, newGame, nightOpen, payOf, press, release, say, serve, starsOf, step } from "../barService.js";
 import { BENCH, COUNTER, POSTS, SLOT, decor, live, person, seatAt, seatX } from "../barServiceArt.js";
 
 const GOLD = "#F2C94C";
@@ -84,7 +84,7 @@ function adviceFor(g) {
   const c = g.seats.find((q) => q && q.phase === "wait");
   if (!c) return "";
   const need = c.wants.filter((w) => !w.done).map((w) => w.item);
-  if (need.some((i) => g.tray.some((t) => t.item === i))) return "Touche le client pour le servir.";
+  if (need.some((i) => g.tray.some((t) => t.item === i))) return "Touche la boisson ou le client.";
   if (need[0] === "beer") return g.pour.hold ? "Lâche entre les deux traits verts !" : "Garde le doigt sur « Bière ».";
   return `Touche ${{ soda: "la limonade", wine: "le vin", coffee: "le café", fries: "les frites" }[need[0]]}.`;
 }
@@ -170,7 +170,9 @@ function Play({ bar, barName, night, now, first, onDone, onQuit }) {
         const i = Math.round((x - SLOT(0)) / 70);
         const t = i >= 0 && Math.abs(x - SLOT(i)) <= 33 ? g.tray[i] : null;
         if (!t) return;
-        if (ui.pickId === t.id) { bin(g, i); ui.pickId = null; } else { ui.pickId = t.id; ui.pickAt = g.t; } // deux touchers pour jeter
+        if (serve(g, i)) ui.pickId = null;
+        else if (ui.pickId === t.id) { bin(g, i); ui.pickId = null; }
+        else { ui.pickId = t.id; ui.pickAt = g.t; } // personne n'en veut : deux touchers pour jeter
       } else {
         const item = ORDER.find((k) => x >= POSTS[k][0] && x < POSTS[k][0] + POSTS[k][1]);
         if (item === "beer") { if (finger === null) { finger = e.pointerId; hold(g); } }
