@@ -52,10 +52,20 @@
 - Calcul : × 3 seul ne suffit pas (le bar ne ferait pas mieux qu'ailleurs). Proposition : × 3 sans rien faire, × 6 si le match est préparé (3 heures de ventes payées d'avance), + 25 % en cas de victoire. À objets égaux, le Stade rapporte alors environ 20 % de plus que la Gare si les matchs sont préparés, moins de 10 % sinon.
 - Écrans et règles acceptés par Mehdi (2027-01-02, 01:53). Ouvert au stade « Group ». Notification quelques heures avant le match, seulement pour ceux qui ont un bar au Stade.
 - **Idée de Mehdi, à développer** : de vrais matchs de football, reliés à un jeu de pronostics Bibamus, sans argent. Proposition de Claude : lus par le serveur (une source de données, jamais l'app directement), pronostic gratuit sans aucune mise, même en Fizz (la loi belge vise « un enjeu de nature quelconque » : à faire vérifier), pas de logos de clubs, clubs inventés quand il n'y a pas de match.
-- **Construit** : `barMatch.js` (calendrier, score, gains ; le même match pour tout le monde), quartier `stadium` dans `barCity.js`, `Stadium` et `MatchCard` dans `BarLifeCity.jsx`. Un match dure 4 heures. Huit adversaires inventés, victoire une fois sur deux. Les 4 derniers matchs non encaissés sont gardés. Fermé avant le « Group ». Deux objets pour les supporters, utiles dès maintenant : Mur d'écharpes et Écran géant (pas au bar à trois : le serveur tient sa propre liste).
+- **Construit** : `barMatch.js` (calendrier, score, gains ; le même match pour tout le monde), quartier `stadium` dans `barCity.js`, `Stadium` et `MatchCard` dans `BarLifeCity.jsx`. Un match dure 4 heures. Huit adversaires inventés, victoire une fois sur deux. Les 4 derniers matchs non encaissés sont gardés. Fermé avant le « Group ». Deux objets pour les supporters, utiles dès maintenant : Mur de maillots et Écran géant (pas au bar à trois : le serveur tient sa propre liste).
 - Pour brancher de vrais matchs : remplacer `matchOf` dans `barMatch.js`.
 - **Notification** 5 heures avant, sauf si le match est déjà préparé : script `bibamus-sql-barlife-10-matchs.sql` (tenu de côté, testé sur un Postgres local, **LANCÉ par Claude le 2027-01-02 vers 02:30 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 1 / false / 1, conforme).
-- Ensuite (accord de Mehdi) : des objets pour les autres nouveaux publics (habitués, after-work, aînés, sportifs, profs).
+
+### Les objets des nouveaux publics (accord de Mehdi, 2027-01-02, 02:28)
+
+- Deux par public : Habitués (casier à chopes, poêle à bois), After-work (planches apéro, platines), Aînés (table de cartes, fauteuils et journaux), Sportifs (vitrine à trophées, table de la 3e mi-temps), Profs (tableau de quiz, coin lecture), Supporters (mur de maillots, écran géant). Pas au bar à trois (`solo`).
+- Pour une place vide, la liste montre d'abord les 7 objets à bonus ; les autres sont derrière « Les autres objets ».
+- Mehdi : « le port d'écharpe est totalement rare ». Le mur d'écharpes est devenu un mur de maillots, et les supporters ont un fanion.
+
+### Pronos et défis (idée de Mehdi, 2027-01-02 ; à dessiner)
+
+- Vrais matchs lus par le serveur (Ligue des champions et grands championnats d'abord, le championnat belge peut attendre).
+- Défi entre Bibax sur un match, **sans mise** : le gagnant reçoit des Fizz offerts par l'app (maximum par semaine). Pas de gage (Mehdi a refusé l'écharpe).
 
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
 
