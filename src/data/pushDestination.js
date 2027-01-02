@@ -7,6 +7,8 @@
 // (2e ligne : « <nom> t'invite à un événement privé\n<titre>\n<quand> ») et à la ligne correspondante du centre de notifications. Les rappels (« …\nTu en es ?! ») et le reste ouvrent le centre de notifications.
 // Pour un Push « BibaMeet » (2027-01-02), l'app ouvre « Mes propositions » sur la proposition concernée (retrouvée dans le centre de notifications, voir findMeetProposalIdForPush).
 // ============================================================
+import { getCheckersGame, myCheckersGames } from "./checkersGames.js";
+import { getDartsGame, myDartsGames } from "./dartsGames.js";
 import { MEET_NOTIFICATION_TYPES, MEET_NOTIFICATION_OPENABLE } from "./bibaMeet.js";
 
 const DB_NAME = "bibamus-push";
@@ -96,3 +98,17 @@ export function findMeetPushTarget(body, notifications) {
 }
 // L'identifiant seul (comme avant le jour J).
 export const findMeetProposalIdForPush = (body, notifications) => findMeetPushTarget(body, notifications)?.id || null;
+
+// « À toi de jouer » (2027-01-02) : le Push d'une partie en ligne qui attend. Son texte : le nom du jeu, puis « <nom> t'attend ». Rend { screen, game } : la partie retrouvée parmi les miennes par le nom de l'adversaire,
+// ou `game` absent si plusieurs lui ressemblent (l'écran du jeu montre alors mes parties en cours) ; null si rien ne correspond. `names` : { darts, checkers }, les noms réglés dans la Gestion.
+export async function findTurnForPush(body, names) {
+  const [title, line] = String(body || "").split("\n").map((l) => l.trim());
+  const screen = ["darts", "checkers"].find((k) => names[k] === title);
+  const foe = (line || "").replace(/ t'attend$/, "");
+  if (!screen || !foe) return null;
+  const [mine, get] = screen === "darts" ? [myDartsGames, getDartsGame] : [myCheckersGames, getCheckersGame];
+  const same = ((await mine()).games || []).filter((g) => g.status === "playing" && g.my_turn !== false && ((g.me === "host" ? g.guest_name : g.host_name) || "Un Bibax") === foe);
+  if (same.length !== 1) return { screen };
+  const res = await get(same[0].code);
+  return { screen, game: res.game || undefined };
+}
