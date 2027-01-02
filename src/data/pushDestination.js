@@ -1,11 +1,12 @@
 // ============================================================
 // Où mène le toucher d'une notification Push (décidé par Mehdi le 2026-12-27).
 // Le service worker (public/firebase-messaging-sw.js) ne peut pas toujours faire naviguer l'app d'un iPhone : au toucher, il NOTE donc la destination dans le téléphone
-// (IndexedDB « bibamus-push », magasin « pending », clé « destination » : { kind, body, at }), et l'app la LIT dès qu'elle est prête et revient au premier plan.
+// (IndexedDB « bibamus-push », magasin « pending », clé « destination » : { kind, body, title, at }), et l'app la LIT dès qu'elle est prête et revient au premier plan.
 // Le même nom de base, de magasin et de clé sont écrits à la main dans le service worker : à garder identiques.
 // Pour une alerte d'événement privé (invitation, modification, annulation, masqué, rétabli, « reste masqué »), l'app retrouve la fiche grâce au titre écrit dans le texte du Push
 // (2e ligne : « <nom> t'invite à un événement privé\n<titre>\n<quand> ») et à la ligne correspondante du centre de notifications. Les rappels (« …\nTu en es ?! ») et le reste ouvrent le centre de notifications.
 // Pour un Push « BibaMeet » (2027-01-02), l'app ouvre « Mes propositions » sur la proposition concernée (retrouvée dans le centre de notifications, voir findMeetProposalIdForPush).
+// Pour le Push d'un message de la conversation d'une rencontre (titre « Verre à <lieu> », 2027-01-02), l'app ouvre cette conversation dans BibaPing (voir findMeetChatForPush).
 // ============================================================
 import { getCheckersGame, myCheckersGames } from "./checkersGames.js";
 import { getDartsGame, myDartsGames } from "./dartsGames.js";
@@ -40,7 +41,7 @@ export function consumePushDestination(now = Date.now()) {
           };
           tx.oncomplete = () => {
             db.close();
-            resolve(found && typeof found.at === "number" && now - found.at <= MAX_AGE_MS && now >= found.at - 60000 ? { kind: found.kind, body: String(found.body || "") } : null);
+            resolve(found && typeof found.at === "number" && now - found.at <= MAX_AGE_MS && now >= found.at - 60000 ? { kind: found.kind, body: String(found.body || ""), title: String(found.title || "") } : null);
           };
           tx.onerror = tx.onabort = () => {
             db.close();
@@ -98,6 +99,23 @@ export function findMeetPushTarget(body, notifications) {
 }
 // L'identifiant seul (comme avant le jour J).
 export const findMeetProposalIdForPush = (body, notifications) => findMeetPushTarget(body, notifications)?.id || null;
+
+// Le Push d'un message de la conversation d'une rencontre : titre « Verre à <lieu> », texte « <prénom> : <message> ». La conversation de BibaPing (`conversations` : celles de loadMyConversations) : parmi les
+// conversations de rencontre de ce titre, celle dont le dernier message est le texte du Push (un Push n'arrive qu'après un message, donc le dernier est le plus souvent lui), sinon la plus récemment active ;
+// null quand aucune ne porte ce titre (le Push d'un groupe qui s'appellerait « Verre à… », ou une conversation disparue) : l'app ouvre alors la liste de BibaPing.
+export function findMeetChatForPush(title, body, conversations) {
+  const wanted = String(title || "").trim();
+  if (!wanted) return null;
+  const same = (conversations || []).filter((c) => c.kind === "meet" && String(c.title || "").trim() === wanted);
+  if (same.length === 0) return null;
+  const text = String(body || "");
+  const colon = text.indexOf(": ");
+  const message = (colon >= 0 ? text.slice(colon + 2) : text).trim();
+  const byText = message ? same.filter((c) => c.lastMessageBody && String(c.lastMessageBody).trim() === message) : [];
+  const pool = byText.length > 0 ? byText : same;
+  const time = (c) => (c.lastMessageAt ? new Date(c.lastMessageAt).getTime() || 0 : 0);
+  return pool.slice().sort((a, b) => time(b) - time(a))[0];
+}
 
 // « À toi de jouer » (2027-01-02) : le Push d'une partie en ligne qui attend. Son texte : le nom du jeu, puis « <nom> t'attend ». Rend { screen, game } : la partie retrouvée parmi les miennes par le nom de l'adversaire,
 // ou `game` absent si plusieurs lui ressemblent (l'écran du jeu montre alors mes parties en cours) ; null si rien ne correspond. `names` : { darts, checkers }, les noms réglés dans la Gestion.
