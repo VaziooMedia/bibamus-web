@@ -1,4 +1,5 @@
 import { supabase } from "../supabaseClient.js";
+import { dayKey, formatTime, formatDayMedium } from "./bibaCal.js";
 
 /* ---------------- BIBAMEET : RENCONTRER DE NOUVELLES PERSONNES AUTOUR D'UN VERRE ----------------
    Voir docs/BIBAMEET.md. Tout passe par des fonctions du serveur (les tables `meet_*` sont fermées) : `meet_get_state` lit l'état de la personne,
@@ -62,4 +63,59 @@ export async function openMeet(birthDate, intents, radiusKm) {
     return { error: codeOf(error) || "failed" };
   }
   return { state: normalizeState(data) };
+}
+
+/* ---------------- LA LISTE DES PROPOSITIONS ---------------- */
+
+// `meet_list_proposals` : les propositions que la personne peut voir (le serveur a déjà écarté les siennes, celles de ses Bibax, les personnes bloquées,
+// les propositions masquées, complètes ou passées, et tout ce qui est hors de sa distance ou de ses intentions), les plus proches dans le temps d'abord.
+// Jamais de distance : le serveur n'en donne pas. `intent` : une seule intention (un onglet).
+function normalizeProposal(p) {
+  const venue = p.venue || {};
+  const seats = Number.isInteger(p.seats) ? p.seats : 1;
+  const taken = Number.isInteger(p.seats_taken) ? p.seats_taken : 0;
+  return {
+    id: p.id,
+    authorId: p.author_id,
+    firstName: p.first_name || "",
+    avatarUrl: p.avatar_url || null,
+    age: Number.isInteger(p.age) ? p.age : null,
+    city: p.city || null,
+    commonBibax: Number.isInteger(p.common_bibax) ? p.common_bibax : 0,
+    venueId: venue.id || null,
+    venueName: venue.name || "",
+    venueCity: venue.city || null,
+    startsAt: new Date(p.starts_at),
+    intent: p.intent,
+    noAlcohol: p.no_alcohol === true,
+    note: p.note || null,
+    seats,
+    seatsLeft: Math.max(seats - taken, 0),
+    myRequest: p.my_request || null,
+  };
+}
+
+export async function loadMeetProposals(intent) {
+  const { data, error } = await supabase.rpc("meet_list_proposals", { p_intent: intent || null });
+  if (error || !Array.isArray(data)) {
+    console.error("meet_list_proposals:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { proposals: data.map(normalizeProposal) };
+}
+
+// Le moment d'une proposition, en une ligne : « Aujourd'hui à 19:30 », « Demain à 18:00 », « Sam. 9 janv. à 18:00 » (heure de Bruxelles, comme le reste de l'app).
+export function meetWhen(startsAt, now = new Date()) {
+  const key = dayKey(startsAt);
+  const todayKey = dayKey(now);
+  const next = new Date(`${todayKey}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const day = key === todayKey ? "Aujourd'hui" : key === next.toISOString().slice(0, 10) ? "Demain" : formatDayMedium(startsAt);
+  return `${day} à ${formatTime(startsAt)}`;
+}
+
+// « 1 place », « 2 places » : ce qu'il reste. Un Rencard n'a toujours qu'une place : on ne l'écrit pas.
+export function meetSeatsText(proposal) {
+  if (proposal.intent === "rencard") return null;
+  return `${proposal.seatsLeft} ${proposal.seatsLeft > 1 ? "places" : "place"}`;
 }

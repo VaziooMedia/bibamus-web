@@ -1,10 +1,11 @@
 // ============================================================
 // BibaMeet (demandé par Mehdi le 2027-01-02, voir docs/BIBAMEET.md) : rencontrer de nouvelles personnes autour d'un verre, en amical, en pro ou en rencard.
-// Cette première étape ne contient que l'ÉCRAN D'OUVERTURE et la page d'arrivée :
+// Les deux premières étapes : l'ÉCRAN D'OUVERTURE puis la LISTE DES PROPOSITIONS :
 //   - à la première ouverture, un écran sobre : les règles en trois lignes, la date de naissance à confirmer (elle est alors verrouillée : le serveur la garde),
 //     les intentions (Rencard n'est pas choisi d'avance), la distance (de 10 à 50 km), la photo de profil si elle manque, et la case d'accord (jamais cochée d'avance) ;
-//   - ensuite, la page d'arrivée : le bandeau, les onglets des intentions choisies, et la photo à ajouter si elle manque (sans photo, on ne peut ni proposer ni répondre).
-// Les propositions, les cartes, « Mes propositions » et les réglages viennent dans les étapes suivantes. Tout ce qui est écrit passe par `meet_open` (src/data/bibaMeet.js).
+//   - ensuite, la page : le bandeau, les onglets des intentions choisies, la photo à ajouter si elle manque (sans photo, on ne peut ni proposer ni répondre),
+//     puis une carte par proposition de l'intention choisie (photo, prénom et âge, ville, Bibax en commun, lieu, moment, mot, « Sans alcool », places ; jamais de distance).
+// Le « + » pour proposer, « Je suis partant », « Mes propositions » et les réglages viennent dans les étapes suivantes. Tout passe par des fonctions du serveur (src/data/bibaMeet.js).
 // Le bouton de l'accueil reste « Soon » (Gestion → Système → Affichage) tant que l'équipe ne l'ouvre pas : personne n'arrive ici avant.
 // ============================================================
 import React, { useCallback, useEffect, useState } from "react";
@@ -16,7 +17,7 @@ import { PillTabs, venuePillStyle } from "./PillTabs.jsx";
 import { RadiusRange } from "./RadiusRange.jsx";
 import { notify } from "./MessageToast.jsx";
 import { computeAgeFromBirthDate } from "../utils.js";
-import { loadMeetState, openMeet, meetErrorText, MEET_FAILED, MEET_INTENTS, MEET_RADIUS, MEET_ADULT_AGE } from "../data/bibaMeet.js";
+import { loadMeetState, openMeet, loadMeetProposals, meetWhen, meetSeatsText, meetErrorText, MEET_FAILED, MEET_INTENTS, MEET_RADIUS, MEET_ADULT_AGE } from "../data/bibaMeet.js";
 
 // Les règles, en trois lignes (décidé le 2027-01-02 : lieu public, respect, signalement).
 const RULES = ["Tu proposes un verre\ndans un lieu public.", "Le respect avant tout.", "Tu peux signaler ou bloquer\nà tout moment."];
@@ -179,6 +180,97 @@ function MeetOpening({ state, onOpened, goToPhoto }) {
 }
 
 // La page d'arrivée : les onglets des intentions choisies (les propositions viendront dessous).
+// Une proposition : la personne (photo, prénom et âge, ville, Bibax en commun), puis le lieu, le moment, le mot, et en bas « Sans alcool » et les places.
+function ProposalCard({ proposal: p }) {
+  const who = [p.city, p.commonBibax > 0 ? `${p.commonBibax} Bibax en commun` : null].filter(Boolean).join(" · ");
+  const seats = meetSeatsText(p);
+  return (
+    <div data-meet-card={p.id} style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: "10px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+        <div style={{ width: "46px", height: "46px", borderRadius: "50%", background: COLORS.paperAlt, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
+          {p.avatarUrl ? <img src={p.avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <NavIcon name="default-avatar" size={26} color={COLORS.amber} />}
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <div data-meet-who style={{ fontSize: "15.5px", fontWeight: 700, color: COLORS.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {p.age != null ? `${p.firstName}, ${p.age}` : p.firstName}
+          </div>
+          {who && <div style={{ fontSize: "12px", color: COLORS.inkSoft, marginTop: "2px" }}>{who}</div>}
+        </div>
+      </div>
+      <div style={{ height: "1px", background: COLORS.paperAlt }} />
+      <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <span style={{ display: "flex", flexShrink: 0 }}><NavIcon name="map-pin" size={16} color={COLORS.amber} /></span>
+          <span data-meet-venue style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink, minWidth: 0 }}>{p.venueName}</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <span style={{ display: "flex", flexShrink: 0 }}><NavIcon name="clock" size={16} color={COLORS.amber} /></span>
+          <span data-meet-when style={{ fontSize: "14px", color: COLORS.ink }}>{meetWhen(p.startsAt)}</span>
+        </div>
+      </div>
+      {p.note && (
+        <div data-meet-note style={{ fontSize: "13.5px", lineHeight: 1.45, color: COLORS.ink, fontStyle: "italic", overflowWrap: "anywhere" }}>
+          {`« ${p.note} »`}
+        </div>
+      )}
+      {(p.noAlcohol || seats) && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+          {p.noAlcohol ? (
+            <span data-meet-noalcohol style={{ border: `1.5px solid ${COLORS.amber}`, color: COLORS.amber, borderRadius: "999px", padding: "2px 10px", fontSize: "12px", fontWeight: 700 }}>
+              Sans alcool
+            </span>
+          ) : (
+            <span />
+          )}
+          {seats && (
+            <span data-meet-seats style={{ fontSize: "12.5px", color: COLORS.inkSoft }}>
+              {seats}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Les cartes de l'intention choisie. `null` : lecture en cours (rien à montrer) ; "failed" : lecture impossible.
+function ProposalList({ intent }) {
+  const [list, setList] = useState(null);
+  const load = useCallback(async () => {
+    setList(null);
+    const result = await loadMeetProposals(intent);
+    setList(result.error ? "failed" : result.proposals);
+  }, [intent]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  if (list === null) return null;
+  if (list === "failed") {
+    return (
+      <div data-meet-failed style={{ textAlign: "center", margin: "18px 0" }}>
+        <p style={{ fontSize: "14px", color: COLORS.inkSoft, margin: "0 0 12px", whiteSpace: "pre-line" }}>{MEET_FAILED}</p>
+        <button type="button" aria-label="Réessayer" onClick={load} style={{ background: "none", border: "none", padding: "8px", cursor: "pointer", display: "inline-flex" }}>
+          <NavIcon name="refresh" size={22} color={COLORS.amber} />
+        </button>
+      </div>
+    );
+  }
+  if (list.length === 0) {
+    return (
+      <p data-meet-empty style={{ fontSize: "14px", color: COLORS.inkSoft, textAlign: "center", margin: "18px 0", whiteSpace: "pre-line" }}>
+        {"Aucune proposition\npour l'instant."}
+      </p>
+    );
+  }
+  return (
+    <div data-meet-list style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+      {list.map((p) => (
+        <ProposalCard key={p.id} proposal={p} />
+      ))}
+    </div>
+  );
+}
+
 function MeetHome({ state, goToPhoto }) {
   const tabs = MEET_INTENTS.filter((i) => state.intents.includes(i.key)).map((i) => ({ key: i.key, label: i.label }));
   const [tab, setTab] = useState(tabs.length ? tabs[0].key : null);
@@ -190,9 +282,7 @@ function MeetHome({ state, goToPhoto }) {
           <PhotoRow onClick={goToPhoto} />
         </div>
       )}
-      <p data-meet-empty style={{ fontSize: "14px", color: COLORS.inkSoft, textAlign: "center", margin: "18px 0", whiteSpace: "pre-line" }}>
-        {"Aucune proposition\npour l'instant."}
-      </p>
+      {tab && <ProposalList key={tab} intent={tab} />}
     </>
   );
 }
