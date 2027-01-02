@@ -5,12 +5,16 @@ import { thousands } from "../thousands.js";
 import { fitText, textWidth } from "../textFit.js";
 import { PrimaryButton } from "./ui.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
+import { UpArrow } from "./BarLifeScenes.jsx";
 import { OpenPayment } from "./BarLifeCompany.jsx";
 import { Help } from "./BarLifeRules.jsx";
+import { BubbleHead, SceneBubble } from "./SceneBubble.jsx";
 import { NavIcon } from "./icons.jsx";
+import { BeerPack, BeerShelf, beerLines } from "./BarLifeBeer.jsx";
+import { beerRate, selling } from "../barBeer.js";
 import { Fizz } from "./FizzAmount.jsx";
 import { CREW, CREW_IDS, POSTS, crewSales, hiredIn, roleName } from "../barCity.js";
-import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
+import { CITY_MAX_LEVEL, CITY_OBJECT, DISTRICT, DISTRICTS, PLACES, PUBLICS, publicName, THEME, THEMES, barRate, barWorth, boosts, catalogue, cityLevel, daysOpen, daysToSell, fitOf, itemPrice, itemRefund, itemSales, openPrice, placed } from "../barCity.js";
 import { startRate, wallsPrice, wallsWorth } from "../barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, LONGER_HOURS, RENOWN_PCT } from "../barDaily.js";
 import { ANSWER_HOURS, GUARDS, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE } from "../barTrouble.js";
@@ -26,6 +30,8 @@ export const signed = (n) => `${n < 0 ? "− " : ""}${fmt(Math.abs(n))}`;
 const small = { fontSize: "13px", color: COLORS.inkSoft };
 export const FIT_TEXT = { 1: "peu adapté", 2: "adapté", 3: "idéal ici" };
 const THEME_COLOR = { beer: "#FFC145", wine: "#E0527A", coffee: "#D9A066", spirits: "#5BC8C0" };
+// Ce que ma bière rapporte dans un bar, à droite de son nom dans la bulle.
+export const BeerGain = ({ n }) => <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "16px", color: GREEN, whiteSpace: "nowrap" }}><Fizz n={n} unit=" / h" /></span>;
 const days = (n) => `${n} jour${n > 1 ? "s" : ""}`;
 const since = (ms) => new Date(ms).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" });
 export const groupName = (bar, firstName) => companyName(bar.city, firstName || "Ma société");
@@ -69,7 +75,9 @@ const TREES = [[24, 48], [158, 44], [152, 150], [236, 150], [228, 44], [368, 152
 const HOUSE = { beer: ["#D9A066", "#8A5A33"], wine: ["#8E6A86", "#4E2F4B"], coffee: ["#C9B79A", "#6B4A33"], spirits: ["#4F7F86", "#24474D"] };
 // `lake` : le bar commun sur le Lac ({ name, sub, open, alert }), ou null tant que le serveur ne répond pas.
 // `visit` : la ville d'un autre (BarLifeVisit.jsx), rien à louer.
-export function CityScene({ bar, barName, selected, onSelect, lake = null, visit = false }) {
+// `onBeer` : ma bière, sur le rond-point (à partir du stade « Group »).
+export function CityScene({ bar, barName, selected, onSelect, lake = null, visit = false, onBeer = null }) {
+  const { beer } = bar.city;
   const high = lake ? 490 : 440;
   return (
     <svg viewBox={`0 0 390 ${high}`} style={{ display: "block", width: "100%", height: "auto" }} role="group" aria-label="BibaCity">
@@ -80,6 +88,13 @@ export function CityScene({ bar, barName, selected, onSelect, lake = null, visit
       <path d="M195 0V396M0 200H390" stroke="#E8E3C8" strokeWidth="2" strokeDasharray="10 9" />
       <circle cx="195" cy="200" r="33" fill="#3B4657" />
       <circle cx="195" cy="200" r="17" fill="#2F8F5B" />
+      {onBeer && (
+        <g data-city-beer role="button" tabIndex="0" aria-label={beer ? beer.name : "Crée ta bière"} onClick={onBeer} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onBeer()} style={{ cursor: "pointer", outline: "none" }}>
+          <circle cx="195" cy="200" r="33" fill={NAVY} stroke={GREEN} strokeWidth="2.500" />
+          {beer ? <svg x="171" y="174" width="48" height="52" viewBox={beer.styles[0].pack === "can" ? "0 0 64 122" : "0 0 60 170"}><BeerPack look={{ shape: beer.shape, icon: beer.icon, ...beer.styles[0] }} height={beer.styles[0].pack === "can" ? 122 : 170} /></svg> : <svg x="176" y="180" width="38" height="38" viewBox="0 0 40 40"><ThemeIcon id="beer" size={40} /></svg>}
+          {!beer && <><circle cx="219" cy="177" r="10" fill={GREEN} stroke={NAVY} strokeWidth="2.500" /><path d="M219 172v10M214 177h10" stroke={NAVY} strokeWidth="2.500" strokeLinecap="round" /></>}
+        </g>
+      )}
       {TREES.map(([x, y]) => (
         <g key={`${x}-${y}`}>
           <rect x={x - 1.5} y={y} width="3" height="9" fill="#6B452F" />
@@ -184,7 +199,7 @@ export function DistrictPanel({ bar, district, barName, now, pay, onOpen, onEnte
     return (
       <div ref={box}>
         <div style={{ fontWeight: 700, fontSize: "16px", display: "flex", alignItems: "center", gap: "8px" }}>{d.name}<Help about="Ouvrir d'autres bars" /></div>
-        <div style={{ ...small, margin: "2px 0 12px" }}>Surtout des {PUBLICS[d.people]}</div>
+        <div style={{ ...small, margin: "2px 0 12px" }}>{publicName(d.people)}, {publicName(d.also)}</div>
         {THEMES.map((x) => (
           <button key={x.id} type="button" data-city-theme={x.id} aria-pressed={theme === x.id} onClick={() => setTheme(x.id)} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "14px", background: COLORS.surface, border: `2px solid ${theme === x.id ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", padding: "10px 14px", marginBottom: "8px", color: COLORS.ink, cursor: "pointer", textAlign: "left", fontFamily: "'Work Sans', sans-serif" }}>
             <ThemeIcon id={x.id} />
@@ -427,7 +442,8 @@ const Person = ({ x, hair, shirt, skin = "#E8B58C" }) => (
   </g>
 );
 const LOOK = { specialist: { hair: "#8A4B22", shirt: CREAM }, host: { hair: "#1F1A18", shirt: "#FF7A59", skin: "#B97A52" }, manager: { hair: "#C9A35B", shirt: "#3A4B63" } };
-export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false }) {
+export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false, cash = 0, beer = null, now = 0 }) {
+  const mine = !!beer && beer.styles.some((s) => selling(s, now)); // ma bière prend la planche du bas
   const hired = hiredIn(b);
   const spots = { 0: [70], 1: [48, 92], 2: [34, 70, 106] }[hired.length];
   const [wall, floor, desk] = ROOM[b.theme];
@@ -438,7 +454,8 @@ export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false }) {
       <path d="M0 232h390M0 251h390" stroke="#000" opacity="0.14" strokeWidth="2" />
       <rect x="18" y="46" width="104" height="7" rx="2" fill="#D9A066" />
       <rect x="18" y="92" width="104" height="7" rx="2" fill="#D9A066" />
-      {[0, 1, 2, 3, 4].map((i) => [22, 68].map((y) => (b.theme === "coffee" ? (
+      {mine && <BeerShelf beer={beer} now={now} x={16} y={55} width={108} high={34} plank={false} on={slot === "beer"} onSelect={() => onSlot("beer")} />}
+      {[0, 1, 2, 3, 4].map((i) => (mine ? [22] : [22, 68]).map((y) => (b.theme === "coffee" ? (
         <path key={`${i}${y}`} d={`M${23 + i * 20} ${y + 10}h13v9a5 5 0 0 1-5 5h-3a5 5 0 0 1-5-5z`} fill={[CREAM, "#E0B078", "#45B376", CREAM, "#FF7A59"][i]} />
       ) : (
         <g key={`${i}${y}`} fill={BOTTLES[b.theme][i]}>
@@ -459,13 +476,17 @@ export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false }) {
         const id = b.slots[i];
         const on = slot === i;
         if (visit && !id) return null;
+        // Avec une flèche, c'est elle qu'on touche. Sans flèche, l'objet reste touchable : on doit pouvoir le revendre.
+        const up = id && !visit && itemPrice(b, id) !== null && cash >= itemPrice(b, id);
+        const touch = up ? {} : { role: "button", tabIndex: "0", "aria-label": id ? `${CITY_OBJECT[id].name}, niveau ${cityLevel(b, id)}` : `Place ${i + 1}, libre`, onClick: () => onSlot(i), onKeyDown: (e) => (e.key === "Enter" || e.key === " ") && onSlot(i) };
         return (
-          <g key={i} data-city-slot={i} role="button" tabIndex="0" aria-label={id ? `${CITY_OBJECT[id].name}, niveau ${cityLevel(b, id)}` : `Place ${i + 1}, libre`} onClick={() => onSlot(i)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSlot(i)} transform={`translate(${x} ${y - 4})`} style={{ cursor: "pointer", outline: "none" }}>
+          <g key={i} data-city-slot={i} {...touch} transform={`translate(${x} ${y - 4})`} style={{ cursor: up ? undefined : "pointer", outline: "none" }}>
             <rect x="0" y="-8" width="70" height="102" rx="10" fill={on ? "#FFFFFF" : NAVY} opacity={on ? 0.18 : id ? 0 : 0.5} />
             {id ? (
               <>
                 <g transform="translate(1 2) scale(0.85)">{ART[id]}</g>
-                {Array.from({ length: CITY_MAX_LEVEL }, (_, k) => <circle key={k} cx={15 + k * 10} cy="81" r="3.6" fill={k < cityLevel(b, id) ? GREEN : NAVY} opacity={k < cityLevel(b, id) ? 1 : 0.55} />)}
+                {visit && Array.from({ length: CITY_MAX_LEVEL }, (_, k) => <circle key={k} cx={15 + k * 10} cy="81" r="3.6" fill={k < cityLevel(b, id) ? GREEN : NAVY} opacity={k < cityLevel(b, id) ? 1 : 0.55} />)}
+                {up && !on && <UpArrow x={61} y={1} label={CITY_OBJECT[id].name} onClick={() => onSlot(i)} />}
               </>
             ) : (
               <>
@@ -507,7 +528,7 @@ function TeamPanel({ bar, b, onHire, onDismiss, onRename }) {
           <div style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: "2px", fontWeight: 700, fontSize: "15px" }}>
               <span>{here && b.crew[r] ? `${b.crew[r]}, ${roleName(b.theme, r).toLowerCase()}` : roleName(b.theme, r)}</span>
-              {here && <button type="button" aria-label="Changer le prénom" title="Changer le prénom" onClick={() => onRename(r)} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "inline-flex" }}><NavIcon name="pencil" size={15} color={COLORS.inkSoft} /></button>}
+              {here && !b.crew[r] && <button type="button" aria-label="Donner un prénom" title="Donner un prénom" onClick={() => onRename(r)} style={{ background: "none", border: "none", padding: "6px", margin: "-6px 0", cursor: "pointer", display: "inline-flex" }}><NavIcon name="pencil" size={15} color={COLORS.inkSoft} /></button>}
             </div>
             <div style={{ ...small, marginTop: "2px" }}>{SKILL[r]}</div>
             <div style={{ ...small, marginTop: "2px" }}>Rapporte {fmt(sales)}, coûte {wage}</div>
@@ -542,7 +563,7 @@ export function ItemCard({ b, o, cash, selected = false, onClick }) {
     </button>
   );
 }
-export function ThemeBar({ trouble = null, bar, b, now, pending, full, onBuy, onSellItem, onCollect, onHire, onDismiss, onRename }) {
+export function ThemeBar({ trouble = null, group, bar, b, now, pending, full, onBuy, onSellItem, onCollect, onHire, onDismiss, onRename }) {
   const [slot, setSlot] = useState(null);
   const [team, setTeam] = useState(false);
   const id = slot === null ? null : b.slots[slot];
@@ -555,26 +576,25 @@ export function ThemeBar({ trouble = null, bar, b, now, pending, full, onBuy, on
     onSellItem(id);
     setSlot(null);
   };
+  const beerOn = slot === "beer" && beerRate(bar.city.beer, now) > 0;
+  const bubble = beerOn ? <BubbleHead name={bar.city.beer.name} side={<BeerGain n={beerRate(bar.city.beer, now, b.id)} />} lines={beerLines(bar.city.beer, now, group)} /> : id && (
+    <>
+      <BubbleHead
+        name={CITY_OBJECT[id].name}
+        side={<Dots n={lvl} max={CITY_MAX_LEVEL} label={`Niveau ${lvl} sur ${CITY_MAX_LEVEL}`} />}
+        lines={[`Rapporte ${fmt(itemSales(b, id, lvl))} Fizz / h${price !== null ? `, puis ${fmt(itemSales(b, id, lvl + 1))}` : ""}`, <span key="why" style={{ color: why(b, id).good ? GREEN : COLORS.inkSoft }}>{why(b, id).text}</span>]}
+      />
+      {price === null ? <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14px", color: GREEN }}>Niveau maximum</div> : <MoneyButton data-city-up={price} price={price} cash={bar.cash} label="Améliorer" onClick={() => onBuy(id, slot)} />}
+      <QuietButton data-city-refund={refund} onClick={sell}>Revendre pour <span style={{ color: GREEN }}><Fizz n={refund} size={15} /></span></QuietButton>
+    </>
+  );
   return (
     <>
-      <div style={{ margin: "0 -20px" }}><ThemeScene b={b} slot={slot} team={team} onTeam={() => { setSlot(null); setTeam(!team); }} onSlot={(i) => { setTeam(false); setSlot(slot === i ? null : i); }} /></div>
+      <SceneBubble target={beerOn ? `[data-bar-zone="beer"]` : id ? `[data-city-slot="${slot}"]` : null} bubble={bubble} onClose={() => setSlot(null)}><ThemeScene b={b} beer={bar.city.beer} now={now} cash={bar.cash} slot={slot} team={team} onTeam={() => { setSlot(null); setTeam(!team); }} onSlot={(i) => { setTeam(false); setSlot(slot === i ? null : i); }} /></SceneBubble>
       <div style={{ minHeight: "122px", paddingTop: "14px" }}>
         {team ? (
           <TeamPanel bar={bar} b={b} onHire={onHire} onDismiss={onDismiss} onRename={onRename} />
-        ) : id ? (
-          <>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "12px" }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "16px" }}>{CITY_OBJECT[id].name}</div>
-                <div style={{ ...small, marginTop: "2px" }}>Rapporte {fmt(itemSales(b, id, lvl))} Fizz par heure{price !== null && `, puis ${fmt(itemSales(b, id, lvl + 1))}`}</div>
-                <div style={{ ...small, marginTop: "2px", color: why(b, id).good ? GREEN : COLORS.inkSoft }}>{why(b, id).text}</div>
-              </div>
-              <Dots n={lvl} max={CITY_MAX_LEVEL} label={`Niveau ${lvl} sur ${CITY_MAX_LEVEL}`} />
-            </div>
-            {price === null ? <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14.5px", color: GREEN, padding: "13px 0" }}>Niveau maximum</div> : <MoneyButton data-city-up={price} price={price} cash={bar.cash} label="Améliorer" onClick={() => onBuy(id, slot)} />}
-            <QuietButton data-city-refund={refund} onClick={sell}>Revendre pour <span style={{ color: GREEN }}><Fizz n={refund} size={15} /></span></QuietButton>
-          </>
-        ) : slot !== null ? (
+        ) : slot !== null && slot !== "beer" && !id ? (
           catalogue(b.theme).filter((o) => cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id)).map((o) => <ItemCard key={o.id} b={b} o={o} cash={bar.cash} onClick={() => onBuy(o.id, slot)} />)
         ) : (
           <>

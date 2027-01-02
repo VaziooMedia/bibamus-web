@@ -234,7 +234,7 @@ export function GroupCheer({ group, onDone }) {
         <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", gap: "12px", marginBottom: "16px" }}><Firm size={44} color="#D9A066" /><Firm size={62} color={GREEN} /><Firm size={44} color={GOLD} /></div>
         <div style={{ ...small, fontSize: "14px" }}>Troisième bar ouvert</div>
         <div style={{ ...number, fontSize: "28px", lineHeight: 1.15, margin: "6px 0 8px", overflowWrap: "anywhere" }}>{group} <span style={{ color: GREEN }}>Group</span></div>
-        <p style={{ fontSize: "14px", lineHeight: 1.5, margin: "0 0 18px" }}>Ta société est maintenant un groupe&nbsp;!<br />Continue ton expansion.</p>
+        <p style={{ fontSize: "14px", lineHeight: 1.5, margin: "0 0 18px" }}>Ta société est maintenant un groupe&nbsp;!<br />Tu peux créer ta propre bière.<br />Continue ton expansion.</p>
         <PrimaryButton onClick={onDone} style={{ width: "100%" }}>Continuer</PrimaryButton>
       </div>
     </div>

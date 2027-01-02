@@ -21,7 +21,7 @@ function Zones({ zones, bar, selected, onSelect, names, available, room, crewZon
       {Object.entries(zones).map(([key, box]) => {
         const empty = levelOf(bar, key) === 0;
         if (empty && !available(key)) return null;
-        return <Zone key={key} id={key} box={box} free={empty} on={selected === key} label={names(key)} onSelect={onSelect} price={priceOf(bar, key)} cash={bar.cash} />;
+        return <Zone key={key} id={key} box={box} free={empty} on={selected === key} label={names(key)} onSelect={onSelect} price={priceOf(bar, key)} cash={bar.cash} up />;
       })}
       {(hired || hiring) && <Zone id={id} box={crewZone} free={!hired} on={selected === id} label={names(id)} onSelect={onSelect} price={ROOM_STAFF[room].price} cash={bar.cash} />}
     </>
