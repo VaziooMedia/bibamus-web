@@ -70,7 +70,8 @@ export function BibaPingScreen({ myUserId, myBibroCode, bibros = [], onBack, onC
     // base y inscrit déjà une date de "dernier message" : s'y fier ferait apparaître un bloc vide
     // pour chaque nouveau salon. On ne l'affiche dans Ping qu'une fois qu'un vrai message (texte
     // ou photo) y a été envoyé — c'est-à-dire dès que l'aperçu cesse de dire "Aucun message".
-    const list = rawList.filter((c) => c.kind !== "salon" || c.lastMessageBody || c.lastMessageHasMedia);
+    // Une rencontre (BibaMeet, 2027-01-02) de même : sa conversation existe dès la première personne acceptée, avant tout message.
+    const list = rawList.filter((c) => (c.kind !== "salon" && c.kind !== "meet") || c.lastMessageBody || c.lastMessageHasMedia);
     setConversations(list);
     const ids = list.flatMap((c) => c.memberIds).filter((id) => id !== myUserId);
     if (ids.length > 0) {
@@ -104,7 +105,7 @@ export function BibaPingScreen({ myUserId, myBibroCode, bibros = [], onBack, onC
         photoUrl: other?.avatarUrl || null,
       };
     }
-    return { title: c.title || (c.kind === "salon" ? "Salon" : "Groupe"), photoUrl: c.photoUrl };
+    return { title: c.title || (c.kind === "salon" ? "Salon" : c.kind === "meet" ? "Rencontre" : "Groupe"), photoUrl: c.photoUrl };
   };
 
   // L'aperçu peut contenir une icône, d'où du JSX plutôt qu'une simple chaîne.
@@ -269,7 +270,7 @@ export function BibaPingScreen({ myUserId, myBibroCode, bibros = [], onBack, onC
                   position: "relative",
                 }}
               >
-                {c.kind === "salon" && (
+                {(c.kind === "salon" || c.kind === "meet") && (
                   // À cheval sur la bordure, comme le badge "EN COURS" d'un BibaLive : ça évite
                   // de rogner le titre de la conversation.
                   <span
@@ -286,7 +287,7 @@ export function BibaPingScreen({ myUserId, myBibroCode, bibros = [], onBack, onC
                       padding: "2px 8px",
                     }}
                   >
-                    BibaRoom
+                    {c.kind === "meet" ? "BibaMeet" : "BibaRoom"}
                   </span>
                 )}
                 <EntityAvatar photoUrl={photoUrl} size={44} />
