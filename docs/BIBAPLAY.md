@@ -1158,7 +1158,7 @@ Textes de Mehdi (2026-12-30) : 19:14 « Tu es capable de mettre en place un jeu 
 - Seul : vider la table avec le moins de coups, dans n'importe quel ordre, la noire en dernier.
 - La physique n'emploie que + - * / et la racine carrée, avec un pas fixe d'une milliseconde : le même coup donne le même résultat sur deux téléphones. En ligne, il suffira d'envoyer le coup.
 - En simulation, un joueur simulé moyen bat Facile 8 fois sur 10, Moyen 6 sur 10, Difficile 3 sur 10 (30 parties chacun). Mehdi à 18:07 : geste agréable, difficulté « ça a l'air bien ».
-- Deux designs, au choix dans le menu de l'essai (18:07 : « Essaye un design proche de Bibamus. Mais garde l'actuelle au cas où ça n'irait pas »). « Bibamus » : tapis bleu nuit, contour vert fluo, logo en filigrane, poches et queue roses, pleines en vert fluo, rayées en rose, noire cerclée de jaune, billes à plat. « Le premier » : tapis vert, billes aux couleurs classiques, avec du relief. En attente de son choix ; dans l'app, un seul restera.
+- Design : à 18:07, Mehdi demande un design proche de Bibamus en gardant le premier (tapis vert, billes en relief : gardé dans `ui-design1.js`, retiré du menu). À 18:25 : « On part sur le 1 » (le Bibamus), et il en veut trois de cette famille pour comparer. « Fluo » : celui qu'il a choisi, bleu nuit, pleines vert fluo, rayées roses. « Néon » : table presque noire, bandes et poches en traits de lumière, billes qui brillent, rayées roses et sombres. « Bar » : cadre en bois et laiton comme dans BarLife, tapis bleu, billes aux couleurs classiques à plat. En attente de son choix ; un seul ira dans l'app.
 
 ## Connu comme incomplet / non construit
 
