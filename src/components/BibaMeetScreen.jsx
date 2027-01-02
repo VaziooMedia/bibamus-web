@@ -509,8 +509,8 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false, openM
   const activeTab = myTabs.includes(tab) ? tab : myTabs[0] || null;
   // Proposer un verre : seulement avec une intention que la personne a choisie et que la Gestion laisse disponible chez elle.
   const proposable = opened ? state.intents.filter((k) => state.available.includes(k)) : [];
-  // Le rond « + » : seulement une fois entré, et avec une photo de profil (sans elle, la ligne photo dit quoi faire).
-  const plus = opened && state.hasPhoto && proposable.length > 0 ? (
+  // Le rond « + » : seulement une fois entré, avec une photo de profil (sans elle, la ligne photo dit quoi faire) et tant que « Apparaître dans BibaMeet » n'est pas coupé (demande de Mehdi, 2027-01-02, 19 h 09 : la ligne « Tes propositions ne sont plus visibles » le dit).
+  const plus = opened && state.visible !== false && state.hasPhoto && proposable.length > 0 ? (
     <button
       type="button"
       data-meet-plus
