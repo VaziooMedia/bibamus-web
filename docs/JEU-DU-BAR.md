@@ -43,7 +43,7 @@
 - **Gamme** : le 1er style coûte 5.000, le 2e 10.000, le 3e 15.000… Chaque style ajouté donne + 10 % aux prochains brassins de tous. 3 styles au plus en même temps (cuve ou vente).
 - Équilibre calculé : une première bière ajoute 7 à 9 % au gain du groupe ; les huit styles créés, trois en vente, environ la moitié.
 - Nom, style et emballage définitifs ; l'étiquette se redessine gratuitement (forme et dessin communs à la marque, couleurs par style).
-- **Notification** « Ton brassin est prêt » (centre et push) et bière visible en visite, sans montant : script `bibamus-sql-barlife-9-biere.sql` (tenu de côté, testé sur un Postgres local, **PAS ENCORE LANCÉ**). Sans lui, tout le reste marche.
+- **Notification** « Ton brassin est prêt » (centre et push) et bière visible en visite, sans montant : script `bibamus-sql-barlife-9-biere.sql` (tenu de côté, testé sur un Postgres local, **LANCÉ par Claude le 2027-01-02 vers 01:45 par la connexion Supabase, avec l'accord de Mehdi** ; contrôle : 3 / false / true / 1 / false / 0, conforme).
 
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
 
