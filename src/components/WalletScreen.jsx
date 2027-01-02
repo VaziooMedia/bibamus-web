@@ -59,6 +59,24 @@ export function WalletCard({ onOpen }) {
   );
 }
 
+// Le nombre de Fizz dans un coin de l'accueil (idée de Mehdi, 2027-01-02, 10:43) : le jeton et le solde, rien d'autre ; un appui ouvre le FizzWallet. Rien tant que le portefeuille ne se lit pas.
+export function WalletChip({ onOpen }) {
+  const { wallet } = useWallet();
+  if (!wallet) return null;
+  return (
+    <button
+      type="button"
+      data-wallet-chip={wallet.balance}
+      aria-label="Ouvrir le FizzWallet"
+      onClick={onOpen}
+      style={{ display: "flex", alignItems: "center", gap: "6px", background: COLORS.paperAlt, border: "none", borderRadius: "999px", padding: "3px 10px 3px 4px", cursor: "pointer", whiteSpace: "nowrap" }}
+    >
+      <FizzToken size={18} />
+      <span style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 900, fontSize: "15px", lineHeight: 1, color: COLORS.amber }}>{fmt(wallet.balance)}</span>
+    </button>
+  );
+}
+
 const REASONS = {
   drink_check: "Premier check d'un produit",
   drink_rating: "Première note d'un produit",
