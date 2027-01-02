@@ -3,6 +3,7 @@
 // Une surcouche plein écran par-dessus le formulaire de création et la fiche. On ne peut inviter que ses Bibax confirmés (lus par `get_my_bibax`) ;
 // ceux qui sont déjà invités (`excludeIds`) n'apparaissent pas. Une case ronde à droite de chaque ligne ; le bouton du bas dit combien sont choisis.
 // `maxCount` : le nombre de personnes qu'on peut encore ajouter (300 invités au plus, sans compter le créateur).
+// `limitText` et `emptyText` : d'autres textes pour le message de limite et pour « aucun Bibax » (BibaMeet, « Prévenir un Bibax de confiance », 2027-01-02 : 2 Bibax au plus).
 // Inviter un BibaClub (décidé par Mehdi le 2026-12-25, SQL 26) : quand je suis membre actif d'au moins un BibaClub, deux pastilles « Bibax » et « BibaClub » apparaissent en haut ; on peut choisir
 // des Bibax et des BibaClubs ensemble (les choix se gardent d'une pastille à l'autre). Sans BibaClub, rien ne change. `initialClubs` : les BibaClubs déjà choisis ; `allowClubs={false}` les masque.
 // `onConfirm(people, clubs)` reçoit les Bibax choisis ({ userId, name, lastName, avatarUrl }) et les BibaClubs choisis ({ id, name, photoUrl }).
@@ -21,7 +22,7 @@ const SEARCH_FROM = 7; // le champ de recherche apparaît quand il y a plus de 6
 const fullName = (b) => [b.name, b.lastName].filter(Boolean).join(" ") || "Bibax";
 const normalize = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter", excludeIds = null, initialSelected = [], initialClubs = [], allowClubs = true, maxCount = 300, busy = false, error = "", onConfirm, onClose }) {
+export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter", excludeIds = null, initialSelected = [], initialClubs = [], allowClubs = true, maxCount = 300, limitText = null, emptyText = null, busy = false, error = "", onConfirm, onClose }) {
   const [people, setPeople] = useState(null);
   const [selected, setSelected] = useState(() => new Set(initialSelected.map((p) => p.userId)));
   // Mes BibaClubs : null (lecture en cours) ou la liste ; la pastille « BibaClub » n'existe que s'il y en a au moins un.
@@ -201,7 +202,7 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
           {showClubs && <p data-invite-clubs-note style={{ margin: "10px 2px 0", fontSize: "12.5px", color: COLORS.inkSoft }}>Tous les membres du club sont invités.</p>}
 
           {!showClubs && people === null && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Chargement...</p>}
-          {!showClubs && people !== null && people.length === 0 && <p data-invite-empty style={{ fontSize: "14px", color: COLORS.inkSoft }}>Aucun Bibax à inviter.</p>}
+          {!showClubs && people !== null && people.length === 0 && <p data-invite-empty style={{ fontSize: "14px", color: COLORS.inkSoft }}>{emptyText || "Aucun Bibax à inviter."}</p>}
 
           {!showClubs && people !== null && people.length >= SEARCH_FROM && searchField(query, setQuery, "Chercher un Bibax", "data-invite-search")}
 
@@ -235,7 +236,7 @@ export function PrivateEventInvitePicker({ title = null, confirmLabel = "Inviter
           )}
           {!showClubs && people !== null && people.length > 0 && shown.length === 0 && <p style={{ fontSize: "14px", color: COLORS.inkSoft }}>Aucun résultat.</p>}
 
-          {limitHit && <p data-invite-limit style={{ margin: "12px 0 0", fontSize: "13px", color: COLORS.alert, whiteSpace: "pre-line" }}>{maxCount >= 300 ? "Tu ne peux pas inviter plus de 300 personnes." : maxCount <= 0 ? "Tu as déjà invité 300 personnes." : `Tu ne peux plus inviter que ${maxCount} personne${maxCount > 1 ? "s" : ""}.`}</p>}
+          {limitHit && <p data-invite-limit style={{ margin: "12px 0 0", fontSize: "13px", color: COLORS.alert, whiteSpace: "pre-line" }}>{limitText ? limitText : maxCount >= 300 ? "Tu ne peux pas inviter plus de 300 personnes." : maxCount <= 0 ? "Tu as déjà invité 300 personnes." : `Tu ne peux plus inviter que ${maxCount} personne${maxCount > 1 ? "s" : ""}.`}</p>}
           {error && <p data-invite-error style={{ margin: "12px 0 0", fontSize: "13px", color: COLORS.alert, whiteSpace: "pre-line" }}>{error}</p>}
 
           <div style={{ marginTop: "auto", paddingTop: "18px" }}>
