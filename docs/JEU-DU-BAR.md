@@ -64,8 +64,8 @@
 
 ### Predict : vrais matchs et défis (idée de Mehdi, 2027-01-02 ; maquette, rien de codé)
 
-- **Predict existe déjà dans BibaPlay** (questions en direct entre amis, 15 secondes pour répondre, l'hôte valide à la main), masqué dans la Gestion. Proposition de Claude : ne pas créer un jeu de plus, mais réveiller Predict avec les vrais matchs. Le jeu actuel devient l'onglet « En direct ».
-- Onglets de la maquette : Matchs (victoire, nul, défaite, score exact facultatif, modifiable jusqu'au coup d'envoi), Défis, Classement de la semaine, En direct.
+- **L'ancien Predict est à supprimer** (Mehdi, 02:41 : « très mal fait », un jeu de test fait précipitamment, « le jeu en lui-même ne vaut rien »). On garde seulement le titre ; le nouveau jeu est écrit de zéro et rien de l'ancien n'est repris. Il est déjà masqué dans la Gestion. À retirer en même temps : `PredictScreens.jsx`, `predictGames.js`, l'entrée depuis un salon ; la table `predict_games` seulement avec son accord.
+- Onglets de la maquette : Matchs (victoire, nul, défaite, score exact facultatif, modifiable jusqu'au coup d'envoi), Défis, Classement de la semaine.
 - Vrais matchs lus par le serveur (Ligue des champions et grands championnats d'abord, le championnat belge peut attendre). Noms des clubs et initiales, jamais leurs logos.
 - Défi entre Bibax sur un match, **sans mise ni gage** : le gagnant reçoit des Fizz offerts par l'app. Pronostics cachés jusqu'au coup d'envoi.
 - Montants proposés : bon résultat 5, score exact 15, défi gagné 10, 60 au maximum par semaine (FizzWallet).
