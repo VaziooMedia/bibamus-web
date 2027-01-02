@@ -14,6 +14,16 @@ import { supabase } from "../supabaseClient.js";
 
 export const PLAY_GAME_KEYS = ["predict", "coin", "spin", "dice", "numbers", "fortune", "checkers", "nox", "barLife"];
 
+// Les onglets de la liste des jeux (page d'accueil de BibaPlay ; demande de Mehdi, 2027-01-02, 01:46 : « on a déjà séparé les jeux Bibamus, les jeux de hasard, les jeux stylés jeu de dames »).
+// Chaque jeu est dans UN onglet ; l'ordre des jeux DANS un onglet reste celui de la Gestion (Fonctionnalités → BibaPlay). Un onglet sans jeu visible (tous masqués) n'existe pas.
+// Les noms des onglets sont un choix de Claude. Un jeu nouveau doit être rangé ici ; s'il ne l'est pas, il tombe dans le premier onglet (il ne disparaît jamais).
+export const PLAY_GAME_GROUPS = [
+  { key: "bibamus", label: "Bibamus", games: ["predict", "nox", "barLife"] },
+  { key: "hasard", label: "Hasard", games: ["coin", "spin", "dice", "numbers", "fortune"] },
+  { key: "classiques", label: "Classiques", games: ["checkers"] },
+];
+export const playGameGroup = (gameKey) => (PLAY_GAME_GROUPS.find((g) => g.games.includes(gameKey)) || PLAY_GAME_GROUPS[0]).key;
+
 // Le nom d'origine de chaque jeu (celui qui s'affiche tant que la table ne dit rien d'autre) : sur la carte de la liste et en titre de l'écran du jeu.
 export const PLAY_GAME_NAMES = { predict: "Predict", coin: "The Coin Flip", spin: "The Lucky Spin", dice: "The Dice Roll", numbers: "The Number Draw", fortune: "The Fortune Wheel", checkers: "The Checkers Game", nox: "BibaNox", barLife: "BarLife" };
 
