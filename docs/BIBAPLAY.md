@@ -69,17 +69,22 @@ BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, é
 - **Pas vérifié sur de vrais téléphones** : la partie en ligne entre deux téléphones et l'alerte.
 - Pages d'essai privées : « The Pool Game, Néon » (`/home/claude/pool-neon/`) et « The Pool Game » (trois designs, `/home/claude/pool/`, le tout premier dans `ui-design1.js`).
 
-## The Pinball Game (flipper, à l'essai)
-2027-01-02 à 20:28, Mehdi : « Oui » à l'essai jouable, et le nom « The Pinball Game ». Rien dans l'app : page privée « The Pinball Game » (sources dans `/home/claude/pinball/` : `engine.js` la bille et les points, `ui.js` la table et les doigts, `sim.js` les essais en nombre), pas dans le dépôt.
-- Gestes : toucher à gauche ou à droite de l'écran lève un batteur ; quand une bille attend, tirer vers le bas à droite puis lâcher la lance. Trop faible, elle revient.
-- Trois billes. Une bille perdue dans les 9 secondes après son lancer est rendue, une fois.
-- Points : rond rose 100, élastique 10, tour du tourniquet 50, porte du haut 500, lettre 750, trou jaune 1.000. Les trois portes : points multipliés (jusqu'à 5, jusqu'à la fin de la bille). Les sept lettres de BIBAMUS : 5.000 et « Tournée générale », une bille en plus. À deux billes, le trou jaune donne le jackpot : 10.000.
-- En simulation (40 parties chacun), score médian : débutant 8.000, moyen 13.000, bon 20.000 ; une minute environ. À confirmer par le ressenti de Mehdi.
-- Même design « Néon » que The Pool Game.
-- 20:55, Mehdi : batteurs « nickel », vitesse « ok », design « nickel ». Il demande de resserrer un peu : l'espace entre les batteurs passe de 28 à 23 (la bille fait 15). Et le nom Bibamus s'écrit toujours avec ses couleurs : **B blanc, I vert fluo, BA blanc, MUS vert fluo** (cibles, lettres du milieu, messages, textes).
+## The Pinball Game (clé `pinball`) : le flipper (Mehdi, 2027-01-02)
+Écrit le 2027-01-02 au soir (branche `claude/the-pinball-game`), script SQL 24 testé en local. **Ni poussé, ni lancé** : en attente de son accord.
+- **Nom** : « The Pinball Game » (20:28). **Pas de BibAI** (21:07) : au flipper, elle ne pourrait rien changer à ma partie.
+- **Deux entrées.** Depuis BibaPlay (`ThePinballGameScreen`) : Seul (battre son record), En ligne, À deux (une bille chacun, à tour de rôle). Depuis BarLife (`PinballBar`) : chaque client a un score à battre (`TARGET_SCORES` : 8.000, 15.000, 30.000), mêmes gains que les autres jeux du bar, une fois par jour et par jeu. On y entre par le flipper de la Salle de jeux ou son icône. Quitter après avoir battu le score compte comme gagné.
+- **Gestes** : toucher à gauche ou à droite lève un batteur ; quand une bille attend, tirer vers le bas à droite puis lâcher la lance (trop faible, elle revient). L'app passée derrière met la partie en pause.
+- **Trois billes.** Une bille perdue dans les 9 secondes après son lancer est rendue, une fois.
+- **Points** : rond rose 100, élastique 10, tour du tourniquet 50, porte du haut 500, lettre 750, trou jaune 1.000. Les trois portes : points multipliés (jusqu'à 5, jusqu'à la fin de la bille). Les sept lettres de BIBAMUS : 5.000 et « Tournée générale », une bille en plus. À deux billes, le trou jaune donne le jackpot : 10.000.
+- **Réglages** : espace entre les batteurs resserré de 28 à 23 (20:55, la bille fait 15). En simulation, score médian : débutant 8.000, moyen 14.500, bon 18.000 ; une minute environ.
+- **Design « Néon »** comme The Pool Game. Le nom Bibamus s'écrit toujours avec ses couleurs (20:55) : **B blanc, I vert fluo, BA blanc, MUS vert fluo** (`BibamusName`).
+- **En ligne, pas de tour** : chacun joue ses trois billes quand il veut, le meilleur score gagne. Le score de celui qui a fini s'affiche chez l'autre (« À battre »). La partie en cours se garde sur l'appareil à chaque seconde et reprend au même endroit ; le serveur garde le score à chaque bille finie (sur un autre appareil, on repart à la bille suivante). Alertes : « À toi de jouer » quand l'autre a fini, « Partie terminée » quand le résultat que j'attendais est là ; la partie reste dans ma liste tant que je n'ai pas vu le résultat (`see_pinball_game`). Le score vient du téléphone : le serveur ne peut pas le vérifier, et il n'y a aucun Fizz en jeu.
+- **Fichiers** : `pinball.js`, `pinballArt.js`, `PinballPlay.jsx`, `ThePinballGame.jsx`, `PinballOnline.jsx`, `data/pinballGames.js`. `OnlineDuel.jsx` connaît maintenant les jeux sans tour (`alone`). Dans BarLife, à partir de trois jeux installés, leurs icônes ont leur propre rangée.
+- **Pas vérifié sur de vrais téléphones** : la partie en ligne et les deux alertes.
+- Page d'essai privée : « The Pinball Game » (`/home/claude/pinball/`).
 
 ## « À toi de jouer » : l'alerte des parties en ligne (choix de Mehdi, 2027-01-02, 17:26)
-- **Pour Dart Fever et les dames, et pour The Pool Game depuis le script 23.** Titre « À toi de jouer », texte : le nom du jeu, puis « <adversaire> t'attend ».
+- **Pour Dart Fever et les dames, pour The Pool Game depuis le script 23, et pour The Pinball Game avec le script 24.** Titre « À toi de jouer », texte : le nom du jeu, puis « <adversaire> t'attend ».
 - **Quand** : celui qui doit jouer ne l'a pas fait depuis une minute (choix de Mehdi, 17:34 ; vérifié chaque minute, donc une à deux minutes en vrai), pour que deux joueurs en direct n'en reçoivent pas ; rien ne s'affiche quand l'app est ouverte à l'écran, une seule fois par tour, jamais pour un tour de plus d'un jour. Rien si les notifications sont coupées, si l'un a bloqué l'autre ou si le jeu n'est pas actif dans la Gestion. Pas de ligne dans le centre de notifications : elle resterait après le tour joué, et le cadre vert du jeu dans BibaPlay le dit déjà.
 - **Comment** : le serveur, chaque minute (`run_turn_notices`, tâche `turn-notices`, table fermée `game_turn_notices`) ; script `bibamus-sql-jeux-22-alerte-tour.sql`, tenu de côté, **lancé le 2027-01-02 vers 17:40, contrôle conforme** (app : PR 809).
 - **La toucher** ouvre la partie (`findTurnForPush`, retrouvée par le nom de l'adversaire) ; si plusieurs parties lui ressemblent, l'écran du jeu ; sinon BibaPlay.

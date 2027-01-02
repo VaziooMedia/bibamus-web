@@ -85,7 +85,8 @@ function GamePick({ save, onPick }) {
 export const tile = (on) => ({ position: "relative", flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", boxSizing: "border-box", padding: "12px 4px 10px", background: COLORS.surface, border: `2px solid ${on ? GREEN : COLORS.paperAlt}`, borderRadius: "12px", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "14px", lineHeight: 1.3, cursor: "pointer" });
 
 // Les trois clients de mon bar et ce qu'ils rapportent (Dart Fever et The Pool Game). `won` : ceux déjà battus aujourd'hui.
-export function ClientPick({ tag, client, onPick, prizes, won }) {
+// `textOf(client)` : ce qui remplace sa phrase (le score à battre du flipper).
+export function ClientPick({ tag, client, onPick, prizes, won, textOf }) {
   return (
     <>
       <SectionTitle>Un client te défie</SectionTitle>
@@ -94,7 +95,7 @@ export function ClientPick({ tag, client, onPick, prizes, won }) {
           <button key={k} type="button" {...{ [`data-${tag}-client`]: k }} aria-pressed={client === k} onClick={() => onPick(k)} style={tile(client === k)}>
             <Face who={k} size={58} />
             <span style={{ marginTop: "8px" }}>{c.name}</span>
-            <span style={{ ...small, fontWeight: 400, fontSize: "12px", lineHeight: 1.3, margin: "2px 0 8px", flex: 1 }}>{c.text}</span>
+            <span style={{ ...small, fontWeight: 400, fontSize: "12px", lineHeight: 1.3, margin: "2px 0 8px", flex: 1 }}>{textOf ? textOf(k) : c.text}</span>
             {won.includes(k) ? <NavIcon name="check" size={20} color={GREEN} /> : <span style={{ ...big, fontSize: "15px", color: GREEN, display: "flex" }}><Fizz n={prizes[k]} size={14} sign="+" /></span>}
           </button>
         ))}

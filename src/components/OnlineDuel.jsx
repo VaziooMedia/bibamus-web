@@ -1,7 +1,8 @@
 // Un jeu en ligne entre deux Bibax, chacun sur son téléphone, chacun quand il veut (Dart Fever, The Pool Game). Même système que les dames (code à 6 caractères, invitation, reprise, revanche), dont les morceaux communs viennent de CheckersOnline.jsx.
 // La partie commence dès que le deuxième joueur arrive. Chaque jeu donne son `kit` (DartOnline.jsx, PoolOnline.jsx) :
 // { tag : "dart", prefix : "darts" (celui des erreurs du serveur), api : { create, join, get, play, resign, rematch, invite, mine, remove, watch }, Disc, Name, title, invites, label(vue) : un mot à droite du titre ou null, list(vue) : le début de sa ligne,
-//   Play, End, playProps(vue), ended(vue, names, first) : la partie finie, rejouée }.
+//   Play, End, playProps(vue, nom de l'adversaire), ended(vue, names, first) : la partie finie, rejouée }.
+// Un jeu sans tour, où chacun joue de son côté (The Pinball Game), ajoute : alone : true, mine(vue) : j'ai fini ma partie, Wait : la page en attendant l'autre, endProps(vue, nom) : les deux scores, forget(vue), api.see, note(vue) : sa ligne dans la liste ou null.
 import { useEffect, useRef, useState } from "react";
 import { COLORS } from "../constants.js";
 import { PageFooterNav, PageHeader, PrimaryButton } from "./ui.jsx";
@@ -20,7 +21,8 @@ const ERRORS = {
 };
 const errorText = (kit, code) => ERRORS[String(code).slice(kit.prefix.length + 1)] || "Une erreur est survenue";
 const foeName = (g) => (g.me === "host" ? g.guest_name : g.host_name) || "Un Bibax";
-const sourceOf = (kit) => ({ mine: kit.api.mine, get: kit.api.get, remove: kit.api.remove, error: (code) => errorText(kit, code), note: (g) => { const t = `${kit.list(g)}${g.status === "waiting" ? "en attente d'un adversaire" : g.my_turn ? "à toi de jouer" : "à son tour"}`; return t[0].toUpperCase() + t.slice(1); } });
+const FULL_PAGE = { height: "100%", boxSizing: "border-box", overflowY: "auto", display: "flex", flexDirection: "column", padding: "10px 20px 18px" };
+const sourceOf = (kit) => ({ mine: kit.api.mine, get: kit.api.get, remove: kit.api.remove, error: (code) => errorText(kit, code), note: (g) => { const own = kit.note?.(g); if (own) return own; const t = `${kit.list(g)}${g.status === "waiting" ? "en attente d'un adversaire" : g.my_turn ? "à toi de jouer" : "à son tour"}`; return t[0].toUpperCase() + t.slice(1); } });
 
 // Sous « En ligne » : créer une partie, en rejoindre une, reprendre les miennes. `choice` : ce que `api.create` reçoit après mon nom (le jeu choisi à Dart Fever).
 export function OnlineLobby({ kit, choice, myName, onOpen }) {
@@ -94,7 +96,7 @@ export function OnlineMatch({ kit, initial, myName, gameName, onLeave, onSwitch,
   };
   const nextCode = view.next_code;
   useEffect(() => {
-    if (!nextCode || !(over || initial.status === "finished")) return undefined; // je vois d'abord la fin de celle-ci
+    if (!nextCode || !(over || initial.status === "finished" || (kit.alone && view.status === "finished"))) return undefined; // je vois d'abord la fin de celle-ci
     let stopped = false;
     let timer = null;
     const go = async () => {
@@ -110,6 +112,14 @@ export function OnlineMatch({ kit, initial, myName, gameName, onLeave, onSwitch,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nextCode, over]);
+
+  const settled = view.status === "finished";
+  useEffect(() => {
+    if (!settled) return;
+    kit.forget?.(latest.current);
+    api.see?.(code); // le résultat est à l'écran : l'alerte ne part pas
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled]);
 
   if (view.status === "waiting") {
     const invite = async (b) => {
@@ -133,10 +143,12 @@ export function OnlineMatch({ kit, initial, myName, gameName, onLeave, onSwitch,
   const name = foeName(view);
   const names = ["Toi", name];
   const first = view.host_first === (view.me === "host") ? 0 : 1;
-  const finish = (g) => setOver({ g, record: g.winner === 0 && isRecord(g) });
-  const done = over || (initial.status === "finished" ? { g: kit.ended(view, names, first) } : null);
+  const lost = failing && <div {...{ [`data-${kit.tag}-failing`]: true }} role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "calc(14px + env(safe-area-inset-bottom, 0px))", background: COLORS.ink, color: COLORS.paper, fontWeight: 600, fontSize: "14px", borderRadius: "10px", padding: "8px 14px", whiteSpace: "nowrap" }}>Connexion perdue, je réessaie</div>;
+  const finish = (g) => setOver({ g, record: kit.alone ? isRecord(g[0]) : g.winner === 0 && isRecord(g) });
+  if (kit.alone && view.status !== "finished" && (over || kit.mine(view))) return <Full><div style={FULL_PAGE}><kit.Wait view={view} g={over && over.g} name={name} record={over && over.record} failing={failing} onBack={onLeave} /></div></Full>;
+  const done = kit.alone ? (view.status === "finished" ? over || {} : null) : over || (initial.status === "finished" ? { g: kit.ended(view, names, first) } : null);
   if (done) {
-    const won = view.winner ? view.winner === view.me : done.g.winner === 0;
+    const won = view.winner ? view.winner === view.me : !kit.alone && done.g.winner === 0;
     const asked = view.rematch && view.rematch !== view.me;
     const rematch = async () => {
       if (busy) return;
@@ -149,8 +161,8 @@ export function OnlineMatch({ kit, initial, myName, gameName, onLeave, onSwitch,
     const waiting = view.rematch === view.me;
     return (
       <Full>
-        <div style={{ height: "100%", boxSizing: "border-box", overflowY: "auto", display: "flex", flexDirection: "column", padding: "10px 20px 18px" }}>
-          <End g={done.g} foe={{ name }} won={won} gaveUp={view.ending === "resign"} record={done.record} again={waiting || view.status !== "finished" ? null : asked ? "Accepter la revanche" : "Revanche"} note={error || (asked ? `${name} propose une revanche` : waiting ? `Revanche proposée à ${name}` : null)} onAgain={rematch} onBack={onLeave} backLabel="Retour" />
+        <div style={FULL_PAGE}>
+          <End {...(kit.alone ? kit.endProps(view, name) : { g: done.g, foe: { name } })} won={won} gaveUp={view.ending === "resign"} record={done.record} again={waiting || view.status !== "finished" ? null : asked ? "Accepter la revanche" : "Revanche"} note={error || (asked ? `${name} propose une revanche` : waiting ? `Revanche proposée à ${name}` : null)} onAgain={rematch} onBack={onLeave} backLabel="Retour" />
         </div>
       </Full>
     );
@@ -161,8 +173,8 @@ export function OnlineMatch({ kit, initial, myName, gameName, onLeave, onSwitch,
   };
   return (
     <Full>
-      <Play {...kit.playProps(view)} names={names} faces={["me", "me"]} online={{ view: latest, first, send, onLeave, onResign: resign }} onEnd={finish} onQuit={onLeave} />
-      {failing && <div {...{ [`data-${kit.tag}-failing`]: true }} role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "calc(14px + env(safe-area-inset-bottom, 0px))", background: COLORS.ink, color: COLORS.paper, fontWeight: 600, fontSize: "14px", borderRadius: "10px", padding: "8px 14px", whiteSpace: "nowrap" }}>Connexion perdue, je réessaie</div>}
+      <Play {...kit.playProps(view, name)} names={names} faces={["me", "me"]} online={{ view: latest, first, send, onLeave, onResign: resign }} onEnd={finish} onQuit={onLeave} />
+      {lost}
     </Full>
   );
 }

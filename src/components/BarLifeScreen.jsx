@@ -31,6 +31,8 @@ import { DartFeverBar } from "./DartFever.jsx";
 import { DartDisc } from "./DartPlay.jsx";
 import { PoolBar } from "./ThePoolGame.jsx";
 import { PoolDisc } from "./PoolPlay.jsx";
+import { PinballBar } from "./ThePinballGame.jsx";
+import { PinballDisc } from "./PinballPlay.jsx";
 import { CLIENTS } from "../darts.js";
 import { BarService, ServiceButton } from "./BarService.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
@@ -192,6 +194,7 @@ let comeBack = null; // en ouvrant une fiche depuis la carte : l'étagère et la
 const BAR_GAMES = {
   darts: { Disc: DartDisc, Screen: DartFeverBar, title: "Dart Fever", label: "Jouer aux fléchettes" },
   pool: { Disc: PoolDisc, Screen: PoolBar, title: "The Pool Game", label: "Jouer au billard" },
+  pinball: { Disc: PinballDisc, Screen: PinballBar, title: "The Pinball Game", label: "Jouer au flipper" },
 };
 
 export function BarLifeScreen({ onBack, firstName, onOpenDrink, onDiscover, startOnLake = false }) {
@@ -374,8 +377,8 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
     return next.cash - before.cash;
   };
 
-  // Les jeux du bar : dès que les fléchettes ou le billard sont installés, on y joue contre les clients.
-  const [barGame, setBarGame] = useState(null); // "darts" ou "pool"
+  // Les jeux du bar : dès que les fléchettes, le billard ou le flipper sont installés, on y joue contre les clients.
+  const [barGame, setBarGame] = useState(null); // "darts", "pool" ou "pinball"
   const playable = bar.gone ? [] : Object.keys(BAR_GAMES).filter((k) => levelOf(bar, k) > 0);
   const doBeat = (client) => {
     const before = latestBar.current;
@@ -653,7 +656,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
             );
   const BarGame = barGame && BAR_GAMES[barGame].Screen;
   const servicePanel = !bar.gone && (
-    <ServiceButton bar={bar} onClick={() => setServing(true)}>
+    <ServiceButton bar={bar} onClick={() => setServing(true)} below={playable.length > 2}>
       {playable.map((k) => {
         const { Disc, title, label } = BAR_GAMES[k];
         return (
@@ -737,7 +740,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
         ) : view === "kitchen" ? (
           <KitchenScene {...roomProps("kitchen")} />
         ) : view === "games" ? (
-          <GamesRoomScene onPool={() => { setSelected(null); setBarGame("pool"); }} bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
+          <GamesRoomScene onPlay={(k) => { setSelected(null); setBarGame(k); }} bar={bar} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} names={(id) => OBJECT[id].name} available={(id) => isAvailable(bar, id)} />
         ) : (
           <BarRoomScene onDarts={() => { setSelected(null); setBarGame("darts"); }} bar={bar} now={now} party={party && eventFull(party) ? "event" : null} selected={selected} onSelect={(id) => setSelected(selected === id ? null : id)} hiring={!!upcoming && upcoming.ready} names={(id) => (OBJECT[id] ? OBJECT[id].name : staffLabel(Number(id.slice(5))))} available={(id) => isAvailable(bar, id)} />
         )}

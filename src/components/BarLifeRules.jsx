@@ -85,7 +85,7 @@ const book = (a, lake) => [
       `Chaque jeu rapporte et fait vendre ${pct(Math.round(CROWD_BONUS * 100))} de plus au bar, fléchettes comprises.`,
       `Au niveau ${GAMES_ROOM.level}, ouvre la Salle de jeux depuis le Plan pour ${thousands(GAMES_ROOM.price)} Fizz.`,
       "Tu y installes un kicker, un flipper, un billard et une borne d'arcade.",
-      "Touche tes fléchettes pour jouer à **Dart Fever** contre tes clients, et ton billard pour jouer à **The Pool Game**.",
+      "Touche tes fléchettes pour jouer à **Dart Fever** contre tes clients, ton billard pour jouer à **The Pool Game** et ton flipper pour jouer à **The Pinball Game**.",
       "Battre chacun d'eux rapporte des Fizz une fois par jour, à chaque jeu.",
     ]],
     ["La Terrasse et la Cuisine", [

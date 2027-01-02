@@ -280,16 +280,19 @@ export function BarService({ bar, barName, clock, onFinish, onClose }) {
 }
 
 // Le bouton sous « Encaisser », à la place de l'ancien coup de feu.
-// `children` : les autres jeux du bar, en icônes à côté (Dart Fever, The Pool Game).
-export function ServiceButton({ bar, onClick, children }) {
+// `children` : les autres jeux du bar, en icônes à côté (Dart Fever, The Pool Game, The Pinball Game) ; `below` : sur leur propre rangée, dessous, quand il y en a trois ou plus.
+export function ServiceButton({ bar, onClick, below, children }) {
   return (
+    <>
     <div style={{ display: "flex", alignItems: "center", gap: "12px", marginTop: "10px" }}>
       <button type="button" data-service-open onClick={onClick} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%", boxSizing: "border-box", padding: "11px 16px", borderRadius: "10px", border: `2px solid ${COLORS.amber}`, background: "transparent", color: COLORS.ink, fontFamily: "'Work Sans', sans-serif", fontWeight: 700, fontSize: "15px", cursor: "pointer" }}>
         Servir les clients
         <span style={{ display: "flex", alignItems: "center", gap: "5px", ...big, fontSize: "16px" }}><Star on />{starsOf(bar.service)}</span>
       </button>
-      {children}
+      {!below && children}
       <Help about="Le service" />
     </div>
+    {below && <div data-bar-games style={{ display: "flex", justifyContent: "center", gap: "16px", marginTop: "12px" }}>{children}</div>}
+    </>
   );
 }

@@ -8,7 +8,7 @@
 //  - « BibaFlash » (une nouvelle anecdote) ouvre l'écran BibaFlash ;
 //  - « BibaPlay » (une contribution validée, des Fizz gagnés, 2026-12-31) ouvre le portefeuille ;
 //  - « BibaCare » (le rappel du soir, 2026-12-30) ouvre la page de la pause à remplir (alcool ou cigarette ; l'app choisit) ;
-//  - « À toi de jouer » (2027-01-02) : l'app ouvre la partie en ligne qui attend (Dart Fever, The Pool Game ou les dames), sinon BibaPlay ;
+//  - « À toi de jouer » et « Partie terminée » (2027-01-02) : l'app ouvre la partie en ligne concernée (Dart Fever, The Pool Game, The Pinball Game ou les dames), sinon BibaPlay ;
 //  - « BibaMeet » (2027-01-02) : l'app ouvre « Mes propositions » sur la proposition de l'alerte (retrouvée dans le centre de notifications), sinon le centre de notifications ;
 //  - « Verre à <lieu> » (2027-01-02, demande de Mehdi « 2 - Oui » à 18 h 12) : le message de la conversation d'une rencontre (le titre du Push de BibaPing est celui de la conversation) ; l'app ouvre cette
 //    conversation dans BibaPing (retrouvée par son titre et par le texte du message), sinon la liste de BibaPing. Reconnu au début du titre (PUSH_TITLE_PREFIXES), le lieu changeant à chaque rencontre ;
@@ -25,6 +25,7 @@ const PUSH_DESTINATIONS = {
   BibaPlay: { kind: "bibaplay", message: "open-wallet", start: "/?ouvrir=fizz" },
   BibaMeet: { kind: "bibameet", message: "open-notifications-feed", start: "/?ouvrir=notifications" },
   "À toi de jouer": { kind: "turn", message: "open-games", start: "/?ouvrir=jeux" },
+  "Partie terminée": { kind: "turn", message: "open-games", start: "/?ouvrir=jeux" },
 };
 const PUSH_TITLE_PREFIXES = [{ prefix: "Verre à ", kind: "bibameetchat", message: "open-bibaping", start: "/?ouvrir=ping" }];
 function destinationFor(title) {

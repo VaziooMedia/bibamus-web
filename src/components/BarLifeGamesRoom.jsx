@@ -104,9 +104,10 @@ function Arcade({ lvl }) {
   );
 }
 
-// `onPool` : toucher le billard installé ouvre The Pool Game.
-export function GamesRoomScene({ onPool, bar, selected, onSelect, names, available }) {
+// `onPlay(id)` : toucher un jeu installé ouvre sa partie (le billard : The Pool Game ; le flipper : The Pinball Game).
+export function GamesRoomScene({ onPlay, bar, selected, onSelect, names, available }) {
   const L = (id) => levelOf(bar, id);
+  const playing = (id, label) => ({ "data-bar-play": id, role: "button", tabIndex: 0, "aria-label": label, onClick: () => onPlay(id), onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPlay(id); } }, style: { cursor: "pointer", outline: "none" } });
   const total = ["kicker", "pinball", "pool", "arcade"].reduce((n, id) => n + L(id), 0);
   const wall = total >= 14 ? "#2B2560" : total >= 7 ? "#262A55" : "#22304A";
   return (
@@ -133,17 +134,13 @@ export function GamesRoomScene({ onPool, bar, selected, onSelect, names, availab
       </g>
       {L("arcade") > 0 && <Arcade lvl={L("arcade")} />}
       {L("arcade") >= 2 && <Person x={124} y={278} who={2} s={1.3} />}
-      {L("pinball") > 0 && <Pinball lvl={L("pinball")} />}
+      {L("pinball") > 0 && <g {...playing("pinball", "Jouer au flipper")}><Pinball lvl={L("pinball")} /></g>}
       {L("pinball") >= 2 && <Person x={252} y={280} who={4} s={1.3} />}
       {/* les joueurs derrière les tables, plus nombreux à chaque niveau */}
       {range(Math.min(3, Math.ceil(L("kicker") / 2))).map((i) => <Person key={i} x={[78, 140, 109][i]} y={332} who={[1, 0, 3][i]} s={1.2} />)}
       {range(Math.min(2, Math.floor(L("pool") / 2))).map((i) => <Person key={i} x={[318, 266][i]} y={344} who={[6, 5][i]} s={1.2} />)}
       {L("kicker") > 0 && <Kicker lvl={L("kicker")} />}
-      {L("pool") > 0 && (
-        <g data-bar-play="pool" role="button" tabIndex={0} aria-label="Jouer au billard" onClick={onPool} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPool(); } }} style={{ cursor: "pointer", outline: "none" }}>
-          <Pool lvl={L("pool")} />
-        </g>
-      )}
+      {L("pool") > 0 && <g {...playing("pool", "Jouer au billard")}><Pool lvl={L("pool")} /></g>}
       {Object.entries(ZONES).map(([id, box]) => {
         const empty = L(id) === 0;
         if (empty && !available(id)) return null;

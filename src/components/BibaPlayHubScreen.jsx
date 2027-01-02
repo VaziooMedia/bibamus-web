@@ -18,6 +18,7 @@ import { NoxDisc, NoxName } from "./BibaNoxScreen.jsx";
 import { BarLifeDisc, BarLifeName } from "./BarLifeScreen.jsx";
 import { DartDisc, DartName } from "./DartPlay.jsx";
 import { PoolDisc, PoolName } from "./PoolPlay.jsx";
+import { PinballDisc, PinballName } from "./PinballPlay.jsx";
 import { QuestIcon, QuestName } from "./QuestScreen.jsx";
 import { WalletCard } from "./WalletScreen.jsx";
 import { usePlayGames, PLAY_GAME_NAMES } from "../data/playGames.js";
@@ -25,6 +26,7 @@ import { PillTabs } from "./PillTabs.jsx";
 import { myCheckersGames } from "../data/checkersGames.js";
 import { myDartsGames } from "../data/dartsGames.js";
 import { myPoolGames } from "../data/poolGames.js";
+import { myPinballGames } from "../data/pinballGames.js";
 
 // Le cadre vert fluo qui tourne autour du bloc d'un jeu dont une partie n'est pas finie : une couche qui dépasse de 3 px derrière le bloc, découpée en rectangle arrondi, dans laquelle un grand carré à dégradé conique tourne (comète : queue pâle, tête vive).
 // Avec « réduire les animations » : un cadre fixe, uni.
@@ -59,13 +61,13 @@ function RotatingFrame() {
 let lastGroup = null;
 
 // Les jeux qui se jouent en ligne, et la lecture de mes parties pas finies.
-const ONLINE_GAMES = { checkers: myCheckersGames, darts: myDartsGames, pool: myPoolGames };
+const ONLINE_GAMES = { checkers: myCheckersGames, darts: myDartsGames, pool: myPoolGames, pinball: myPinballGames };
 
-export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife, onSelectQuest, onSelectDarts, onSelectPool, onSelectWallet }) {
+export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSelectWheel, onSelectDice, onSelectNumbers, onSelectFortune, onSelectCheckers, onSelectNox, onSelectBarLife, onSelectQuest, onSelectDarts, onSelectPool, onSelectPinball, onSelectWallet }) {
   // État de chaque jeu (Actif / Grisé / Masqué), leur ordre, leur nom et leur texte explicatif, réglés depuis la plateforme de gestion (Fonctionnalités → BibaPlay) pour tous les pays :
   // le dernier état connu de cet appareil s'affiche tout de suite, puis la lecture le met à jour ; si elle échoue, rien ne change (et sans rien d'enregistré, c'est l'état d'origine).
   const playGames = usePlayGames(0); // 0 : la liste relit la table à chacune de ses ouvertures
-  // Une partie en ligne pas finie (en attente d'un adversaire ou en cours), aux dames, à Dart Fever ou à The Pool Game : le bloc du jeu est entouré d'un cadre vert fluo qui tourne (Mehdi, 2026-12-31 19:40). Une erreur de lecture (pas connecté, réseau) = pas de cadre.
+  // Une partie en ligne pas finie (en attente d'un adversaire ou en cours), aux dames, à Dart Fever, à The Pool Game ou à The Pinball Game : le bloc du jeu est entouré d'un cadre vert fluo qui tourne (Mehdi, 2026-12-31 19:40). Une erreur de lecture (pas connecté, réseau) = pas de cadre.
   const [inProgress, setInProgress] = useState({});
   const watched = Object.keys(ONLINE_GAMES).filter((k) => playGames.status[k] === "active").join(",");
   useEffect(() => {
@@ -99,6 +101,7 @@ export function BibaPlayHubScreen({ onBack, onSelectPredict, onSelectCoin, onSel
     quest: { name: <QuestName />, subtitle: "Découvre des lieux, allume tes communes", icon: <QuestIcon size={24} />, onClick: onSelectQuest },
     darts: { name: <DartName />, subtitle: "301, 501, Cricket, Around the World", icon: <DartDisc size={24} />, onClick: onSelectDarts },
     pool: { name: <PoolName />, subtitle: "Billard, à deux ou contre BibAI", icon: <PoolDisc size={24} />, onClick: onSelectPool },
+    pinball: { name: <PinballName />, subtitle: "Flipper, seul, à deux ou en ligne", icon: <PinballDisc size={24} />, onClick: onSelectPinball },
   };
   const games = playGames.order.filter((k) => playGames.status[k] !== "hidden").map((k) => ({ key: k, ...gameCards[k] }));
   // Les onglets : les catégories réglées dans la Gestion (au départ « Bibamus », « Hasard », « Classiques »), puis « Autres » (les jeux sans catégorie). Seuls ceux qui ont au moins un jeu visible existent ;
