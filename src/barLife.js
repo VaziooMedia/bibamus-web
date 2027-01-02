@@ -20,7 +20,7 @@
 import { GROUP_BARS, CITY_OBJECT, CREW, POSTS, cityCap, crewSales, hiredIn, DISTRICT, THEME, barHourly, barSales, barWorth, cityLevel, citySales, daysOpen, daysToSell, itemPrice, itemRefund, openPrice, openedBar, WALLS_HOURS, readWalls, wallsPrice, wallsWorth, newCity, readCity, settleBar, barFull } from "./barCity.js";
 import { BET, BOOST_HOURS, BOOST_PCT, CASH_HOURS, LONGER_HOURS, NO_EFFECTS, RENOWN_MAX, RENOWN_PCT, boostedMs, dayKey, readEffects, situationOf } from "./barDaily.js";
 import { BATCHES, PACKS, STYLE, batchPrice, beerSales, canBrew, newBatch, styleOf, stylePrice, takeBeer } from "./barBeer.js";
-import { isReady, matchGain, matchToCollect, nextMatch, prepPrice } from "./barMatch.js";
+import { isReady, liveMatch, matchGain, matchToCollect, nextMatch, prepPrice } from "./barMatch.js";
 import { ANSWER_HOURS, GUARD, GUARD_DAYS, SLOW_HOURS, SLOW_PCT, TROUBLE, draw, firstTrouble, guardPrice, nextTrouble, pickTrouble } from "./barTrouble.js";
 
 export const MAX_LEVEL = 5;
@@ -348,6 +348,10 @@ export function collectMatch(bar, now) {
   const m = b && matchToCollect(b, now);
   return m ? setCityBar({ ...bar, cash: bar.cash + matchGain(b, m, barSales(b)) }, b.id, { ...b, match: m.key }) : bar;
 }
+
+// Mon club au Stade (null : FC BibaCity). Pas pendant un match, ni avant d'avoir encaissé le dernier.
+export const canChangeClub = (bar, now) => { const b = stadiumBar(bar); return !!b && !matchToCollect(b, now) && !liveMatch(now); };
+export const chooseClub = (bar, name, now) => (canChangeClub(bar, now) ? { ...bar, city: { ...bar.city, club: name ? { name, since: now } : null } } : bar);
 
 // ---- Ta propre bière (barBeer.js) ----
 // Les bars où elle se vend, avec leurs ventes sans la carte des boissons.

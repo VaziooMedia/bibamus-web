@@ -3,7 +3,7 @@
 //
 // Deux matchs par semaine, les mêmes pour tout le monde : mercredi à 20 h et samedi à 18 h, heure de l'appareil. FC BibaCity reçoit un club inventé.
 // Pendant MATCH_HOURS heures, le bar du Stade vend × PLAIN ; × READY si le match a été préparé (payé d'avance). Une victoire ajoute WIN_PCT %.
-// Plus tard, de vrais matchs : il suffira de remplacer `matchOf` (adversaire, début, buts), tout le reste lit son résultat.
+// Avec un vrai club choisi, ses matchs remplacent ceux-là : voir `setClub`.
 // ============================================================
 import { draw } from "./barTrouble.js";
 
@@ -42,28 +42,35 @@ function matchOf(date) {
   const goals = [...Array(score[0]).fill(true), ...Array(score[1]).fill(false)].map((home, i) => ({ home, at: from + Math.round((0.05 + 0.9 * draw(`goal${i}`, key)) * MATCH_HOURS * HOUR) }));
   return { key, from, to: from + MATCH_HOURS * HOUR, home: HOME, away: RIVALS[(week * 2 + (date.getDay() === 6 ? 1 : 0)) % RIVALS.length], goals, score, won: score[0] > score[1] };
 }
+// Mon vrai club (données de Predict, src/data/football.js) : ses matchs prennent la place de ceux de FC BibaCity, un au plus par moitié de semaine, donc toujours deux matchs par semaine.
+// `setClub({ name, since }, [{ at, home, away, score, done }])` ou `setClub(null)` ; sans liste (pas encore lue), aucun match : on n'encaisse pas un match inventé à la place du vrai. Seul état gardé ici : tout l'écran lit les mêmes matchs. Un match commencé avant `since` ne compte pas : on ne choisit pas un club après sa victoire.
+let club = null;
+export const setClub = (c, list = null) => {
+  club = c ? { ...c, list: list && list.filter((m) => m.at > c.since && (m.home === c.name || m.away === c.name)) } : null;
+};
+const sideOf = (name) => ({ name, short: name.replace(/[^\p{L}]/gu, "").slice(0, 3).toUpperCase(), real: true });
+// Le match de la place de mercredi (lundi 6 h au vendredi midi) ou de samedi (vendredi midi au lundi 6 h) : le vrai s'il y en a un, sinon l'inventé.
+function slotOf(date) {
+  const base = matchOf(date);
+  if (!base || !club) return base;
+  if (!club.list) return null;
+  const day = (n, h) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n, h).getTime();
+  const [a, b] = date.getDay() === 3 ? [day(-2, 6), day(2, 12)] : [day(-1, 12), day(2, 6)];
+  const m = club.list.find((x) => x.at >= a && x.at < b);
+  if (!m) return base.from > club.since ? base : null;
+  return { key: base.key, from: m.at, to: m.at + MATCH_HOURS * HOUR, home: sideOf(m.home), away: sideOf(m.away), score: m.done ? m.score : null, live: m.score, won: !!m.done && (m.home === club.name ? m.score[0] > m.score[1] : m.score[1] > m.score[0]) };
+}
 const shifted = (now, days) => {
   const d = new Date(now);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, 12);
 };
-export const nextMatch = (now) => {
-  for (let i = 0; i < 8; i++) {
-    const m = matchOf(shifted(now, i));
-    if (m && m.from > now) return m;
-  }
-  return null;
-};
-export const liveMatch = (now) => [0, -1].map((i) => matchOf(shifted(now, i))).find((m) => m && m.from <= now && now < m.to) || null;
-// Les matchs finis depuis `since`, du plus ancien au plus récent (les 4 derniers au plus).
-export const endedMatches = (since, now) => {
-  const list = [];
-  for (let i = 0; i < 16 && list.length < 4; i++) {
-    const m = matchOf(shifted(now, -i));
-    if (m && m.to <= now && m.from >= since) list.unshift(m);
-  }
-  return list;
-};
-export const scoreAt = (m, now) => m.goals.filter((g) => g.at <= now).reduce((s, g) => (g.home ? [s[0] + 1, s[1]] : [s[0], s[1] + 1]), [0, 0]);
+const slots = (now, a, b) => Array.from({ length: b - a + 1 }, (_, i) => slotOf(shifted(now, a + i))).filter(Boolean).sort((x, y) => x.from - y.from);
+export const nextMatch = (now) => slots(now, -3, 11).find((m) => m.from > now) || null;
+export const liveMatch = (now) => slots(now, -4, 4).find((m) => m.from <= now && now < m.to) || null;
+// Les matchs finis depuis `since`, du plus ancien au plus récent (les 4 derniers au plus). Un vrai match attend son résultat, un jour au plus : ensuite il compte sans victoire.
+export const endedMatches = (since, now) => slots(now, -16, 3).filter((m) => m.to <= now && m.from >= since && (m.score || now > m.to + 24 * HOUR)).slice(-4);
+// Le score à cet instant ; null si un vrai match n'en a pas encore.
+export const scoreAt = (m, now) => (m.goals ? m.goals.filter((g) => g.at <= now).reduce((s, g) => (g.home ? [s[0] + 1, s[1]] : [s[0], s[1] + 1]), [0, 0]) : m.score || m.live || null);
 
 // Pour un bar du Stade : `b.prep` = les matchs préparés, `b.match` = le dernier match encaissé (leurs dates).
 export const isReady = (b, m) => b.prep.includes(m.key);
@@ -71,6 +78,7 @@ export const factorOf = (b, m) => (isReady(b, m) ? READY : PLAIN);
 export const matchGain = (b, m, sales) => Math.round(sales * (factorOf(b, m) - 1) * MATCH_HOURS * (m.won ? 1 + WIN_PCT / 100 : 1));
 export const prepPrice = (sales) => Math.max(1, Math.round(sales * PREP_HOURS));
 // Le plus ancien match fini et pas encore encaissé, pour un bar déjà ouvert au coup d'envoi.
+export const readClub = (raw, now) => (raw && typeof raw.name === "string" && raw.name.trim() && Number.isFinite(raw.since) ? { name: raw.name.slice(0, 60), since: Math.min(raw.since, now) } : null);
 export const matchToCollect = (b, now) => (b.district === "stadium" ? endedMatches(b.opened, now).find((m) => m.key > b.match) || null : null);
 const isDay = (t) => typeof t === "string" && /^\d{4}-\d\d-\d\d$/.test(t);
 export const readMatch = (raw) => ({ prep: (Array.isArray(raw.prep) ? raw.prep : []).filter(isDay).slice(-6), match: isDay(raw.match) ? raw.match : "" });

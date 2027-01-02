@@ -31,11 +31,12 @@ import { Fizz } from "./FizzAmount.jsx";
 import { FoundScreen, GroupCheer, MoneySheet } from "./BarLifeCompany.jsx";
 import { BeerTab, beerLines } from "./BarLifeBeer.jsx";
 import { beerPending, beerRate } from "../barBeer.js";
-import { factorOf, liveMatch, matchToCollect } from "../barMatch.js";
-import { MatchCard, BarEffects, BeerGain, Dots, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
+import { factorOf, liveMatch, matchToCollect, setClub } from "../barMatch.js";
+import { loadClubMatches, loadClubs } from "../data/football.js";
+import { ClubSheet, MatchCard, BarEffects, BeerGain, Dots, CityScene, DailyCard, DistrictPanel, Guards, TroubleCard, TroubleLog, signed, MoneyButton, SoldBars, ThemeBar, groupName } from "./BarLifeCity.jsx";
 import { THEME, barFull, barPending, barRate, barSales } from "../barCity.js";
 import { TROUBLE } from "../barTrouble.js";
-import { collectMatch, prepareMatch, stadiumBar, addBeerStyle, brewBeer, collectBeer, redrawBeer, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
+import { chooseClub, collectMatch, prepareMatch, stadiumBar, addBeerStyle, brewBeer, collectBeer, redrawBeer, applyDividends, buyWalls, applyTips, answerTrouble, buyGuard, checkTrouble, payLosses, CROWD_BONUS, FIZZ_ROOMS, GAMES_ROOM, HOURS_PER_STAFF, MAX_LEVEL, NAME_MAX, OBJECT, OBJECTS, ROOM_STAFF, RUSH, STAFF, barLevel, buy, applyNet, capHours, buyCityItem, cityBar, cleanName, collect, collectAll, collectCityBar, collectEvent, crewReady, currentEvent, dailyOf, decide, dismissCity, eventBonus, eventFactor, eventFull, eventMax, eventToCollect, gamesReady, groupProgress, hasRoom, hire, hireCity, hireCrew, isAvailable, isComplete, isFull, isMaxed, levelOf, newBar, nextHire, objectFactor, openCityBar, openGames, pendingAt, priceOf, ratePerHour, readBar, renameBar, renameCityBar, renameCityCrew, renameCrew, renameGroup, renameStaff, rushExtra, rushOn, sellBar, sellCityItem, staffFactor, staffSales, withMenu, foundCompany, isFounded, nextOpening, openRoom, rushPrice, rushReady, startRush } from "../barLife.js";
 
 const NAVY = "#0D1B2A";
 const GREEN = COLORS.amber;
@@ -501,7 +502,39 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
   const live = stadium ? liveMatch(now) : null;
   const playing = live && live.from >= stadium.opened ? live : null;
   const matchNow = stadium && (matchToCollect(stadium, now) || null);
-  const matchCard = (short) => <MatchCard short={short} b={stadium} now={now} cash={bar.cash} onPrepare={() => act(prepareMatch(bar, clock()))} onCollect={() => doCollectCity(collectMatch(bar, clock()))} />;
+  // Mon club : ses vrais matchs, relus à l'ouverture et toutes les 10 minutes. Sans réponse, le bloc attend : pas de match inventé à la place.
+  const clubName = stadium && bar.city.club ? bar.city.club.name : null;
+  const [clubs, setClubs] = useState([]);
+  const [choosing, setChoosing] = useState(false);
+  const [, setClubRead] = useState(0);
+  const since = clubName ? bar.city.club.since : 0;
+  const hasStadium = !!stadium;
+  useEffect(() => {
+    if (hasStadium) loadClubs().then(setClubs);
+  }, [hasStadium]);
+  const loadedClub = useRef("");
+  const tenMinutes = Math.floor(now / 600000);
+  useEffect(() => {
+    if (!clubName) return setClub(null);
+    let alive = true;
+    if (loadedClub.current !== `${clubName}${since}`) setClub({ name: clubName, since });
+    loadClubMatches(clubName).then((list) => {
+      if (alive && list) {
+        setClub({ name: clubName, since }, list);
+        loadedClub.current = `${clubName}${since}`;
+        setClubRead((n) => n + 1); // les matchs sont gardés hors de React (barMatch.js) : redessiner
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [clubName, since, tenMinutes]);
+  const pickClub = (name) => {
+    setChoosing(false);
+    if (name === clubName) return;
+    if (!act(chooseClub(bar, name, clock()))) notify("Tu pourras changer de club après le match.");
+  };
+  const matchCard = (short) => <MatchCard club={clubName} onClub={clubs.length > 0 || clubName ? () => setChoosing(true) : null} short={short} b={stadium} now={now} cash={bar.cash} onPrepare={() => act(prepareMatch(bar, clock()))} onCollect={() => doCollectCity(collectMatch(bar, clock()))} />;
   const cityTab = { key: "city", label: "Ville", badge: (daily || troubleCard || matchNow || (lakeVotes > 0 && !onLake)) && !inCity ? <span data-daily-dot style={{ position: "absolute", top: "-4px", right: "4px", width: "11px", height: "11px", borderRadius: "50%", background: COLORS.pinkFluo, border: `2px solid ${COLORS.paper}` }} /> : null };
   const anyFull = (full && !bar.gone) || bar.city.bars.some((b) => barFull(b, now));
   const nameOf = (b) => b.name || THEME[b.theme].name;
@@ -734,6 +767,7 @@ function BarLifeGame({ bar, setBar, balance, setBalance, company, setCompany, fl
       </>
       )}
       {rules && <RulesSheet onClose={() => setRules(false)} lake={!!lake.view} />}
+      {choosing && <ClubSheet club={clubName} clubs={clubs} now={now} onPick={pickClub} onClose={() => setChoosing(false)} />}
       {money && <MoneySheet bar={bar} firstName={firstName} balance={balance} company={company} amounts={amounts} rate={allRate} onDividend={doDividend} onRepay={doRepay} onClose={() => setMoney(false)} />}
       {cheering && <GroupCheer group={bar.city.group || firstName || "Ma société"} onDone={() => setBar((b) => ({ ...b, city: { ...b.city, cheer: true } }))} />}
       {naming !== null && !cheering && <NameSheet key={naming} note={namingCrew || ROOM_STAFF[naming] || typeof naming === "number" ? "Il ne changera plus." : null} title={naming === "lake" || naming === "lake-new" ? "Le nom de votre bar" : namingCrew ? "Son prénom" : naming === "group" ? (bar.city.big ? "Le nom de ton groupe" : "Le nom de ta société") : namingCity ? "Le nom de ton bar" : naming === "bar" ? "Le nom de ton bar" : naming === 0 ? "Le prénom de ton barman" : "Son prénom"} value={naming === "lake" ? (onLake || {}).name || "" : naming === "lake-new" ? "" : namingCrew ? themed.crew[namingCrew] || "" : naming === "group" ? bar.city.group : namingCity ? (cityBar(bar, namingCity) || {}).name || "" : naming === "bar" ? bar.name : ROOM_STAFF[naming] ? bar.crew[naming] : bar.staff[naming]} onSave={saveName} onClose={() => setNaming(null)} />}

@@ -163,6 +163,8 @@ const book = (a, lake) => [
       `Pendant un match, les ventes de ton bar du Stade sont multipliées par ${PLAIN}.`,
       `Si tu l'as préparé avant le coup d'envoi, elles sont multipliées par ${READY}.`,
       `Une victoire de ${HOME.name} ajoute ${pct(WIN_PCT)} au gain du match.`,
+      `Tu peux aussi choisir un vrai club : ses matchs remplacent ceux de ${HOME.name}, deux par semaine au maximum.`,
+      "Le club se change entre deux matchs.",
       "Le gain s'encaisse à la fin, même si la caisse du bar est pleine.",
     ]],
     ["Ta propre bière", [

@@ -9,7 +9,7 @@
 
 import { BOOST_PCT, NO_EFFECTS, boostedMs, readEffects } from "./barDaily.js";
 import { SLOW_PCT, newTrouble, readTrouble } from "./barTrouble.js";
-import { readMatch } from "./barMatch.js";
+import { readClub, readMatch } from "./barMatch.js";
 import { readBeer } from "./barBeer.js";
 
 export const PLACES = 6;
@@ -97,7 +97,7 @@ export const roleName = (theme, id) => (id === "specialist" ? SPECIALIST[theme] 
 export const hiredIn = (b) => CREW_IDS.filter((id) => b.crew[id] !== undefined);
 export const GROUP_BARS = 3; // à partir de ce nombre de bars, la société devient « … Group »
 // `opened`, `dividends` : voir barLife.js (ce qui est déjà passé du serveur à la partie) ; `cheer` : l'écran « Group » a été vu.
-export const newCity = () => ({ group: "", big: false, cheer: false, opened: 0, dividends: 0, bars: [], sold: [], day: "", net: 0, tips: 0, beer: null, trouble: newTrouble() });
+export const newCity = () => ({ group: "", big: false, cheer: false, opened: 0, dividends: 0, bars: [], sold: [], day: "", net: 0, tips: 0, beer: null, club: null, trouble: newTrouble() });
 export const openedBar = (id, theme, district, now, paid = THEME[theme].price) => ({ id, theme, district, name: "", paid, opened: now, slots: Array(PLACES).fill(null), levels: {}, crew: {}, walls: null, prep: [], match: "", pending: 0, from: now, last: now, ...NO_EFFECTS });
 
 export const fitOf = (theme, district) => (district === "lake" ? LAKE.fits[theme] : THEME[theme].fits[district]);
@@ -175,5 +175,5 @@ export function readCity(raw, now, clean) {
     return { id: b.id, theme: b.theme, district: b.district, name: clean(b.name), paid: Number.isFinite(b.paid) && b.paid >= 0 ? b.paid : THEME[b.theme].price, opened: Math.min(b.opened, now), slots, levels, crew: Object.fromEntries(CREW_IDS.filter((r) => b.crew && typeof b.crew[r] === "string").slice(0, POSTS).map((r) => [r, clean(b.crew[r])])), walls: readWalls(b.walls, now), ...readMatch(b), pending: b.pending, from: Math.min(b.from, now), last: Math.min(b.last, now), ...readEffects(b) };
   });
   const sold = (Array.isArray(raw.sold) ? raw.sold : []).filter((s) => s && Number.isFinite(s.at) && Number.isFinite(s.opened) && Number.isFinite(s.price)).slice(-20).map((s) => ({ name: clean(s.name), theme: THEME[s.theme] ? s.theme : null, opened: s.opened, at: s.at, price: s.price }));
-  return { group: clean(raw.group), big: raw.big === true, cheer: raw.cheer === true, opened: Number.isInteger(raw.opened) && raw.opened > 0 ? raw.opened : 0, dividends: Number.isInteger(raw.dividends) && raw.dividends > 0 ? raw.dividends : 0, bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "", net: Number.isFinite(raw.net) ? raw.net : 0, tips: Number.isInteger(raw.tips) && raw.tips > 0 ? raw.tips : 0, beer: readBeer(raw.beer, now, clean), trouble: readTrouble(raw.trouble, now, clean) };
+  return { group: clean(raw.group), big: raw.big === true, cheer: raw.cheer === true, opened: Number.isInteger(raw.opened) && raw.opened > 0 ? raw.opened : 0, dividends: Number.isInteger(raw.dividends) && raw.dividends > 0 ? raw.dividends : 0, bars, sold, day: typeof raw.day === "string" ? raw.day.slice(0, 10) : "", net: Number.isFinite(raw.net) ? raw.net : 0, tips: Number.isInteger(raw.tips) && raw.tips > 0 ? raw.tips : 0, beer: readBeer(raw.beer, now, clean), club: readClub(raw.club, now), trouble: readTrouble(raw.trouble, now, clean) };
 }
