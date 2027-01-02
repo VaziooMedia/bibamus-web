@@ -70,7 +70,7 @@ export function BibaMeetNotificationRow({ n, timeAgo, myGender, onOpenMeet }) {
   const showVenue = withPerson || n.type === "meet_reminder";
 
   return (
-    <div data-meet-notif={n.type} data-meet-notif-id={n.id} onClick={clickable ? () => onOpenMeet(n.entityId) : undefined} style={rowStyle(clickable, n.read)}>
+    <div data-meet-notif={n.type} data-meet-notif-id={n.id} onClick={clickable ? () => onOpenMeet(n.entityId, n.type) : undefined} style={rowStyle(clickable, n.read)}>
       {leading}
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: "14px", overflowWrap: "anywhere" }}>{lead}</span>
