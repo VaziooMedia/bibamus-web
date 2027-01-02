@@ -206,7 +206,7 @@ function Fans() {
             <path d="M-14 46V22a12 12 0 0 1 12-12h4a12 12 0 0 1 12 12v24z" fill={[GREEN, "#0E8F48", GREEN, "#E9F7EC"][i % 4]} />
             <circle r="11" fill={skin} />
             <path d="M-11-1a11 11 0 0 1 22 0c-4-4-18-4-22 0z" fill={["#1F1A18", "#8A4B22", "#C9A35B", "#1F1A18"][(i * 3) % 4]} />
-            {i % 4 === 1 && <><path d="M-20-12h40" stroke={GREEN} strokeWidth="7" /><path d="M-12-12h7M3-12h7" stroke={NAVY} strokeWidth="7" /></>}
+            {i % 4 === 1 && <><path d="M17-6V-30" stroke="#D9A066" strokeWidth="2.500" /><path d="M17-30l17 6-17 6z" fill={GREEN} /></>}
           </g>
         );
       })}
@@ -577,7 +577,17 @@ const ART = {
   shaker: <><rect x="6" y="52" width="68" height="24" rx="3" fill={W} /><rect x="4" y="47" width="72" height="7" rx="3" fill="#D9A066" /><path d="M14 27h18l-3 20H17z" fill={M} /><path d="M16 27l3-10h8l3 10z" fill="#9AA5B8" /><rect x="20" y="12" width="6" height="6" rx="2" fill={M} /><path d="M42 22h26L55 36z" fill="#5BC8C0" /><path d="M55 36v9M48 46h14" stroke={CREAM} strokeWidth="3" strokeLinecap="round" /><circle cx="64" cy="20" r="5" fill="#7CC242" /></>,
   library: <><rect x="8" y="6" width="64" height="70" rx="3" fill="#5A3520" />{[0, 1, 2].map((r) => <g key={r}><rect x="12" y={10 + r * 22} width="56" height="18" fill="#2A1710" />{["#5BC8C0", "#D98A4E", "#E9F0F2", "#7CC242", "#FFC145"].map((c, i) => <g key={c} fill={["#5BC8C0", "#D98A4E", "#E9F0F2", "#7CC242", "#FFC145"][(i + r * 2) % 5]}><rect x={15 + i * 10.5} y={17 + r * 22} width="7" height="11" rx="1.5" /><rect x={17 + i * 10.5} y={12 + r * 22} width="3" height="6" /></g>)}</g>)}<path d="M62 8l10 68M68 8l8 68M64 26h7M66 44h8M69 62h7" stroke="#D9A066" strokeWidth="2.5" /></>,
   still: <><path d="M12 76h34" stroke="#2E3642" strokeWidth="6" /><path d="M11 72c-5-22 6-32 18-32s23 10 18 32z" fill="#D98A4E" /><path d="M22 41l3-15h8l3 15z" fill="#C0743C" /><path d="M29 27c0-16 32-14 32 6v14" fill="none" stroke="#D98A4E" strokeWidth="6" strokeLinecap="round" /><rect x="51" y="46" width="21" height="30" rx="3" fill="#8C97A8" /><path d="M54 54h15M54 61h15M54 68h15" stroke="#D98A4E" strokeWidth="3" /><path d="M11 60h36" stroke="#A8602F" strokeWidth="2.5" /></>,
-  scarves: <><path d="M8 16h64" stroke="#D9A066" strokeWidth="5" strokeLinecap="round" />{[["#39FF66", "#08131F", 14], ["#F2F2E8", "#B3262E", 31], ["#39FF66", "#F2F2E8", 48]].map(([a, c, x]) => <g key={x}><rect x={x} y="16" width="13" height="50" fill={a} /><path d={`M${x} 26h13M${x} 40h13M${x} 54h13`} stroke={c} strokeWidth="6" /><path d={`M${x + 2} 66v7M${x + 6.5} 66v7M${x + 11} 66v7`} stroke={a} strokeWidth="2" /></g>)}</>,
+  scarves: <><path d="M6 14h68" stroke="#D9A066" strokeWidth="5" strokeLinecap="round" />{[[COLORS.amber, "#08131F", 22, 40], ["#F2F2E8", "#B3262E", 58, 40]].map(([a, c, x, y]) => <g key={x} transform={`translate(${x} ${y})`}><path d="M0-26v8" stroke="#8792A6" strokeWidth="2" /><path d="M-7-18L-17-11l4 9 5-3v26H8V-5l5 3 4-9L7-18q-7 6-14 0z" fill={a} /><path d="M-2.5-14h5v35h-5z" fill={c} /></g>)}<path d="M14 72h52" stroke="#6B452F" strokeWidth="4" strokeLinecap="round" /></>,
+  mugs: <><rect x="6" y="10" width="68" height="62" rx="4" fill="#6B452F" /><path d="M10 39h60M29 14v54M51 14v54" stroke="#4A2E1E" strokeWidth="3" />{[[12, 18], [34, 18], [56, 18], [12, 47], [34, 47], [56, 47]].map(([x, y], k) => <g key={k}><path d={`M${x + 11} ${y + 5}h3v9h-3`} fill="none" stroke="#DDE6F2" strokeWidth="2" /><rect x={x} y={y} width="11" height="18" rx="2" fill={["#DDE6F2", "#F2C94C", "#DDE6F2", "#F2A93B", "#DDE6F2", "#F2C94C"][k]} /><rect x={x - 1} y={y} width="13" height="5" rx="2" fill="#FFF6E0" /></g>)}</>,
+  stovewood: <><path d="M40 22V2" stroke="#3B4657" strokeWidth="9" /><rect x="14" y="22" width="52" height="46" rx="6" fill="#26303D" /><rect x="21" y="31" width="38" height="27" rx="4" fill="#0D1B2A" stroke="#8792A6" strokeWidth="2" /><path d="M40 34c7 7 10 11 10 15a10 8 0 0 1-20 0c0-4 4-6 5-10 3 2 4 4 4 6 2-3 2-7 1-11z" fill="#FF7A45" /><path d="M40 45c3 3 5 5 5 7a5 5 0 0 1-10 0c0-2 3-4 5-7z" fill="#F2C94C" /><path d="M21 68v8M59 68v8" stroke="#26303D" strokeWidth="6" /></>,
+  boards: <><path d="M12 56v20M68 56v20" stroke="#6B452F" strokeWidth="5" /><rect x="4" y="50" width="72" height="8" rx="3" fill="#D9A066" /><rect x="10" y="40" width="60" height="9" rx="4" fill="#8A5A33" /><path d="M14 40a9 9 0 0 1 18 0z" fill="#F2C94C" /><circle cx="21" cy="36" r="1.5" fill="#B98A1E" /><circle cx="26" cy="37.5" r="1.500" fill="#B98A1E" /><g fill="#E0527A"><circle cx="38" cy="36" r="4.500" /><circle cx="45" cy="37" r="4" /></g><path d="M51 40c0-9 4-9 4 0M57 40c0-12 4-12 4 0" stroke="#8FBF4D" strokeWidth="4" fill="none" /><path d="M60 22h10l-3 11v6h-4v-6z" fill="#F2A93B" opacity="0.9" /></>,
+  decks: <><path d="M14 58v18M66 58v18" stroke="#26374C" strokeWidth="5" /><rect x="3" y="32" width="74" height="28" rx="4" fill="#26374C" />{[21, 59].map((x) => <g key={x}><circle cx={x} cy="46" r="12" fill="#05080D" /><circle cx={x} cy="46" r="7.500" fill="none" stroke="#3B4657" strokeWidth="1.500" /><circle cx={x} cy="46" r="3.500" fill={x === 21 ? COLORS.pinkFluo : "#00C8FF"} /></g>)}<path d="M37 39v14M43 39v14" stroke="#8792A6" strokeWidth="2" /><path d="M35 44h4M41 50h4" stroke={COLORS.amber} strokeWidth="3" /><path d="M25 26a15 15 0 0 1 30 0" fill="none" stroke="#DDE6F2" strokeWidth="4" /><rect x="21" y="22" width="8" height="12" rx="3" fill={COLORS.pinkFluo} /><rect x="51" y="22" width="8" height="12" rx="3" fill={COLORS.pinkFluo} /></>,
+  cards: <><path d="M40 52v22M26 75h28" stroke="#6B452F" strokeWidth="6" strokeLinecap="round" /><ellipse cx="40" cy="46" rx="35" ry="12" fill="#8A5A33" /><ellipse cx="40" cy="44" rx="31" ry="9.500" fill="#1E6B45" />{[[-20, 24, "#B3262E"], [0, 33, "#10161F"], [20, 42, "#B3262E"]].map(([r, x, c]) => <g key={r} transform={`translate(${x + 4} 32) rotate(${r})`}><rect x="-7" y="-20" width="14" height="21" rx="2" fill="#FFFFFF" stroke="#C9D2DE" /><path d="M0-15c3 3 4 4 4 6a2.200 2.200 0 0 1-4 1 2.200 2.200 0 0 1-4-1c0-2 1-3 4-6z" fill={c} /></g>)}</>,
+  armchairs: <><rect x="6" y="26" width="40" height="36" rx="10" fill="#7A4A3A" /><rect x="2" y="42" width="12" height="26" rx="6" fill="#945C48" /><rect x="38" y="42" width="12" height="26" rx="6" fill="#945C48" /><rect x="12" y="50" width="28" height="18" rx="4" fill="#945C48" /><path d="M10 68v7M42 68v7" stroke="#4A2E1E" strokeWidth="4" /><path d="M66 56v18M58 75h16" stroke="#6B452F" strokeWidth="4" strokeLinecap="round" /><ellipse cx="66" cy="54" rx="12" ry="4" fill="#D9A066" /><path d="M56 40l18-3v14l-18 3z" fill="#F2F2E8" /><path d="M59 43l12-2M59 47l5-1M67 45l4-.7M59 50l5-1" stroke="#8792A6" strokeWidth="1.500" /></>,
+  trophies: <><rect x="8" y="6" width="64" height="70" rx="4" fill="#6B452F" /><rect x="13" y="11" width="54" height="60" fill="#22344B" /><path d="M13 42h54" stroke="#D9A066" strokeWidth="4" />{[[27, 15, 1, "#F2C94C"], [53, 18, 0.85, "#C9D2DE"], [40, 46, 0.95, "#F2C94C"]].map(([x, y, k, c]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`} fill={c}><path d="M-8 0H8c0 9-3 13-8 13S-8 9-8 0z" /><path d="M-8 2h-4c0 5 2 7 5 7M8 2h4c0 5-2 7-5 7" fill="none" stroke={c} strokeWidth="2" /><path d="M-1.500 12h3v6h-3z" /><rect x="-6" y="18" width="12" height="5" rx="1" /></g>)}</>,
+  banquet: <><path d="M10 52v24M70 52v24" stroke="#6B452F" strokeWidth="6" /><rect x="2" y="46" width="76" height="8" rx="3" fill="#D9A066" /><path d="M8 66h64" stroke="#8A5A33" strokeWidth="5" />{[[10, "#F2A93B"], [56, "#F2A93B"]].map(([x, c]) => <g key={x}><path d={`M${x + 11} 31h4v9h-4`} fill="none" stroke={c} strokeWidth="2.500" /><rect x={x} y="27" width="11" height="19" rx="2" fill={c} /><rect x={x - 1} y="25" width="13" height="6" rx="3" fill="#FFF6E0" /></g>)}<path d="M28 46a12 9 0 0 1 24 0z" fill="#E0A04A" /><path d="M29 41h22" stroke="#7CC242" strokeWidth="3" /><circle cx="40" cy="19" r="9" fill="#F2F2E8" /><path d="M40 14l4 3-1.500 5h-5L36 17z" fill="#0D1B2A" /></>,
+  quiz: <><path d="M22 58L14 76M58 58l8 18" stroke="#8A5A33" strokeWidth="5" strokeLinecap="round" /><rect x="5" y="10" width="70" height="50" rx="3" fill="#8A5A33" /><rect x="10" y="15" width="60" height="40" fill="#1E4B3B" /><path d="M33 27a7 7 0 1 1 10 6q-3 2-3 5" fill="none" stroke="#F2F2E8" strokeWidth="4" strokeLinecap="round" /><circle cx="40" cy="45" r="2.600" fill="#F2F2E8" /><path d="M15 24h10M15 31h7M55 24h10M58 31h7M15 47h8M56 47h9" stroke="#8FC7AE" strokeWidth="2" strokeLinecap="round" /></>,
+  reading: <><rect x="4" y="8" width="44" height="68" rx="3" fill="#6B452F" />{[14, 36, 58].map((y, r) => <g key={y}><rect x="8" y={y - 2} width="36" height="17" fill="#3A2418" />{["#B3262E", "#F2C94C", "#1F6FA8", "#45B376", "#E0B078"].map((c, k) => <rect key={k} x={10 + k * 6.500} y={y + ((k + r) % 3)} width="5" height={15 - ((k + r) % 3)} fill={["#B3262E", "#F2C94C", "#1F6FA8", "#45B376", "#E0B078"][(k + r * 2) % 5]} />)}</g>)}<path d="M64 34v40M56 75h16" stroke="#C9D2DE" strokeWidth="3" strokeLinecap="round" /><path d="M54 36l4-15h12l4 15z" fill="#F2C94C" /><path d="M54 36h20l3 10H51z" fill="#F2C94C" opacity="0.25" /></>,
   screen: <><path d="M40 60v14M26 75h28" stroke="#26374C" strokeWidth="6" strokeLinecap="round" /><rect x="4" y="14" width="72" height="46" rx="4" fill="#05080D" stroke="#26374C" strokeWidth="3" /><rect x="9" y="19" width="62" height="36" fill="#2F8F5B" /><path d="M40 19v36M9 30h8v14H9M71 30h-8v14h8" stroke="#FFFFFF" strokeWidth="1.5" fill="none" /><circle cx="40" cy="37" r="6" fill="none" stroke="#FFFFFF" strokeWidth="1.5" /><circle cx="52" cy="31" r="2.5" fill="#FFFFFF" /></>,
   foosball: <><path d="M18 52l-5 24M62 52l5 24" stroke={W} strokeWidth="6" /><rect x="10" y="34" width="60" height="20" rx="3" fill={W} /><rect x="14" y="30" width="52" height="10" fill="#2F8F5B" /><path d="M4 42h72M4 48h72" stroke={M} strokeWidth="2.5" />{[24, 40, 56].map((x, i) => <rect key={x} x={x - 2.5} y="26" width="5" height="13" rx="2" fill={i % 2 ? "#00C8FF" : "#FF2C8F"} />)}</>,
   music: <><path d="M16 76V32a24 24 0 0 1 48 0v44z" fill="#7B3FA0" /><path d="M23 62V33a17 17 0 0 1 34 0v29z" fill="#FFC145" /><path d="M28 56V35a12 12 0 0 1 24 0v21z" fill="#2A1740" /><circle cx="40" cy="38" r="8" fill="#FF2C8F" /><circle cx="40" cy="38" r="2.5" fill={CREAM} /><path d="M30 68h20" stroke={COLORS.amber} strokeWidth="4" strokeLinecap="round" /></>,
@@ -668,11 +678,12 @@ export function ThemeScene({ b, slot, onSlot, team, onTeam, visit = false, cash 
 }
 
 // Pourquoi un objet rapporte plus ici.
+const likes = (p) => (p === "colleagues" ? "Plaît à l'after-work" : `Plaît aux ${PUBLICS[p]}`);
 export const why = (b, id) => {
   const x = boosts(b, id);
   const o = CITY_OBJECT[id];
-  if (x.theme || x.people) return { good: true, text: `${x.theme ? THEME[b.theme].name : `Plaît aux ${PUBLICS[o.people]}`}, + 50 %` };
-  return { good: false, text: `Plaît aux ${PUBLICS[o.people]}` };
+  if (x.theme || x.people) return { good: true, text: `${x.theme ? THEME[b.theme].name : likes(o.people)}, + 50 %` };
+  return { good: false, text: likes(o.people) };
 };
 // L'équipe : 3 profils pour 2 postes.
 export const SKILL = { specialist: "Objets du thème : + 30 %", host: "Autres objets : + 30 %", manager: "Tous : + 10 %, caisse + 6 h" };
@@ -729,6 +740,20 @@ export function ItemCard({ b, o, cash, selected = false, onClick }) {
     </button>
   );
 }
+// Les objets pour une place vide : ceux qui plaisent ici d'abord, les autres derrière un « + » (la liste est longue depuis les nouveaux publics).
+function Catalogue({ b, cash, onPick }) {
+  const [all, setAll] = useState(false);
+  const free = catalogue(b.theme).filter((o) => cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id));
+  const good = free.filter((o) => why(b, o.id).good);
+  const rest = free.filter((o) => !why(b, o.id).good);
+  const card = (o) => <ItemCard key={o.id} b={b} o={o} cash={cash} onClick={() => onPick(o.id)} />;
+  return (
+    <>
+      {good.map(card)}
+      {rest.length > 0 && !all && good.length > 0 ? <QuietButton data-city-others={rest.length} onClick={() => setAll(true)}>Les autres objets <span style={{ color: GREEN }}>+ {rest.length}</span></QuietButton> : rest.map(card)}
+    </>
+  );
+}
 export function ThemeBar({ trouble = null, match = null, group, bar, b, now, pending, full, onBuy, onSellItem, onCollect, onHire, onDismiss, onRename }) {
   const [slot, setSlot] = useState(null);
   const [team, setTeam] = useState(false);
@@ -761,7 +786,7 @@ export function ThemeBar({ trouble = null, match = null, group, bar, b, now, pen
         {team ? (
           <TeamPanel bar={bar} b={b} onHire={onHire} onDismiss={onDismiss} onRename={onRename} />
         ) : slot !== null && slot !== "beer" && !id ? (
-          catalogue(b.theme).filter((o) => cityLevel(b, o.id) === 0).sort((x, y) => itemPrice(b, x.id) - itemPrice(b, y.id)).map((o) => <ItemCard key={o.id} b={b} o={o} cash={bar.cash} onClick={() => onBuy(o.id, slot)} />)
+          <Catalogue b={b} cash={bar.cash} onPick={(id) => onBuy(id, slot)} />
         ) : (
           <>
             <div style={{ ...small, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "10px", color: full ? COLORS.pinkFluo : COLORS.inkSoft, fontWeight: full ? 700 : 400 }}>

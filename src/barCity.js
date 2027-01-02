@@ -63,8 +63,18 @@ export const CITY_OBJECTS = [
   { id: "piano", name: "Piano", base: 22, hours: 34, people: "tourists" },
   { id: "playroom", name: "Coin enfants", base: 13, hours: 18, people: "families", not: "spirits" },
   { id: "sofas", name: "Banquettes", base: 20, hours: 30, people: "families" },
-  { id: "scarves", name: "Mur d'écharpes", base: 12, hours: 15, people: "supporters", solo: true }, // `solo` : pas au bar à trois, dont le serveur tient sa propre liste
+  { id: "scarves", name: "Mur de maillots", base: 12, hours: 15, people: "supporters", solo: true }, // `solo` : pas au bar à trois, dont le serveur tient sa propre liste
   { id: "screen", name: "Écran géant", base: 22, hours: 33, people: "supporters", solo: true },
+  { id: "mugs", name: "Casier à chopes", base: 12, hours: 15, people: "regulars", solo: true }, // à chaque habitué sa chope
+  { id: "stovewood", name: "Poêle à bois", base: 20, hours: 30, people: "regulars", solo: true },
+  { id: "boards", name: "Planches apéro", base: 13, hours: 17, people: "colleagues", solo: true },
+  { id: "decks", name: "Platines", base: 22, hours: 33, people: "colleagues", solo: true },
+  { id: "cards", name: "Table de cartes", base: 11, hours: 14, people: "seniors", solo: true },
+  { id: "armchairs", name: "Fauteuils et journaux", base: 20, hours: 31, people: "seniors", solo: true },
+  { id: "trophies", name: "Vitrine à trophées", base: 12, hours: 16, people: "athletes", solo: true },
+  { id: "banquet", name: "Table de la 3e mi-temps", base: 21, hours: 32, people: "athletes", solo: true },
+  { id: "quiz", name: "Tableau de quiz", base: 11, hours: 14, people: "teachers", solo: true },
+  { id: "reading", name: "Coin lecture", base: 20, hours: 30, people: "teachers", solo: true },
   { id: "takeaway", name: "Vente à emporter", base: 12, hours: 15, people: "travellers" },
   { id: "chargers", name: "Bornes de recharge", base: 19, hours: 28, people: "travellers" },
 ];
