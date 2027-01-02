@@ -50,6 +50,8 @@
 - Publics : Supporters et Sportifs. Le Campus garde les Étudiants et gagne les Profs. La Blonde plaît aussi aux Supporters.
 - Deux matchs par semaine (mercredi 20 h, samedi 18 h), 4 heures. Loyer le plus cher (20 par heure). Le gain s'encaisse à la fin, même caisse pleine.
 - Calcul : × 3 seul ne suffit pas (le bar ne ferait pas mieux qu'ailleurs). Proposition : × 3 sans rien faire, × 6 si le match est préparé (3 heures de ventes payées d'avance), + 25 % en cas de victoire. À objets égaux, le Stade rapporte alors environ 20 % de plus que la Gare si les matchs sont préparés, moins de 10 % sinon.
+- Écrans et règles acceptés par Mehdi (2027-01-02, 01:53). Ouvert au stade « Group ». Notification quelques heures avant le match, seulement pour ceux qui ont un bar au Stade.
+- **Idée de Mehdi, à développer** : de vrais matchs de football, reliés à un jeu de pronostics Bibamus, sans argent. Proposition de Claude : lus par le serveur (une source de données, jamais l'app directement), pronostic gratuit sans aucune mise, même en Fizz (la loi belge vise « un enjeu de nature quelconque » : à faire vérifier), pas de logos de clubs, clubs inventés quand il n'y a pas de match.
 - Ensuite (accord de Mehdi) : des objets pour les nouveaux publics.
 
 ### Les aides « ? » (Mehdi, 2027-01-01, 22:17)
