@@ -497,6 +497,7 @@ export default function App() {
   const [bibros, setBibros] = useState(() => loadLocal("bibamus-bibros", []));
   // La partie de dames en ligne à ouvrir dès l'arrivée sur l'écran des dames (invitation acceptée depuis le centre de notifications), puis vidée.
   const [checkersOpenGame, setCheckersOpenGame] = useState(null);
+  const [dartsOpenGame, setDartsOpenGame] = useState(null); // même chose pour Dart Fever
   const [bibroStatuses] = useState({});
 
   useEffect(() => {
@@ -4062,7 +4063,7 @@ export default function App() {
               />
             )}
             {screen === "predict" && <PredictScreen onBack={() => setScreen("games")} />}
-            {screen === "darts" && <DartFeverScreen onBack={() => setScreen("games")} />}
+            {screen === "darts" && <DartFeverScreen onBack={() => setScreen("games")} myName={profile.name} openGame={dartsOpenGame} onOpenGameUsed={() => setDartsOpenGame(null)} />}
             {screen === "quest" && (
               <QuestScreen
                 mainScrollRef={mainScrollRef}
@@ -4209,6 +4210,10 @@ export default function App() {
                 onOpenCheckersGame={(game) => {
                   setCheckersOpenGame(game);
                   setScreen("checkers");
+                }}
+                onOpenDartsGame={(game) => {
+                  setDartsOpenGame(game);
+                  setScreen("darts");
                 }}
                 onOpenClub={(clubId) => {
                   setViewedClubId(clubId);

@@ -52,9 +52,10 @@ export const GAMES = {
 const WORLD_END = 22; // 1 à 20, puis 21 = le centre ; 22 = terminé
 export const worldTarget = (p) => (p.next > 20 ? BULL : p.next);
 
-export function newMatch(game, names) {
+// `first` : qui lance en premier.
+export function newMatch(game, names, first = 0) {
   return {
-    game, turn: 0, hits: [], winner: null, bust: false, before: null,
+    game, turn: first, hits: [], winner: null, bust: false, before: null,
     players: names.map((name) => ({ name, darts: 0, best: 0, left: GAMES[game].start || 0, marks: Object.fromEntries(CRICKET.map((n) => [n, 0])), points: 0, next: 1 })),
   };
 }
@@ -114,6 +115,12 @@ export function next(g) {
   g.bust = false;
   g.start = null;
 }
+// En ligne : rejoue les fléchettes gardées par le serveur ([x, y] en dixièmes de millimètre).
+export function replay(g, darts) {
+  darts.forEach(([x, y]) => { if (turnOver(g)) next(g); dart(g, x / 10, y / 10); });
+  return g;
+}
+export const thrown = (g) => g.players.reduce((n, p) => n + p.darts, 0);
 // Le grand nombre d'un joueur : ce qu'il lui reste, ses points, ou son prochain numéro.
 export const scoreOf = (g, p) => (GAMES[g.game].start ? p.left : g.game === "cricket" ? p.points : p.next >= WORLD_END ? "✓" : worldTarget(p));
 // Les numéros utiles à celui qui joue (les autres s'éteignent sur la cible) ; null = toute la cible compte.
