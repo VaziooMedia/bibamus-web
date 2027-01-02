@@ -37,6 +37,13 @@ const TEXTS = {
   meet_note_too_long: "Ton mot est trop long.\n140 signes au plus.",
   meet_limit_proposals: "Tu as déjà 3 propositions\nà venir.",
   meet_intent_off: "Cette intention n'est pas\nactivée pour toi.",
+  // Mes propositions : accepter une demande quand toutes les places sont prises.
+  meet_full: "Toutes les places\nsont prises.",
+};
+// Des textes qui changent selon ce qu'on fait : en proposant, la photo manquante se dit « pour proposer » ; en répondant à une demande, « introuvable » parle de la demande.
+const CONTEXT_TEXTS = {
+  proposing: { meet_photo_required: "Ajoute une photo de profil\npour proposer." },
+  request: { meet_not_found: "Cette demande\nn'est plus disponible." },
 };
 export const MEET_FAILED = "Impossible pour le moment.\nRéessaie dans un instant.";
 
@@ -47,8 +54,8 @@ const codeOf = (error) => {
 };
 
 // Le texte à montrer pour un code du serveur (ou le message général).
-// `proposing` : quand c'est en proposant un verre (et non en répondant à une proposition), la photo manquante se dit « pour proposer ».
-export const meetErrorText = (code, proposing = false) => (proposing && code === "meet_photo_required" ? "Ajoute une photo de profil\npour proposer." : TEXTS[code] || MEET_FAILED);
+// `context` : "proposing" (en proposant un verre) ou "request" (en répondant à une demande reçue) ; sans lui, le texte général.
+export const meetErrorText = (code, context = null) => CONTEXT_TEXTS[context]?.[code] || TEXTS[code] || MEET_FAILED;
 
 // L'état de la personne : { opened, birthDate ("AAAA-MM-JJ" ou null), intents, radiusKm, visible, hasPhoto, canAct }, ou { error }.
 function normalizeState(data) {
@@ -180,3 +187,105 @@ export async function createMeetProposal({ venueId, startsAt, intent, noAlcohol,
   }
   return { id: data.id };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Mes propositions : ce que la personne a proposé (avec les demandes reçues) et ce à quoi elle a répondu « Je suis partant ».
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+function normalizeRequest(r) {
+  return {
+    requestId: r.request_id,
+    userId: r.user_id,
+    firstName: r.first_name || "",
+    avatarUrl: r.avatar_url || null,
+    age: Number.isInteger(r.age) ? r.age : null,
+    commonBibax: Number.isInteger(r.common_bibax) ? r.common_bibax : 0,
+    status: r.status, // "pending" | "accepted"
+    requestedAt: new Date(r.requested_at),
+  };
+}
+
+function normalizeMine(p) {
+  const venue = p.venue || {};
+  const seats = Number.isInteger(p.seats) ? p.seats : 1;
+  const requests = (Array.isArray(p.requests) ? p.requests : []).map(normalizeRequest);
+  const taken = requests.filter((r) => r.status === "accepted").length;
+  return {
+    id: p.id,
+    venueName: venue.name || "",
+    venueCity: venue.city || null,
+    startsAt: new Date(p.starts_at),
+    intent: p.intent,
+    noAlcohol: p.no_alcohol === true,
+    note: p.note || null,
+    seats,
+    seatsLeft: Math.max(seats - taken, 0),
+    status: p.status, // "open" | "full" | "cancelled"
+    hidden: p.hidden === true,
+    conversationId: p.conversation_id || null,
+    chatOpen: p.chat_open === true,
+    requests,
+  };
+}
+
+function normalizeMyRequest(r) {
+  const venue = r.venue || {};
+  return {
+    proposalId: r.proposal_id,
+    requestStatus: r.request_status, // "pending" | "accepted"
+    proposalStatus: r.proposal_status, // "open" | "full" | "cancelled"
+    venueName: venue.name || "",
+    venueCity: venue.city || null,
+    startsAt: new Date(r.starts_at),
+    intent: r.intent,
+    noAlcohol: r.no_alcohol === true,
+    note: r.note || null,
+    authorId: r.author_id,
+    firstName: r.first_name || "",
+    avatarUrl: r.avatar_url || null,
+    age: Number.isInteger(r.age) ? r.age : null,
+    conversationId: r.conversation_id || null,
+    chatOpen: r.chat_open === true,
+  };
+}
+
+// Mes propositions (la plus proche dans le temps d'abord, avec leurs demandes en attente ou acceptées). Rend { proposals } ou { error }.
+export async function loadMyProposals() {
+  const { data, error } = await supabase.rpc("meet_my_proposals");
+  if (error || !Array.isArray(data)) {
+    console.error("meet_my_proposals:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { proposals: data.map(normalizeMine) };
+}
+
+// Mes demandes : les propositions des autres auxquelles j'ai répondu « Je suis partant » (en attente ou acceptées). Rend { requests } ou { error }.
+export async function loadMyRequests() {
+  const { data, error } = await supabase.rpc("meet_my_requests");
+  if (error || !Array.isArray(data)) {
+    console.error("meet_my_requests:", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { requests: data.map(normalizeMyRequest) };
+}
+
+// Le nombre de demandes qui attendent une réponse : pour les propositions encore ouvertes, à venir et non masquées (le serveur refuse d'accepter les autres).
+export function meetPendingCount(proposals, now = new Date()) {
+  return (proposals || [])
+    .filter((p) => p.status === "open" && !p.hidden && p.startsAt > now)
+    .reduce((n, p) => n + p.requests.filter((r) => r.status === "pending").length, 0);
+}
+
+async function answerRpc(fn, args) {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error || !data || typeof data.status !== "string") {
+    console.error(fn + ":", error);
+    return { error: codeOf(error) || "failed" };
+  }
+  return { status: data.status };
+}
+// Accepter une demande (le serveur ouvre la conversation de la rencontre et prévient la personne). Rend { status: "accepted" } ou { error }.
+export const acceptMeetRequest = (requestId) => answerRpc("meet_accept", { p_request_id: requestId });
+// Refuser une demande (la personne n'est pas prévenue). Rend { status: "declined" } ou { error }.
+export const declineMeetRequest = (requestId) => answerRpc("meet_decline", { p_request_id: requestId });
+// Annuler sa proposition (les personnes acceptées sont prévenues). Rend { status: "cancelled" } ou { error }.
+export const cancelMeetProposal = (proposalId) => answerRpc("meet_cancel_proposal", { p_proposal_id: proposalId });

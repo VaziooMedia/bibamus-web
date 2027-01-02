@@ -105,7 +105,7 @@ export function BibaMeetPropose({ intents, defaultIntent, onClose, onCreated }) 
     const result = await createMeetProposal({ venueId: venue.id, startsAt, intent, noAlcohol, note, seats });
     setBusy(false);
     if (result.error) {
-      notify(meetErrorText(result.error, true), "error");
+      notify(meetErrorText(result.error, "proposing"), "error");
       if (result.error === "meet_venue_invalid") {
         setVenue(null);
         setPlaceText("");

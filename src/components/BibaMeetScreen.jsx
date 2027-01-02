@@ -19,8 +19,9 @@ import { RadiusRange } from "./RadiusRange.jsx";
 import { notify } from "./MessageToast.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { BibaMeetPropose } from "./BibaMeetPropose.jsx";
+import { BibaMeetMine } from "./BibaMeetMine.jsx";
 import { computeAgeFromBirthDate } from "../utils.js";
-import { loadMeetState, openMeet, loadMeetProposals, requestMeet, withdrawMeet, meetWhen, meetSeatsText, meetDayLong, meetTime, meetActiveRequest, meetErrorText, MEET_FAILED, MEET_INTENTS, MEET_RADIUS, MEET_ADULT_AGE } from "../data/bibaMeet.js";
+import { loadMeetState, openMeet, loadMeetProposals, loadMyProposals, meetPendingCount, requestMeet, withdrawMeet, meetWhen, meetSeatsText, meetDayLong, meetTime, meetActiveRequest, meetErrorText, MEET_FAILED, MEET_INTENTS, MEET_RADIUS, MEET_ADULT_AGE } from "../data/bibaMeet.js";
 
 // Les règles, en trois lignes (décidé le 2027-01-02 : lieu public, respect, signalement).
 const RULES = ["Tu proposes un verre\ndans un lieu public.", "Le respect avant tout.", "Tu peux signaler ou bloquer\nà tout moment."];
@@ -411,11 +412,32 @@ function ProposalList({ intent, hasPhoto, goToPhoto }) {
   );
 }
 
-function MeetHome({ state, tab, setTab, goToPhoto }) {
+// L'entrée « Mes propositions » : une ligne sobre sous les onglets, avec le nombre de demandes qui attendent une réponse.
+function MineRow({ pending, onClick }) {
+  return (
+    <button
+      type="button"
+      data-meet-mine-open
+      onClick={onClick}
+      style={{ display: "flex", alignItems: "center", gap: "10px", width: "100%", boxSizing: "border-box", ...cardStyle, padding: "11px 16px", cursor: "pointer", font: "inherit", color: COLORS.ink, textAlign: "left", marginBottom: "16px" }}
+    >
+      <span style={{ fontSize: "14.5px", fontWeight: 700 }}>Mes propositions</span>
+      {pending > 0 && (
+        <span data-meet-pending={pending} aria-label={`${pending} ${pending > 1 ? "demandes" : "demande"} à traiter`} style={{ minWidth: "20px", height: "20px", padding: "0 6px", boxSizing: "border-box", borderRadius: "10px", background: COLORS.amber, color: COLORS.paper, fontSize: "12px", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          {pending}
+        </span>
+      )}
+      <span style={{ marginLeft: "auto", display: "flex" }}><NavIcon name="chevron-right" size={16} color={COLORS.inkSoft} /></span>
+    </button>
+  );
+}
+
+function MeetHome({ state, tab, setTab, goToPhoto, pending, onMine }) {
   const tabs = MEET_INTENTS.filter((i) => state.intents.includes(i.key)).map((i) => ({ key: i.key, label: i.label }));
   return (
     <>
       {tabs.length > 0 && <PillTabs tabs={tabs} active={tab} onChange={setTab} />}
+      <MineRow pending={pending} onClick={onMine} />
       {!state.hasPhoto && (
         <div style={{ marginBottom: "18px" }}>
           <PhotoRow onClick={goToPhoto} />
@@ -432,6 +454,8 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false }) {
   // L'onglet (l'intention) choisi et la fenêtre « Proposer un verre », ici pour que la fenêtre s'ouvre sur l'onglet en cours et que l'onglet ne change pas en la fermant.
   const [tab, setTab] = useState(null);
   const [proposing, setProposing] = useState(false);
+  const [mine, setMine] = useState(false);
+  const [pending, setPending] = useState(0); // les demandes reçues qui attendent une réponse
   const load = useCallback(async () => {
     setState(null);
     const result = await loadMeetState();
@@ -442,6 +466,17 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false }) {
   }, [load]);
 
   const opened = !!state && state !== "failed" && state.opened;
+  // Le nombre de demandes à traiter, lu une fois entré (un échec de lecture n'affiche simplement pas de chiffre).
+  useEffect(() => {
+    if (!opened) return undefined;
+    let alive = true;
+    loadMyProposals().then((r) => {
+      if (alive && !r.error) setPending(meetPendingCount(r.proposals));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [opened]);
   // L'onglet en cours : celui choisi s'il fait partie des intentions de la personne (l'ouverture a pu les changer), sinon le premier.
   const myTabs = opened ? MEET_INTENTS.filter((i) => state.intents.includes(i.key)).map((i) => i.key) : [];
   const activeTab = myTabs.includes(tab) ? tab : myTabs[0] || null;
@@ -469,7 +504,8 @@ export function BibaMeetScreen({ onBack, goToPhoto, hasLocalPhoto = false }) {
         </div>
       )}
       {state && state !== "failed" && !state.opened && <MeetOpening state={state} onOpened={setState} goToPhoto={goToPhoto} />}
-      {opened && <MeetHome state={state} tab={activeTab} setTab={setTab} goToPhoto={goToPhoto} />}
+      {opened && <MeetHome state={state} tab={activeTab} setTab={setTab} goToPhoto={goToPhoto} pending={pending} onMine={() => setMine(true)} />}
+      {opened && mine && <BibaMeetMine onClose={() => setMine(false)} onCount={setPending} />}
       {opened && proposing && (
         <BibaMeetPropose
           intents={state.intents}
