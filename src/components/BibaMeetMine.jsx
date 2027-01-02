@@ -4,6 +4,7 @@
 //   - « Mes propositions » : mes verres proposés (lieu, moment, mot, places), avec les demandes reçues : un petit ✓ pour accepter, une petite croix (avec confirmation)
 //     pour refuser ; une petite croix (avec confirmation) pour annuler la proposition ;
 //   - « Mes demandes » : les propositions des autres auxquelles j'ai répondu « Je suis partant » (demande envoyée ou « Tu es accepté »), avec la croix pour la retirer.
+// Le petit rond du lieu (le jour J, de 24 h avant à 10 jours après) ouvre le jour J d'une rencontre acceptée (voir BibaMeetDay.jsx).
 // Après chaque geste on relit tout au serveur (accepter la dernière place refuse les autres demandes d'elles-mêmes) ; seuls les refus du serveur affichent un message.
 // ============================================================
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -13,67 +14,31 @@ import { NavIcon } from "./icons.jsx";
 import { PageHeader, PageFooterNav, BlockTitle } from "./ui.jsx";
 import { notify } from "./MessageToast.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
-import { loadMyProposals, loadMyRequests, acceptMeetRequest, declineMeetRequest, cancelMeetProposal, withdrawMeet, meetPendingCount, meetWhen, meetErrorText, meetChatTitle, MEET_FAILED, MEET_INTENTS } from "../data/bibaMeet.js";
+import { loadMyProposals, loadMyRequests, acceptMeetRequest, declineMeetRequest, cancelMeetProposal, withdrawMeet, meetPendingCount, meetWhen, meetErrorText, meetChatTitle, meetDayOpen, MEET_FAILED, MEET_INTENTS } from "../data/bibaMeet.js";
 import { BibaMeetChat } from "./BibaMeetChat.jsx";
+import { BibaMeetDay } from "./BibaMeetDay.jsx";
+import { cardStyle, Avatar, RoundIcon, Pill, WhereWhen } from "./BibaMeetParts.jsx";
 
-const cardStyle = { background: COLORS.surface, border: `2px solid ${COLORS.paperAlt}`, borderRadius: "14px", padding: "14px 16px" };
 const intentLabel = (key) => MEET_INTENTS.find((i) => i.key === key)?.label || key;
 
-function Avatar({ url, size }) {
-  return (
-    <div style={{ width: `${size}px`, height: `${size}px`, borderRadius: "50%", background: COLORS.paperAlt, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
-      {url ? <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <NavIcon name="default-avatar" size={Math.round(size * 0.56)} color={COLORS.amber} />}
-    </div>
-  );
-}
+// Le jour J d'une rencontre : une personne est acceptée, la rencontre n'est ni annulée ni masquée, et on est dans la fenêtre du jour J (le serveur juge ensuite chaque geste).
+const dayAvailableProposal = (p) => p.requests.some((r) => r.status === "accepted") && (p.status === "open" || p.status === "full") && !p.hidden && meetDayOpen(p.startsAt);
+const dayAvailableRequest = (q) => q.requestStatus === "accepted" && q.proposalStatus !== "cancelled" && meetDayOpen(q.startsAt);
+// « Annuler » au jour J : comme sur les cartes, avant le rendez-vous seulement.
+const canCancelProposal = (p) => p.startsAt > new Date() && (p.status === "open" || p.status === "full");
+const canCancelRequest = (q) => q.startsAt > new Date() && q.proposalStatus !== "cancelled";
 
-// Un petit bouton rond : ✓ (accepter), croix (refuser, annuler, retirer) ou l'avion de BibaPing (la conversation, icône verte sur un rond gris).
-function RoundIcon({ name, label, accent, onClick, disabled, dataKey, iconColor }) {
-  return (
-    <button
-      type="button"
-      data-mine-act={dataKey}
-      title={label}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      style={{ width: "36px", height: "36px", padding: 0, borderRadius: "50%", border: `2px solid ${accent ? COLORS.amber : COLORS.paperAlt}`, background: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 }}
-    >
-      <NavIcon name={name} size={name === "check" ? 17 : name === "send" ? 16 : 14} color={iconColor || (accent ? COLORS.amber : COLORS.inkSoft)} />
-    </button>
-  );
-}
-
-function Pill({ children, accent, dataKey }) {
-  return (
-    <span data-mine-pill={dataKey} style={{ border: `1.5px solid ${accent ? COLORS.amber : COLORS.paperAlt}`, color: accent ? COLORS.amber : COLORS.inkSoft, borderRadius: "999px", padding: "2px 10px", fontSize: "12px", fontWeight: 700 }}>
-      {children}
-    </span>
-  );
-}
-
-function WhereWhen({ venue, startsAt }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-        <span style={{ display: "flex", flexShrink: 0 }}><NavIcon name="map-pin" size={16} color={COLORS.amber} /></span>
-        <span data-mine-venue style={{ fontSize: "14.5px", fontWeight: 700, color: COLORS.ink, minWidth: 0 }}>{venue}</span>
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-        <span style={{ display: "flex", flexShrink: 0 }}><NavIcon name="clock" size={16} color={COLORS.amber} /></span>
-        <span data-mine-when style={{ fontSize: "14px", color: COLORS.ink }}>{meetWhen(startsAt)}</span>
-      </div>
-    </div>
-  );
-}
-
-export function BibaMeetMine({ onClose, onCount, focusId = null }) {
+// `dayFirst` : l'identifiant d'une proposition quand on arrive depuis une alerte du jour J (« arrivé », « rappel ») : son jour J s'ouvre tout de suite par-dessus.
+export function BibaMeetMine({ onClose, onCount, focusId = null, dayFirst = null }) {
   const [data, setData] = useState(null); // null : lecture en cours ; "failed" ; { proposals, requests }
   // Ouverte depuis une alerte (2027-01-02) : la carte de cette proposition est mise en avant (bordure verte) et amenée à l'écran ; si elle n'existe plus, un message le dit.
   const rootRef = useRef(null);
   const focusDone = useRef(false);
   // La conversation d'une rencontre ouverte par-dessus : { id, title, open } ou null.
   const [chat, setChat] = useState(null);
+  // Le jour J d'une rencontre ouvert par-dessus : { id, venueName, startsAt, canCancel } ou null.
+  const [day, setDay] = useState(null);
+  const dayFirstDone = useRef(false);
   const [busy, setBusy] = useState(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -108,6 +73,18 @@ export function BibaMeetMine({ onClose, onCount, focusId = null }) {
     if (card) card.scrollIntoView({ block: "center" });
     else notify("Cette proposition\nn'est plus disponible.", "error");
   }, [data, focusId]);
+  // Une alerte du jour J ouvre le jour J de la rencontre quand il existe (rencontre avec une personne acceptée, dans la fenêtre du jour J) ; sinon « Mes propositions » reste sur la carte.
+  useEffect(() => {
+    if (!dayFirst || dayFirstDone.current || !data || data === "failed") return;
+    dayFirstDone.current = true;
+    const p = data.proposals.find((x) => x.id === dayFirst);
+    if (p && dayAvailableProposal(p)) {
+      setDay({ id: p.id, venueName: p.venueName, startsAt: p.startsAt, canCancel: canCancelProposal(p) });
+      return;
+    }
+    const q = data.requests.find((x) => x.proposalId === dayFirst);
+    if (q && dayAvailableRequest(q)) setDay({ id: q.proposalId, venueName: q.venueName, startsAt: q.startsAt, canCancel: canCancelRequest(q) });
+  }, [data, dayFirst]);
 
   // Un geste : une seule action à la fois ; le serveur répond, puis on relit tout (même après un refus : ce qui a changé s'affiche).
   const act = async (key, run, context) => {
@@ -162,6 +139,7 @@ export function BibaMeetMine({ onClose, onCount, focusId = null }) {
             <WhereWhen venue={p.venueName} startsAt={p.startsAt} />
           </div>
           <span style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
+            {dayAvailableProposal(p) && <RoundIcon name="map-pin-check" accent label="Le jour J" dataKey={"day:" + p.id} onClick={() => setDay({ id: p.id, venueName: p.venueName, startsAt: p.startsAt, canCancel: canCancelProposal(p) })} />}
             {p.conversationId && <RoundIcon name="send" iconColor={COLORS.amber} label="Ouvrir la conversation" dataKey={"chat:" + p.id} onClick={() => setChat({ id: p.conversationId, title: meetChatTitle(p.venueName), open: p.chatOpen })} />}
             {canCancel && <RoundIcon name="x" label="Annuler ma proposition" dataKey={"cancel:" + p.id} disabled={!!busy} onClick={() => cancel(p)} />}
           </span>
@@ -230,6 +208,7 @@ export function BibaMeetMine({ onClose, onCount, focusId = null }) {
             </div>
           </div>
           <span style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
+            {dayAvailableRequest(q) && <RoundIcon name="map-pin-check" accent label="Le jour J" dataKey={"day:" + q.proposalId} onClick={() => setDay({ id: q.proposalId, venueName: q.venueName, startsAt: q.startsAt, canCancel: canCancelRequest(q) })} />}
             {q.conversationId && <RoundIcon name="send" iconColor={COLORS.amber} label="Ouvrir la conversation" dataKey={"chat:" + q.proposalId} onClick={() => setChat({ id: q.conversationId, title: meetChatTitle(q.venueName), open: q.chatOpen })} />}
             {!cancelled && !past && <RoundIcon name="x" label="Retirer ma demande" dataKey={"withdraw:" + q.proposalId} disabled={!!busy} onClick={() => withdraw(q)} />}
           </span>
@@ -281,6 +260,18 @@ export function BibaMeetMine({ onClose, onCount, focusId = null }) {
         </div>
       </div>
       {chat && <BibaMeetChat conversationId={chat.id} title={chat.title} chatOpen={chat.open} onClose={() => setChat(null)} />}
+      {day && (
+        <BibaMeetDay
+          proposalId={day.id}
+          venueName={day.venueName}
+          startsAt={day.startsAt}
+          canCancel={day.canCancel}
+          onClose={(changed) => {
+            setDay(null);
+            if (changed) load(true);
+          }}
+        />
+      )}
     </div>,
     document.body
   );

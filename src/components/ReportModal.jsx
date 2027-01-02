@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { COLORS } from "../constants.js";
 import { submitReport, trackEvent, searchDrinks, searchVenues, searchShops } from "../data/sharedDirectories.js";
 import { makeSearchMatcher, entityNames } from "../utils.js";
+import { MEET_REPORT_REASONS, MEET_REPORT_COMMENT_MAX, reportMeet, meetErrorText } from "../data/bibaMeet.js";
 
 // Icône moderne (cercle + point d'exclamation), remplace l'ancien drapeau — cohérente avec le
 // style trait fin utilisé ailleurs dans l'app.
@@ -19,6 +20,8 @@ function ReportIcon({ size = 18 }) {
 // sens que pour un établissement, et "Shop fermé définitivement" que pour un shop avec Magasin
 // (`canBeClosed`) : une boutique en ligne seule n'a pas de local qui ferme.
 function reasonsFor(entityType, canBeClosed = false) {
+  // Une rencontre de BibaMeet (décidé par Mehdi le 2027-01-02, SQL 4) : trois raisons, commentaire obligatoire dans tous les cas.
+  if (entityType === "meet_proposal") return MEET_REPORT_REASONS.map((r) => ({ ...r, commentRequired: true }));
   // Publications et commentaires du Pulse : d'autres raisons que pour une fiche (pas de "fiche en double").
   if (entityType === "pulse_event" || entityType === "pulse_comment") {
     return [
@@ -64,7 +67,8 @@ function reasonsFor(entityType, canBeClosed = false) {
 // entityType: "venue" | "drink" | "brand" | "producer" | "shop" | "event" (un événement de BibaCal) | "private_event" (un événement privé de BibaCal). directory: liste des fiches du même
 // type ({id, name}[]), pour identifier précisément quelle fiche est dupliquée. canBeClosed : pour un
 // shop, vrai s'il a un Magasin (propose alors « Shop fermé définitivement »).
-export function ReportModal({ entityType, entityId, myBibroCode, directory = [], onClose, initialReason = null, canBeClosed = false }) {
+// `reportedUserId` : pour une rencontre (« meet_proposal »), la personne signalée (l'identifiant du compte).
+export function ReportModal({ entityType, entityId, myBibroCode, directory = [], onClose, initialReason = null, canBeClosed = false, reportedUserId = null }) {
   const [reason, setReason] = useState(initialReason);
   const [comment, setComment] = useState("");
   const [duplicateQuery, setDuplicateQuery] = useState("");
@@ -144,14 +148,17 @@ export function ReportModal({ entityType, entityId, myBibroCode, directory = [],
   const handleSubmit = async () => {
     setSending(true);
     setError(null);
-    const result = await submitReport(entityType, entityId, reason, comment, myBibroCode, isDuplicate ? duplicateTarget : null);
+    const result =
+      entityType === "meet_proposal"
+        ? await reportMeet(entityId, reason, comment.trim(), reportedUserId)
+        : await submitReport(entityType, entityId, reason, comment, myBibroCode, isDuplicate ? duplicateTarget : null);
     setSending(false);
     if (result.alreadyReported) {
       setAlreadyReported(true);
       return;
     }
     if (result.error) {
-      setError("Une erreur est survenue.\nRéessaie.");
+      setError(entityType === "meet_proposal" ? meetErrorText(result.error, "day") : "Une erreur est survenue.\nRéessaie.");
       return;
     }
     trackEvent("report_submitted", entityType, myBibroCode, { reason });
@@ -175,7 +182,7 @@ export function ReportModal({ entityType, entityId, myBibroCode, directory = [],
         {alreadyReported ? (
           <>
             <p data-report-already style={{ fontSize: "15px", color: COLORS.ink, fontWeight: 700, marginBottom: "20px" }}>
-              {entityType === "event" || entityType === "private_event" ? "Tu as déjà signalé cet événement." : "Tu as déjà fait ce signalement."}
+              {entityType === "event" || entityType === "private_event" ? "Tu as déjà signalé cet événement." : entityType === "meet_proposal" ? "Tu as déjà signalé cette rencontre." : "Tu as déjà fait ce signalement."}
             </p>
             <button
               onClick={onClose}
@@ -202,7 +209,7 @@ export function ReportModal({ entityType, entityId, myBibroCode, directory = [],
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
               <h2 style={{ fontFamily: "'Urbanist', sans-serif", fontWeight: 800, fontSize: "20px", color: COLORS.ink, margin: 0, display: "flex", alignItems: "center", gap: "10px" }}>
                 <span style={{ width: "4px", height: "20px", background: COLORS.amber, borderRadius: "2px", display: "inline-block" }} />
-                {entityType === "pulse_event" ? "Signaler cette publication" : entityType === "pulse_comment" ? "Signaler ce commentaire" : entityType === "event" || entityType === "private_event" ? "Signaler cet événement" : "Signaler cette fiche"}
+                {entityType === "pulse_event" ? "Signaler cette publication" : entityType === "pulse_comment" ? "Signaler ce commentaire" : entityType === "event" || entityType === "private_event" ? "Signaler cet événement" : entityType === "meet_proposal" ? "Signaler cette rencontre" : "Signaler cette fiche"}
               </h2>
               <button onClick={onClose} style={{ background: "none", border: "none", color: COLORS.inkSoft, fontSize: "20px", cursor: "pointer" }}>
                 ✕
@@ -297,6 +304,7 @@ export function ReportModal({ entityType, entityId, myBibroCode, directory = [],
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               rows={3}
+              maxLength={entityType === "meet_proposal" ? MEET_REPORT_COMMENT_MAX : undefined}
               placeholder={commentRequired ? "Merci de préciser le problème rencontré." : ""}
               style={{
                 width: "100%",
