@@ -41,6 +41,11 @@ BibaPlay est la page d'accueil de la plateforme de jeux (`BibaPlayHubScreen`, é
 - **Écussons** (`ClubCrest.jsx`) : dessinés par nous, jamais les vrais logos. Ronds pour les clubs dont l'emblème est rond dans la vraie vie (liste `ROUND`), en blason pour les autres.
 - **Reste à faire** : l'accord écrit de football-data.org (mail préparé), la clé, puis rendre Predict actif dans la Gestion.
 
+## Les jeux du bar (idée de Mehdi, 2027-01-02, 14:12 ; essai des fléchettes, rien de codé dans l'app)
+- **L'idée** : les jeux de la Salle de jeux de BarLife se jouent pour de vrai dans BibaPlay. Ouverts à tous, même sans BarLife ; posséder l'objet donne un plus dans BarLife (accord de Mehdi, 14:14).
+- **Ordre proposé** : fléchettes, billard, flipper, borne d'arcade, kicker. Un seul à la fois, avec un essai jouable d'abord.
+- **Fléchettes, l'essai** : page privée « Les fléchettes », à part de l'app. 301 sans double pour finir ; on pose le doigt, un viseur tremble au-dessus, on lâche pour lancer. Seul, contre le barman (trois niveaux) ou à deux sur le même téléphone. Le duel en ligne entre Bibax viendrait dans l'app.
+
 ## The Coin Flip (d'abord « Pile ou face »)
 
 ### La demande
